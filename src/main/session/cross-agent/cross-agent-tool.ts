@@ -10,7 +10,7 @@ export const CROSS_AGENT_TOOL = 'run_cross_engine_agent'
 
 const SHAPE = {
   engine: z.enum(enginesWith((c) => c.subAgents) as [AgentEngine, ...AgentEngine[]]).describe("Another engine than this session's."),
-  description: z.string().describe('A short name for the task (3-6 words), shown in the Background tasks list.'),
+  description: z.string().describe("A short name for the task (3-6 words) in the user's language, shown in the Background tasks list."),
   prompt: z
     .string()
     .describe(

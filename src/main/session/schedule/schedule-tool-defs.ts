@@ -20,7 +20,7 @@ export const SAVE_SHAPE = {
   id: z.string().optional().describe('The id of the schedule to change. Leave it out to create a new one.'),
   name: z
     .string()
-    .describe('A short name for the task (3-6 words), shown in the schedule list and on each run. A repeat shows its prompt instead.'),
+    .describe("A short name for the task (3-6 words) in the user's language, shown in the schedule list and on each run. A repeat shows its prompt instead."),
   prompt: z
     .string()
     .describe(

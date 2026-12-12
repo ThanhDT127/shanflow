@@ -49,6 +49,7 @@ export type UsageDimValue<D extends UsageDimension> = (typeof USAGE_DIMENSIONS)[
 
 export const USAGE_COUNTERS = {
   'app.launched': [],
+  'usage.turnedOff': [],
   'window.opened': [],
   'signIn.opened': ['engine', 'need', 'entry'],
   'signIn.started': ['way'],
@@ -77,6 +78,7 @@ export const USAGE_COUNTERS = {
   'worktree.started': [],
   'attachment.added': ['attachment'],
   'keepAwake.enabled': [],
+  'update.started': ['trigger'],
   'schedule.created': ['from', 'runs'],
   'schedule.ran': [],
   'extension.added': ['extension'],

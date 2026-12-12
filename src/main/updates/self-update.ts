@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AvailableUpdate, ReleaseChannel, UpdateState } from "@shared/protocol";
 import { logger } from "../platform/logger";
+import type { UsageCounter } from "../ports/usage-counter";
 
 const log = logger("updates");
 
@@ -19,6 +20,11 @@ export interface SkippedVersion {
   set(version: string): void;
 }
 
+export interface SelfUpdatePorts {
+  skipped: SkippedVersion;
+  usage: Pick<UsageCounter, "count">;
+}
+
 export const updatesItself = (
   platform: NodeJS.Platform,
   channel: ReleaseChannel,
@@ -35,7 +41,7 @@ export class SelfUpdate {
     private readonly updater: Updater | null,
     private readonly running: string,
     private readonly emit: (state: UpdateState | null) => void,
-    private readonly skipped: SkippedVersion,
+    private readonly ports: SelfUpdatePorts,
   ) {
     this.unsupported = updater === null;
     updater?.onProgress((p) => this.progressed(Math.floor(p)));
@@ -44,7 +50,7 @@ export class SelfUpdate {
   }
 
   public found(update: AvailableUpdate, by: FoundBy): void {
-    if (by === "auto" && this.skipped.get() === update.version) return;
+    if (by === "auto" && this.ports.skipped.get() === update.version) return;
     if (this.now?.version !== update.version) return this.fresh(update, by);
     if (by === "auto" && this.now.kind === "failed") this.download();
   }
@@ -52,13 +58,15 @@ export class SelfUpdate {
   public skip(): void {
     if (this.now?.kind !== "available") return;
     log.info(`skipping ${this.now.version}`);
-    this.skipped.set(this.now.version);
+    this.ports.skipped.set(this.now.version);
     this.now = null;
     this.emit(null);
   }
 
   public start(): void {
-    if (this.now && !this.unsupported && (this.now.kind === "available" || this.now.kind === "failed")) this.download();
+    if (!this.now || this.unsupported) return;
+    if (this.now.kind === "available") this.ports.usage.count("update.started", { trigger: this.now.auto ? "auto" : "manual" });
+    if (this.now.kind === "available" || this.now.kind === "failed") this.download();
   }
 
   public state(): UpdateState | null {

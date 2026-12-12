@@ -17,16 +17,16 @@ const TARGET = z
 
 const FINDING = z.object({
   id: z.string().optional().describe("A short id of your own; by default the finding's place in the list, from 1."),
-  title: z.string().describe('The claim alone, at most 60 characters: no reason or consequence. It labels the row.'),
+  title: z.string().describe("The claim alone, at most 60 characters, in the user's language: no reason or consequence. It labels the row."),
   file: z.string().describe('Path of the file, relative to this folder.'),
   line: z.number().int().describe('The line it is on, from 1.'),
   end_line: z.number().int().optional().describe('The last line, for a range.'),
   summary: z
     .string()
     .describe(
-      'Two or three short sentences that add to the title, not repeat it. Start with the problem as a user of the code would see it. Next say where it happens and what sets it off. End with "Fix:" and the change to make, or what to check if you are not sure. If the same mistake is in several places, report it once and name the other places here.'
+      "Two or three short sentences in the user's language that add to the title, not repeat it. Start with the problem as a user of the code would see it. Next say where it happens and what sets it off. End with \"Fix:\" and the change to make, or what to check if you are not sure. If the same mistake is in several places, report it once and name the other places here."
     ),
-  failure: z.string().optional().describe('How it goes wrong: the inputs or state, and what happens.'),
+  failure: z.string().optional().describe("How it goes wrong, in the user's language: the inputs or state, and what happens."),
   priority: z.number().int().min(0).max(3).optional().describe('0 (fix before merging) to 3 (minor).'),
   category: z.string().optional().describe('One or two words, e.g. "correctness".'),
   unconfirmed: z.boolean().optional().describe("True when you couldn't confirm it.")

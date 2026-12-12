@@ -48,8 +48,20 @@ function promptTexts() {
   if (!existsSync(dir)) return []
   return readdirSync(dir)
     .filter((f) => f.endsWith('.yaml'))
-    .map((f) => ({ file: f, phrase: (readFileSync(join(dir, f), 'utf8').match(/[A-Za-z][A-Za-z ']{30,}/) || [])[0] }))
+    .map((f) => {
+      const phrases = readFileSync(join(dir, f), 'utf8').match(/[A-Za-z][A-Za-z ']{30,}/g) || []
+      return { file: f, phrase: phrases.find((p) => !srcHasOutsideYaml(p)) }
+    })
     .filter((p) => p.phrase)
+}
+
+function srcHasOutsideYaml(phrase) {
+  try {
+    execFileSync('grep', ['-rqF', '--exclude=*.yaml', phrase, 'src'], { stdio: 'ignore' })
+    return true
+  } catch {
+    return false
+  }
 }
 
 const bytecoded = existsSync(join(OUT, MAIN_BYTECODE))

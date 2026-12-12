@@ -6,7 +6,7 @@ import { MESSAGE_BUS_SERVER } from '../../app-mcp-names'
 import { applyPlanUpdate, shownPlans } from '../../transcript'
 
 const ITEM = z.object({
-  content: z.string().describe('The step: a short imperative, about 7 words.'),
+  content: z.string().describe("The step: a short imperative, about 7 words, in the user's language."),
   status: z
     .enum(['pending', 'in_progress', 'completed'])
     .describe('"in_progress" for the one step you are on, "completed" for finished steps, "pending" for the rest.'),

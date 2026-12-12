@@ -42,7 +42,7 @@ const SEND_SHAPE = {
   title: z
     .string()
     .optional()
-    .describe('A short headline (3-8 words) both sessions see as the message title, e.g. "Schema migration landed"'),
+    .describe('A short headline (3-8 words) both sessions see as the message title, e.g. "Schema migration landed", in the user\'s language'),
   needs_response: z
     .boolean()
     .optional()
@@ -64,7 +64,7 @@ const REVIEW_TARGET = z.object({
 const START_TASK = z.object({
   title: z
     .string()
-    .describe('A short name for the task (3-8 words, under 60 characters), e.g. "Review the login redirect fix". Shown on the card and as the session\'s name.'),
+    .describe('A short name for the task (3-8 words, under 60 characters), e.g. "Review the login redirect fix", in the user\'s language. Shown on the card and as the session\'s name.'),
   kind: z
     .enum(['task', 'review'])
     .describe(
@@ -73,7 +73,7 @@ const START_TASK = z.object({
   brief: z
     .string()
     .describe(
-      "The brief, all the new session gets: the task, the files or area, what done looks like, and the goals, decisions and constraints so far that it needs, in your own words for someone who hasn't seen this conversation. Give file paths from the repo root, never absolute: the user may give the session a worktree of its own. Put paths and code identifiers in backticks."
+      "The brief, all the new session gets, in the user's language: the task, the files or area, what done looks like, and the goals, decisions and constraints so far that it needs, in your own words for someone who hasn't seen this conversation. Give file paths from the repo root, never absolute: the user may give the session a worktree of its own. Put paths and code identifiers in backticks."
     ),
   engine: z.enum(enginesWith((c) => c.nests) as [AgentEngine, ...AgentEngine[]]).optional().describe('Which agent runs it. Leave it out to use the same as this session.'),
   model: z

@@ -104,6 +104,7 @@ export class AnalyticsService implements UsageCounter {
 
   public setConsent(on: boolean): AnalyticsStatus {
     if (this.config.channel === 'dev') return this.status()
+    if (!on && this.isOn()) this.sayTurnedOff()
     this.ledger.state.consent = on
     if (!on) this.deactivate()
     this.save()
@@ -191,6 +192,17 @@ export class AnalyticsService implements UsageCounter {
     this.scheduleBatch()
     this.scheduleMinute()
     void this.send()
+  }
+
+  private sayTurnedOff(): void {
+    const now = this.clock.now()
+    this.ledger.clear()
+    this.ledger.count(now, countKeys('usage.turnedOff'))
+    const tally = this.ledger.take()
+    if (!tally) return
+    this.sending = this.sending.then(async () => {
+      await this.ports.transport.send(usageBatch(await this.context(), tally, now))
+    })
   }
 
   private deactivate(): void {

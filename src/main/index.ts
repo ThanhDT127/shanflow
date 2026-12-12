@@ -68,9 +68,9 @@ const locales = wireLocales(ports, refreshAppMenu)
 ports.turnNotices = electronTurnNotices(showSession)
 ports.planUsage.recall(ports.planUsageCache?.get()?.usage.modelScoped ?? [])
 const nearLimit = wireNearLimit(ports, emit, ports.planUsage)
-const updates = wireUpdates(ports.machine, emit, (manifest) => ports.codexEngine?.releaseManifest?.(manifest))
 const analytics = wireAnalytics(ports.analytics)
 ports.usage = analytics
+const updates = wireUpdates(ports.machine, emit, analytics, (manifest) => ports.codexEngine?.releaseManifest?.(manifest))
 const signedIn = signedInOnce(analytics)
 const claudeSignedIn = claudeSignInCounter(analytics, signedIn, { login: claudeLogin, account: claudeAccount })
 

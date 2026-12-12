@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AgentEvent, UpdateSheetView, UpdateState } from "@shared/protocol";
 import type { MachineIdentity } from "../ports";
+import type { UsageCounter } from "../ports/usage-counter";
 import { UpdateCheck } from "../updates/update-check";
 import { UrgentWatch } from "../updates/urgent-watch";
 import { SelfUpdate, updatesItself, type SkippedVersion, type Updater } from "../updates/self-update";
@@ -46,10 +47,11 @@ function skippedVersionFile(): SkippedVersion {
 export function wireUpdates(
   machine: MachineIdentity,
   emit: (event: AgentEvent) => void,
+  usage: UsageCounter,
   onManifest?: (manifest: unknown) => void,
 ): AppUpdates {
   const channel = appChannel();
-  let selfUpdate = new SelfUpdate(null, app.getVersion(), () => undefined, { get: () => null, set: () => undefined });
+  let selfUpdate = new SelfUpdate(null, app.getVersion(), () => undefined, { skipped: { get: () => null, set: () => undefined }, usage });
   const config = {
     apiUrl: __API_URL__,
     appVersion: app.getVersion(),
@@ -64,7 +66,7 @@ export function wireUpdates(
   if (channel !== "dev")
     void app.whenReady().then(() => {
       const updater = updatesItself(process.platform, channel) ? platformUpdater() : null;
-      selfUpdate = new SelfUpdate(updater, config.appVersion, (state) => emit({ type: "update.state", state }), skippedVersionFile());
+      selfUpdate = new SelfUpdate(updater, config.appVersion, (state) => emit({ type: "update.state", state }), { skipped: skippedVersionFile(), usage });
       check.start();
       const manifest = `${__UPDATE_FEED_URL__.replace(/\/*$/, "/")}release.json`;
       new UrgentWatch({ manifestUrl: manifest, running: config.appVersion, fetch: ports.fetch, onManifest }, check).start();

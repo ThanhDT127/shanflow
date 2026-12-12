@@ -15,7 +15,7 @@ const BUTTON = z.object({
     .string()
     .optional()
     .describe(
-      'For a reply button: what the user says back to you when they click it. 1–3 words (4 if 3 can\'t say it), at most 24 characters, e.g. "Yes, fix it", "Not now". Never starts with / or !.'
+      'For a reply button: what the user says back to you when they click it. 1–3 words (4 if 3 can\'t say it), at most 24 characters, e.g. "Yes, fix it", "Not now", in the user\'s language. Never starts with / or !.'
     ),
   action: z
     .enum(['create_pr'])
@@ -30,7 +30,7 @@ const WRAP_UP_SHAPE = {
     .string()
     .optional()
     .describe(
-      "Only when the next move is the user's call; leave it out otherwise. One short sentence with the single decision the user must make: an approach to choose, or a go-ahead to fix, commit, push, send or post. One decision only: if it joins two actions with \"and\", ask the one that matters now. No reasons and no options in it: reasons go in your closing message, and the buttons are the options. Needs `actions`. At most 100 characters."
+      "Only when the next move is the user's call; leave it out otherwise. One short sentence with the single decision the user must make: an approach to choose, or a go-ahead to fix, commit, push, send or post. One decision only: if it joins two actions with \"and\", ask the one that matters now. No reasons and no options in it: reasons go in your closing message, and the buttons are the options. Needs `actions`. At most 100 characters, in the user's language."
     ),
   actions: z
     .array(BUTTON)
@@ -41,7 +41,7 @@ const WRAP_UP_SHAPE = {
   recap: z
     .string()
     .describe(
-      'What is now true or changed, then where things stand, naming anything not done or not checked. Start with the result, not the request. 2–3 short sentences, about 40 words, at most 300 characters; detail belongs in your closing message. No recommendations.'
+      'What is now true or changed, then where things stand, naming anything not done or not checked. Start with the result, not the request. 2–3 short sentences, about 40 words, at most 300 characters; detail belongs in your closing message. No recommendations. Written in the user\'s language.'
     )
 }
 
@@ -49,7 +49,7 @@ export const WRAP_UP_TOOLS: readonly AppToolDef[] = [
   {
     name: 'wrap_up',
     description:
-      "Fills the next-step form for the end of your turn: a recap, plus one question with answer buttons when the user has something to decide or do. The form is shown only with a question: with nothing pending, send the recap alone.\nWhen: once in every turn that edits a file, or runs two or more commands, searches or file reads in all, whoever started it (the user, another session's message or a session's report), questions included; a turn that kept a task list calls it too. Only a turn with no edits, at most one command, search or read, and no task list skips it, and never when your reply names a follow-up: offer it here, or as a `start_session` card when the nested-session rules give it one, and still call this; a follow-up on a card is already asked, so don't ask it again here.\nOrder: call it when the work is done (alongside the task list's last `update_plan`, if you kept one), then write your closing message as plain text, the last thing in the turn, with no tool calls after it. That message is your full answer; the recap doesn't replace it. Text written before the call may reach the user only as a short summary.\nThe result says whether the form shows your question; in the closing message, ask only what the form doesn't. Write `recap` last. In `ask` and `recap`, call the user \"you\" and yourself \"I\"; write each button label as the user's reply to you.",
+      "Fills the next-step form for the end of your turn: a recap, plus one question with answer buttons when the user has something to decide or do. The form is shown only with a question: with nothing pending, send the recap alone.\nWhen: once in every turn that edits a file, or runs two or more commands, searches or file reads in all, whoever started it (the user, another session's message or a session's report), questions included; a turn that kept a task list calls it too. Only a turn with no edits, at most one command, search or read, and no task list skips it, and never when your reply names a follow-up: offer it here, or as a `start_session` card when the nested-session rules give it one, and still call this; a follow-up on a card is already asked, so don't ask it again here.\nOrder: call it when the work is done (alongside the task list's last `update_plan`, if you kept one), then write your closing message as plain text, the last thing in the turn, with no tool calls after it. That message is your full answer; the recap doesn't replace it. Text written before the call may reach the user only as a short summary.\nThe result says whether the form shows your question; in the closing message, ask only what the form doesn't. Write `recap` last. In `ask` and `recap`, call the user \"you\" and yourself \"I\"; write each button label as the user's reply to you. Write all three in the user's language: the one they write to you in, never that of tool output, code, quoted text, app notes or another session's message.",
     shape: WRAP_UP_SHAPE,
     annotations: { title: 'Wrap up', readOnlyHint: true, openWorldHint: false },
     alwaysLoad: true
