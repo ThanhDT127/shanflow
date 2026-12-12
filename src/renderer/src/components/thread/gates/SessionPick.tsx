@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { linkedProjectIds, type MsgCandidate } from '@shared/protocol'
 import { relTime, useStore, type ThreadItem } from '../../../store'
+import { isJustNow } from '../../lib/rel-time'
 import { FilterField } from '../../lib/FilterField'
 import { FactDot } from '../../lib/FactDot'
 import { UnattendedLine } from './UnattendedLine'
@@ -9,6 +10,8 @@ import { useOwnProjectId } from './useOwnProjectId'
 import { DcHead, DcRecord, DecisionCard } from './DecisionCard'
 import { keyTip } from './approval-copy'
 import { cardChoice, cardKeys } from './card-keys'
+import { getT, useT } from '../../../i18n'
+import { Button } from '../../controls'
 
 type DisambItem = Extract<ThreadItem, { role: 'disambiguate' }>
 
@@ -53,11 +56,12 @@ function onFindKey(e: KeyboardEvent, f: PickFilter): void {
 }
 
 function PickFind({ f }: { f: PickFilter }) {
+  const t = useT()
   return (
     <div className="dc-find">
       <FilterField
-        placeholder="Filter sessions…"
-        aria-label="Filter sessions"
+        placeholder={t('thread.pick.filterPlaceholder')}
+        aria-label={t('thread.pick.filter')}
         value={f.q}
         onChange={(e) => f.setQuery(e.target.value)}
         onKeyDown={(e) => onFindKey(e, f)}
@@ -86,15 +90,14 @@ function marked(text: string, needle: string): ReactNode {
 }
 
 function presenceTitle(p: 'running' | 'waiting' | 'idle'): string {
-  return p === 'running' ? 'Running' : p === 'waiting' ? 'Waiting on you' : 'Idle'
+  return getT()(p === 'running' ? 'thread.pick.running' : p === 'waiting' ? 'thread.pick.waiting' : 'thread.pick.idle')
 }
 
-const activeAgo = (at: number): string => {
-  const ago = relTime(at)
-  return ago === 'now' ? 'active now' : `active ${ago} ago`
-}
+const activeAgo = (at: number): string =>
+  isJustNow(at) ? getT()('thread.pick.activeNow') : getT()('thread.pick.activeAgo', { ago: relTime(at) })
 
 export function Disambiguation({ item }: { item: DisambItem }) {
+  const t = useT()
   const answer = useStore((s) => s.answerDisambiguation)
   const ownProjectId = useOwnProjectId()
   const linked = useStore((s) => !!ownProjectId && linkedProjectIds(s.projectLinks, ownProjectId).length > 0)
@@ -106,31 +109,31 @@ export function Disambiguation({ item }: { item: DisambItem }) {
   if (item.status === 'cancelled')
     return (
       <DcRecord kind="send">
-        Not sent
+        {t('thread.sent.notSent')}
         <FactDot />
         <b>#{item.query}</b>
       </DcRecord>
     )
   if (!pending) return null
 
-  const where = linked ? 'this and linked projects' : 'this project'
+  const where = t(linked ? 'thread.pick.linkedProjects' : 'thread.pick.thisProject')
   return (
-    <DecisionCard tone="msg" className="msgcard" aria-label="Which session did you mean?" {...cardKeys()}>
+    <DecisionCard tone="msg" className="msgcard" aria-label={t('thread.pick.title')} {...cardKeys()}>
       <DcHead
         kind="send"
         after={
-          <span className="aside" data-tip={`Searched ${where}`}>
+          <span className="aside" data-tip={t('thread.pick.searched', { where })}>
             #{item.query}
             <FactDot />
             {f.needle
-              ? `${f.shown.length} of ${item.candidates.length}`
+              ? t('thread.pick.shownOf', { shown: f.shown.length, total: item.candidates.length })
               : item.unmatched
-                ? 'no match'
-                : `${item.candidates.length} match${item.candidates.length === 1 ? '' : 'es'}`}
+                ? t('thread.pick.noMatch')
+                : t('thread.pick.matches', { count: item.candidates.length })}
           </span>
         }
       >
-        Which session did you mean?
+        {t('thread.pick.title')}
       </DcHead>
       {f.many && <PickFind f={f} />}
       {item.candidates.length > 0 ? (
@@ -139,7 +142,7 @@ export function Disambiguation({ item }: { item: DisambItem }) {
             <button
               key={c.id}
               className={`dc-cand${i === f.hi ? ' hi' : ''}`}
-              {...(i < 9 ? keyTip(i + 1, 'Send here') : { 'data-tip': 'Send here' })}
+              {...(i < 9 ? keyTip(i + 1, t('thread.pick.sendHere')) : { 'data-tip': t('thread.pick.sendHere') })}
               {...cardChoice(i + 1, i === f.hi ? 'submit' : undefined)}
               onClick={() => answer(item.requestId, c.id)}
             >
@@ -149,16 +152,16 @@ export function Disambiguation({ item }: { item: DisambItem }) {
               {c.lastActive != null && <span className="when">{activeAgo(c.lastActive)}</span>}
             </button>
           ))}
-          {!f.shown.length && <div className="dc-none">No session matches “{f.q.trim()}”</div>}
+          {!f.shown.length && <div className="dc-none">{t('thread.pick.noneMatch', { q: f.q.trim() })}</div>}
         </div>
       ) : (
-        <div className="dc-note">No other sessions in {where}.</div>
+        <div className="dc-note">{t('thread.pick.noOthers', { where })}</div>
       )}
-      <UnattendedLine requestId={item.requestId} safe="Not sent" />
+      <UnattendedLine requestId={item.requestId} safe={t('thread.sent.notSent')} />
       <div className="dc-acts">
-        <button className="dc-btn" {...cardChoice(undefined, 'safe')} onClick={() => answer(item.requestId, null)}>
-          Cancel
-        </button>
+        <Button {...cardChoice(undefined, 'safe')} onClick={() => answer(item.requestId, null)}>
+          {t('common.cancel')}
+        </Button>
       </div>
     </DecisionCard>
   )

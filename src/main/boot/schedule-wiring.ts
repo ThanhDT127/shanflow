@@ -16,7 +16,7 @@ export interface ScheduleWiring {
 type ScheduleManager = Pick<SessionManager, 'attachScheduler' | 'connectScheduler' | 'quitFacts' | 'gates'>
 
 export interface ScheduleWiringDeps {
-  ports: Pick<Ports, 'schedules' | 'settings' | 'sessionStore'>
+  ports: Pick<Ports, 'schedules' | 'settings' | 'sessionStore' | 'usage'>
   manager: ScheduleManager
   emit(event: AgentEvent): void
   open(sessionId: string | undefined): void
@@ -32,7 +32,8 @@ export function wireSchedules({ ports, manager, emit, open, modelSupported }: Sc
       open,
       sessionExists: (id) => !!ports.sessionStore.getSession(id)
     }),
-    emit: (schedules) => emit({ type: 'schedules.changed', schedules })
+    emit: (schedules) => emit({ type: 'schedules.changed', schedules }),
+    usage: ports.usage
   })
   service.recover()
   manager.connectScheduler(service)

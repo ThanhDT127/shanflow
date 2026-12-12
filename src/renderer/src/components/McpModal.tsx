@@ -18,21 +18,24 @@ import {
   seedFromServer
 } from './mcp/mcp-form-config'
 import { ESC, ownKeyTip } from './lib/keyHint'
+import { getT, useT } from '../i18n'
 
 const api = window.api
 const log = trace('mcp')
 
-const installed = (label: string): string => `${label} installed. It starts with the next turn.`
+const installed = (label: string): string => getT()('chrome.mcp.installed', { label })
 
 function heading(mode: 'list' | 'form' | 'catalog', installing: string | null, editing: string | null) {
-  if (mode === 'catalog') return { eyebrow: 'Browse the MCP catalog', title: 'Discover servers' }
-  if (mode === 'list') return { eyebrow: 'Connect tools & data', title: 'MCP servers' }
-  if (installing !== null) return { eyebrow: 'Add your credentials to finish', title: `Install ${installing}` }
-  return { eyebrow: 'Connect tools & data', title: editing ? `Edit ${editing}` : 'Add a server' }
+  const t = getT()
+  if (mode === 'catalog') return { eyebrow: t('chrome.mcp.browseCatalog'), title: t('chrome.mcp.discover') }
+  if (mode === 'list') return { eyebrow: t('chrome.mcp.connect'), title: t('chrome.palette.mcp') }
+  if (installing !== null) return { eyebrow: t('chrome.mcp.addCredentials'), title: t('chrome.mcp.install', { name: installing }) }
+  return { eyebrow: t('chrome.mcp.connect'), title: editing ? t('chrome.mcp.edit', { name: editing }) : t('chrome.mcp.addServer') }
 }
 
 export function McpModal() {
   const open = useStore((s) => s.mcpOpen)
+  const t = useT()
   const close = useStore((s) => s.closeMcp)
   const openSettings = useStore((s) => s.openSettings)
   const projectId = useStore((s) => selectMcpProject(s)?.id)
@@ -157,8 +160,10 @@ export function McpModal() {
 
   return (
     <ModalShell
-      label="MCP servers"
-      onScrimClick={close}
+      label={t('chrome.palette.mcp')}
+      onScrimClick={() => {
+        if (mode !== 'form' || !formRef.current?.handleEscape()) close()
+      }}
       overlayClass="mcp-overlay"
       modalClass={`mcp-modal${mode === 'form' ? ' show-form' : ''}`}
     >
@@ -167,8 +172,8 @@ export function McpModal() {
           <button
             className="mcp-back"
             onClick={() => returnTo(mode === 'form' ? formReturn : 'list')}
-            data-tip="Back" {...ownKeyTip(ESC)}
-            aria-label="Back"
+            data-tip={t('common.back')} {...ownKeyTip(ESC)}
+            aria-label={t('common.back')}
           >
             <svg fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
               <path d="M19 12H5M11 6l-6 6 6 6" />
@@ -179,7 +184,7 @@ export function McpModal() {
           <div className="eyebrow">{head.eyebrow}</div>
           <h2>{head.title}</h2>
         </div>
-        <button className="x" onClick={close} data-tip="Close" {...ownKeyTip(ESC)}>
+        <button className="x" onClick={close} data-tip={t('common.close')} {...ownKeyTip(ESC)}>
           <Close />
         </button>
       </div>
@@ -210,7 +215,7 @@ export function McpModal() {
               void refresh()
               flashMsg(installed(label))
             }}
-            onInstallFailed={(label) => flashMsg(`Couldn’t install ${label}.`)}
+            onInstallFailed={(label) => flashMsg(t('chrome.mcp.installFailed', { label }))}
           />
         )}
 
@@ -219,7 +224,7 @@ export function McpModal() {
             ref={formRef}
             key={formKey}
             initial={formSeed}
-            submitLabel={formReturn === 'catalog' ? 'Install server' : editing ? 'Save' : 'Add server'}
+            submitLabel={formReturn === 'catalog' ? t('chrome.mcp.installServer') : editing ? t('common.save') : t('chrome.mcp.addServerBtn')}
             onSave={onSaveForm}
             onRemove={editing ? onRemoveForm : undefined}
             onCancel={() => returnTo(formReturn)}

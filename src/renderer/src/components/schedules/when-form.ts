@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { MessageKey } from '@shared/i18n'
 import type { ScheduleWhen } from '@shared/protocol'
 import { biweeklyFrom, firesBetween, formatClock, nextFire, presetCron, presetOf, REPEAT_LIFETIME_MS, validateWhen, weeklyOf } from '@shared/schedule-time'
+import { getT } from '../../i18n'
 import { clockOf, dateOf, localMs, pad, timeOf, weekStart } from './when-calendar'
 import { dateWords, dayDateWords, echoDay, nextWords } from './when-words'
 
@@ -17,23 +19,16 @@ export interface WhenFields {
   mday: number
 }
 
-export const CHOICE_GROUPS: { value: WhenChoice; label: string }[][] = [
-  [
-    { value: 'once', label: 'Once' },
-    { value: 'every', label: 'Every' }
-  ],
-  [
-    { value: 'daily', label: 'Daily' },
-    { value: 'weekdays', label: 'Weekdays' }
-  ],
-  [
-    { value: 'weekly', label: 'Weekly' },
-    { value: 'biweekly', label: 'Every 2 weeks' },
-    { value: 'monthly', label: 'Monthly' }
-  ]
+const choice = (value: WhenChoice, key: MessageKey): { value: WhenChoice; readonly label: string } =>
+  Object.defineProperty({ value } as { value: WhenChoice; label: string }, 'label', { get: () => getT()(key), enumerable: true })
+
+export const CHOICE_GROUPS: { value: WhenChoice; readonly label: string }[][] = [
+  [choice('once', 'schedules.how.once'), choice('every', 'schedules.how.every')],
+  [choice('daily', 'schedules.how.daily'), choice('weekdays', 'schedules.how.weekdays')],
+  [choice('weekly', 'schedules.how.weekly'), choice('biweekly', 'schedules.how.biweekly'), choice('monthly', 'schedules.how.monthly')]
 ]
 
-export const SESSION_OFF_WHY = 'Session schedules end after 7 days'
+export const sessionOffWhy = (): string => getT()('schedules.how.sessionOff')
 export const offInSession = (choice: WhenChoice): boolean => choice === 'biweekly' || choice === 'monthly'
 
 const NEW_SESSION_STEPS = [60, 120, 180, 240, 360, 720]
@@ -51,9 +46,8 @@ const QUARTERS = [0, 15, 30, 45]
 export const intervalsFor = (inSession: boolean): number[] => (inSession ? SESSION_STEPS : NEW_SESSION_STEPS)
 
 export function intervalLabel(minutes: number): string {
-  if (minutes < HOUR_MIN) return `${minutes} min`
-  const h = minutes / HOUR_MIN
-  return h === 1 ? '1 hour' : `${h} hours`
+  if (minutes < HOUR_MIN) return getT()('schedules.how.minutes', { n: minutes })
+  return getT()('schedules.how.hours', { n: minutes / HOUR_MIN })
 }
 
 function baseFields(inSession: boolean, now: number): WhenFields {
@@ -209,17 +203,23 @@ const nextStart = (when: ScheduleWhen, ms: number, now: number): string => (date
 
 export function echoOf(input: EchoInput): Echo | null {
   const { when, inSession, now } = input
+  const t = getT()
   const end = input.endsAt ?? now + REPEAT_LIFETIME_MS
-  const ends = inSession ? ` · ends ${dateWords(end)}` : ''
-  if (input.next !== undefined) return input.next === null || when.kind === 'once' ? null : { text: `Next ${nextStart(when, input.next, now)}${ends}` }
+  const date = dateWords(end)
+  if (input.next !== undefined) {
+    if (input.next === null || when.kind === 'once') return null
+    const next = nextStart(when, input.next, now)
+    return { text: inSession ? t('schedules.echo.nextEnds', { when: next, date }) : t('schedules.echo.next', { when: next }) }
+  }
   const problem = validateWhen(when, now)
   if (problem) return { text: problem, warn: true }
   const fires = firesBetween(when, now, inSession ? end : Infinity, now, 2)
   const [first] = fires
-  if (first === undefined) return inSession ? { text: `No run before it ends ${dateWords(end)}`, warn: true } : null
+  if (first === undefined) return inSession ? { text: t('schedules.echo.noRun', { date }), warn: true } : null
   if (when.kind === 'once') return null
-  if (inSession && fires.length === 1) return { text: `Runs once: ${echoDay(first, now)}` }
-  return { text: inSession ? `First ${startWords(when, first, now)}${ends}` : `First run ${startWords(when, first, now)}` }
+  if (inSession && fires.length === 1) return { text: t('schedules.echo.runsOnce', { day: echoDay(first, now) }) }
+  const start = startWords(when, first, now)
+  return { text: inSession ? t('schedules.echo.firstEnds', { when: start, date }) : t('schedules.echo.firstRun', { when: start }) }
 }
 
 const NAME_WORDS = 5

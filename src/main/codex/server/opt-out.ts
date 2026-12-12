@@ -34,5 +34,7 @@ export const OPT_OUT_NOTIFICATIONS: readonly string[] = [
   'item/reasoning/textDelta',
   'thread/prediction/updated',
   'thread/readState/changed',
-  'thread/section/changed'
+  'thread/section/changed',
+  'thread/sample/textDelta',
+  'thread/search/partial'
 ] satisfies readonly NotificationMethod[]

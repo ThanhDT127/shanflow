@@ -30,6 +30,7 @@ export class WorktreeMove {
     if (this.mainCheckoutBusy(session)) return { ok: false, reason: 'busy' }
     const res = await this.host.worktrees.createForProject(session.projectId, name, undefined, true)
     if (!res.ok) return res
+    if (this.busy(sessionId)) return { ok: false, reason: 'busy' }
     const { worktree } = res
     this.host.engine.evictParked(sessionId)
     if (session.agentSessionId && !this.ports.transcripts.moveTranscript(session.projectPath, worktree.path, session.agentSessionId))
@@ -50,7 +51,11 @@ export class WorktreeMove {
           s.projectId === session.projectId &&
           !s.worktree &&
           !s.enteredWorktree &&
-          (this.host.engine.isRunning(s.id) || atWork(this.host.engine.parkedRun(s.id)))
+          this.busy(s.id)
       )
+  }
+
+  private busy(sessionId: string): boolean {
+    return this.host.engine.isRunning(sessionId) || atWork(this.host.engine.parkedRun(sessionId))
   }
 }

@@ -4,9 +4,9 @@
   height: 26px;
   box-sizing: border-box;
   padding: 0 9px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-1);
-  background: var(--card-2);
+  border: 1px solid var(--field-border);
+  border-radius: var(--r-ctl);
+  background: transparent;
   color: var(--text);
   font: inherit;
   font-family: var(--font-ui);
@@ -17,8 +17,9 @@
   color: var(--text-3);
 }
 .filter-field:focus {
-  border-color: var(--border-strong);
+  border-color: var(--text-3);
   box-shadow: none;
+  border-radius: var(--r-ctl);
 }
 
 .filter-field.has-icon {
@@ -29,7 +30,7 @@
   padding: 0 6px 0 8px;
 }
 .filter-field.has-icon:focus-within {
-  border-color: var(--border-strong);
+  border-color: var(--text-3);
 }
 .filter-field.has-icon > svg {
   flex: none;

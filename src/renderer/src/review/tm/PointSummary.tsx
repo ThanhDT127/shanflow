@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import type { TimelinePoint } from './contract'
 import { splitGloss } from './timelineScope'
+import { useT } from '../../i18n'
 
 export function PointSummary({
   point,
@@ -14,6 +15,7 @@ export function PointSummary({
   fresh: boolean
   onSummarize: (pointId: string) => void
 }): React.JSX.Element | null {
+  const t = useT()
   const gloss = point.gloss
   if (gloss.state === 'ready') {
     const { title, summary } = splitGloss(gloss.text)
@@ -34,13 +36,13 @@ export function PointSummary({
     <div className="tp-sumrow">
       {gloss.state === 'pending' ? (
         <button type="button" className="tp-sum" disabled>
-          Summarizing…
+          {t('review.tm.summarizing')}
         </button>
       ) : gloss.state === 'failed' ? (
         <>
-          <span>Couldn’t summarize</span>
+          <span>{t('review.tm.summarizeFailed')}</span>
           <button type="button" className="tp-sum" onClick={ask}>
-            Try again
+            {t('review.tm.tryAgain')}
           </button>
         </>
       ) : (
@@ -48,7 +50,7 @@ export function PointSummary({
           <svg viewBox="0 0 16 16" strokeWidth={1.4} strokeLinecap="round" aria-hidden>
             <path d="M3 4.5h10M3 8h8M3 11.5h5" />
           </svg>
-          Summarize
+          {t('review.tm.summarize')}
         </button>
       )}
     </div>

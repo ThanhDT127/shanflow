@@ -16,6 +16,7 @@ import { fetchClaudeChangelog } from '../../engine/claude-changelog'
 import { logger } from '../../platform/logger'
 import type { HandlerContext, HandlersFor } from '../handler-context'
 import { pluginHandlers, type PluginCommand } from './plugins'
+import { mainT } from '../../i18n/main-translator'
 
 type EngineCommand =
   | 'getEngineAuth'
@@ -89,14 +90,21 @@ export function engineHandlers(ctx: HandlerContext): HandlersFor<EngineCommand |
     getClaudeAuth: () => ctx.claudeAuth(),
     getClaudeSignIn: (recheck) => ctx.claudeSignIn.status(recheck),
     signOutClaude: () => ctx.claudeSignIn.signOut(),
-    startClaudeConsoleSignIn: () => ctx.claudeSignIn.startConsole(),
+    startClaudeConsoleSignIn: async () => {
+      const outcome = await ctx.claudeSignIn.startConsole()
+      if ('reason' in outcome) ctx.analytics.count('signIn.consoleFailed', { why: outcome.reason })
+      return outcome
+    },
     claudeSignInLink: async () => ctx.claudeSignIn.link(),
     submitClaudeSignInCode: async (code) => ctx.claudeSignIn.submitCode(code),
     cancelClaudeSignIn: async () => ctx.claudeSignIn.cancel(),
     startClaudeSignInTerminal: async (grid, projectId) =>
       ctx.terminalManager.runCommand(CLAUDE_SIGN_IN_TERMINAL, sheetFolder(ctx, projectId), grid, {
         command: ctx.claudeSignIn.terminalCommand(),
-        onEnd: (end) => ctx.claudeSignIn.terminalEnded(end)
+        onEnd: (end) => {
+          const why = ctx.claudeSignIn.terminalEnded(end)
+          if (why) ctx.analytics.count('signIn.claudeCodeFailed', { why })
+        }
       }),
     signInTerminalLink: async (terminalId) => (SIGN_IN_TERMINAL.test(terminalId) ? ctx.terminalManager.lastLink(terminalId) : null),
     claudeCodeFound: async () => ctx.claudeSignIn.claudeCodeFound(),
@@ -108,7 +116,7 @@ export function engineHandlers(ctx: HandlerContext): HandlersFor<EngineCommand |
     chooseEngineBinary: async () => {
       const picked = await dialog.showOpenDialog(ctx.getMainWindow()!, {
         properties: ['openFile', 'showHiddenFiles'],
-        title: 'Choose the Codex CLI'
+        title: mainT().t('main.dialog.chooseCodexCli.title')
       })
       const path = picked.filePaths[0]
       return picked.canceled || !path ? ctx.codexEngine.auth() : setBinary(ctx, path)
@@ -121,7 +129,7 @@ export function engineHandlers(ctx: HandlerContext): HandlersFor<EngineCommand |
     cancelEngineDownload: async (engine) => requireExternalEngine(ctx, engine).cancelInstall?.(),
     startAgySignInTerminal: async (grid, run, projectId) => agySignInTerminal(ctx, grid, run, projectId),
     getEngineLimits: async (engine) => (await limitFeed(ctx, engine)?.limits()) ?? null,
-    getEngineLimitHistory: () => ctx.codexEngine.limitHistory(),
+    getEngineLimitHistory: (engine) => (engine === 'codex' ? ctx.codexEngine.limitHistory() : []),
     approveAutoDenial: async (sessionId, denialId) => {
       const threadId = rootThreadId(ctx, sessionId)
       return threadId === undefined ? 'unavailable' : ctx.codexEngine.approveDeniedAction(denialId, threadId)

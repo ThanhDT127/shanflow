@@ -6,6 +6,8 @@ import type {
   PermissionDecision,
   PermissionRequest
 } from '@shared/protocol'
+import type { MessageKey } from '@shared/i18n'
+import { getT } from '../../../i18n'
 import type { ApprovalStatus } from './approval-copy'
 
 export type ComputerKind = Extract<ApprovalKind, 'computerEnable' | 'computerApps' | 'computerAccess'>
@@ -14,28 +16,27 @@ const KINDS: ReadonlySet<ApprovalKind | undefined> = new Set<ComputerKind>(['com
 
 export const isComputerCard = (request: PermissionRequest): boolean => KINDS.has(request.approvalKind)
 
-export const APP_WARNING: Record<ComputerAppWarning, string> = {
-  'runs-commands': 'can run commands',
-  files: 'can open, change or delete any file',
-  'system-settings': 'can change system settings',
-  passwords: 'can see your passwords'
+export const APP_WARNING: Record<ComputerAppWarning, MessageKey> = {
+  'runs-commands': 'thread.computer.warning.runsCommands',
+  files: 'thread.computer.warning.files',
+  'system-settings': 'thread.computer.warning.systemSettings',
+  passwords: 'thread.computer.warning.passwords'
 }
 
 export const PERMISSIONS: readonly ComputerPermission[] = ['accessibility', 'screen']
 
-export const PERMISSION_NAME: Record<ComputerPermission, string> = {
-  accessibility: 'Accessibility',
-  screen: 'Screen Recording'
+export const PERMISSION_NAME: Record<ComputerPermission, MessageKey> = {
+  accessibility: 'thread.computer.perm.accessibility',
+  screen: 'thread.computer.perm.screen'
 }
 
-export const PERMISSION_FOR: Record<ComputerPermission, string> = {
-  accessibility: 'Lets it click and type',
-  screen: 'Lets it see the screen'
+export const PERMISSION_FOR: Record<ComputerPermission, MessageKey> = {
+  accessibility: 'thread.computer.perm.accessibilityFor',
+  screen: 'thread.computer.perm.screenFor'
 }
 
-export const paneTip = (p: ComputerPermission): string => `Opens System Settings › Privacy & Security › ${PERMISSION_NAME[p]}`
-
-export const REOPEN_LINE = 'After you turn it on, quit and reopen ShanFlow.'
+export const paneTip = (p: ComputerPermission): string =>
+  getT()('thread.computer.paneTip', { pane: getT()(PERMISSION_NAME[p]) })
 
 export const appNames = (request: PermissionRequest): string =>
   (request.computer?.apps ?? []).map((a) => a.name).join(', ')
@@ -43,37 +44,36 @@ export const appNames = (request: PermissionRequest): string =>
 export function computerTitle(request: PermissionRequest): string {
   switch (request.approvalKind) {
     case 'computerApps':
-      return `Allow ${appNames(request)} for this session`
+      return getT()('thread.computer.title.apps', { apps: appNames(request) })
     case 'computerAccess':
-      return 'Computer use needs two macOS permissions'
+      return getT()('thread.computer.title.access')
     default:
-      return 'Turn on computer use?'
+      return getT()('thread.computer.title.enable')
   }
 }
 
-export const enableLine = (engine: string): string =>
-  `Lets ${engine} see your screen and use the mouse and keyboard in apps you allow.`
+export const enableLine = (engine: string): string => getT()('thread.computer.enableLine', { engine })
 
 export type ComputerButton = {
-  label: string
+  label: MessageKey
   primary?: true
   safe?: true
-  tip?: string
+  tip?: MessageKey
 } & ({ decision: PermissionDecision } | { reopen: true })
 
-const TRY_AGAIN: ComputerButton = { label: 'Try again', decision: 'allow-once', primary: true, tip: 'Check again' }
-const REOPEN: ComputerButton = { label: 'Quit and reopen', reopen: true, primary: true, tip: 'ShanFlow reopens with Screen Recording on' }
-const CANCEL: ComputerButton = { label: 'Cancel', decision: 'deny', safe: true }
+const TRY_AGAIN: ComputerButton = { label: 'thread.computer.button.tryAgain', decision: 'allow-once', primary: true, tip: 'thread.computer.button.tryAgainTip' }
+const REOPEN: ComputerButton = { label: 'thread.computer.button.reopen', reopen: true, primary: true, tip: 'thread.computer.button.reopenTip' }
+const CANCEL: ComputerButton = { label: 'common.cancel', decision: 'deny', safe: true }
 
 const COMPUTER_BUTTONS: Record<Exclude<ComputerKind, 'computerAccess'>, ComputerButton[]> = {
   computerEnable: [
-    { label: 'Turn on', decision: 'allow-session', primary: true },
-    { label: 'Not now', decision: 'deny', safe: true },
-    { label: 'Turn off', decision: 'turn-off', tip: 'Turns it off in Settings' }
+    { label: 'thread.computer.button.turnOn', decision: 'allow-session', primary: true },
+    { label: 'thread.computer.button.notNow', decision: 'deny', safe: true },
+    { label: 'thread.computer.button.turnOff', decision: 'turn-off', tip: 'thread.computer.button.turnOffTip' }
   ],
   computerApps: [
-    { label: 'Allow for this session', decision: 'allow-session', primary: true },
-    { label: 'Deny', decision: 'deny', safe: true }
+    { label: 'thread.computer.button.allowSession', decision: 'allow-session', primary: true },
+    { label: 'common.deny', decision: 'deny', safe: true }
   ]
 }
 
@@ -87,13 +87,14 @@ export function computerButtons(request: PermissionRequest): ComputerButton[] {
 
 export function computerNote(request: PermissionRequest, status: ApprovalStatus, decision?: PermissionDecision): string {
   const allowed = status === 'allowed'
+  const t = getT()
   switch (request.approvalKind) {
     case 'computerEnable':
-      if (allowed) return 'Turned on computer use'
-      return decision === 'turn-off' ? 'Turned off computer use' : 'Not now'
+      if (allowed) return t('thread.computer.note.turnedOn')
+      return t(decision === 'turn-off' ? 'thread.computer.note.turnedOff' : 'thread.computer.button.notNow')
     case 'computerAccess':
-      return allowed ? 'Tried again' : 'Cancelled'
+      return t(allowed ? 'thread.computer.note.triedAgain' : 'thread.computer.note.cancelled')
     default:
-      return allowed ? 'Allowed for this session' : 'Denied'
+      return t(allowed ? 'thread.approval.allowed.session' : 'thread.approval.denied')
   }
 }

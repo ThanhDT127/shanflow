@@ -9,6 +9,7 @@ import { isComposing } from '../lib/keyboard'
 import { homeRelative } from '../settings/ProjectGeneralPanel'
 import { PLAYGROUND_NAME, playgroundDir, playgroundListed } from '../../store/playground'
 import { usePopFit } from './pop-fit'
+import { getT, useT } from '../../i18n'
 
 const RECENT_N = 6
 
@@ -31,8 +32,8 @@ function groupsFor(ordered: Project[], query: string): Group[] {
     return hits.length ? [{ rows: hits }] : []
   }
   const rest = ordered.slice(RECENT_N).sort((a, b) => a.name.localeCompare(b.name))
-  const recent = { head: 'Recent', rows: ordered.slice(0, RECENT_N) }
-  return rest.length ? [recent, { head: 'All projects', rows: rest }] : [recent]
+  const recent = { head: getT()('chrome.recent.title'), rows: ordered.slice(0, RECENT_N) }
+  return rest.length ? [recent, { head: getT()('chrome.newSession.allProjects'), rows: rest }] : [recent]
 }
 
 interface Props {
@@ -56,6 +57,7 @@ export function ProjectMenu({ projects, selected, firstRun, playgroundPicked, on
   const listRef = useRef<HTMLDivElement>(null)
   const popRef = useRef<HTMLDivElement>(null)
   const fit = usePopFit(popRef, open)
+  const t = useT()
   const byKey = useRef(false)
   const ordered = useMemo(() => byRecency(projects, sessions), [projects, sessions])
   const query = find.trim().toLowerCase()
@@ -122,7 +124,7 @@ export function ProjectMenu({ projects, selected, firstRun, playgroundPicked, on
       <span className="nm">
         <Folder className="bg" />
         <span className="pn">{PLAYGROUND_NAME}</span>
-        <span className="val">{playgroundPicked ? 'current' : ''}</span>
+        <span className="val">{playgroundPicked ? t('chrome.setup.current') : ''}</span>
       </span>
     </button>
   )
@@ -141,7 +143,7 @@ export function ProjectMenu({ projects, selected, firstRun, playgroundPicked, on
         <span className="nm">
           <Folder className="bg" />
           <span className="pn">{p.name}</span>
-          <span className="val">{cur ? 'current' : ''}</span>
+          <span className="val">{cur ? t('chrome.setup.current') : ''}</span>
         </span>
       </button>
     )
@@ -160,17 +162,17 @@ export function ProjectMenu({ projects, selected, firstRun, playgroundPicked, on
         }}
       >
         <Folder className="gi" />
-        <span className="pp-name">{playgroundPicked ? PLAYGROUND_NAME : (selected?.name ?? 'Choose a folder')}</span>
+        <span className="pp-name">{playgroundPicked ? PLAYGROUND_NAME : (selected?.name ?? t('chrome.newSession.chooseFolder'))}</span>
         <ChevronDown className="chev" />
       </button>
       {open && (
-        <div ref={popRef} className={`ctl-pop pick-pop proj-pop open ${fit.className}`} style={fit.style} role="menu" aria-label="Project">
+        <div ref={popRef} className={`ctl-pop pick-pop proj-pop open ${fit.className}`} style={fit.style} role="menu" aria-label={t('chrome.newSession.project')}>
           {!firstRun && ordered.length > 1 && (
             <div className="pp-find">
               <FilterField
                 value={find}
-                placeholder="Find a project…"
-                aria-label="Find a project"
+                placeholder={t('chrome.newSession.findProjectPlaceholder')}
+                aria-label={t('chrome.newSession.findProject')}
                 autoFocus
                 onChange={(e) => {
                   setFind(e.target.value)
@@ -183,7 +185,7 @@ export function ProjectMenu({ projects, selected, firstRun, playgroundPicked, on
           <div className="pp-list" ref={listRef}>
             {firstRun && playgroundRow(false)}
             {groups.length === 0 ? (
-              <div className="pp-empty">No project matches “{find.trim()}”</div>
+              <div className="pp-empty">{t('chrome.newSession.noProjectMatch', { query: find.trim() })}</div>
             ) : (
               groups.map((g) => (
                 <Fragment key={g.head ?? 'all'}>
@@ -204,7 +206,7 @@ export function ProjectMenu({ projects, selected, firstRun, playgroundPicked, on
           >
             <span className="nm">
               <Plus className="bg" />
-              {firstRun ? 'Choose your own folder…' : 'Add project…'}
+              {t(firstRun ? 'chrome.newSession.chooseOwnFolder' : 'chrome.newSession.addProject')}
             </span>
           </button>
         </div>

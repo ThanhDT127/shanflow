@@ -1,15 +1,17 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { SubAgentMeta } from '@shared/protocol'
-import type { State, ThreadItem, ThreadNotice } from '../types'
+import type { State, ThreadItem } from '../types'
 import {
   historyRead,
   keepShownIds,
   latestPlan,
   endPlans,
+  planWaitsOnTask,
   stampReplayWork,
   type HistoryGap,
   type HistoryRead
 } from '../thread-reconcile'
+import { isLiveOnly, reconcile, tailSplice, TRANSCRIPT_ROLES } from '../history-merge'
+import { refreshSubAgents } from './subagent-runs'
 import { historyToThreadItems } from '../../thread/history-items'
 import { nextId } from '../ids'
 import { trace } from '../../components/lib/trace'
@@ -21,29 +23,10 @@ import { turnRunning } from '../session-status'
 const api = window.api
 const log = trace('store')
 
-async function fetchHistoryItems(sessionId: string, opts?: { all: true }): Promise<HistoryRead> {
+type ReadOpts = { all: true } | { tail: true }
+
+async function fetchHistoryItems(sessionId: string, opts?: ReadOpts): Promise<HistoryRead> {
   return historyRead(opts ? await api.getHistory(sessionId, opts) : await api.getHistory(sessionId))
-}
-
-async function fetchSubAgentRuns(sessionId: string): Promise<Record<string, ThreadItem[]>> {
-  try {
-    const runs = await api.getSubAgentRuns(sessionId)
-    const out: Record<string, ThreadItem[]> = {}
-    for (const [parentId, items] of Object.entries(runs)) {
-      out[parentId] = historyToThreadItems(items, nextId)
-    }
-    return out
-  } catch {
-    return {}
-  }
-}
-
-async function fetchSubAgentMeta(sessionId: string): Promise<Record<string, SubAgentMeta>> {
-  try {
-    return await api.getSubAgentMeta(sessionId)
-  } catch {
-    return {}
-  }
 }
 
 export async function fetchWorkflowAgentRun(sessionId: string, agentId: string): Promise<ThreadItem[]> {
@@ -60,44 +43,6 @@ export async function fetchSubAgentEffort(sessionId: string, agentId: string): P
   } catch {
     return undefined
   }
-}
-
-const TRANSCRIPT_ROLES = new Set<ThreadItem['role']>([
-  'user',
-  'wake',
-  'assistant',
-  'notice',
-  'action',
-  'plan',
-  'planRecord',
-  'thinking',
-  'carried'
-])
-
-const TRANSCRIPT_NOTICES = new Set<ThreadNotice['kind']>(['failed', 'stopped'])
-
-function isLiveOnly(it: ThreadItem): boolean {
-  if (it.role === 'nestRecord') return it.record.kind === 'report-waits'
-  if (it.role === 'notice') return !TRANSCRIPT_NOTICES.has(it.notice.kind)
-  if (!TRANSCRIPT_ROLES.has(it.role)) return true
-  return it.role === 'user' && !!it.failed
-}
-
-const roleId = (it: ThreadItem): string => `${it.role} ${it.id}`
-
-const isOpenCard = (it: ThreadItem): boolean =>
-  !TRANSCRIPT_ROLES.has(it.role) && 'status' in it && it.status === 'pending'
-
-function carryOpenCards(prev: ThreadItem[], next: ThreadItem[], upTo: number): ThreadItem[] {
-  const out = [...next]
-  let carried = false
-  prev.slice(0, upTo).forEach((it, i) => {
-    if (!isOpenCard(it) || out.some((m) => m.id === it.id)) return
-    const anchor = prev.slice(0, i).findLast((p) => out.some((m) => m.id === p.id))
-    out.splice(anchor ? out.findIndex((m) => m.id === anchor.id) + 1 : out.length, 0, it)
-    carried = true
-  })
-  return carried ? out : next
 }
 
 function withGap(
@@ -170,7 +115,7 @@ function appliedRead(s: State, id: string, read: HistoryRead, thread: ThreadItem
   const running = turnRunning(s, id)
   const plan = running ? undefined : latestPlan(read.items)
   return {
-    threads: { ...s.threads, [id]: endPlans(thread, running) },
+    threads: { ...s.threads, [id]: endPlans(thread, running || planWaitsOnTask(thread, s.tasks[id])) },
     historyState: { ...s.historyState, [id]: running ? 'owed' : 'loaded' },
     historyGap: withGap(s.historyGap, id, read.gap),
     plans: plan ? { ...s.plans, [id]: plan } : s.plans,
@@ -189,19 +134,15 @@ async function readHistory(set: StoreSet, id: string, merge: Merge, opts?: { all
     log.error('history.err', { sid: id, err: String(err) })
     set((s) => ({ historyState: { ...s.historyState, [id]: 'error' } }))
   }
-  const [runs, meta] = await Promise.all([fetchSubAgentRuns(id), fetchSubAgentMeta(id)])
-  set((s) => ({
-    subAgentRuns: { ...s.subAgentRuns, [id]: runs },
-    subAgentMeta: { ...s.subAgentMeta, [id]: meta }
-  }))
 }
 
-async function seedHistory(set: StoreSet, id: string): Promise<void> {
+async function seedHistory(set: StoreSet, get: StoreGet, id: string): Promise<void> {
   set((s) => ({ threads: { ...s.threads, [id]: s.threads[id] ?? [] }, historyState: without(s.historyState, id) }))
   await readHistory(set, id, (s, read) => {
     const prev = s.threads[id] ?? []
     return prev.some((it) => !isLiveOnly(it)) ? undefined : [...read.items, ...prev]
   })
+  await refreshSubAgents(set, get, id)
 }
 
 const mergeEarlier =
@@ -222,17 +163,34 @@ const mergeReload =
     if (turnRunning(s, id)) return mergeEarlier(id)(s, read)
     const prev = s.threads[id] ?? []
     if (read.items.length === 0 && prev.some((it) => TRANSCRIPT_ROLES.has(it.role))) return undefined
-    let tailStart = prev.length
-    while (tailStart > 0 && isLiveOnly(prev[tailStart - 1]!)) tailStart--
-    const kept = keepShownIds(prev, read.items, isLiveOnly)
-    const shown = new Set(kept.map(roleId))
-    const carriedTail = prev.slice(tailStart).filter((it) => !shown.has(roleId(it)))
-    return [...carryOpenCards(prev, kept, tailStart), ...carriedTail]
+    return reconcile(prev, read.items)
   }
+
+async function reloadHistoryTail(set: StoreSet, get: StoreGet, id: string): Promise<void> {
+  log('reloadHistory', { sid: id, tail: true })
+  let whole = false
+  try {
+    const read = await fetchHistoryItems(id, { tail: true })
+    set((s) => {
+      if (s.unsending[id] || turnRunning(s, id)) return { historyState: { ...s.historyState, [id]: 'owed' } }
+      const at = tailSplice(s.threads[id] ?? [], read.items)
+      if (!at) {
+        whole = true
+        return s
+      }
+      const thread = [...at.kept, ...reconcile(at.shown, at.read)]
+      return { ...appliedRead(s, id, { ...read, gap: null }, thread), historyGap: s.historyGap }
+    })
+  } catch {
+    whole = true
+  }
+  if (whole) return reloadHistoryImpl(set, get, id)
+  await refreshSubAgents(set, get, id)
+}
 
 async function ensureHistory(set: StoreSet, get: StoreGet, id: string): Promise<void> {
   if (get().historyState[id] === 'loaded') return
-  if (!get().threads[id]?.length) return seedHistory(set, id)
+  if (!get().threads[id]?.length) return seedHistory(set, get, id)
   await get().reloadHistory(id)
 }
 
@@ -241,16 +199,18 @@ async function openSessionImpl(set: StoreSet, get: StoreGet, id: string): Promis
   await ensureHistory(set, get, id)
 }
 
-function reloadHistoryImpl(set: StoreSet, get: StoreGet, id: string): Promise<void> {
+async function reloadHistoryImpl(set: StoreSet, get: StoreGet, id: string): Promise<void> {
   const all = !!get().historyAll[id]
   log('reloadHistory', { sid: id, all })
-  return readHistory(set, id, mergeReload(id), all ? { all: true } : undefined)
+  await readHistory(set, id, mergeReload(id), all ? { all: true } : undefined)
+  await refreshSubAgents(set, get, id)
 }
 
-function loadFullHistoryImpl(set: StoreSet, get: StoreGet, id: string): Promise<void> {
+async function loadFullHistoryImpl(set: StoreSet, get: StoreGet, id: string): Promise<void> {
   set((s) => ({ historyAll: { ...s.historyAll, [id]: true } }))
   log('loadFullHistory', { sid: id })
-  return readHistory(set, id, mergeReload(id), { all: true })
+  await readHistory(set, id, mergeReload(id), { all: true })
+  await refreshSubAgents(set, get, id)
 }
 
 async function repairSessionImpl(set: StoreSet, get: StoreGet, id: string): Promise<number> {
@@ -264,14 +224,14 @@ export function historyActions(
   get: StoreGet
 ): {
   openSession(id: string): Promise<void>
-  reloadHistory(id: string): Promise<void>
+  reloadHistory(id: string, opts?: { tail: true }): Promise<void>
   retryHistory(id: string): Promise<void>
   loadFullHistory(id: string): Promise<void>
   repairSession(id: string): Promise<number>
 } {
   return {
     openSession: (id) => openSessionImpl(set, get, id),
-    reloadHistory: (id) => reloadHistoryImpl(set, get, id),
+    reloadHistory: (id, opts) => (opts?.tail ? reloadHistoryTail(set, get, id) : reloadHistoryImpl(set, get, id)),
     retryHistory: (id) => ensureHistory(set, get, id),
     loadFullHistory: (id) => loadFullHistoryImpl(set, get, id),
     repairSession: (id) => repairSessionImpl(set, get, id)

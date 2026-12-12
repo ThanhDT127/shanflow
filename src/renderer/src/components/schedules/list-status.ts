@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ScheduledRun, ScheduleView, SessionStatus } from '@shared/protocol'
-import { formatClock } from '@shared/schedule-time'
 import type { ThreadItem } from '../../store/types'
 import { taskHasProblem } from '../../store/schedule-selectors'
+import { getT } from '../../i18n'
 import { notStarted, type RunFix, type RunGlyph, type RunLive } from './run-outcome'
-import { dateWords, dayClock, dayWord, nextWords } from './when-words'
+import { clock, dateWords, dayClock, dayWord, nextWords } from './when-words'
 
 export type RowStatus =
   | { kind: 'none' }
@@ -43,7 +43,7 @@ const deniesOnSilence = (it: ThreadItem): boolean => it.role === 'permission' &&
 
 export function deadlineTitle(d: PendingDeadline | undefined): string | undefined {
   if (!d) return undefined
-  return d.denies ? `Denied at ${formatClock(d.at)} if unanswered` : `Needs you by ${formatClock(d.at)}`
+  return getT()(d.denies ? 'schedules.list.deniedAt' : 'schedules.list.needsYouBy', { time: clock(d.at) })
 }
 
 export function rowStatus(view: ScheduleView, facts: RowFacts): RowStatus {
@@ -51,9 +51,9 @@ export function rowStatus(view: ScheduleView, facts: RowFacts): RowStatus {
   const { status } = facts.live
   if (view.running && (status === 'awaiting-permission' || status === 'awaiting-input')) {
     const permission = status === 'awaiting-permission'
-    return { kind: 'loud', glyph: permission ? 'perm' : 'ask', text: 'Needs you', need: true, title: facts.needTitle }
+    return { kind: 'loud', glyph: permission ? 'perm' : 'ask', text: getT()('schedules.run.needsYou'), need: true, title: facts.needTitle }
   }
-  if (view.running) return { kind: 'loud', glyph: 'run', text: 'Running', title: startedTitle(view) }
+  if (view.running) return { kind: 'loud', glyph: 'run', text: getT()('schedules.run.running'), title: startedTitle(view) }
   if (taskHasProblem(view)) return problemStatus(view, facts.now)
   if (view.nextFireAt === null) return { kind: 'none' }
   return { kind: 'next', text: nextWords(view.nextFireAt, facts.now), title: nextTitle(view, facts.now) }
@@ -61,27 +61,32 @@ export function rowStatus(view: ScheduleView, facts: RowFacts): RowStatus {
 
 function startedTitle(view: ScheduleView): string | undefined {
   const run = view.runs.find((r) => r.outcome === 'running')
-  return run ? `Started ${formatClock(run.firedAt)}` : undefined
+  return run ? getT()('schedules.list.started', { time: clock(run.firedAt) }) : undefined
 }
 
 function problemStatus(view: ScheduleView, now: number): RowStatus {
   const run = view.runs.find((r) => r.outcome !== 'running')
   const why = run?.outcome === 'failed' ? null : notStarted(run?.why)
   const title = run ? problemTitle(run, now) : undefined
-  return { kind: 'loud', glyph: 'x', fail: true, text: why ? why.short : 'Failed', fix: why?.fix, title }
+  return { kind: 'loud', glyph: 'x', fail: true, text: why ? why.short : getT()('schedules.run.failed'), fix: why?.fix, title }
 }
 
 function problemTitle(run: ScheduledRun, now: number): string {
-  const which = `${dayWord(run.scheduledFor, now)}’s ${formatClock(run.scheduledFor)} run`
-  if (run.outcome === 'failed') return `${which} failed: ${run.why?.kind === 'error' ? run.why.message : 'the session ended on an error'}`
+  const t = getT()
+  const which = { day: dayWord(run.scheduledFor, now), time: clock(run.scheduledFor) }
+  if (run.outcome === 'failed')
+    return t('schedules.list.runFailed', { ...which, reason: run.why?.kind === 'error' ? run.why.message : t('schedules.run.sessionError') })
   const why = notStarted(run.why)
-  return `${which} didn’t start: ${why.title ?? why.text}`
+  return t('schedules.list.runNotStarted', { ...which, reason: why.title ?? why.text })
 }
 
 function nextTitle(view: ScheduleView, now: number): string | undefined {
-  if (view.expiresAt !== undefined) return `Ends ${dateWords(view.expiresAt)}`
+  const t = getT()
+  if (view.target.kind === 'kept-session' && view.expiresAt !== undefined)
+    return t('schedules.list.keptEnds', { date: dateWords(view.expiresAt) })
+  if (view.expiresAt !== undefined) return t('schedules.list.ends', { date: dateWords(view.expiresAt) })
   const last = view.runs.find((r) => r.outcome === 'done' && r.endedAt !== undefined)
-  return last?.endedAt ? `Last run finished ${dayClock(last.endedAt, now)}` : undefined
+  return last?.endedAt ? t('schedules.list.lastFinished', { when: dayClock(last.endedAt, now) }) : undefined
 }
 
 export function leadGlyph(view: ScheduleView, status: SessionStatus | undefined, unseen: boolean): RunGlyph | null {

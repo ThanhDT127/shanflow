@@ -13,6 +13,7 @@ import { useAsideHead } from './AsideHead'
 import { AsideList } from './AsideList'
 import { AsideConversation } from './AsideConversation'
 import { AsideFoot } from './AsideFoot'
+import { useT } from '../../i18n'
 
 const log = trace('app')
 
@@ -23,10 +24,11 @@ function shownPage(st: AsideState): AsidePage {
 }
 
 function AsideEmpty() {
+  const t = useT()
   return (
     <div className="aside-empty">
-      <h2>No side chats yet</h2>
-      <p>Ask about this session. It never sees what you ask here.</p>
+      <h2>{t('thread.aside.emptyTitle')}</h2>
+      <p>{t('thread.aside.emptyBody')}</p>
     </div>
   )
 }
@@ -49,6 +51,7 @@ function useAsidesLifecycle(sessionId: string): void {
 const escInKeymap = (): boolean => true
 
 export function AsidesPanel({ sessionId, placement }: { sessionId: string; placement: AsidePlacement }) {
+  const t = useT()
   const st = useStore((s) => s.asides[sessionId]) ?? CLOSED_ASIDES
   const setAsidePlacement = useStore((s) => s.setAsidePlacement)
   const toggleAsides = useStore((s) => s.toggleAsides)
@@ -62,13 +65,14 @@ export function AsidesPanel({ sessionId, placement }: { sessionId: string; place
   const openNewAside = useStore((s) => s.openNewAside)
   const sw = useItemSwitcher(head.title, inAside, {
     rows: '.a-row, .ax-new',
+    items: '.a-row',
     current: '.a-row.cur',
     body: () => (
       <>
         <AsideList sessionId={sessionId} list={st.list} from={aside?.id} menu />
         <button type="button" className="ax-new" onClick={openNewAside}>
           <PlusGlyph />
-          New side chat
+          {t('thread.aside.new')}
         </button>
       </>
     )
@@ -89,15 +93,15 @@ export function AsidesPanel({ sessionId, placement }: { sessionId: string; place
       floatOpening="380px"
       draggable
       resizable
-      label="Side chats"
+      label={t('thread.aside.sideChats')}
       title={sw.title}
       meta={head.meta}
       actions={head.actions}
-      backTitle="All side chats"
+      backTitle={t('thread.aside.all')}
       {...(head.onBack ? { onBack: head.onBack } : {})}
       closeInDock
       onClose={toggleAsides}
-      closeTitle="Close"
+      closeTitle={t('common.close')}
       overlayAbove={escInKeymap}
     >
       {page.at === 'list' && st.loaded && <AsideList sessionId={sessionId} list={st.list} from={page.from} />}

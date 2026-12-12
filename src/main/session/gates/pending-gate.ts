@@ -2,7 +2,7 @@
 import type { AgentEvent, ExpiredCard, GateCancelReason } from '@shared/protocol'
 
 export function abortReason(signal: AbortSignal): GateCancelReason {
-  return signal.reason === 'turn-ended' ? 'turn-ended' : 'resolved'
+  return signal.reason === 'resolved' || signal.reason === 'error' ? 'resolved' : 'turn-ended'
 }
 
 export interface PendingEntry<T, M> {

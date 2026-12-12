@@ -26,17 +26,6 @@
 .brief-more:hover {
   color: var(--text-2);
 }
-.btn.quiet {
-  border-color: transparent;
-  background: transparent;
-  color: var(--text-2);
-}
-.btn.quiet:hover {
-  color: var(--text);
-}
-.btn.quiet:disabled:hover {
-  background: transparent;
-}
 .btn .chev {
   width: 9px;
   height: 9px;

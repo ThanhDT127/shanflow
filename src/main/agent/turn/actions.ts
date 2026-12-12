@@ -71,7 +71,7 @@ export class ActionTracker {
   private readonly exitPlanInputs = new Map<string, string>()
   private readonly agentNames = new AgentNames()
 
-  constructor(private readonly deps: ActionDeps) {
+  public constructor(private readonly deps: ActionDeps) {
     this.seedPlan(deps.taskMap, undefined)
   }
 
@@ -85,7 +85,7 @@ export class ActionTracker {
     return this.deps.sessionId
   }
 
-  clear(): void {
+  public clear(): void {
     this.sweepEarlyOpen()
     this.actionMeta.clear()
     this.plan.clearPending()
@@ -143,7 +143,7 @@ export class ActionTracker {
     return true
   }
 
-  onToolUse(block: ToolUseBlock, parentId: string | undefined): void {
+  public onToolUse(block: ToolUseBlock, parentId: string | undefined): void {
     if (this.stashExitPlan(block)) return
     if (parentId !== undefined && TaskPlanAccumulator.isPlanTool(block.name)) return
     const plan = this.plan.onToolUse(block.name, block.id, block.input)
@@ -215,7 +215,7 @@ export class ActionTracker {
     return true
   }
 
-  onToolResult(block: ToolResultBlock, toolUseResult: unknown): void {
+  public onToolResult(block: ToolResultBlock, toolUseResult: unknown): void {
     const actionId = block.tool_use_id
     if (this.resolveExitPlan(actionId) || this.planResult(block, toolUseResult)) return
     const meta = this.actionMeta.get(actionId)

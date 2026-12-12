@@ -5,14 +5,14 @@ import type { Aside } from '../../store/types'
 import { keyTip } from '../lib/chords'
 import { LockGlyph, PlusGlyph } from './asideGlyphs'
 import { AsideName } from './AsideName'
-
-const READ_ONLY_TIP = 'Never writes to the session'
+import { useT } from '../../i18n'
 
 function ReadOnly() {
+  const t = useT()
   return (
-    <span className="ro" data-tip={READ_ONLY_TIP}>
+    <span className="ro" data-tip={t('thread.aside.readOnlyTip')}>
       <LockGlyph />
-      Read-only
+      {t('thread.start.readOnly')}
     </span>
   )
 }
@@ -25,17 +25,18 @@ export interface AsideHeadParts {
 }
 
 export function useAsideHead(inAside: boolean, aside: Aside | undefined): AsideHeadParts {
+  const t = useT()
   const openNewAside = useStore((s) => s.openNewAside)
   const showAsideList = useStore((s) => s.showAsideList)
   const title = inAside ? (
-    <span className="ax-title q">{aside ? <AsideName aside={aside} /> : 'New side chat'}</span>
+    <span className="ax-title q">{aside ? <AsideName aside={aside} /> : t('thread.aside.new')}</span>
   ) : (
-    <span className="ax-title nm" data-tip="Side chats" {...keyTip('asides')}>
-      Side chats
+    <span className="ax-title nm" data-tip={t('thread.aside.sideChats')} {...keyTip('asides')}>
+      {t('thread.aside.sideChats')}
     </span>
   )
   const actions = (!inAside || aside) && (
-    <button type="button" className="ico-btn new" aria-label="New side chat" data-tip="New side chat" {...keyTip('newInPanel')} onClick={openNewAside}>
+    <button type="button" className="ico-btn new" aria-label={t('thread.aside.new')} data-tip={t('thread.aside.new')} {...keyTip('newInPanel')} onClick={openNewAside}>
       <PlusGlyph />
     </button>
   )

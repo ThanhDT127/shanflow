@@ -4,6 +4,7 @@ import ReactDOM from 'react-dom/client'
 import { ReviewApp } from './review/ReviewApp'
 import { applyToolWindowSettings } from './toolwindows/windowSettings'
 import { trace } from './components/lib/trace'
+import { initI18n } from './i18n'
 import { loadKeyboardLayout } from './components/lib/chords'
 import { runMenuCommands } from './shortcuts/window-bindings'
 import '@fontsource-variable/instrument-sans'
@@ -13,6 +14,7 @@ import './review/review.css'
 import './review/reader/reader.css'
 
 void applyToolWindowSettings()
+await initI18n()
 
 trace('app')('boot', { window: 'review' })
 loadKeyboardLayout()

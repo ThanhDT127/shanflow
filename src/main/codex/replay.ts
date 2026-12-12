@@ -92,6 +92,7 @@ class TurnReplay {
       const notice = { ...failureNotice(turnErrorCopy(last.error), this.ctx.serverVersion), ...planLimit }
       this.push({ kind: 'notice', id: `${last.id}:error`, notice })
     }
+    if (!this.ctx.child && last?.status === 'interrupted' && last.items.length) this.push({ kind: 'notice', id: `${last.id}:stopped`, notice: { kind: 'stopped' } })
     if (!this.ctx.child) this.stampWork()
     return withTurnPlan(this.out, this.turns, this.ctx.work)
   }

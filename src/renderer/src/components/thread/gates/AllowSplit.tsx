@@ -2,7 +2,9 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { SmallChevron } from '../../icons'
 import { RailMenu, type MenuPos } from '../../sidebar/RailMenu'
-import { lineText, MORE_WAYS, type ScopeLine } from './allow-choices'
+import { useT } from '../../../i18n'
+import { lineText, type ScopeLine } from './allow-choices'
+import { Button } from '../../controls'
 
 export interface SplitItem {
   key: string
@@ -21,6 +23,7 @@ export function AllowSplit({
   items: SplitItem[]
   primaryAttrs: Record<string, unknown>
 }) {
+  const t = useT()
   const split = useRef<HTMLSpanElement>(null)
   const chev = useRef<HTMLButtonElement>(null)
   const [menu, setMenu] = useState<MenuPos | null>(null)
@@ -45,29 +48,23 @@ export function AllowSplit({
   }
   return (
     <span className="dc-split" ref={split} onKeyDown={onSplitKey}>
-      <button
-        type="button"
-        className="dc-btn primary"
-        data-tip={lineText(primary.line)}
-        {...primaryAttrs}
-        onClick={primary.pick}
-      >
+      <Button variant="primary" data-tip={lineText(primary.line)} {...primaryAttrs} onClick={primary.pick}>
         {primary.label}
-      </button>
+      </Button>
       {items.length > 0 && (
-        <button
-          type="button"
+        <Button
           ref={chev}
           tabIndex={-1}
-          className={menu ? 'dc-btn primary chev on' : 'dc-btn primary chev'}
-          aria-label={MORE_WAYS}
-          data-tip={MORE_WAYS}
+          variant="primary"
+          className={menu ? 'chev on' : 'chev'}
+          aria-label={t('thread.allow.moreWays')}
+          data-tip={t('thread.allow.moreWays')}
           aria-haspopup="menu"
           aria-expanded={!!menu}
           onClick={() => (menu ? setMenu(null) : open(false))}
         >
           <SmallChevron />
-        </button>
+        </Button>
       )}
       {menu && (
         <span className="dc-split-host" onKeyDown={onMenuKey}>

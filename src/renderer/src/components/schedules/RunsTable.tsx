@@ -3,7 +3,9 @@ import { useState } from 'react'
 import type { ScheduledRun, ScheduleView } from '@shared/protocol'
 import { useStore } from '../../store'
 import { sessionStatus } from '../../store/session-status'
+import type { MessageKey } from '@shared/i18n'
 import { trace } from '../lib/trace'
+import { getT, useT } from '../../i18n'
 import { FixLink } from './FixLink'
 import { FactDot } from '../lib/FactDot'
 import { RunGlyphMark } from './marks'
@@ -13,7 +15,7 @@ import { dayClock, dueWords, durWords } from './when-words'
 const log = trace('schedules')
 const RUNS_SHOWN = 10
 
-const REASON_TAG: Partial<Record<ScheduledRun['reason'], string>> = { 'catch-up': 'catch-up', 'run-now': 'by you' }
+const REASON_TAG: Partial<Record<ScheduledRun['reason'], MessageKey>> = { 'catch-up': 'schedules.runs.catchUp', 'run-now': 'schedules.runs.byYou' }
 const TONE_CLASS: Record<RunLine['tone'], string> = { reply: 'how rep', need: 'how need', fact: 'how' }
 
 interface RowFacts {
@@ -39,14 +41,14 @@ function duration(run: ScheduledRun, now: number): string {
 }
 
 function openWord(exists: boolean, reply: string | undefined, unfolded: boolean): string {
-  if (exists) return 'open ↦'
+  if (exists) return getT()('schedules.runs.open')
   if (!reply) return ''
-  return unfolded ? 'reply ▴' : 'reply ▾'
+  return getT()(unfolded ? 'schedules.runs.replyOpen' : 'schedules.runs.replyClosed')
 }
 
 function rowTitle(run: ScheduledRun, line: RunLine, reply: string | undefined, now: number): string | undefined {
-  if (run.reason === 'catch-up') return `Catch-up for ${dayClock(run.scheduledFor, now)}`
-  return reply ? 'Session gone; reply kept' : line.title
+  if (run.reason === 'catch-up') return getT()('schedules.runs.catchUpFor', { when: dayClock(run.scheduledFor, now) })
+  return reply ? getT()('schedules.runs.replyKept') : line.title
 }
 
 export function runRowModel(run: ScheduledRun, live: RunLive, f: RowFacts): RunRowModel {
@@ -64,10 +66,11 @@ export function runRowModel(run: ScheduledRun, live: RunLive, f: RowFacts): RunR
 }
 
 function HowCell({ task, run, line, needTitle }: { task: ScheduleView; run: ScheduledRun; line: RunLine; needTitle?: string | undefined }) {
+  const t = useT()
   const tag = REASON_TAG[run.reason]
   return (
     <span className={TONE_CLASS[line.tone]} data-tip={line.tone === 'need' ? needTitle : undefined}>
-      {tag && <span className="tagc">{tag}</span>}
+      {tag && <span className="tagc">{t(tag)}</span>}
       {line.text}
       {line.fix && (
         <>

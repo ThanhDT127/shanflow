@@ -17,11 +17,13 @@ import { rungsFor } from './effort-rungs'
 import { newEngineView, modelWindowLabel, optionPatch, pillEngine, pillModel, scopeModels, upSwitchBurns } from './engine-models'
 import type { PillMenu } from './pill-menu'
 import { trace } from '../lib/trace'
-import { keyText } from '../lib/chords'
+import { keyNameTip } from '../lib/chords'
 import { FastMark, FastSwitch } from './FastSwitch'
 import { OutputStyleMenu } from './OutputStyleMenu'
 import { CodeReviewMenu } from './CodeReviewMenu'
 import { ProviderBar, providerSegmentReason } from './ProviderBar'
+import { useT } from '../../i18n'
+import { richFormat } from '../../i18n/rich'
 
 export { modelWindowLabel, scopeModels }
 export { providerSegmentReason } from './ProviderBar'
@@ -39,6 +41,7 @@ type EmptyRowProps = { engine: AgentEngine; scoped: number; total: number; close
 
 function EngineEmptyRow({ engine, scoped, total, closeMenu }: EmptyRowProps) {
   const openSettings = useStore((s) => s.openSettings)
+  const t = useT()
   if (!isExternalEngine(engine) || scoped > 0 || total === 0) return null
   const open = (): void => {
     closeMenu()
@@ -46,7 +49,7 @@ function EngineEmptyRow({ engine, scoped, total, closeMenu }: EmptyRowProps) {
   }
   return (
     <button type="button" role="menuitem" className="model-option model-empty" onClick={open}>
-      No {ENGINE_NAME[engine]} models — see Settings → {ENGINE_NAME[engine]}
+      {t('composer.model.noneFor', { engine: ENGINE_NAME[engine] })}
     </button>
   )
 }
@@ -58,6 +61,7 @@ function ModelPill({
   pillMenu: PillMenu
   setPillMenu: (fn: (m: PillMenu) => PillMenu) => void
 }) {
+  const t = useT()
   const supportedModels = useStore((s) => s.supportedModels)
   const ensureSupportedModels = useStore((s) => s.ensureSupportedModels)
   const providers = useStore((s) => s.providers)
@@ -141,15 +145,16 @@ function ModelPill({
         {armed === m.value && (
           <div className="switch-offer" role="note">
             <span className="msg">
-              Switching to {title} starts a fresh cache, so your next send re-writes{' '}
-              <b>~{fmtBurn(contextTokens)} tokens</b> cold.
+              {richFormat((mk) => t('composer.model.switchOffer', { model: title, ...mk }), {
+                burn: <b>{t('composer.burn.tokens', { tokens: fmtBurn(contextTokens) })}</b>
+              })}
             </span>
             <div className="offer-acts">
               <button
                 type="button"
                 className="offer-act"
                 disabled={running}
-                data-tip={running ? 'Turn still running' : undefined}
+                data-tip={running ? t('composer.model.turnRunning') : undefined}
                 onClick={async () => {
                   log('model', { value: m.value, compactFirst: true })
                   setPillMenu(() => null)
@@ -158,7 +163,7 @@ function ModelPill({
                   setModel(m.value)
                 }}
               >
-                Compact, then switch
+                {t('composer.model.compactSwitch')}
               </button>
               <button
                 type="button"
@@ -168,8 +173,9 @@ function ModelPill({
                   setModel(m.value)
                   setPillMenu(() => null)
                 }}
+                {...keyNameTip(t('composer.model.switchNow'), { key: 'Enter' })}
               >
-                Switch now<span className="key">{keyText({ key: 'Enter' })}</span>
+                {t('composer.model.switchNow')}
               </button>
             </div>
           </div>
@@ -184,7 +190,7 @@ function ModelPill({
         ref={triggerRef}
         type="button"
         className="pill model"
-        data-tip="Model"
+        data-tip={t('composer.model.title')}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={(e) => {
@@ -202,12 +208,12 @@ function ModelPill({
             ref={menuRef}
             className="pill-dropdown model-dropdown"
             role="menu"
-            aria-label="Model"
+            aria-label={t('composer.model.title')}
             style={style}
             onKeyDown={onKeyDown}
           >
             {supportedModels.length === 0 && (
-              <div className="model-empty">Loading models…</div>
+              <div className="model-empty">{t('composer.model.loading')}</div>
             )}
             <EngineEmptyRow
               engine={engine}
@@ -224,10 +230,10 @@ function ModelPill({
                   className={`older-toggle${olderOpen ? ' open' : ''}`}
                   aria-expanded={olderOpen}
                   disabled={selectedIsLegacy}
-                  data-tip={selectedIsLegacy ? 'Session uses an older model' : undefined}
+                  data-tip={selectedIsLegacy ? t('composer.model.usesOlder') : undefined}
                   onClick={() => setShowOlder((v) => !v)}
                 >
-                  Older models
+                  {t('composer.model.older')}
                   <span className="older-cv" aria-hidden="true">
                     ▸
                   </span>

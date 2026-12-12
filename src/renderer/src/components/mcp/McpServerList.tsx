@@ -1,19 +1,17 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useState } from 'react'
 import type { AgentEngine, McpRoster, McpServerView } from '@shared/protocol'
+import { useT } from '../../i18n'
 import { useStore } from '../../store'
+import { richT } from '../../i18n/rich'
 import { sessionEngineOf } from '../../store/context-window'
 import { Plus } from '../icons'
 import { Dot, FactGap } from '../lib/FactDot'
 import {
-  CODEX_INTRO,
   BROWSE_CHATGPT_APPS,
   CONNECTORS,
-  CONNECTORS_FOOT,
-  CONNECTORS_OFF,
   GROUPS,
   PROJECT_FILE,
-  REACH,
   checkedAgo,
   connectorsAbsentWhy,
   connectorsActHere,
@@ -25,36 +23,36 @@ import { McpServerRow } from './McpServerRow'
 import { McpMoveNotice } from './McpMoveNotice'
 import type { Freshness } from './McpServerState'
 import { useMcpRoster, type McpRosterState } from './useMcpRoster'
+import { Button } from '../controls'
 
 function FreshLine({ roster, sessionTitle }: { roster: McpRosterState; sessionTitle: string | undefined }) {
   const freshness = roster.roster?.freshness
+  const t = useT()
   const again = (label: string) => (
     <button type="button" className="mcp-again" disabled={roster.reading} onClick={() => void roster.read()}>
-      {roster.reading ? 'Checking…' : label}
+      {roster.reading ? t('settings.mcp.fresh.checking') : label}
     </button>
   )
   return (
     <div className={`mcp-fresh ${freshness ?? ''}`}>
       {freshness !== 'config-only' && <span className="fm" />}
       {freshness === 'live' && (
-        <span>
-          Live, from <b>{sessionTitle ?? 'this session'}</b>
-        </span>
+        <span>{richT(t, 'settings.mcp.fresh.live', { session: <b>{sessionTitle ?? t('settings.mcp.fresh.thisSession')}</b> })}</span>
       )}
       {freshness === 'roster-handle' && (
         <>
           <span>
-            Checked {checkedAgo(roster.readAt, Date.now())}, without a session
+            {t('settings.mcp.fresh.checked', { ago: checkedAgo(roster.readAt, Date.now()) })}
             <FactGap />
             <Dot />{' '}
           </span>
-          {again('Check again')}
+          {again(t('settings.signIn.checkAgain'))}
         </>
       )}
       {freshness === 'config-only' && (
         <>
-          <span>From your config files only. Nothing has checked these servers.</span>
-          {again('Check now')}
+          <span>{t('settings.mcp.fresh.configOnly')}</span>
+          {again(t('settings.mcp.fresh.checkNow'))}
         </>
       )}
     </div>
@@ -62,25 +60,14 @@ function FreshLine({ roster, sessionTitle }: { roster: McpRosterState; sessionTi
 }
 
 function Intro({ engine }: { engine: AgentEngine }) {
-  if (engine === 'codex') return <p className="mcp-intro">{CODEX_INTRO}</p>
-  return (
-    <p className="mcp-intro">
-      Model Context Protocol servers give Claude extra tools and data sources. Define them here; which servers each{' '}
-      <b>agent</b> may use is set separately, per role.
-    </p>
-  )
+  const t = useT()
+  if (engine === 'codex') return <p className="mcp-intro">{t('settings.mcp.codexIntro')}</p>
+  return <p className="mcp-intro">{richT(t, 'settings.mcp.claudeIntro', { agent: <b>{t('settings.mcp.agent')}</b> })}</p>
 }
 
 function Reach({ everywhere }: { everywhere: string | undefined }) {
-  return (
-    <p className="mcp-reach">
-      {everywhere ?? (
-        <>
-          {REACH} <code>claude</code> here follows it too.
-        </>
-      )}
-    </p>
-  )
+  const t = useT()
+  return <p className="mcp-reach">{everywhere ?? richT(t, 'settings.mcp.reach', { claude: <code>claude</code> })}</p>
 }
 
 function ConnectorsNote({
@@ -94,6 +81,7 @@ function ConnectorsNote({
   rows: number
   onAppSettings: () => void
 }) {
+  const t = useT()
   const link = (label: string) => (
     <button type="button" className="mcp-lnk" onClick={onAppSettings}>
       {label}
@@ -102,7 +90,7 @@ function ConnectorsNote({
   if (why === 'off')
     return (
       <p className="mcp-grp-empty">
-        {CONNECTORS_OFF} {link('Turn on in App settings')}
+        {t('settings.mcp.connectorsOff')} {link(t('settings.mcp.turnOnInApp'))}
       </p>
     )
   if (why) return <p className="mcp-grp-empty">{connectorsAbsentWhy(kind, why)}</p>
@@ -116,7 +104,7 @@ function ConnectorsNote({
     )
   return rows ? (
     <p className="mcp-grp-foot">
-      {CONNECTORS_FOOT} {link('turn them off in App settings')}.
+      {richT(t, 'settings.mcp.connectorsFoot', { link: link(t('settings.mcp.turnOffInApp')) })}
     </p>
   ) : null
 }
@@ -139,19 +127,20 @@ function chromeOf(read: McpRoster | null, sessionEngine: AgentEngine) {
 }
 
 function AddFoot({ onAdd, onBrowse }: { onAdd: () => void; onBrowse: () => void }) {
+  const t = useT()
   return (
     <div className="mcp-list-foot">
-      <button className="btn primary mcp-browse" onClick={onBrowse}>
+      <Button variant="primary" className="mcp-browse" onClick={onBrowse}>
         <svg fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
           <circle cx="11" cy="11" r="7" />
           <path d="m21 21-4.3-4.3" />
         </svg>
-        Browse catalog
-      </button>
-      <button className="btn mcp-add" onClick={onAdd}>
+        {t('settings.mcp.browseCatalog')}
+      </Button>
+      <Button className="mcp-add" onClick={onAdd}>
         <Plus />
-        Add manually
-      </button>
+        {t('settings.mcp.addManually')}
+      </Button>
     </div>
   )
 }
@@ -178,12 +167,13 @@ export function McpServerList({
   const sessionEngine = useStore((s) => sessionEngineOf(s, sessionId ?? null))
   const [focused, setFocused] = useState<string | undefined>(focus)
   const read = roster.roster
+  const t = useT()
 
   useEffect(() => {
     if (!read || !focused) return
     document.querySelector(`.mcp-row[data-name="${CSS.escape(focused)}"]`)?.scrollIntoView({ block: 'center' })
-    const t = setTimeout(() => setFocused(undefined), 1600)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => setFocused(undefined), 1600)
+    return () => clearTimeout(timer)
   }, [read])
 
   const freshness: Freshness = read?.freshness ?? 'config-only'
@@ -211,7 +201,7 @@ export function McpServerList({
             </span>
           )}
         </div>
-        {source === 'project' && rows.length === 0 && <p className="mcp-grp-empty">No project servers yet.</p>}
+        {source === 'project' && rows.length === 0 && <p className="mcp-grp-empty">{t('settings.mcp.noProjectServers')}</p>}
         {rows.length > 0 && (
           <ul className="mcp-rows">
             {rows.map((row) => (
@@ -240,7 +230,7 @@ export function McpServerList({
       <Intro engine={chrome.engine} />
       {read && <FreshLine roster={roster} sessionTitle={sessionTitle} />}
       {chrome.reach && <Reach everywhere={read ? everywhereReach(read) : undefined} />}
-      {!read && <div className="mcp-cat-empty">{roster.readFailed ? 'Couldn’t read the MCP servers.' : 'Reading servers…'}</div>}
+      {!read && <div className="mcp-cat-empty">{roster.readFailed ? t('settings.mcp.readFailed') : t('settings.mcp.reading')}</div>}
       {read && groupsOf(kind).map((g) => group(g, read))}
       {chrome.canAdd && <AddFoot onAdd={onAdd} onBrowse={onBrowse} />}
     </div>

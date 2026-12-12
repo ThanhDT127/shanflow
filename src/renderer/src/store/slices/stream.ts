@@ -94,7 +94,7 @@ export const streamEvents: EventHandlers<
       const items = s.threads[sid] ?? []
       const at = rowAt(items, 'thinking', e.itemId)
       const row = items[at]
-      if (!e.text) return at < 0 ? s : { threads: { ...s.threads, [sid]: items.filter((_, j) => j !== at) } }
+      if (!e.text) return at < 0 || at === items.length - 1 ? s : { threads: { ...s.threads, [sid]: items.filter((_, j) => j !== at) } }
       const durationMs = e.durationMs !== undefined ? { durationMs: e.durationMs } : {}
       if (row?.role === 'thinking')
         return withRow(s, sid, at, { ...row, text: e.text, streaming: undefined, ...durationMs })
@@ -189,7 +189,7 @@ export const streamEvents: EventHandlers<
             ...it.card,
             status: e.status,
             ...(resultLabel !== undefined ? { resultLabel } : {}),
-            ...(e.images ? { images: e.images } : {})
+            ...(e.images ? { images: e.images, ...(e.imageKeys ? { imageKeys: e.imageKeys } : {}) } : {})
           },
           ...startedStamp(it, e.status)
         }

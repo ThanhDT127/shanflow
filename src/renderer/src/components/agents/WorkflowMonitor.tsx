@@ -11,6 +11,7 @@ import { keyText } from '../lib/chords'
 import { PlacementSwitcher } from '../lib/placement/PlacementSwitcher'
 import type { PlacementMode } from '../lib/placement/mode'
 import { TASKS_MODES } from './tasks-modes'
+import { useT } from '../../i18n'
 
 const BackGlyph = () => (
   <svg viewBox="0 0 24 24">
@@ -25,6 +26,7 @@ const CloseGlyph = () => (
 const RUN_MODES: PlacementMode[] = [...TASKS_MODES, 'full']
 
 function RunPlacement({ full }: { full: boolean }) {
+  const t = useT()
   const tasksAt = useStore((s) => s.tasksAt ?? 'dock')
   const place = (m: PlacementMode): void => {
     const s = useStore.getState()
@@ -36,7 +38,7 @@ function RunPlacement({ full }: { full: boolean }) {
       placement={full ? 'full' : tasksAt}
       allowedModes={RUN_MODES}
       onPlacement={place}
-      label="Workflow run placement"
+      label={t('schedules.wf.placement')}
     />
   )
 }
@@ -55,6 +57,7 @@ export function WorkflowMonitor({
   agentIndex?: number | undefined
   onClose: () => void
 }) {
+  const t = useT()
   const activeId = useStore((s) => s.activeId)
   const tasks = useStore((s) => (activeId ? s.tasks[activeId] : undefined))
   const workflowPlans = useStore((s) => (activeId ? s.workflowPlans[activeId] : undefined))
@@ -94,12 +97,12 @@ export function WorkflowMonitor({
       <div className="wfm-win">
         <header className="topbar">
           {agent ? (
-            <button ref={backRef} className="back" aria-label={`Back to ${name}`} onClick={backToRun}>
+            <button ref={backRef} className="back" aria-label={t('schedules.bg.backTo', { name })} onClick={backToRun}>
               <BackGlyph /> <span className="bk-word">{name}</span>
             </button>
           ) : (
             <button className="back" onClick={onClose}>
-              <BackGlyph /> Tasks
+              <BackGlyph /> {t('schedules.wf.tasks')}
             </button>
           )}
           <span className="crumb">
@@ -108,7 +111,7 @@ export function WorkflowMonitor({
           <span className="wfm-place">
             <RunPlacement full={full} />
           </span>
-          <button className="close" aria-label="Close" data-tip="Close" data-key={keyText({ key: 'Escape' })} onClick={onClose}>
+          <button className="close" aria-label={t('common.close')} data-tip={t('common.close')} data-key={keyText({ key: 'Escape' })} onClick={onClose}>
             <CloseGlyph />
           </button>
         </header>
@@ -144,7 +147,7 @@ export function WorkflowMonitor({
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <aside className="wfmon-panel" role="dialog" aria-label="Workflow run monitor">
+      <aside className="wfmon-panel" role="dialog" aria-label={t('schedules.wf.monitor')}>
         {pane}
       </aside>
     </div>

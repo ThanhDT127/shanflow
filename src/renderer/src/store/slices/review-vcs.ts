@@ -11,6 +11,7 @@ import {
 } from '../../components/review/reviewLogic'
 import { trace } from '../../components/lib/trace'
 import type { ReaderOpts } from '../../review/ReaderSettingsMenu'
+import { getT } from '../../i18n'
 
 const vcsLog = trace('vcs')
 const api = window.api
@@ -77,6 +78,7 @@ export interface ReviewVcsSlice {
   reconcileReviewIncluded(paths: string[]): void
   setAllReviewIncluded(all: boolean): void
   toggleReviewInclude(path: string): void
+  excludeReviewFiles(paths: string[]): void
   toggleReviewChange(path: string, index: number, total: number): void
   setReviewMessage(message: string): void
   snapshotCommitBaseline(sessionId: string): void
@@ -150,12 +152,20 @@ function clearedReviewVcs(): Partial<ReviewVcs> {
     branches: null,
     knownPaths: new Set(),
     leftOutChanges: {},
-    changeSigs: {}
+    changeSigs: {},
+    draftBusy: false,
+    commitBusy: false,
+    prBusy: false,
+    prDraftBusy: false
   }
 }
 
 export const createReviewVcsSlice: Slice<ReviewVcsSlice> = (set, get) => {
   const patch = (p: Partial<ReviewVcs>): void => set((s) => ({ reviewVcs: { ...s.reviewVcs, ...p } }))
+  const owns = (sid: string): boolean => get().reviewVcs.session === sid
+  const patchFor = (sid: string, p: Partial<ReviewVcs>): void => {
+    if (owns(sid)) patch(p)
+  }
   const workingFiles = (sid: string): { path: string }[] => get().changes[sid]?.files ?? []
   const settleCommit = (sid: string, count: number): void => {
     const cleared = workingFiles(sid).length === 0
@@ -283,6 +293,18 @@ export const createReviewVcsSlice: Slice<ReviewVcsSlice> = (set, get) => {
         delete changeSigs[path]
         return { reviewVcs: { ...s.reviewVcs, included: next, leftOutChanges, changeSigs } }
       }),
+    excludeReviewFiles: (paths) =>
+      set((s) => {
+        const included = new Set(s.reviewVcs.included)
+        const leftOutChanges = { ...s.reviewVcs.leftOutChanges }
+        const changeSigs = { ...s.reviewVcs.changeSigs }
+        for (const p of paths) {
+          included.delete(p)
+          delete leftOutChanges[p]
+          delete changeSigs[p]
+        }
+        return { reviewVcs: { ...s.reviewVcs, included, leftOutChanges, changeSigs } }
+      }),
     toggleReviewChange: (path, index, total) =>
       set((s) => {
         const { included, leftOutChanges, changeSigs } = s.reviewVcs
@@ -316,14 +338,14 @@ export const createReviewVcsSlice: Slice<ReviewVcsSlice> = (set, get) => {
       if (paths.length === 0) return
       const res = await api.trackFiles(sid, paths)
       if (res.kind === 'ok') await get().refreshReviewAfterMutation(sid)
-      else if (res.kind === 'failed') patch({ commitError: `Couldn’t add to version control — ${res.message}` })
+      else if (res.kind === 'failed') patch({ commitError: getT()('chrome.vcs.trackFailed', { message: res.message }) })
     },
 
     ignoreReviewFiles: async (sid, paths): Promise<void> => {
       if (paths.length === 0) return
       const res = await api.ignoreFiles(sid, paths)
       if (res.kind === 'ok') await get().refreshReviewAfterMutation(sid)
-      else if (res.kind === 'failed') patch({ commitError: `Couldn’t add to .gitignore — ${res.message}` })
+      else if (res.kind === 'failed') patch({ commitError: getT()('chrome.vcs.ignoreFailed', { message: res.message }) })
     },
 
     draftReviewCommit: async (sid): Promise<void> => {
@@ -333,10 +355,10 @@ export const createReviewVcsSlice: Slice<ReviewVcsSlice> = (set, get) => {
       vcsLog('draft.request', { files: paths.length })
       try {
         const res = await api.draftCommitMessage(sid, paths)
-        if (res) patch({ message: res.message })
+        if (res) patchFor(sid, { message: res.message })
         else vcsLog.warn('draft.unavailable')
       } finally {
-        patch({ draftBusy: false })
+        patchFor(sid, { draftBusy: false })
       }
     },
 
@@ -384,20 +406,21 @@ export const createReviewVcsSlice: Slice<ReviewVcsSlice> = (set, get) => {
           : await api.commitChanges(sid, paths, msg)
         if (res.kind === 'ok') {
           vcsLog('commit.result', { kind: res.kind, thenPush })
-          patch({ message: '', leftOutChanges: {}, changeSigs: {} })
+          patchFor(sid, { message: '', leftOutChanges: {}, changeSigs: {} })
           await get().refreshReviewAfterMutation(sid)
+          if (!owns(sid)) return { openPush: false }
           settleCommit(sid, paths.length)
           return { openPush: thenPush }
         }
         if (res.kind === 'failed') {
           vcsLog.error('commit.result', { kind: res.kind })
-          patch({ commitError: `Commit failed — ${res.message}` })
+          patchFor(sid, { commitError: getT()('chrome.vcs.commitFailed', { message: res.message }) })
         } else {
           vcsLog.warn('commit.result', { kind: res.kind })
         }
         return { openPush: false }
       } finally {
-        patch({ commitBusy: false })
+        patchFor(sid, { commitBusy: false })
       }
     },
 
@@ -408,17 +431,17 @@ export const createReviewVcsSlice: Slice<ReviewVcsSlice> = (set, get) => {
         const res = await api.createPr(sid, draft)
         if (res.kind === 'ok') {
           vcsLog('pr.result', { kind: res.kind })
-          patch({ commitFlash: 'PR opened ✓' })
-          window.setTimeout(() => patch({ commitFlash: null }), 1600)
+          patchFor(sid, { commitFlash: 'PR opened ✓' })
+          window.setTimeout(() => patchFor(sid, { commitFlash: null }), 1600)
           void get().refreshReviewAfterMutation(sid)
         } else if (res.kind === 'failed') {
           vcsLog.error('pr.result', { kind: res.kind })
-          patch({ commitError: `PR failed — ${res.message}` })
+          patchFor(sid, { commitError: `PR failed — ${res.message}` })
         } else {
           vcsLog.warn('pr.result', { kind: res.kind })
         }
       } finally {
-        patch({ prBusy: false })
+        patchFor(sid, { prBusy: false })
       }
     }
   }

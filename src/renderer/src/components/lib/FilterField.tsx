@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { InputHTMLAttributes, KeyboardEvent, MouseEvent, Ref } from 'react'
 import { Close, Search } from '../icons'
+import { useT } from '../../i18n'
 
 export interface FilterFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
   icon?: boolean
@@ -13,7 +14,8 @@ function keepDigits(e: KeyboardEvent<HTMLInputElement>): void {
   if (/^\d$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) e.stopPropagation()
 }
 
-export function FilterField({ icon, onClear, clearTitle = 'Clear filter', className, onKeyDown, ...input }: FilterFieldProps) {
+export function FilterField({ icon, onClear, clearTitle, className, onKeyDown, ...input }: FilterFieldProps) {
+  const t = useT()
   const cls = `filter-field${icon ? ' has-icon' : ''}${className ? ` ${className}` : ''}`
   const keys = (e: KeyboardEvent<HTMLInputElement>): void => {
     onKeyDown?.(e)
@@ -29,7 +31,7 @@ export function FilterField({ icon, onClear, clearTitle = 'Clear filter', classN
       <Search aria-hidden />
       <input type="text" spellCheck={false} autoComplete="off" {...input} onKeyDown={keys} />
       {onClear && (
-        <button type="button" className="ff-clear" data-tip={clearTitle} aria-label="Clear filter" hidden={!input.value} onClick={clear}>
+        <button type="button" className="ff-clear" data-tip={clearTitle ?? t('chrome.filter.clear')} aria-label={t('chrome.filter.clear')} hidden={!input.value} onClick={clear}>
           <Close />
         </button>
       )}

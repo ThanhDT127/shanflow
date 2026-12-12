@@ -6,8 +6,9 @@ import { Check } from '../icons'
 import { useDropdown } from './useDropdown'
 import { usePillMenu } from './usePillMenu'
 import { applyOption } from './useOptionCascade'
+import { getT, useT } from '../../i18n'
 
-const label = (style: string): string => (style === 'default' ? 'Default' : style)
+const label = (style: string): string => (style === 'default' ? getT()('composer.style.default') : style)
 
 export function OutputStyleMenu({
   open,
@@ -18,6 +19,7 @@ export function OutputStyleMenu({
   anchor: RefObject<HTMLButtonElement | null>
   close: () => void
 }) {
+  const t = useT()
   const current = useStore((s) => (s.activeId ? s.effectiveOptions(s.activeId).outputStyle : undefined)) ?? 'default'
   const [styles, setStyles] = useState<string[] | null>(null)
   useEffect(() => {
@@ -37,7 +39,7 @@ export function OutputStyleMenu({
       ref={menuRef}
       className="pill-dropdown model-dropdown"
       role="menu"
-      aria-label="Output style"
+      aria-label={t('composer.cmd.outputStyle')}
       style={style}
       onKeyDown={onKeyDown}
     >

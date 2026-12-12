@@ -18,6 +18,7 @@ import { expandSendCommand } from '../messaging/send-command'
 import type { Ports, SteerControl, SteerWithdraw } from '../../ports'
 import type { TurnConfigResolver } from './turn-config'
 import type { RunRegistry } from '../run-registry'
+import type { RunStatus } from '../run-status'
 import type { PromptMirror } from '../remote-sync/prompt-mirror'
 import type { WarmPoolSpawner } from '../warm/warm-pool-spawner'
 import type { CompactionWindowResolver } from '../compact/compaction-window'
@@ -73,6 +74,7 @@ export interface DispatchParts {
   compaction: CompactionWindowResolver
   runner: TurnRunner
   mirror: PromptMirror
+  status: Pick<RunStatus, 'isMidTurn'>
 }
 
 export class TurnDispatcher {
@@ -115,7 +117,7 @@ export class TurnDispatcher {
     { attachments: _, ...extras }: SendExtras
   ): Promise<SendReceipt> {
     const text = `/${command}`
-    const busy = this.registry.isRunning(sessionId) || this.starting.has(sessionId) || this.waits(sessionId, extras)
+    const busy = this.parts.status.isMidTurn(sessionId) || this.starting.has(sessionId) || this.waits(sessionId, extras)
     if (busy && extras.delivery !== 'fresh') return this.queue(sessionId, text, extras)
     await this.deliver(sessionId, text, overrides, extras)
     return { kind: 'command', command }
@@ -125,7 +127,7 @@ export class TurnDispatcher {
     const run = this.registry.liveRun(sessionId)
     if (delivery === 'steer') return !!run && !run.steering && !this.registry.isStopped(sessionId)
     if (delivery !== 'queue') return false
-    const running = this.registry.isRunning(sessionId) && !this.registry.isStopped(sessionId)
+    const running = this.parts.status.isMidTurn(sessionId) && !this.registry.isStopped(sessionId)
     return running || this.starting.has(sessionId) || this.seams.messaging.isQueuePaused(sessionId)
   }
 
@@ -177,7 +179,6 @@ export class TurnDispatcher {
         prompt: report ? `${text}\n\n${report}` : text,
         perCall: overrides,
         images,
-        asks: [text],
         clientMsgId
       })
     } finally {
@@ -212,8 +213,6 @@ export class TurnDispatcher {
       }, err)
       return QUEUED
     }
-    const ctx = this.registry.ctx(sessionId)
-    if (ctx) ctx.asks = [...(ctx.asks ?? []), a.text]
     if (!a.remote) this.mirror.speak(sessionId, a.text, [clientMsgId])
     this.ports.usage?.count('turn.steered', engineDims(this.ports.sessionStore.getSession(sessionId)))
     return STEERED

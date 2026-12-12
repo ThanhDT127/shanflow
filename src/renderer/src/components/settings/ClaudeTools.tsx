@@ -1,9 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useState } from 'react'
 import type { ModelId, Project } from '@shared/protocol'
+import { useT, type T } from '../../i18n'
 import { useStore } from '../../store'
 import { trace } from '../lib/trace'
-import { SettingRow, Switch } from './controls'
+import { SettingRow } from './controls'
+import { Button, Select, Switch } from '../controls'
 import { PluginsRow } from './PluginsRow'
 import { Facts } from '../lib/FactDot'
 
@@ -11,6 +13,7 @@ const api = window.api
 const log = trace('settings')
 
 function ConnectorsSwitch() {
+  const t = useT()
   const [on, setOn] = useState(true)
   useEffect(() => {
     api.getSettings().then((s) => setOn(s.claudeAiConnectors !== false))
@@ -21,19 +24,17 @@ function ConnectorsSwitch() {
     void api.saveSettings({ claudeAiConnectors: next })
   }
   return (
-    <SettingRow
-      label="Use claude.ai connectors"
-      teach="Your claude.ai account’s connectors, in ShanFlow’s Claude sessions. Off affects ShanFlow only — terminal claude keeps them. Applies from each session’s next turn."
-    >
-      <Switch ariaLabel="Use claude.ai connectors" on={on} onChange={change} />
+    <SettingRow label={t('settings.claude.connectors.label')} teach={t('settings.claude.connectors.teach')}>
+      <Switch ariaLabel={t('settings.claude.connectors.label')} on={on} onChange={change} />
     </SettingRow>
   )
 }
 
-const serversLine = (list: string[] | null): string => (list ? list.join(' · ') || 'None yet' : '')
+const serversLine = (t: T, list: string[] | null): string => (list ? list.join(' · ') || t('settings.controls.empty') : '')
 
 function McpServersRow({ project }: { project?: Project | undefined }) {
   const openMcp = useStore((s) => s.openMcp)
+  const t = useT()
   const [names, setNames] = useState<{ projectId: string; list: string[] } | null>(null)
   const projectId = project?.id
   useEffect(() => {
@@ -51,14 +52,14 @@ function McpServersRow({ project }: { project?: Project | undefined }) {
     <div className="set-row cfg-row">
       <div className="info">
         <span className="lbl-row">
-          <b>MCP servers</b>
+          <b>{t('settings.plugins.detail.mcpServers')}</b>
         </span>
-        <span>{project ? <Facts text={serversLine(list)} /> : '—'}</span>
+        <span>{project ? <Facts text={serversLine(t, list)} /> : '—'}</span>
       </div>
       <div className="ctl">
-        <button type="button" className="btn sm" onClick={() => openMcp()}>
-          Open ↗
-        </button>
+        <Button small onClick={() => openMcp()}>
+          {t('settings.openOut')}
+        </Button>
       </div>
     </div>
   )
@@ -68,28 +69,20 @@ function HelperModelRow() {
   const helperModel = useStore((s) => s.helperModel)
   const setHelperModel = useStore((s) => s.setHelperModel)
   const supportedModels = useStore((s) => s.supportedModels)
+  const t = useT()
   return (
-    <SettingRow
-      label="Helper model"
-      teach="The small, fast model behind the app’s own quick jobs — session titles and short summaries. It never writes files, and it runs on Claude whatever engine a session uses."
-    >
-      <select
+    <SettingRow label={t('settings.claude.helper.label')} teach={t('settings.claude.helper.teach')}>
+      <Select
         className="cascade-pick"
         value={helperModel}
-        aria-label="Helper model"
-        onChange={(e) => {
-          log('write', { scope: 'app', key: 'helperModel', value: e.target.value })
-          setHelperModel(e.target.value as ModelId)
+        ariaLabel={t('settings.claude.helper.label')}
+        options={supportedModels
+          .filter((m) => !m.value.includes(':')).map((m) => ({ value: m.value, label: m.displayName }))}
+        onChange={(v) => {
+          log('write', { scope: 'app', key: 'helperModel', value: v })
+          setHelperModel(v as ModelId)
         }}
-      >
-        {supportedModels
-          .filter((m) => !m.value.includes(':'))
-          .map((m) => (
-            <option key={m.value} value={m.value}>
-              {m.displayName}
-            </option>
-          ))}
-      </select>
+      />
     </SettingRow>
   )
 }

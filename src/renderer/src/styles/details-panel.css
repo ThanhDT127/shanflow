@@ -107,35 +107,6 @@ button.dtl-row[aria-expanded='true'] {
 .dtl-row.rc.on > svg.g {
   color: var(--ok);
 }
-.dtl-row .switch {
-  position: relative;
-  flex: none;
-  width: 34px;
-  height: 20px;
-  padding: 0;
-  border-radius: var(--r-pill);
-  background: var(--card-2);
-  border: 1px solid var(--border-strong);
-  cursor: pointer;
-}
-.dtl-row .switch i {
-  position: absolute;
-  left: 2px;
-  top: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--text-2);
-  transition: left var(--t-fast) var(--ease);
-}
-.dtl-row .switch.on {
-  background: var(--text-3);
-  border-color: var(--text-3);
-}
-.dtl-row .switch.on i {
-  left: 16px;
-  background: var(--text);
-}
 .dtl-note {
   margin: 0 6px 4px 32px;
   font-size: var(--fs-label);
@@ -320,12 +291,6 @@ button.dtl-row[aria-expanded='true'] {
 .dtl-ch .btn {
   flex: none;
   margin-right: 6px;
-  padding: 4px 10px;
-  font-size: var(--fs-label);
-}
-.dtl-ch .btn[aria-disabled='true'] {
-  opacity: 0.5;
-  cursor: default;
 }
 
 .ladder-popover.dtl-surface {

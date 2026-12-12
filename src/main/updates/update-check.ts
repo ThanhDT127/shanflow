@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AvailableUpdate } from "@shared/protocol";
 import type { MachineIdentity } from "../ports";
+import type { FoundBy } from "./self-update";
 import { logger } from "../platform/logger";
 import { systemClock, type TimerClock } from "../platform/timer-clock";
 
@@ -79,7 +80,7 @@ export class UpdateCheck {
   public constructor(
     private readonly config: UpdateCheckConfig,
     private readonly ports: UpdateCheckPorts,
-    private readonly onFound: (update: AvailableUpdate) => void,
+    private readonly onFound: (update: AvailableUpdate, by: FoundBy) => void,
     private readonly clock: TimerClock = systemClock,
   ) {}
 
@@ -95,9 +96,9 @@ export class UpdateCheck {
     return this.found;
   }
 
-  public async checkNow(): Promise<AvailableUpdate | null> {
+  public async checkNow(by: FoundBy): Promise<AvailableUpdate | null> {
     try {
-      return await this.latest();
+      return await this.latest(by);
     } finally {
       this.schedule();
     }
@@ -105,21 +106,20 @@ export class UpdateCheck {
 
   private async check(): Promise<void> {
     try {
-      await this.latest();
+      await this.latest("auto");
     } catch (err) {
       log.info("the update check failed; trying again later", err);
     }
     this.schedule();
   }
 
-  private async latest(): Promise<AvailableUpdate | null> {
+  private async latest(by: FoundBy): Promise<AvailableUpdate | null> {
     const body = await this.ask();
     this.everyMs = everyMsOf(body) ?? this.everyMs;
     const update = updateOf(body, this.config.appVersion);
     if (!update) return null;
-    if (update.version !== this.found?.version) log.info(`a newer version is out: ${update.version}`);
     this.found = update;
-    this.onFound(update);
+    this.onFound(update, by);
     return update;
   }
 

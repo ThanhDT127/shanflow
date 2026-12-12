@@ -5,6 +5,7 @@ import { runToolAct } from '../tool-acts'
 import { seedTasksWindow } from './tasks-surface'
 import { sameScope, toolInWindow, toolScope, windowHolds } from '../tool-scope'
 import type { EventHandlers, Slice, StoreGet } from './kit'
+import { getT } from '../../i18n'
 
 const api = window.api
 const log = trace('store')
@@ -25,7 +26,7 @@ export const createToolWindowsSlice: Slice<ToolWindowsSlice> = (set, get) => ({
   },
   placeToolWindow: async (tool, focus) => {
     const scope = toolScope(get(), tool)
-    if (!scope) return { ok: false, reason: 'No session is open' }
+    if (!scope) return { ok: false, reason: getT()('chrome.toolWindow.noSession') }
     const res = await api.placeTool(tool, focus && scope.kind === 'project' ? { ...scope, focus } : scope, 'window')
     log('placeToolWindow', { tool, ok: res.ok })
     return res
@@ -63,7 +64,7 @@ export const toolWindowsEvents: EventHandlers<'toolWindows.changed' | 'toolWindo
     const terminalLeft = before.some((b) => b.tool === 'terminal') && !e.windows.some((w) => w.tool === 'terminal')
     if (e.placed || terminalLeft) void afterChange(get, e.placed, terminalLeft)
   },
-  'toolWindows.act': (_set, get, e) => {
-    void runToolAct(get, e.act)
+  'toolWindows.act': (set, get, e) => {
+    void runToolAct(set, get, e.act)
   }
 }

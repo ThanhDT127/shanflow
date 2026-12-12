@@ -1,12 +1,14 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useRef, useState } from 'react'
 import type { AgentEngine, PluginView } from '@shared/protocol'
+import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import { changedSinceOpen, pluginKey } from '../../store/slices/plugins'
 import { FilterField } from '../lib/FilterField'
-import { REACH, matches } from './plugin-copy'
+import { matches } from './plugin-copy'
 import { PluginRow } from './PluginRow'
 import type { PluginRosterState } from './usePluginRoster'
+import { Button } from '../controls'
 
 const FILTER_PAST = 6
 
@@ -23,24 +25,25 @@ export interface PluginListProps {
 const isFocus = (p: PluginView, focus: string | undefined): boolean => focus !== undefined && (p.id === focus || p.name === focus)
 
 function Whole({ state, onInstall, canInstall }: Pick<PluginListProps, 'state' | 'onInstall'> & { canInstall: boolean }) {
+  const t = useT()
   if (state.failed !== null)
     return (
       <div className="plg-whole">
-        <b>Plugins couldn’t be loaded</b>
+        <b>{t('settings.plugins.loadFailed')}</b>
         <code>{state.failed}</code>
-        <button type="button" className="btn" onClick={state.read}>
-          Try again
-        </button>
+        <Button small onClick={state.read}>
+          {t('settings.tryAgain')}
+        </Button>
       </div>
     )
-  if (!state.roster) return <div className="plg-whole reading">Reading plugins…</div>
+  if (!state.roster) return <div className="plg-whole reading">{t('settings.plugins.reading')}</div>
   return (
     <div className="plg-whole">
-      <b>No plugins installed</b>
+      <b>{t('settings.plugins.noneInstalled')}</b>
       {canInstall && (
-        <button type="button" className="btn" onClick={onInstall}>
-          Install plugin
-        </button>
+        <Button small onClick={onInstall}>
+          {t('settings.plugins.installButton')}
+        </Button>
       )}
     </div>
   )
@@ -48,6 +51,7 @@ function Whole({ state, onInstall, canInstall }: Pick<PluginListProps, 'state' |
 
 export function PluginList({ engine, state, focus, onInstall, onUninstall, onTrust, onOpenServer }: PluginListProps) {
   const changes = useStore((s) => s.pluginChanges)
+  const t = useT()
   const [q, setQ] = useState('')
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
   const [marked, setMarked] = useState<string | undefined>()
@@ -86,16 +90,16 @@ export function PluginList({ engine, state, focus, onInstall, onUninstall, onTru
     <>
       <div className="plg-tools">
         {all.length > FILTER_PAST && (
-          <FilterField icon placeholder="Filter plugins" aria-label="Filter plugins" value={q} onChange={(e) => setQ(e.target.value)} onClear={() => setQ('')} />
+          <FilterField icon placeholder={t('settings.plugins.filter')} aria-label={t('settings.plugins.filter')} value={q} onChange={(e) => setQ(e.target.value)} onClear={() => setQ('')} />
         )}
         {canInstall && (
-          <button type="button" className="btn" onClick={onInstall}>
-            Install plugin
-          </button>
+          <Button small onClick={onInstall}>
+            {t('settings.plugins.installButton')}
+          </Button>
         )}
       </div>
-      <p className="plg-reach">{REACH}</p>
-      {groups.length === 0 && <p className="plg-none">No plugins match “{q}”.</p>}
+      <p className="plg-reach">{t('settings.plugins.reach')}</p>
+      {groups.length === 0 && <p className="plg-none">{t('settings.plugins.noMatch', { q })}</p>}
       {groups.map((m) => (
         <section key={m.name}>
           <div className="plg-grp-h">
@@ -104,11 +108,11 @@ export function PluginList({ engine, state, focus, onInstall, onUninstall, onTru
           </div>
           {m.failure && (
             <div className="plg-whole">
-              <b>Couldn’t read {m.name}</b>
+              <b>{t('settings.plugins.marketFailed', { name: m.name })}</b>
               <code>{m.failure}</code>
-              <button type="button" className="btn" onClick={state.read}>
-                Try again
-              </button>
+              <Button small onClick={state.read}>
+                {t('settings.tryAgain')}
+              </Button>
             </div>
           )}
           {m.plugins.map((p) => (

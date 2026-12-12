@@ -3,9 +3,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { projectsForWorkspace, useStore } from '../../store'
 import { shownStatuses } from '../../store/session-status'
+import type { State } from '../../store/types'
+import type { SessionStatus } from '@shared/protocol'
 import { taskActiveSessions, withActiveTasks } from '../../store/task-active'
 import { useAppPopover } from '../lib/overlay/useAppPopover'
-import { sessionAsks } from '../lib/presence'
+import { sessionAsk } from '../lib/presence'
 import { HistoryGlyph } from '../icons'
 import { useNow } from '../lib/useNow'
 import { trace } from '../lib/trace'
@@ -14,6 +16,7 @@ import { recentRows, setRecentOpener, type RecentRow } from './recent-roster'
 import { RecentList } from './RecentList'
 import { openRevealed } from '../sidebar/revealSession'
 import { usage } from '../../usage'
+import { useT } from '../../i18n'
 
 const log = trace('app')
 
@@ -30,7 +33,7 @@ export function AttentionRoster() {
   const localStatusAt = useStore((s) => s.localStatusAt)
   const unseen = useStore((s) => s.unseen)
   const offlineMap = useStore((s) => s.offline)
-  const asks = useStore(useShallow((s) => sessionAsks(shownStatuses(s), s.threads)))
+  const asks = useStore(useShallow((s) => rosterAsks(s)))
   const { counts, recent } = useMemo(() => {
     const n = { wait: 0, run: 0, halt: 0 }
     const rows: RecentRow[] = []
@@ -56,10 +59,11 @@ export function AttentionRoster() {
   }, [sessions, projects, workspaceId, statuses, active, localStatusAt, unseen, offlineMap, asks])
 
   const now = useNow(open)
+  const t = useT()
   const segments = [
-    { cls: 'wait', n: counts.wait, word: 'waiting' },
-    { cls: 'run', n: counts.run, word: 'running' },
-    { cls: 'halt', n: counts.halt, word: 'stopped' }
+    { cls: 'wait', n: counts.wait, word: 'chrome.roster.waiting' as const },
+    { cls: 'run', n: counts.run, word: 'chrome.roster.running' as const },
+    { cls: 'halt', n: counts.halt, word: 'chrome.roster.stopped' as const }
   ]
     .filter((s) => s.n > 0)
     .slice(0, 2)
@@ -80,7 +84,7 @@ export function AttentionRoster() {
   }, [open, clearTurnNotices])
 
   if (!any) return null
-  const name = ['Recent sessions', ...segments.map((s) => `${s.n} ${s.word}`)].join(' · ')
+  const name = [t('chrome.palette.group.recentSessions'), ...segments.map((s) => t(s.word, { n: s.n }))].join(' · ')
 
   const jump = (id: string) => {
     log('roster-jump', { sessionId: id })
@@ -117,4 +121,21 @@ export function AttentionRoster() {
       {open && <RecentList rows={recent} now={now} onJump={jump} start={start} />}
     </div>
   )
+}
+
+const NO_ASKS: Record<string, string> = {}
+let waiting: { from: Record<string, SessionStatus>; ids: string[] } | undefined
+
+function rosterAsks(s: State): Record<string, string> {
+  const statuses = shownStatuses(s)
+  if (waiting?.from !== statuses) {
+    waiting = { from: statuses, ids: Object.keys(statuses).filter((id) => statuses[id] === 'awaiting-permission') }
+  }
+  if (!waiting.ids.length) return NO_ASKS
+  const asks: Record<string, string> = {}
+  for (const id of waiting.ids) {
+    const ask = sessionAsk('awaiting-permission', s.threads[id])
+    if (ask) asks[id] = ask
+  }
+  return asks
 }

@@ -57,7 +57,7 @@ export interface SendResolverDeps {
 }
 
 export class SendResolver {
-  constructor(private readonly deps: SendResolverDeps) {}
+  public constructor(private readonly deps: SendResolverDeps) {}
 
   private reachableSessions(from: Session): Session[] {
     const scope = messagingProjectScope(
@@ -76,7 +76,7 @@ export class SendResolver {
     return { picked: pickTarget(target, candidates, pinned), pinned, candidates }
   }
 
-  listSessionsForAgent(fromSessionId: string, query?: string): AgentSessionRow[] {
+  public listSessionsForAgent(fromSessionId: string, query?: string): AgentSessionRow[] {
     const from = this.deps.ports.sessionStore.getSession(fromSessionId)
     if (!from) return []
     const q = (query ?? '').trim().toLowerCase()
@@ -101,7 +101,7 @@ export class SendResolver {
     }
   }
 
-  async sendMessage(
+  public async sendMessage(
     fromSessionId: string,
     target: string,
     body: string,

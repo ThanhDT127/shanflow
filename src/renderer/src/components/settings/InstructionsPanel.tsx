@@ -4,41 +4,40 @@ import type { AgentEngine, InstructionFileKey, MemoryInfo, Project } from '@shar
 import { trace } from '../lib/trace'
 import { useShallow } from 'zustand/react/shallow'
 import { useStore } from '../../store'
+import { useT, type T } from '../../i18n'
+import type { MessageKey } from '@shared/i18n'
 import { offeredExternal } from '../composer/engine-models'
 import { EngLbl } from './engine-controls'
 import { FactDot } from '../lib/FactDot'
+import { Button } from '../controls'
 
 const api = window.api
 const log = trace('settings')
 
 const fmtBytes = (n: number): string => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n} B`)
 
-const fmtEdited = (ms: number): string => {
+const fmtEdited = (t: T, ms: number): string => {
   const days = Math.floor((Date.now() - ms) / 86_400_000)
-  if (days < 1) return 'edited today'
-  if (days < 7) return `edited ${days}d ago`
-  return `edited ${new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+  if (days < 1) return t('settings.instructions.editedToday')
+  if (days < 7) return t('settings.instructions.editedDaysAgo', { days })
+  return t('settings.instructions.editedOn', { date: t.date(ms, { month: 'short', day: 'numeric' }) })
 }
 
-const FILES: Record<AgentEngine, { key: InstructionFileKey; scope: string; open: string }[]> = {
-  claude: [
-    { key: 'project', scope: 'this project', open: 'Open CLAUDE.md' },
-    { key: 'global', scope: 'every project', open: 'Open global CLAUDE.md' }
-  ],
-  codex: [
-    { key: 'codexProject', scope: 'this project', open: 'Open AGENTS.md' },
-    { key: 'codexGlobal', scope: 'every project', open: 'Open global AGENTS.md' }
-  ],
-  antigravity: [
-    { key: 'agyProject', scope: 'this project', open: 'Open GEMINI.md' },
-    { key: 'codexProject', scope: 'this project', open: 'Open AGENTS.md' }
-  ]
+type FileRow = { key: InstructionFileKey; scope: MessageKey; open: MessageKey; file: string }
+const here = (key: InstructionFileKey, file: string): FileRow => ({ key, scope: 'settings.instructions.thisProject', open: 'settings.instructions.open', file })
+const everywhere = (key: InstructionFileKey, file: string): FileRow => ({ key, scope: 'settings.instructions.everyProject', open: 'settings.instructions.openGlobal', file })
+
+const FILES: Record<AgentEngine, FileRow[]> = {
+  claude: [here('project', 'CLAUDE.md'), everywhere('global', 'CLAUDE.md')],
+  codex: [here('codexProject', 'AGENTS.md'), everywhere('codexGlobal', 'AGENTS.md')],
+  antigravity: [here('agyProject', 'GEMINI.md'), here('codexProject', 'AGENTS.md')]
 }
 
 export function InstructionsPanel({ project }: { project: Project }) {
   const engines = useStore(useShallow(offeredExternal))
   const showEngines = engines.length > 0
   const [info, setInfo] = useState<MemoryInfo | null>(null)
+  const t = useT()
 
   const read = useCallback((): (() => void) => {
     let cancelled = false
@@ -69,7 +68,7 @@ export function InstructionsPanel({ project }: { project: Project }) {
     <>
       {showEngines && <EngLbl engine={engine} />}
       {info &&
-        FILES[engine].map(({ key, scope, open: title }) => {
+        FILES[engine].map(({ key, scope, open: title, file }) => {
           const f = info[key]
           if (!f) return null
           return (
@@ -77,28 +76,28 @@ export function InstructionsPanel({ project }: { project: Project }) {
               <div className="info">
                 <b>{f.label}</b>
                 <span>
-                  {scope}
+                  {t(scope)}
                   <FactDot />
                   {f.exists ? (
                     <>
                       {fmtBytes(f.bytes)}
                       <FactDot />
-                      {fmtEdited(f.modifiedAt)}
+                      {fmtEdited(t, f.modifiedAt)}
                     </>
                   ) : (
-                    'none yet'
+                    t('settings.instructions.noneYet')
                   )}
                 </span>
               </div>
               <div className="ctl">
                 {f.exists ? (
-                  <button type="button" className="btn sm" data-tip={title} onClick={() => open(f.path)}>
-                    Open ↗
-                  </button>
+                  <Button small data-tip={t(title, { file })} onClick={() => open(f.path)}>
+                    {t('settings.openOut')}
+                  </Button>
                 ) : (
-                  <button type="button" className="btn sm" data-tip="Create and open" onClick={() => create(key)}>
-                    Create ↗
-                  </button>
+                  <Button small data-tip={t('settings.instructions.createTip')} onClick={() => create(key)}>
+                    {t('settings.instructions.create')}
+                  </Button>
                 )}
               </div>
             </div>

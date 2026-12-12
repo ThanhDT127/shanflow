@@ -6,6 +6,7 @@ import type { HistoryCache } from '../history-cache'
 import type { PromptLedgers } from '../ledger'
 import type { TurnRecords } from '../turn-records'
 import type { AgyProfile } from './agy-profile'
+import type { AgyWindows } from './compact'
 import type { AcpRecordStore } from './record'
 import type { AcpPipeline } from './run-pipeline'
 import type { AcpSession, AcpSessions, OpenRequest, SessionSettings } from './sessions'
@@ -32,6 +33,7 @@ export interface AcpRunDeps {
   saveDir(): string
   spent(sessionId: string, cid: string, turnTokens: number): number
   settings(p: Pick<RemoteOpenFacts, 'model' | 'thinking'>): SessionSettings
+  windows: AgyWindows
   signedOut(): void
   live(run: AcpRun, on: boolean): void
   side?: AcpSideHandler | undefined
@@ -39,6 +41,7 @@ export interface AcpRunDeps {
   attachedQuietMs?: number | undefined
   timings?: StopTimings | undefined
   stallMs?: number | undefined
+  retryMs?: number | undefined
   kill?: KillPid | undefined
 }
 

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AsideLookup } from '@shared/protocol'
 import type { Aside } from '../../store/types'
+import { getT } from '../../i18n'
 
 export function fmtAsideCost(tokens: number): string {
   return `${Math.max(tokens / 1000, 0.1).toFixed(1)}k`
@@ -15,11 +16,12 @@ export const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim(
 export function liveVerb(lookups: AsideLookup[]): string | null {
   const on = lookups.findLast((l) => l.state === 'reading')
   if (!on) return null
-  return on.kind === 'search' ? 'Searching the web' : `Reading ${on.label}`
+  return on.kind === 'search' ? getT()('thread.aside.searchingWeb') : getT()('thread.aside.reading', { label: on.label })
 }
 
 export function asideName(aside: Aside): { lead?: string; text: string } {
-  if (aside.scope.kind === 'explain') return { lead: 'Break down ·', text: oneLine(aside.scope.message.opening) }
+  if (aside.scope.kind === 'explain')
+    return { lead: `${getT()('thread.aside.breakDown')} ·`, text: oneLine(aside.scope.message.opening) }
   return { text: aside.exchanges[0]?.question ?? '' }
 }
 

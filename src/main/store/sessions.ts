@@ -4,7 +4,9 @@ import { knownEngine } from '@shared/engines'
 import type { Persistence } from './store'
 
 export class SessionsStore {
-  constructor(
+  private hidden: { ids: string[]; size: number; set: Set<string> } | undefined
+
+  public constructor(
     private readonly persist: Persistence,
     private readonly sweepEphemeralEffort: (sessionId: string) => void
   ) {}
@@ -17,25 +19,25 @@ export class SessionsStore {
     return this.persist.withBatch(fn)
   }
 
-  listSessions(): Session[] {
+  public listSessions(): Session[] {
     return [...this.data.sessions]
       .filter((s) => !s.archived && knownEngine(s))
       .sort((a, b) => b.lastActiveAt - a.lastActiveAt)
   }
 
-  listAllSessions(): Session[] {
+  public listAllSessions(): Session[] {
     return [...this.data.sessions]
   }
 
-  getSession(id: string): Session | undefined {
+  public getSession(id: string): Session | undefined {
     return this.data.sessions.find((s) => s.id === id)
   }
 
-  findByAgentSessionId(agentSessionId: string): Session | undefined {
+  public findByAgentSessionId(agentSessionId: string): Session | undefined {
     return this.data.sessions.find((s) => s.agentSessionId === agentSessionId)
   }
 
-  upsertSession(session: Session): void {
+  public upsertSession(session: Session): void {
     const i = this.data.sessions.findIndex((s) => s.id === session.id)
     if (i >= 0) this.data.sessions[i] = session
     else this.data.sessions.push(session)
@@ -62,7 +64,7 @@ export class SessionsStore {
     this.persist.flush()
   }
 
-  deleteSession(id: string): void {
+  public deleteSession(id: string): void {
     const session = this.data.sessions.find((s) => s.id === id)
     if (session?.agentSessionId && !this.data.hiddenAgentSessionIds.includes(session.agentSessionId)) {
       this.data.hiddenAgentSessionIds.push(session.agentSessionId)
@@ -78,7 +80,7 @@ export class SessionsStore {
     this.persist.flush()
   }
 
-  moveSession(sessionId: string, targetProjectId: string): { from: Session; to: Project } | undefined {
+  public moveSession(sessionId: string, targetProjectId: string): { from: Session; to: Project } | undefined {
     const session = this.data.sessions.find((s) => s.id === sessionId)
     const target = this.data.projects.find((p) => p.id === targetProjectId)
     if (!session || !target || session.projectId === targetProjectId) return undefined
@@ -94,11 +96,13 @@ export class SessionsStore {
     return { from: session, to: target }
   }
 
-  isHidden(agentSessionId: string): boolean {
-    return this.data.hiddenAgentSessionIds.includes(agentSessionId)
+  public isHidden(agentSessionId: string): boolean {
+    const ids = this.data.hiddenAgentSessionIds
+    if (this.hidden?.ids !== ids || this.hidden.size !== ids.length) this.hidden = { ids, size: ids.length, set: new Set(ids) }
+    return this.hidden.set.has(agentSessionId)
   }
 
-  saveSessionOrder(projectId: string, orderedIds: string[]): Project | undefined {
+  public saveSessionOrder(projectId: string, orderedIds: string[]): Project | undefined {
     const project = this.data.projects.find((p) => p.id === projectId)
     if (!project) return undefined
     project.sessionOrder = orderedIds
@@ -106,7 +110,7 @@ export class SessionsStore {
     return project
   }
 
-  saveSendTrust(sessionId: string, targets: string[]): void {
+  public saveSendTrust(sessionId: string, targets: string[]): void {
     const session = this.data.sessions.find((s) => s.id === sessionId)
     if (!session) return
     if (targets.length) session.trustedSendTargets = [...targets]

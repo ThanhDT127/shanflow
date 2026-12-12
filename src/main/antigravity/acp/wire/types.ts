@@ -162,6 +162,7 @@ export interface NewSessionParams {
   cwd: string
   mcpServers: McpServerWire[]
   additionalDirectories?: string[]
+  _meta?: { antigravity: { systemPrompt: { append: string } } }
 }
 
 export interface ResumeSessionParams extends NewSessionParams {
@@ -172,6 +173,7 @@ export interface SessionState {
   sessionId: string
   modes?: { currentModeId: string; availableModes: SessionMode[] } | null
   configOptions?: SessionConfigOption[] | null
+  _meta?: { antigravity?: { tier?: { name?: string } | null } | null } | null
 }
 
 export interface PromptParams {

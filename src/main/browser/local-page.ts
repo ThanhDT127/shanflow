@@ -86,6 +86,11 @@ function fileInside(url: URL, root: string, within: Within): boolean {
   }
 }
 
+export function isLoopbackUrl(url: string): boolean {
+  const host = parseUrl(url)?.hostname
+  return host !== undefined && isLoopbackHost(host)
+}
+
 export function parseUrl(url: string): URL | null {
   try {
     return new URL(url)

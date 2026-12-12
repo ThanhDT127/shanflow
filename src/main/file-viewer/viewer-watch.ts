@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { watch as fsWatch, type FSWatcher } from 'fs'
+import { statSync, watch as fsWatch, type FSWatcher } from 'fs'
 import { basename, dirname } from 'path'
 
 const DEBOUNCE_MS = 150
@@ -18,26 +18,28 @@ interface Entry {
 export class ViewerFileWatchers {
   private readonly entries = new Map<string, Entry>()
 
-  constructor(
+  public constructor(
     private readonly push: (path: string) => void,
     private readonly watchDir: DirWatcher = defaultDirWatcher
   ) {}
 
-  watch(path: string): void {
+  public watch(path: string): void {
     const existing = this.entries.get(path)
     if (existing) {
       existing.refs++
       return
     }
     const base = basename(path)
-    const handle = this.watchDir(dirname(path), (filename) => {
-      if (filename !== null && basename(filename) !== base) return
-      this.schedule(path)
-    })
+    const handle = isDir(path)
+      ? this.watchDir(path, () => this.schedule(path))
+      : this.watchDir(dirname(path), (filename) => {
+          if (filename !== null && basename(filename) !== base) return
+          this.schedule(path)
+        })
     this.entries.set(path, { refs: 1, handle, timer: null })
   }
 
-  unwatch(path: string): void {
+  public unwatch(path: string): void {
     const entry = this.entries.get(path)
     if (!entry) return
     if (--entry.refs > 0) return
@@ -46,7 +48,7 @@ export class ViewerFileWatchers {
     this.entries.delete(path)
   }
 
-  closeAll(): void {
+  public closeAll(): void {
     for (const entry of this.entries.values()) {
       if (entry.timer) clearTimeout(entry.timer)
       entry.handle.close()
@@ -100,6 +102,14 @@ export class SenderFileWatchers {
       this.bySender.delete(sender.id)
     })
     return watchers
+  }
+}
+
+function isDir(path: string): boolean {
+  try {
+    return statSync(path).isDirectory()
+  } catch {
+    return false
   }
 }
 

@@ -25,6 +25,9 @@ export interface SessionOptions {
   codexThinking?: ThinkingMode | undefined
   antigravityModel?: ModelId | undefined
   antigravityThinking?: ThinkingMode | undefined
+  compactAt?: number | undefined
+  codexCompactAt?: number | undefined
+  antigravityCompactAt?: number | undefined
   outputStyle?: string | undefined
   fastMode?: boolean | undefined
 }
@@ -43,6 +46,7 @@ export interface PromptFile {
   name: string
   mediaType: string
   size: number
+  path?: string | undefined
 }
 
 export type SteerRetractOutcome = 'dropped' | 'too-late' | 'unsupported'

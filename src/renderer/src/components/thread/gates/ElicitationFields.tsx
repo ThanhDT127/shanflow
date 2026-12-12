@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ElicitationField, ElicitationValue } from '@shared/protocol'
 import type { FieldProblem } from '@shared/mcp-elicitation-form'
+import type { MessageKey } from '@shared/i18n'
+import { getT, useT } from '../../../i18n'
 import { Choice } from './CardControls'
 
 type Value = ElicitationValue | undefined
@@ -14,31 +16,34 @@ interface ControlProps<F> {
 
 const INPUT_TYPE = { email: 'email', uri: 'url', date: 'date', 'date-time': 'text' } as const
 
-const FORMAT_ERROR: Record<NonNullable<Kind<'text'>['format']>, string> = {
-  email: 'Enter an email address, like name@example.com.',
-  uri: 'Enter a web address, like https://example.com.',
-  date: 'Enter a date, like 2026-11-11.',
-  'date-time': 'Enter a date, like 2026-11-11.'
+const FORMAT_ERROR: Record<NonNullable<Kind<'text'>['format']>, MessageKey> = {
+  email: 'thread.field.error.email',
+  uri: 'thread.field.error.uri',
+  date: 'thread.field.error.date',
+  'date-time': 'thread.field.error.date'
 }
 
 export function numberRange(min: number | undefined, max: number | undefined): string | undefined {
-  if (min !== undefined && max !== undefined) return `${min} to ${max}`
-  if (min !== undefined) return `at least ${min}`
-  return max === undefined ? undefined : `up to ${max}`
+  const t = getT()
+  if (min !== undefined && max !== undefined) return t('thread.field.range.between', { min: String(min), max: String(max) })
+  if (min !== undefined) return t('thread.field.range.min', { min: String(min) })
+  return max === undefined ? undefined : t('thread.field.range.max', { max: String(max) })
 }
 
 function rangeError(f: Kind<'number'>): string {
+  const t = getT()
   const { minimum: min, maximum: max } = f
-  if (min !== undefined && max !== undefined) return `Enter a number from ${min} to ${max}.`
-  return min !== undefined ? `Enter a number of at least ${min}.` : `Enter a number up to ${max}.`
+  if (min !== undefined && max !== undefined) return t('thread.field.error.between', { min: String(min), max: String(max) })
+  return min !== undefined ? t('thread.field.error.min', { min: String(min) }) : t('thread.field.error.max', { max: String(max) })
 }
 
 export function problemText(f: ElicitationField, p: FieldProblem): string | undefined {
-  if (f.kind === 'number') return p === 'whole' ? 'Enter a whole number.' : p === 'range' ? rangeError(f) : undefined
+  const t = getT()
+  if (f.kind === 'number') return p === 'whole' ? t('thread.field.error.whole') : p === 'range' ? rangeError(f) : undefined
   if (f.kind !== 'text') return undefined
-  if (p === 'format' && f.format) return FORMAT_ERROR[f.format]
-  if (p === 'short') return `Use at least ${f.minLength} characters.`
-  return p === 'long' ? `Use ${f.maxLength} characters or fewer.` : undefined
+  if (p === 'format' && f.format) return t(FORMAT_ERROR[f.format])
+  if (p === 'short') return t('thread.field.error.short', { count: String(f.minLength) })
+  return p === 'long' ? t('thread.field.error.long', { count: String(f.maxLength) }) : undefined
 }
 
 function Entry({ f, value, set, bad }: ControlProps<Kind<'text'> | Kind<'number'>>) {
@@ -87,6 +92,7 @@ function Choices({ f, value, set }: ControlProps<Kind<'choice'>>) {
 }
 
 function YesNo({ f, value, set }: ControlProps<Kind<'boolean'>>) {
+  const t = useT()
   return (
     <div className="seg" role="radiogroup" aria-label={f.label}>
       {[true, false].map((b) => (
@@ -98,7 +104,7 @@ function YesNo({ f, value, set }: ControlProps<Kind<'boolean'>>) {
           className={value === b ? 'on' : undefined}
           onClick={() => set(b)}
         >
-          {b ? 'Yes' : 'No'}
+          {t(b ? 'thread.field.yes' : 'thread.field.no')}
         </button>
       ))}
     </div>
@@ -118,11 +124,12 @@ export function Field({
   set,
   error
 }: Omit<ControlProps<ElicitationField>, 'bad'> & { error: string | undefined }) {
+  const t = useT()
   return (
     <div className={`dc-f${error ? ' bad' : ''}`}>
       <span className="dc-t">
         {f.label}
-        {!f.required && <span className="opt">optional</span>}
+        {!f.required && <span className="opt">{t('thread.field.optional')}</span>}
       </span>
       {f.description && <span className="dc-hint">{f.description}</span>}
       <Control f={f} value={value} set={set} bad={!!error} />

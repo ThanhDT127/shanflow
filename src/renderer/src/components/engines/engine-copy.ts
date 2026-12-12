@@ -1,32 +1,36 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { ENGINE_NAME, newerThanTestedNote } from '@shared/codex'
+import { newerThanTestedNote } from '@shared/codex'
+import { getT } from '../../i18n'
 import type { AgentEngine, EngineAuth, EngineBinaryInfo, EngineBinarySource, EngineDownload, EngineState, ExternalEngine } from '@shared/protocol'
+import { textRecord } from '../../i18n/lazy'
 
 export const BLOCKING_STATES: ReadonlySet<EngineState> = new Set(['signed-out', 'rejected', 'missing', 'unsupported', 'cant-start'])
 
-export const STATUS_WORD: Record<EngineState, string> = {
-  'ready': 'Ready',
-  'unknown': 'Not checked yet',
-  'signed-out': 'Not signed in',
-  'rejected': 'Sign-in rejected',
-  'missing': 'Not installed',
-  'unsupported': 'Unsupported version',
-  'cant-start': 'Can’t start'
-}
+export const STATUS_WORD: Readonly<Record<EngineState, string>> = textRecord({
+  'ready': 'chrome.engine.status.ready',
+  'unknown': 'chrome.engine.status.unknown',
+  'signed-out': 'chrome.engine.status.signedOut',
+  'rejected': 'chrome.engine.status.rejected',
+  'missing': 'chrome.engine.status.missing',
+  'unsupported': 'chrome.engine.status.unsupported',
+  'cant-start': 'chrome.engine.status.cantStart'
+})
 
-export const ENGINE_NEEDS: Record<AgentEngine, string> = {
-  codex: 'Works with a free ChatGPT account',
-  claude: 'Needs a Claude Pro or Max plan',
-  antigravity: 'Works with a Google account'
-}
+export const ENGINE_NEEDS: Readonly<Record<AgentEngine, string>> = textRecord({
+  codex: 'chrome.engine.needs.codex',
+  claude: 'chrome.engine.needs.claude',
+  antigravity: 'chrome.engine.needs.antigravity'
+})
 
-export const CANT_START_DETAIL = 'Codex couldn’t start. Check again in a minute.'
-
-export const RESTART_PENDING = 'Applies when the running Codex turns finish.'
-
-export const ENV_NOTE = 'CCUI_CODEX_BIN is set, so it wins over this choice.'
-
-
+export const CODEX_NOTE = textRecord({
+  restartPending: 'chrome.engine.restartPending',
+  envNote: 'chrome.engine.envNote',
+  notEndorsed: 'chrome.engine.notEndorsed',
+  privacySent: 'chrome.engine.privacy.sent',
+  privacyTeach: 'chrome.engine.privacy.teach',
+  downloadTeach: 'chrome.engine.downloadTeach',
+  useAnotherKey: 'chrome.engine.useAnotherKey'
+})
 
 export const DISCLOSURES: readonly string[] = [
   'Codex runs on your own Codex login in ~/.codex, shared with the Codex app and CLI. Codex refreshes that login itself and may rewrite it there.',
@@ -34,74 +38,69 @@ export const DISCLOSURES: readonly string[] = [
   'Codex keeps MCP sign-ins and ShanFlow’s Codex threads, including forks and archived ones, in ~/.codex, where the Codex app and CLI can see them. Turning a Codex MCP server or app off, or always allowing one of its tools, is saved in your Codex config (~/.codex/config.toml), so the Codex app and CLI follow it too.'
 ]
 
-export const REPLY_PLACEHOLDER: Record<AgentEngine, string> = {
-  claude: 'Reply to Claude…',
-  codex: 'Reply to Codex…',
-  antigravity: 'Reply to Antigravity…'
-}
+export const REPLY_PLACEHOLDER: Readonly<Record<AgentEngine, string>> = textRecord({
+  claude: 'chrome.engine.reply.claude',
+  codex: 'chrome.engine.reply.codex',
+  antigravity: 'chrome.engine.reply.antigravity'
+})
 
-export const ANSWER_LABEL: Record<AgentEngine, string> = {
-  claude: 'Claude’s answer',
-  codex: 'Codex’s answer',
-  antigravity: 'Antigravity’s answer'
-}
+export const ANSWER_LABEL: Readonly<Record<AgentEngine, string>> = textRecord({
+  claude: 'chrome.engine.answer.claude',
+  codex: 'chrome.engine.answer.codex',
+  antigravity: 'chrome.engine.answer.antigravity'
+})
 
-const overloadTitle = (engine: AgentEngine): string => `${ENGINE_NAME[engine]}’s servers are overloaded — please retry`
-
-export const OVERLOAD_TITLE: Record<AgentEngine, string> = {
-  claude: overloadTitle('claude'),
-  codex: overloadTitle('codex'),
-  antigravity: overloadTitle('antigravity')
-}
+export const OVERLOAD_TITLE: Readonly<Record<AgentEngine, string>> = textRecord({
+  claude: 'chrome.engine.overload.claude',
+  codex: 'chrome.engine.overload.codex',
+  antigravity: 'chrome.engine.overload.antigravity'
+})
 
 export const OPENAI_TERMS_URL = 'https://openai.com/policies/'
 export const OPENAI_PRIVACY_URL = 'https://openai.com/policies/privacy-policy/'
 
-export const NOT_ENDORSED = 'ShanFlow isn’t made or endorsed by OpenAI.'
-
 export const CODEX_LOGIN_CMD = 'codex login'
 export const CODEX_INSTALL_URL = 'https://github.com/openai/codex#quickstart'
-
-export const CODEX_PRIVACY_SENT = 'Your prompts, and the files and command output Codex reads.'
-export const CODEX_PRIVACY_TEACH = 'Under your Codex login. ShanFlow turns off Codex’s own usage reports.'
 
 export const AGY_INSTALL_URL = 'https://antigravity.google/docs/ide/extensions/acp/'
 export const AGY_LOGIN_CMD = 'agy acp --login'
 
-export const BUTTON = {
-  check: 'Check again',
-  checking: 'Checking…',
-  choose: 'Choose…',
-  automatic: 'Use automatic',
-  settings: 'Open settings'
-} as const
+export const BUTTON = textRecord({
+  check: 'chrome.engine.button.check',
+  checking: 'chrome.engine.button.checking',
+  choose: 'chrome.engine.button.choose',
+  automatic: 'chrome.engine.button.automatic',
+  settings: 'chrome.engine.button.settings'
+})
 
-const SOURCE_LABEL: Record<EngineBinarySource, string> = {
-  'env': 'CCUI_CODEX_BIN',
-  'setting': 'chosen here',
-  'codex-app': 'Codex app',
-  'path': 'PATH',
-  'managed': 'downloaded by ShanFlow'
-}
+const SOURCE_LABEL: Readonly<Record<EngineBinarySource, string>> = textRecord({
+  'env': 'chrome.engine.source.env',
+  'setting': 'chrome.engine.source.setting',
+  'codex-app': 'chrome.engine.source.codexApp',
+  'path': 'chrome.engine.source.path',
+  'managed': 'chrome.engine.source.managed',
+  'bundled': 'chrome.engine.source.bundled',
+  'updated': 'chrome.engine.source.updated'
+})
 
 export function canDownload(auth: EngineAuth): boolean {
   return auth.download?.usable === true
 }
 
-export const DOWNLOAD_TEACH =
-  'OpenAI’s Codex, the version ShanFlow is tested with. ShanFlow keeps it in its own folder and uses it only while yours is missing or too old.'
-
 const downloadMb = (bytes: number): number => Math.round(bytes / 1_048_576)
 
 export function downloadLine(d: EngineDownload): string {
-  const mb = `${downloadMb(d.bytes)} MB`
-  if (d.installing) return 'Installing…'
-  if (d.received !== undefined) return `${Math.floor((d.received * 100) / d.bytes)}% of ${mb}`
+  const t = getT()
+  const mb = t('chrome.engine.download.mb', { mb: downloadMb(d.bytes) })
+  if (d.installing) return t('chrome.engine.download.installing')
+  if (d.received !== undefined) return t('chrome.engine.download.progress', { pct: Math.floor((d.received * 100) / d.bytes), mb })
   return d.error ?? mb
 }
 
+const APP_HELD: ReadonlySet<EngineBinarySource> = new Set(['managed', 'bundled', 'updated'])
+
 export function loginCmd(auth: EngineAuth): { cmd: string; shown: string } {
-  if (auth.binary?.source !== 'managed') return { cmd: 'codex login', shown: 'codex login' }
+  if (!auth.binary || !APP_HELD.has(auth.binary.source)) return { cmd: 'codex login', shown: 'codex login' }
   return { cmd: `"${auth.binary.path}" login`, shown: '…/codex login' }
 }
 
@@ -111,21 +110,24 @@ export interface EngineBanner {
   action: 'check' | 'settings' | 'signIn' | 'newKey'
 }
 
-export const SIGNED_OUT_BANNER = { word: 'Signed out', message: '— sign in to continue.' } as const
+export const SIGNED_OUT_BANNER = textRecord({ word: 'chrome.engine.banner.signedOut', message: 'chrome.engine.banner.signInToContinue' })
 
-export const USE_ANOTHER_KEY = 'Use a different key'
-
-export const KEY_REJECTED_BANNER: EngineBanner = {
-  word: 'API key turned down',
-  message: '— use a different key to continue.',
-  action: 'newKey'
-}
+export const KEY_REJECTED_BANNER: EngineBanner = Object.assign(
+  textRecord({ word: 'chrome.engine.banner.keyRejected', message: 'chrome.engine.banner.keyRejectedMessage' }),
+  { action: 'newKey' as const }
+)
 
 function missingReason(auth: EngineAuth): string {
-  if (!auth.detail) return `Install Codex (the Codex app, or the Codex CLI ${auth.supportedVersions}), or choose where it is.`
+  const t = getT()
+  if (!auth.detail) return t('chrome.engine.reason.install', { versions: auth.supportedVersions })
   return auth.binary?.source === 'env'
-    ? `No Codex CLI at ${auth.detail}, where CCUI_CODEX_BIN points. Point it at Codex, or unset it.`
-    : `No Codex CLI at ${auth.detail}. Choose another, or use automatic.`
+    ? t('chrome.engine.reason.envMissing', { path: auth.detail })
+    : t('chrome.engine.reason.pathMissing', { path: auth.detail })
+}
+
+function unsupportedReason(auth: EngineAuth): string {
+  const found = { version: auth.detail || 'none', path: auth.binary?.path || 'none', versions: auth.supportedVersions }
+  return getT()('chrome.engine.reason.unsupported', found)
 }
 
 export function reasonFor(auth: EngineAuth): string | undefined {
@@ -133,33 +135,36 @@ export function reasonFor(auth: EngineAuth): string | undefined {
     case 'missing':
       return missingReason(auth)
     case 'unsupported':
-      return `${['Found Codex', auth.detail, auth.binary && `at ${auth.binary.path}`].filter(Boolean).join(' ')}. This build supports Codex ${auth.supportedVersions}.`
+      return unsupportedReason(auth)
     case 'cant-start':
-      return CANT_START_DETAIL
+      return getT()('chrome.engine.reason.cantStart')
     default:
       return undefined
   }
 }
 
 export function bannerFor(auth: EngineAuth): EngineBanner | undefined {
+  const t = getT()
   switch (auth.state) {
     case 'signed-out':
     case 'rejected':
       return { ...SIGNED_OUT_BANNER, action: 'signIn' }
     case 'missing':
       return {
-        word: 'Codex not found',
-        message: canDownload(auth) ? '— download it in Settings → Engines.' : '— install it, or choose it in Settings → Engines.',
+        word: t('chrome.engine.banner.notFound'),
+        message: t(canDownload(auth) ? 'chrome.engine.banner.downloadIt' : 'chrome.engine.banner.installIt'),
         action: 'settings'
       }
     case 'unsupported':
       return {
-        word: auth.detail ? `Codex ${auth.detail} unsupported` : 'Codex version unsupported',
-        message: `— this build needs ${auth.supportedVersions}.${canDownload(auth) ? ` Download ${auth.download?.version} in Settings → Engines.` : ''}`,
+        word: auth.detail ? t('chrome.engine.banner.versionUnsupported', { version: auth.detail }) : t('chrome.engine.banner.unsupported'),
+        message: canDownload(auth)
+          ? t('chrome.engine.banner.needsDownload', { versions: auth.supportedVersions, version: auth.download?.version ?? '' })
+          : t('chrome.engine.banner.needs', { versions: auth.supportedVersions }),
         action: 'settings'
       }
     case 'cant-start':
-      return { word: 'Codex can’t start', message: '— check again in a minute.', action: 'check' }
+      return { word: t('chrome.engine.banner.cantStart'), message: t('chrome.engine.banner.checkAgain'), action: 'check' }
     default:
       return undefined
   }
@@ -172,7 +177,7 @@ export function binaryLine(binary: EngineBinaryInfo): string {
 export function newerThanTestedLine(auth: EngineAuth): string | undefined {
   const { binary } = auth
   if (!binary?.testedMax || !binary.skew || binary.skew < 1 || auth.state === 'unsupported') return undefined
-  return `${newerThanTestedNote(binary.version, binary.testedMax)} It should work. If something breaks, this may be why.`
+  return getT()('chrome.engine.newerThanTested', { note: newerThanTestedNote(binary.version, binary.testedMax) })
 }
 
 export function checkKindFor(state: EngineState | undefined, engine: ExternalEngine): 'read' | 'restart' {

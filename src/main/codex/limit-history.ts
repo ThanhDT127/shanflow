@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { EngineLimits, ExternalEngine, PlanUsageSample } from '@shared/protocol'
+import { nextWeeklySamples } from '@shared/weekly-samples'
 import { CODEX_LIMIT_ID } from './rate-limit-windows'
 
 export interface LimitHistoryStore {
@@ -9,8 +10,6 @@ export interface LimitHistoryStore {
 
 const WEEK_MINS = 10_080
 const PLAN_WEEK_ID = `codex:${CODEX_LIMIT_ID}:${WEEK_MINS}`
-const MIN_SPACING_MS = 20 * 60_000
-const RETENTION_MS = 8 * 86_400_000
 
 export class CodexLimitHistory {
   public constructor(
@@ -25,14 +24,9 @@ export class CodexLimitHistory {
   public record(limits: EngineLimits): void {
     const week = limits.windows.find((w) => w.id === PLAN_WEEK_ID)
     if (week?.resetsAt === undefined) return
-    const now = this.now()
     const known = this.samples()
-    const kept = known.filter((s) => s.at > now - RETENTION_MS)
-    const last = kept.at(-1)
-    const isNews =
-      !last || last.utilization !== week.usedPercent || last.resetsAt !== week.resetsAt || now - last.at >= MIN_SPACING_MS
-    if (isNews) kept.push({ at: now, utilization: week.usedPercent, resetsAt: week.resetsAt })
-    if (kept.length !== known.length || isNews) this.store.save('codex', kept)
+    const { samples, added } = nextWeeklySamples(known, { utilization: week.usedPercent, resetsAt: week.resetsAt }, this.now())
+    if (added || samples.length !== known.length) this.store.save('codex', samples)
   }
 
   public clear(): void {

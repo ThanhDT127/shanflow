@@ -9,6 +9,7 @@ import { atAgentItems, mergeFileRefs, rankByRelevance, rankFileRefs } from './me
 import { matchTrigger, type Trigger } from './trigger'
 import type { RichInputHandle } from './RichInput'
 import { runPicked, slashRows } from './app-commands'
+import { fastOffered } from './fast-mode'
 import { trace } from '../lib/trace'
 
 const log = trace('mention')
@@ -111,9 +112,10 @@ export function useTriggerMenu(
     if (activeProject) window.api.listTerminals(activeProject).then((t) => (terminalsRef.current = t)).catch(keepPriorListOnFailure)
   }, [activeId, activeProject, newProjectId, engine])
 
+  const fast = useStore(fastOffered)
   useEffect(() => {
     if (menu?.kind === 'slash' && !newProjectId) updateMenu(rich.current?.textBeforeCaret() ?? '')
-  }, [liveCommands])
+  }, [liveCommands, fast])
 
   function refreshPalette() {
     const load = newProjectId

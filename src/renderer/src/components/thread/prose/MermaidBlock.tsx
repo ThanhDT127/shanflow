@@ -5,11 +5,13 @@ import { useCopyFeedback } from '../../lib/clipboard'
 import { isCmdOrCtrl } from '../../lib/keyboard'
 import { openDiagramWindow, useExpandDiagram } from './diagramOpen'
 import { openTargetProps } from './openTarget'
+import { useT } from '../../../i18n'
 
 function UndrawnDiagram({ source }: { source: React.ReactNode }) {
+  const t = useT()
   return (
     <details className="md-mermaid-failed">
-      <summary>Diagram couldn’t be drawn</summary>
+      <summary>{t('thread.mermaid.failed')}</summary>
       {source}
     </details>
   )
@@ -19,13 +21,14 @@ const openDrawn = (chart: string, expand: (chart: string) => void) => (e: { meta
   isCmdOrCtrl(e) ? openDiagramWindow(chart) : expand(chart)
 
 function CopySource({ chart }: { chart: string }) {
+  const t = useT()
   const { copied, copy } = useCopyFeedback(() => chart)
   return (
     <button
       type="button"
       className="mmd-act"
-      data-tip="Copy source"
-      aria-label={copied ? 'Copied' : 'Copy diagram source'}
+      data-tip={t('thread.mermaid.copySource')}
+      aria-label={copied ? t('common.copied') : t('thread.mermaid.copySourceLabel')}
       onClick={copy}
     >
       {copied ? <Check /> : <Copy />}
@@ -34,6 +37,7 @@ function CopySource({ chart }: { chart: string }) {
 }
 
 export function MermaidBlock({ chart, source }: { chart: string; source: React.ReactNode }) {
+  const t = useT()
   const { svg, error } = useMermaidSvg(chart)
   const expand = useExpandDiagram()
   if (error) return <UndrawnDiagram source={source} />
@@ -43,7 +47,7 @@ export function MermaidBlock({ chart, source }: { chart: string; source: React.R
     <div className="md-mermaid mmd-frame">
       <div
         className={expand ? 'md-mermaid-svg zoom' : 'md-mermaid-svg'}
-        {...(open ? openTargetProps('diagram', open) : {})}
+        {...(open ? openTargetProps(t('thread.mermaid.noun'), open) : {})}
         onClick={open ? (e) => window.getSelection()!.isCollapsed && open(e) : undefined}
       >
         <div dangerouslySetInnerHTML={{ __html: svg }} />
@@ -53,8 +57,8 @@ export function MermaidBlock({ chart, source }: { chart: string; source: React.R
           <button
             type="button"
             className="mmd-act"
-            data-tip="Expand"
-            aria-label="Expand diagram"
+            data-tip={t('thread.mermaid.expand')}
+            aria-label={t('thread.mermaid.expandLabel')}
             onClick={() => expand(chart)}
           >
             <ExpandArrows />
@@ -63,8 +67,8 @@ export function MermaidBlock({ chart, source }: { chart: string; source: React.R
         <button
           type="button"
           className="mmd-act"
-          data-tip="Open in window"
-          aria-label="Open diagram in a window"
+          data-tip={t('thread.mermaid.openWindow')}
+          aria-label={t('thread.mermaid.openWindowLabel')}
           onClick={() => openDiagramWindow(chart)}
         >
           <PopOut />

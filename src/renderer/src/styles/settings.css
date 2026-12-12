@@ -140,10 +140,6 @@
 .settings-modal .nav-row.here {
   background: var(--surface-selected);
   color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--sel-ring);
-}
-.settings-modal .nav-row.here:focus-visible {
-  box-shadow: inset 0 0 0 1px var(--sel-ring), var(--ring);
 }
 .settings-modal .modal-main {
   flex: 1;
@@ -196,62 +192,6 @@
   padding: 3px 10px;
 }
 .settings-modal .scope-seg button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.settings-modal .seg {
-  border-radius: var(--r-2);
-  padding: 2px;
-  gap: 2px;
-}
-.settings-modal .seg button {
-  font-size: var(--fs-label);
-  font-weight: var(--fw-medium);
-  padding: 4px 11px;
-  border-radius: 4px;
-  white-space: nowrap;
-}
-.settings-modal .seg button.on {
-  background: var(--surface-selected);
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--sel-ring);
-}
-.settings-modal .seg button.on:focus-visible {
-  box-shadow: inset 0 0 0 1px var(--sel-ring), var(--ring);
-}
-
-.settings-modal .switch {
-  display: inline-block;
-  width: 34px;
-  height: 20px;
-  border-radius: var(--r-pill);
-  flex: none;
-  padding: 0;
-  background: var(--card-2);
-  border: 1px solid var(--border-strong);
-  position: relative;
-  cursor: pointer;
-}
-.settings-modal .switch i {
-  position: absolute;
-  left: 2px;
-  top: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--text-2);
-  transition: left var(--t-fast) var(--ease);
-}
-.settings-modal .switch.on {
-  background: var(--text-3);
-  border-color: var(--text-2);
-}
-.settings-modal .switch.on i {
-  left: 16px;
-  background: var(--text);
-}
-.settings-modal .switch:disabled {
   opacity: 0.45;
   cursor: default;
 }
@@ -363,28 +303,14 @@
 }
 
 .settings-modal .cascade-pick {
-  height: var(--control-h);
-  padding: 0 26px 0 var(--sp-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-2);
-  background: var(--card);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-label);
-  font-weight: var(--fw-medium);
-  cursor: pointer;
-  appearance: none;
-  -webkit-appearance: none;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%238a8178' stroke-width='1.5' viewBox='0 0 10 10'><path d='M2 4l3 3 3-3'/></svg>");
-  background-repeat: no-repeat;
-  background-position: right 9px center;
-  background-size: 10px;
   max-width: 320px;
+}
+.settings-modal .cascade-pick select {
+  min-width: 0;
   text-overflow: ellipsis;
 }
 .settings-modal .cascade-pick.inherit {
   color: var(--text-2);
-  font-weight: var(--fw-regular);
 }
 .settings-modal .reset-link {
   border: 0;
@@ -584,20 +510,8 @@
   margin-top: 0;
 }
 .settings-modal .set-input {
-  font: inherit;
-  font-size: var(--fs-ui);
-  color: var(--text-2);
-  background: var(--card-2);
-  border: 1px solid var(--border);
-  border-radius: var(--r-2);
-  padding: 5px 11px;
   min-width: 220px;
   flex: 1 1 220px;
-}
-.settings-modal .set-input:focus {
-  outline: none;
-  border-color: var(--border-strong);
-  color: var(--text);
 }
 .settings-modal .set-input.invalid,
 .settings-modal .set-input.invalid:focus {
@@ -828,11 +742,6 @@
   border-bottom: 1px solid var(--border);
 }
 
-.settings-modal .btn.sm {
-  height: calc(26px * var(--ui-k, 1));
-  padding: 0 10px;
-  font-size: var(--fs-label);
-}
 .settings-modal .set-row .btn,
 .settings-modal .eng-head .btn {
   margin-top: 0;
@@ -923,20 +832,9 @@
 }
 .settings-modal .px-field input {
   width: 56px;
-  font: inherit;
-  font-size: var(--fs-label);
+  padding: 0 8px;
   font-variant-numeric: tabular-nums;
   text-align: right;
-  color: var(--text-2);
-  background: var(--card-2);
-  border: 1px solid var(--border);
-  border-radius: var(--r-2);
-  padding: 4px 8px;
-}
-.settings-modal .px-field input:focus {
-  outline: none;
-  border-color: var(--border-strong);
-  color: var(--text);
 }
 .settings-modal .px-field .unit {
   color: var(--text-3);

@@ -1,13 +1,15 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { keyTip } from '../lib/chords'
+import { useT } from '../../i18n'
 
 export function AppMenuButton() {
+  const t = useT()
   return (
     <button
       className="tb-btn tb-appmenu"
-      aria-label="Application menu"
+      aria-label={t('chrome.appMenu.label')}
       aria-haspopup="menu"
-      data-tip="Menu"
+      data-tip={t('chrome.appMenu.tip')}
       {...keyTip('appMenu')}
       onClick={(e) => {
         const r = e.currentTarget.getBoundingClientRect()

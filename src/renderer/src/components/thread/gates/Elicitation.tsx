@@ -10,6 +10,9 @@ import { DcHead, DcIcon, DecisionCard } from './DecisionCard'
 import { keyTip } from './approval-copy'
 import { FactDot } from '../../lib/FactDot'
 import { cardChoice, cardKeys } from './card-keys'
+import { getT, useT } from '../../../i18n'
+import { richT } from '../../../i18n/rich'
+import { Button } from '../../controls'
 
 type ElicitationItem = Extract<ThreadItem, { role: 'elicitation' }>
 type Values = Record<string, ElicitationValue | undefined>
@@ -17,7 +20,7 @@ type Values = Record<string, ElicitationValue | undefined>
 const initial = (fields: ElicitationField[]): Values => Object.fromEntries(fields.map((f) => [f.key, f.default]))
 
 const headline = (server: string, page: boolean): string =>
-  page ? `${server} wants you to open a page` : `${server} needs a few details`
+  getT()(page ? 'thread.elicit.headline.page' : 'thread.elicit.headline.form', { server })
 
 function PageAddress({ url }: { url: string }) {
   const u = new URL(url)
@@ -35,27 +38,28 @@ const hostPath = (url: string): string => {
 }
 
 function recordLine(item: ElicitationItem): ReactNode {
+  const t = getT()
   const { server, url } = item.elicitation
-  const who = <b>{server}</b>
-  const asked = url ? 'asked you to open a page' : 'asked for details'
+  const who = { who: <b>{server}</b> }
+  const asked = (): ReactNode => richT(t, url ? 'thread.elicit.askedPage' : 'thread.elicit.askedDetails', who)
   const n = item.answers
   switch (item.status) {
     case 'accept':
       if (url)
         return (
           <>
-            Opened in your browser
+            {t('thread.elicit.opened')}
             <FactDot />
             <b>{hostPath(url)}</b>
           </>
         )
       return (
         <>
-          Sent to {who}
+          {richT(t, 'thread.elicit.sentTo', who)}
           {!!n && (
             <>
               <FactDot />
-              {n} answer{n === 1 ? '' : 's'}
+              {t('thread.elicit.answers', { count: n })}
             </>
           )}
         </>
@@ -63,27 +67,27 @@ function recordLine(item: ElicitationItem): ReactNode {
     case 'decline':
       return (
         <>
-          Declined
+          {t('thread.elicit.declined')}
           <FactDot />
-          {who} {asked}
+          {asked()}
         </>
       )
     case 'cancel':
       return (
         <>
-          Dismissed
+          {t('thread.elicit.dismissed')}
           <FactDot />
-          {who} {asked}
+          {asked()}
         </>
       )
     default:
       return item.cancelReason === 'resolved' ? (
-        <>Withdrawn by {who}</>
+        <>{richT(t, 'thread.elicit.withdrawn', who)}</>
       ) : (
         <>
-          Cancelled
+          {t('thread.elicit.cancelled')}
           <FactDot />
-          the turn stopped while {who} was asking
+          {richT(t, 'thread.elicit.turnStopped', who)}
         </>
       )
   }
@@ -108,6 +112,7 @@ function ElicitationRecord({ item }: { item: ElicitationItem }) {
 }
 
 export function Elicitation({ item }: { item: ElicitationItem }) {
+  const t = useT()
   const answer = useStore((s) => s.answerElicitation)
   const { elicitation: e } = item
   const fields = e.fields ?? []
@@ -135,7 +140,7 @@ export function Elicitation({ item }: { item: ElicitationItem }) {
   }
   return (
     <DecisionCard className="elicit" aria-label={headline(e.server, page)} {...cardKeys()}>
-      <DcHead kind="plug" after={<span className="aside">MCP server</span>}>
+      <DcHead kind="plug" after={<span className="aside">{t('thread.elicit.mcpServer')}</span>}>
         {headline(e.server, page)}
       </DcHead>
       <div className="dc-quote el-msg">{e.message}</div>
@@ -153,36 +158,31 @@ export function Elicitation({ item }: { item: ElicitationItem }) {
           ))}
         </div>
       )}
-      <UnattendedLine requestId={e.requestId} safe={page ? 'Sign-in skipped' : 'Dismissed'} />
+      <UnattendedLine requestId={e.requestId} safe={t(page ? 'thread.elicit.signInSkipped' : 'thread.elicit.dismissed')} />
       <div className="dc-acts">
-        <button
-          type="button"
-          className="dc-btn primary"
+        <Button
+          variant="primary"
           {...cardChoice(1, 'submit')}
           onClick={send}
           disabled={missing}
-          {...keyTip(1, page ? 'Check it’s the site you expect' : `Send to ${e.server}`)}
+          {...keyTip(1, page ? t('thread.elicit.checkSite') : t('thread.elicit.sendTo', { server: e.server }))}
         >
-          {page ? 'Open in browser ↗' : 'Send'}
-        </button>
-        <button
-          type="button"
-          className="dc-btn"
+          {page ? t('thread.elicit.openBrowser') : t('common.send')}
+        </Button>
+        <Button
           {...cardChoice(2)}
           onClick={() => reply({ action: 'decline' })}
-          {...keyTip(2, 'Decline')}
+          {...keyTip(2, t('thread.elicit.decline'))}
         >
-          Decline
-        </button>
-        <button
-          type="button"
-          className="dc-btn"
+          {t('thread.elicit.decline')}
+        </Button>
+        <Button
           {...cardChoice(3, 'safe')}
           onClick={() => reply({ action: 'cancel' })}
-          {...keyTip(3, 'Dismiss')}
+          {...keyTip(3, t('thread.elicit.dismiss'))}
         >
-          Dismiss
-        </button>
+          {t('thread.elicit.dismiss')}
+        </Button>
       </div>
     </DecisionCard>
   )

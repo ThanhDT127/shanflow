@@ -12,6 +12,7 @@ import { trace } from '../lib/trace'
 import { reviewEscKey } from './reviewEsc'
 import { usePickedFindings } from './findings/useFindingsForReader'
 import { useCommitDock } from './useCommitDock'
+import { useT } from '../../i18n'
 
 const log = trace('review')
 
@@ -32,6 +33,7 @@ function useStartAt(setSelectedPath: (p: string) => void): {
 }
 
 export function useReviewState(): ReviewVM {
+  const t = useT()
   const activeId = useStore((s) => s.activeId)
   const worktree = useStore((s) => s.sessions.find((x) => x.id === activeId)?.worktree ?? null)
   const changes = useStore((s) => (activeId ? s.changes[activeId] : undefined))
@@ -49,6 +51,7 @@ export function useReviewState(): ReviewVM {
   const setIgnorePersist = useStore((s) => s.setReviewIgnore)
   const setAllIncluded = useStore((s) => s.setAllReviewIncluded)
   const toggleInclude = useStore((s) => s.toggleReviewInclude)
+  const excludeFiles = useStore((s) => s.excludeReviewFiles)
   const toggleChange = useStore((s) => s.toggleReviewChange)
   const saveRecapMode = useStore((s) => s.saveReviewRecapMode)
 
@@ -93,7 +96,7 @@ export function useReviewState(): ReviewVM {
   })
   useEffect(() => {
     if (selected && selectedPath != null && selected.path !== selectedPath && selectedPath !== walked) {
-      setNotice(`Changes updated — now showing ${selected.fileName}`)
+      setNotice(t('review.notice.updated', { file: selected.fileName }))
       setSelectedPath(selected.path)
     }
   }, [selected, selectedPath, walked])
@@ -105,7 +108,7 @@ export function useReviewState(): ReviewVM {
     branchChanges,
     base: branchScoped ? revScope.base : '',
     branch: away
-  })
+  }, t)
 
   const back = (): void => {
     log('review.back', { via: 'button' })
@@ -160,6 +163,7 @@ export function useReviewState(): ReviewVM {
     openReviewWindow,
     setAllIncluded,
     toggleInclude,
+    excludeFiles,
     toggleChange,
     openFile: (path, line) => {
       if (away && activeId) void openAtRef({ sessionId: activeId, ref: away, path, line })

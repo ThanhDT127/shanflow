@@ -1,26 +1,30 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useMemo, useState } from 'react'
 import type { ScheduleView, ScheduleWhen, SessionStatus } from '@shared/protocol'
-import { describeWhen, presetCron } from '@shared/schedule-time'
+import type { MessageKey } from '@shared/i18n'
+import { presetCron } from '@shared/schedule-time'
 import { useStore } from '../../store'
 import { shownStatuses } from '../../store/session-status'
 import { liveRunSession, runRowSessionIds } from '../../store/schedule-selectors'
 import { trace } from '../lib/trace'
+import { useT } from '../../i18n'
 import { DeleteSheet } from './DeleteSheet'
 import { PlusMark } from './marks'
 import { ScheduleRow } from './ScheduleRow'
+import { whenPhrase } from './when-phrase'
 import { TaskPage } from './TaskPage'
-import { isRepeat, scheduleName, useClock } from './schedule-actions'
+import { inSession, scheduleName, useClock } from './schedule-actions'
+import { Button } from '../controls'
 
 const log = trace('schedules')
 
 const cron = (kind: 'weekdays' | 'daily', hour: number): ScheduleWhen => ({ kind: 'cron', expr: presetCron({ kind, hour, minute: 0 }) })
 
-const EXAMPLES: { prompt: string; when: ScheduleWhen }[] = [
-  { prompt: 'Check for outdated dependencies and patch the safe ones', when: cron('weekdays', 9) },
-  { prompt: 'Run the full test suite and summarize what failed', when: cron('daily', 2) },
+const EXAMPLES: { prompt: MessageKey; when: ScheduleWhen }[] = [
+  { prompt: 'schedules.view.example.deps', when: cron('weekdays', 9) },
+  { prompt: 'schedules.view.example.tests', when: cron('daily', 2) },
   {
-    prompt: 'Write a changelog from last week’s commits',
+    prompt: 'schedules.view.example.changelog',
     when: { kind: 'cron', expr: presetCron({ kind: 'weekly', days: [1], hour: 8, minute: 0 }) }
   }
 ]
@@ -36,16 +40,17 @@ function activeOrder(statuses: Record<string, SessionStatus>): (a: ScheduleView,
 }
 
 function Empty() {
+  const t = useT()
   const openScheduleForm = useStore((s) => s.openScheduleForm)
   return (
     <div className="sch-empty">
-      <b>Nothing scheduled yet</b>
-      <p>Save a prompt with a schedule, and ShanFlow runs it on time while it’s open.</p>
+      <b>{t('schedules.view.emptyTitle')}</b>
+      <p>{t('schedules.view.emptyBody')}</p>
       <div className="ex-list">
         {EXAMPLES.map((ex) => (
-          <button key={ex.prompt} type="button" className="ex" onClick={() => openScheduleForm({ prompt: ex.prompt, when: ex.when })}>
-            {ex.prompt}
-            <span className="w">{describeWhen(ex.when)}</span>
+          <button key={ex.prompt} type="button" className="ex" onClick={() => openScheduleForm({ prompt: t(ex.prompt), when: ex.when })}>
+            {t(ex.prompt)}
+            <span className="w">{whenPhrase(ex.when)}</span>
           </button>
         ))}
       </div>
@@ -54,14 +59,15 @@ function Empty() {
 }
 
 function ScheduleList({ onDelete }: { onDelete: (view: ScheduleView) => void }) {
+  const t = useT()
   const schedules = useStore((s) => s.schedules)
   const sessions = useStore((s) => s.sessions)
   const statuses = useStore(shownStatuses)
   const openScheduleForm = useStore((s) => s.openScheduleForm)
   const now = useClock()
   const runSids = useMemo(() => runRowSessionIds(schedules, sessions).shown, [schedules, sessions])
-  const active = schedules.filter((t) => t.enabled && !isRepeat(t)).sort(activeOrder(statuses))
-  const repeats = schedules.filter((t) => t.enabled && isRepeat(t)).sort(activeOrder(statuses))
+  const active = schedules.filter((t) => t.enabled && !inSession(t)).sort(activeOrder(statuses))
+  const repeats = schedules.filter((t) => t.enabled && inSession(t)).sort(activeOrder(statuses))
   const paused = schedules.filter((t) => !t.enabled)
   const rows = (list: ScheduleView[]) => (
     <div className="sch-list">
@@ -73,30 +79,29 @@ function ScheduleList({ onDelete }: { onDelete: (view: ScheduleView) => void }) 
   return (
     <>
       <div className="sch-head">
-        <h1>Scheduled</h1>
-        <button
-          type="button"
-          className="btn primary"
+        <h1>{t('schedules.view.title')}</h1>
+        <Button
+          variant="primary"
           onClick={() => {
             log('new')
             openScheduleForm()
           }}
         >
           <PlusMark />
-          New schedule
-        </button>
+          {t('schedules.form.newTitle')}
+        </Button>
       </div>
       {schedules.length === 0 && <Empty />}
       {active.length > 0 && <div className="sch-top">{rows(active)}</div>}
       {repeats.length > 0 && (
         <>
-          <div className="sch-sec">In a session</div>
+          <div className="sch-sec">{t('schedules.view.inSession')}</div>
           {rows(repeats)}
         </>
       )}
       {paused.length > 0 && (
         <>
-          <div className="sch-sec">Paused</div>
+          <div className="sch-sec">{t('schedules.view.paused')}</div>
           {rows(paused)}
         </>
       )}

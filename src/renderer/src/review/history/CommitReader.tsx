@@ -5,18 +5,19 @@ import type { ReaderFindings } from '../readerFindings'
 import { fileSteps } from '../reader/fileSteps'
 import type { SideTitle } from '../reader/ReaderBar'
 import { shownDiff, type GitHistory, type HistoryVM } from './historyModel'
+import { useT, type T } from '../../i18n'
 
-function titles(c: GitCommit): SideTitle {
+function titles(c: GitCommit, t: T): SideTitle {
   return {
     base: (
       <>
-        <span>Parent</span>
+        <span>{t('review.history.parent')}</span>
         {c.parent && <span className="ref">{c.parent.slice(0, 7)}</span>}
       </>
     ),
     current: (
       <>
-        <span>Commit</span>
+        <span>{t('review.commit.button.tip')}</span>
         <span className="ref">{c.hash.slice(0, 7)}</span>
       </>
     )
@@ -39,6 +40,7 @@ export function CommitReader({
   findings?: ReaderFindings | undefined
   fullText?: string | null | undefined
 }): React.JSX.Element | null {
+  const t = useT()
   const h = history.state
   const commit = h?.shown
   if (!h || !commit) return null
@@ -46,17 +48,16 @@ export function CommitReader({
   const files = diff?.files ?? []
   if (findings?.alone) return <>{findings.alone}</>
   const file = commitFile(h)
-  if (!file) return diff ? <p className="review-empty">This commit has no file changes to show.</p> : null
+  if (!file) return diff ? <p className="review-empty">{t('review.history.noFiles')}</p> : null
   const steps = fileSteps(files, file, (f) => history.openFile(f.path))
   return (
     <DiffPane
       {...prefs}
       sessionId={null}
       selected={file}
-      summary={diff}
       fileNav={steps.nav}
       files={steps.step}
-      titles={titles(commit)}
+      titles={titles(commit, t)}
       ownHead
       fullText={fullText}
       findings={findings}

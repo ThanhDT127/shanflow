@@ -10,19 +10,19 @@ export interface PermissionPolicy {
 }
 
 export class PoliciesStore {
-  constructor(private readonly persist: Persistence) {}
+  public constructor(private readonly persist: Persistence) {}
 
   private get data(): Persistence['data'] {
     return this.persist.data
   }
 
-  findPolicy(projectPath: string, toolName: string): PermissionPolicy | undefined {
+  public findPolicy(projectPath: string, toolName: string): PermissionPolicy | undefined {
     return this.data.permissionPolicies.find(
       (p) => p.projectPath === projectPath && p.toolName === toolName
     )
   }
 
-  savePolicy(policy: PermissionPolicy): void {
+  public savePolicy(policy: PermissionPolicy): void {
     const i = this.data.permissionPolicies.findIndex(
       (p) => p.projectPath === policy.projectPath && p.toolName === policy.toolName
     )
@@ -31,11 +31,11 @@ export class PoliciesStore {
     this.persist.flush()
   }
 
-  listPolicies(projectPath: string): PermissionPolicy[] {
+  public listPolicies(projectPath: string): PermissionPolicy[] {
     return this.data.permissionPolicies.filter((p) => p.projectPath === projectPath)
   }
 
-  removePolicy(projectPath: string, toolName: string): void {
+  public removePolicy(projectPath: string, toolName: string): void {
     const i = this.data.permissionPolicies.findIndex(
       (p) => p.projectPath === projectPath && p.toolName === toolName
     )

@@ -2,7 +2,6 @@
 import { asideSpent, type AsideAsk, type AsideError, type AsideLookupAnswer, type AsideReply } from '@shared/protocol'
 import type { Aside, AsideEntry, AsideState } from './aside-types'
 import { CLOSED_ASIDES, askOf, declineWaiting, findAside, inFlight, mergeLoaded, toRecord, upsertLookup } from './aside-model'
-import { nextId } from './helpers'
 import { bestEffort } from './best-effort'
 import type { EventHandlers, StoreGet, StoreSet } from './slices/kit'
 
@@ -85,7 +84,7 @@ export interface AsideCtx {
 }
 
 export async function runAsk({ set, get, sid }: AsideCtx, asideId: string, input: AskInput): Promise<void> {
-  const askId = nextId()
+  const askId = crypto.randomUUID()
   const now = Date.now()
   const entry: AsideEntry = { ...input, lookups: [], askId, askedAt: now }
   patchAside(set, sid, asideId, (a) => ({ ...a, lastAskedAt: now, exchanges: [...a.exchanges, entry] }))

@@ -8,7 +8,6 @@ import { SessionManager } from './session/session-manager'
 import { wireTerminals } from './boot/terminal-wiring'
 import { SmartRunManager } from './smart-run/smart-run-manager'
 import { wireUpdates } from './boot/update-wiring'
-import { checkForUpdates } from './boot/update-menu'
 import { appChannel } from './boot/app-channel'
 import { claudeSignInCounter, wireAnalytics } from './boot/analytics-wiring'
 import { UsageEventTap } from './analytics/usage-event-tap'
@@ -18,6 +17,7 @@ import { resolveLoginShellEnv } from './boot/shell-env'
 import { countEngineAuth, wireEngineAuthEvents, wireEngineEvents, wireMcpRosterEvents } from './boot/engine-events'
 import { externalEngines, limitFeed } from './ports'
 import { wireNearLimit } from './boot/near-limit-wiring'
+import { claudeEngineAccount, wireAccounts } from './boot/account-wiring'
 import { fanOutSessionEvents } from './boot/session-event-fanout'
 import { modelCatalog } from './boot/model-catalog'
 import {
@@ -31,6 +31,7 @@ import {
   getSupportedModels,
   isSupportedModel,
   keepClaudeProbeAt,
+  probedSignIn,
   refreshClaudeCatalog,
   refreshStaleClaudeCatalog,
   proposeStdinAnswers,
@@ -40,11 +41,11 @@ import { defaultPorts, toolWindowPorts } from './wiring'
 import { getContextStats } from './stats/context-stats'
 import { getUsageStats } from './stats/usage-stats'
 import { UsageStatsCache } from './stats/usage-stats-cache'
-import { readImageData } from './allowed-root'
 import { readFileForViewer, resolveWithin } from './file-viewer/file-viewer'
 import { ChangesWatchers } from './changes/changes-watcher'
 import { LocalHistoryCapture, defaultLocalHistoryGit } from './history/local-history'
 import { emit, getMainWindow, hasLiveMainWindow, pushPtyData, reopenMainWindow, showSession, wireMainWindow } from './windows/main-window'
+import { wireImages } from './boot/tool-images-wiring'
 import { ToolWindowRegistry } from './windows/tool-windows'
 import { TOOL_WINDOW_SPECS } from './windows/tool-window-specs'
 import { wireSchedules } from './boot/schedule-wiring'
@@ -58,15 +59,16 @@ import { QuitGate, registerAppLifecycle } from './boot/app-lifecycle'
 import type { HandlerContext } from './ipc/handler-context'
 import { registerIpcChannels } from './ipc/register-ipc'
 import { allHandlers } from './ipc/handlers'
+import { wireLocales } from './boot/locale-wiring'
 
 void adoptLoginShellEnv(resolveLoginShellEnv)
 keepClaudeProbeAt(join(app.getPath('userData'), 'claude-probe.json'))
-
 const ports = defaultPorts(resolveLoginShellEnv)
+const locales = wireLocales(ports, refreshAppMenu)
 ports.turnNotices = electronTurnNotices(showSession)
 ports.planUsage.recall(ports.planUsageCache?.get()?.usage.modelScoped ?? [])
 const nearLimit = wireNearLimit(ports, emit, ports.planUsage)
-const updates = wireUpdates(ports.machine, emit)
+const updates = wireUpdates(ports.machine, emit, (manifest) => ports.codexEngine?.releaseManifest?.(manifest))
 const analytics = wireAnalytics(ports.analytics)
 ports.usage = analytics
 const signedIn = signedInOnce(analytics)
@@ -179,6 +181,13 @@ function readReviewFile(sessionId: string, relPath: string): FileContent {
   return readFileForViewer(abs)
 }
 
+const claudeSignIn = new ClaudeSignInService(() => manager.engine.dropIdle('claude'), probedSignIn)
+const forgetClaude = (): void => {
+  forgetClaudeAccount()
+  ports.planUsage.forget()
+  manager.planUsageReader.forget()
+}
+
 const ctx: HandlerContext = {
   manager,
   sessionStore: ports.sessionStore,
@@ -207,12 +216,14 @@ const ctx: HandlerContext = {
   toolWindows,
   emit,
   getMainWindow,
-  readImageData,
+  ...wireImages(),
   readReviewFile,
   detectAccount: async () => ({ claude: claudeAccount() }),
-  claudeSignIn: new ClaudeSignInService(forgetClaudeAccount, () => manager.engine.dropIdle('claude'), () => (claudeLogin() === 'unread' ? undefined : { email: claudeAccount().email })),
+  claudeSignIn,
   reconcileLocalHistory,
   providers: ports.providers,
+  locales,
+  preWarmEnabled: process.env.E2E_HEADLESS !== '1',
   ...modelCatalog(ports, {
     claude: () => getSupportedModels(homedir(), ports.planUsage).finally(claudeSignedIn),
     recheckClaude: () => refreshClaudeCatalog(homedir(), ports.planUsage).finally(claudeSignedIn),
@@ -225,6 +236,7 @@ const ctx: HandlerContext = {
 }
 
 wireEngineEvents(ctx.codexEngine, emit, nearLimit.monitor, manager.projectAdmin)
+wireAccounts(ports, claudeEngineAccount(claudeSignIn, probedSignIn, forgetClaude), nearLimit.monitor, emit)
 ctx.codexEngine.remote.onStatus((status) => emit({ type: 'codex.remote', status }))
 ports.antigravityEngine?.sessionRemote?.onStatus((sessionId, status) => emit({ type: 'sync.status', sessionId, status }))
 agyQuota?.onLimits((limits) => emit({ type: 'engine.limits', limits }))
@@ -242,7 +254,13 @@ if (!app.isPackaged && process.env['CCUI_DEBUG_PORT']) {
   app.commandLine.appendSwitch('remote-debugging-port', process.env['CCUI_DEBUG_PORT'])
 }
 
-const checkUpdates = appChannel() === 'dev' ? undefined : (): void => void checkForUpdates(updates)
+const checkUpdates =
+  appChannel() === 'dev'
+    ? undefined
+    : (): void => {
+        reopenMainWindow('check for updates')
+        void updates.checkNow()
+      }
 void app.whenReady().then(() => installAppMenu(() => ports.workspaceStore.listWorkspaces(), checkUpdates)).then(followThemeOnTitleBars)
 
 const lifecycle = registerAppLifecycle({

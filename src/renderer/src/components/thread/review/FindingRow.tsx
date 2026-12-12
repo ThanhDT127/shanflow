@@ -7,6 +7,8 @@ import { openAtRef, openFileFromEvent } from '../../lib/openFile'
 import { FileMenu } from '../prose/FileMenu'
 import { useFileMenu } from '../prose/useFileMenu'
 import { useThreadSession } from '../thread-engine'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../../../i18n'
 
 type Place = Pick<CodeReviewFinding, 'file' | 'line' | 'endLine'>
 export type RowFinding = Place & Pick<CodeReviewFinding, 'title' | 'priority'> & { status: CodeReviewStatus }
@@ -18,7 +20,10 @@ const ROW_CLASS: Record<CodeReviewStatus, string> = {
   fixed: 'fixed',
   no_change_needed: 'nochange'
 }
-const NOTE: Partial<Record<CodeReviewStatus, string>> = { skipped: 'Skipped', no_change_needed: 'No change needed' }
+const NOTE: Partial<Record<CodeReviewStatus, MessageKey>> = {
+  skipped: 'thread.review.skipped',
+  no_change_needed: 'thread.review.noChange'
+}
 
 export function FindingMark({ status }: { status: CodeReviewStatus }) {
   return (
@@ -69,6 +74,7 @@ export function FindingRow({
   onToggle?: () => void
   children?: ReactNode
 }) {
+  const t = useT()
   const note = NOTE[item.status]
   return (
     <>
@@ -83,7 +89,7 @@ export function FindingRow({
           )}
           <span className="cr-tx">
             <span className="cr-tt">{item.title}</span>
-            {note && <span className="cr-st"> · {note}</span>}
+            {note && <span className="cr-st"> · {t(note)}</span>}
           </span>
         </span>
         <FindingLink place={item} away={away} />

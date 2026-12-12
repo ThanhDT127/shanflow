@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useState } from 'react'
+import { useT } from '../../i18n'
 import { useCopyFeedback } from '../lib/clipboard'
 
 const LINK_POLL_MS = 1000
@@ -17,15 +18,16 @@ export function useTerminalLink(terminalId: string | null): string | null {
 
 export function BrowserLink({ link }: { link: string }): React.JSX.Element {
   const { copied, copy } = useCopyFeedback(() => link)
+  const t = useT()
   return (
     <p className="si-small">
-      Browser didn’t open?{' '}
+      {t('settings.signIn.browserDidntOpen')}{' '}
       <a className="si-link" href={link} target="_blank" rel="noreferrer">
-        Open the sign-in page ↗
+        {t('settings.signIn.openPage')}
       </a>
       {' · '}
       <button type="button" className="si-link" onClick={copy}>
-        {copied ? 'Copied' : 'Copy link'}
+        {copied ? t('common.copied') : t('settings.signIn.copyLink')}
       </button>
     </p>
   )

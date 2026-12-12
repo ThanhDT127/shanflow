@@ -10,6 +10,9 @@ import { FactDot } from '../../lib/FactDot'
 import { MarkdownText } from '../MarkdownText'
 import { useClampOverflow } from '../../lib/useClampOverflow'
 import { DcHead, DcRecord, DecisionCard, withInlineCode } from './DecisionCard'
+import { useT } from '../../../i18n'
+import { richT } from '../../../i18n/rich'
+import { Button } from '../../controls'
 
 type SentItem = Extract<ThreadItem, { role: 'sent' }>
 type ActionItem = Extract<ThreadItem, { role: 'action' }>
@@ -56,20 +59,19 @@ function openTrust(): void {
   if (pill?.getAttribute('aria-expanded') !== 'true') pill?.click()
 }
 
-const FAMILY_WHY = 'Nested sessions message without a confirm'
-
 function RouteWord({ trusted, relation }: Pick<Receipt, 'trusted' | 'relation'>) {
+  const t = useT()
   if (relation)
     return (
-      <span className="rel" data-tip={FAMILY_WHY}>
-        {relation}
+      <span className="rel" data-tip={t('thread.sent.familyWhy')}>
+        {t('thread.sent.relation', { relation })}
       </span>
     )
   if (!trusted) return null
-  const why = 'Trusted this session'
+  const why = t('thread.sent.trustedWhy')
   return (
     <button type="button" className="sent-trust" data-tip={why} aria-label={why} onClick={openTrust}>
-      trusted
+      {t('thread.sent.trusted')}
     </button>
   )
 }
@@ -79,6 +81,7 @@ export function SentStandIn({ targetTitle, title, body }: Pick<Receipt, 'targetT
 }
 
 function SentRecord({ receipt, standIn }: { receipt: Receipt; standIn?: boolean }) {
+  const t = useT()
   const { targetTitle, title, queued, at, declined, trusted, relation, body } = receipt
   const key = openKey(targetTitle, title)
   const [open, setOpen] = useState(() => openedOnSend.has(key))
@@ -89,14 +92,14 @@ function SentRecord({ receipt, standIn }: { receipt: Receipt; standIn?: boolean 
     <div className="act sent">
       <div className="act-h">
         <SentPlane />
-        <span className="act-verb">Sent to</span>
+        <span className="act-verb">{t('thread.sent.sentTo')}</span>
         <span className="act-target obj">{targetTitle}</span>
         <span className="act-status">
           <RouteWord trusted={trusted} relation={relation} />
           {declined ? (
-            <span className="act-stat sent-declined">declined</span>
+            <span className="act-stat sent-declined">{t('thread.sent.declined')}</span>
           ) : (
-            queued && <span className="act-stat">queued</span>
+            queued && <span className="act-stat">{t('thread.sent.queued')}</span>
           )}
           {at !== undefined && (
             <span className="act-stat" data-tip={absoluteTime(at)}>
@@ -135,6 +138,7 @@ export function SentMessage({ title, body, open, onToggle }: SentMessageProps) {
 }
 
 function SentBody({ body, open, onToggle }: { body: string; open: boolean; onToggle: () => void }) {
+  const t = useT()
   const ref = useRef<HTMLDivElement>(null)
   const overflows = useClampOverflow(ref, body)
   return (
@@ -144,7 +148,7 @@ function SentBody({ body, open, onToggle }: { body: string; open: boolean; onTog
       </div>
       {overflows && (
         <button type="button" className="sent-more" aria-expanded={open} onClick={onToggle}>
-          {open ? 'Show less' : 'Show more'}
+          {t(open ? 'common.showLess' : 'common.showMore')}
         </button>
       )}
     </>
@@ -152,29 +156,26 @@ function SentBody({ body, open, onToggle }: { body: string; open: boolean; onTog
 }
 
 export function BlockedCard({ item }: { item: BlockedItem }) {
+  const t = useT()
   const [dismissed, setDismissed] = useState(false)
   if (dismissed)
     return (
       <DcRecord kind="send">
-        Not sent
+        {t('thread.sent.notSent')}
         <FactDot />
-        <b>{item.targetTitle}</b> closed
+        {richT(t, 'thread.blocked.closedRecord', { name: <b>{item.targetTitle}</b> })}
       </DcRecord>
     )
   return (
-    <DecisionCard tone="msg danger" className="msgcard blocked" aria-label="That session closed">
-      <DcHead kind="closed" after={<span className="aside">can’t send</span>}>
-        “{item.targetTitle}” closed
+    <DecisionCard tone="msg danger" className="msgcard blocked" aria-label={t('thread.blocked.label')}>
+      <DcHead kind="closed" after={<span className="aside">{t('thread.blocked.cantSend')}</span>}>
+        {t('thread.blocked.title', { name: item.targetTitle })}
       </DcHead>
-      <div className="dc-note">It closed before you sent. Nothing went out.</div>
+      <div className="dc-note">{t('thread.blocked.note')}</div>
       <div className="dc-quote void">{withInlineCode(item.body)}</div>
       <div className="dc-acts">
-        <button className="dc-btn" onClick={() => copyText(item.body)}>
-          Copy draft
-        </button>
-        <button className="dc-btn" onClick={() => setDismissed(true)}>
-          Dismiss
-        </button>
+        <Button onClick={() => copyText(item.body)}>{t('thread.blocked.copyDraft')}</Button>
+        <Button onClick={() => setDismissed(true)}>{t('thread.elicit.dismiss')}</Button>
       </div>
     </DecisionCard>
   )

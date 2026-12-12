@@ -6,8 +6,10 @@ import { Compass, Copy, DirIcon, FileTypeIcon, GlobeGlyph, Search, WebIcon } fro
 import { copyText } from '../../lib/clipboard'
 import { RailMenu, type MenuPos } from '../../sidebar/RailMenu'
 import { classifyMdUrl } from './fileLink'
+import { syncSpawnMount } from './stream-spawn'
 import { FileLinkMenuContext, revealLabel, useFileMenu } from './useFileMenu'
 import { isBareLink, webName } from './webName'
+import { useT } from '../../../i18n'
 
 export const LinkOpenContext = createContext<((href: string) => void) | null>(null)
 
@@ -21,6 +23,13 @@ interface LinkFolders {
   copyPath(path: string): void
 }
 export const FileLinkFolderContext = createContext<LinkFolders | null>(null)
+
+export type LeadAttrs = {
+  className?: string | undefined
+  style?: React.CSSProperties | undefined
+  'data-sa'?: unknown
+  'data-dur'?: unknown
+}
 
 const LINE_TAIL = /^(.+?)(:\d+(?:[-–]\d+)?)$/
 
@@ -39,13 +48,16 @@ function FolderAnchor({
   href,
   path,
   folders,
-  label
+  label,
+  lead
 }: {
   href: string | undefined
   path: string
   folders: LinkFolders
   label: React.ReactNode
+  lead: LeadAttrs | undefined
 }) {
+  const t = useT()
   const menu = useFileMenu()
   const act = (fn: (p: string) => void) => () => {
     menu.close()
@@ -54,6 +66,8 @@ function FolderAnchor({
   return (
     <>
       <a
+        {...lead}
+        ref={syncSpawnMount}
         href={href}
         className="fref"
         data-tip={path}
@@ -74,7 +88,7 @@ function FolderAnchor({
           </button>
           <div className="rail-div" />
           <button onClick={act(folders.copyPath)}>
-            <Copy /> Copy Path
+            <Copy /> {t('thread.file.copyPath')}
           </button>
         </RailMenu>
       )}
@@ -87,12 +101,14 @@ function FileAnchor({
   path,
   line,
   openFile,
+  lead,
   children
 }: {
   href: string | undefined
   path: string
   line: number | undefined
   openFile: OpenFile
+  lead: LeadAttrs | undefined
   children?: React.ReactNode
 }) {
   const FileMenu = useContext(FileLinkMenuContext)
@@ -107,10 +123,12 @@ function FileAnchor({
       live = false
     }
   }, [folders, path])
-  if (kind === 'dir') return <FolderAnchor href={href} path={path} folders={folders!} label={children} />
+  if (kind === 'dir') return <FolderAnchor href={href} path={path} folders={folders!} label={children} lead={lead} />
   return (
     <>
       <a
+        {...lead}
+        ref={syncSpawnMount}
         href={href}
         className="fref"
         data-tip={path}
@@ -169,30 +187,39 @@ function webFace(href: string, children: React.ReactNode): { kind: WebKind; face
   }
 }
 
-export function ThreadLink({ href, children }: { href?: string | undefined; children?: React.ReactNode }) {
+export function ThreadLink({
+  href,
+  lead,
+  children
+}: {
+  href?: string | undefined
+  lead?: LeadAttrs | undefined
+  children?: React.ReactNode
+}) {
+  const t = useT()
   const openInApp = useContext(LinkOpenContext)
   const openFile = useContext(FileLinkOpenContext)
   const [menu, setMenu] = useState<MenuPos | null>(null)
   const url = classifyMdUrl(href ?? '')
   if (url.kind === 'file' && openFile)
     return (
-      <FileAnchor href={href} path={url.path} line={url.line} openFile={openFile}>
+      <FileAnchor href={href} path={url.path} line={url.line} openFile={openFile} lead={lead}>
         {children}
       </FileAnchor>
     )
   const web = url.kind === 'web' ? href : undefined
   if (!web)
     return (
-      <a href={href} target="_blank" rel="noreferrer">
+      <a {...lead} ref={syncSpawnMount} href={href} target="_blank" rel="noreferrer">
         {children}
       </a>
     )
   const { kind, face } = webFace(web, children)
-  const cls = `fref wlink ${kind}`
+  const cls = `fref wlink ${kind}${lead?.className ? ` ${lead.className}` : ''}`
   const tip = kind === 'whole' ? undefined : web
   if (!openInApp)
     return (
-      <a href={web} className={cls} data-tip={tip} target="_blank" rel="noreferrer">
+      <a {...lead} ref={syncSpawnMount} href={web} className={cls} data-tip={tip} target="_blank" rel="noreferrer">
         {face}
       </a>
     )
@@ -203,6 +230,8 @@ export function ThreadLink({ href, children }: { href?: string | undefined; chil
   return (
     <>
       <a
+        {...lead}
+        ref={syncSpawnMount}
         href={web}
         className={cls}
         data-tip={tip}
@@ -224,14 +253,14 @@ export function ThreadLink({ href, children }: { href?: string | undefined; chil
       {menu && (
         <RailMenu pos={menu} onClose={() => setMenu(null)}>
           <button onClick={act(() => openInApp(web))}>
-            <GlobeGlyph /> Open in the Browser
+            <GlobeGlyph /> {t('thread.web.openInBrowserPanel')}
           </button>
           <button onClick={act(() => openOutside(web))}>
-            <Compass /> Open in your browser ↗
+            <Compass /> {t('thread.file.openInBrowser')}
           </button>
           <div className="rail-div" />
           <button onClick={act(() => void copyText(web))}>
-            <Copy /> Copy address
+            <Copy /> {t('thread.web.copyAddress')}
           </button>
         </RailMenu>
       )}

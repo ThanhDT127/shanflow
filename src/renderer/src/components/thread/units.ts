@@ -46,7 +46,7 @@ export type WakeItem = Extract<ThreadItem, { role: 'wake' }>
 
 export type Unit =
   | { kind: 'item'; item: ThreadItem }
-  | { kind: 'group'; items: GroupMember[]; wake?: WakeItem }
+  | { kind: 'group'; items: GroupMember[]; wake?: WakeItem; still?: true }
   | { kind: 'editRollup'; path: string; items: ActionItem[] }
   | { kind: 'wake'; item: WakeItem }
 
@@ -86,7 +86,9 @@ function isPendingMutation(it: ThreadItem): boolean {
   )
 }
 
-export function toUnits(items: ThreadItem[]): Unit[] {
+export type StretchEnd = 'open' | 'closed'
+
+export function toUnits(items: ThreadItem[], end?: StretchEnd): Unit[] {
   const units: Unit[] = []
   let run: GroupMember[] = []
   let lead: ThinkingItem[] = []
@@ -99,13 +101,14 @@ export function toUnits(items: ThreadItem[]): Unit[] {
     }
     return undefined
   }
-  const flushRun = () => {
+  const flushRun = (last = false) => {
     const actions = run.filter((m): m is ActionItem => m.role === 'action')
     if (wake && actions.length) units.push({ kind: 'group', items: run, wake })
     else {
       if (wake) units.push({ kind: 'wake', item: wake })
       if (actions.length <= 1) for (const m of run) units.push({ kind: 'item', item: m })
-      else pushRunUnits(units, run, actions)
+      else if (!end) pushRunUnits(units, run)
+      else pushStretch(units, run, last && end === 'open')
     }
     wake = undefined
     run = []
@@ -158,17 +161,31 @@ export function toUnits(items: ThreadItem[]): Unit[] {
     flushLead()
     units.push({ kind: 'item', item: it })
   }
-  flushRun()
+  flushRun(true)
   flushLead()
   return units
 }
 
-function pushRunUnits(units: Unit[], run: GroupMember[], actions: ActionItem[]): void {
+const isAction = (m: GroupMember): m is ActionItem => m.role === 'action'
+
+function pushStretch(units: Unit[], run: GroupMember[], open: boolean): void {
+  const first = run.findIndex(isAction)
+  const last = run.findLastIndex(isAction)
+  for (const m of run.slice(0, first)) units.push({ kind: 'item', item: m })
+  if (!open) return pushRunUnits(units, run.slice(first), true)
+  const rest = [...run.slice(first, last), ...run.slice(last + 1)]
+  if (rest.length === 1) units.push({ kind: 'item', item: rest[0]! })
+  else pushRunUnits(units, rest, true)
+  units.push({ kind: 'item', item: run[last]! })
+}
+
+function pushRunUnits(units: Unit[], run: GroupMember[], still = false): void {
+  const actions = run.filter(isAction)
   const segs = groupSegments(run)
   const actionSegs = segs.filter((s) => s.kind !== 'think')
   const only = actionSegs.length === 1 ? actionSegs[0]! : undefined
   if (only?.kind !== 'rollup') {
-    units.push({ kind: 'group', items: run })
+    units.push({ kind: 'group', items: run, ...(still ? { still: true as const } : {}) })
     return
   }
   for (const s of segs)

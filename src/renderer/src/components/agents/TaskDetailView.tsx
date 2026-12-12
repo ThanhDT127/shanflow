@@ -1,14 +1,17 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { ENGINE_NAME } from '@shared/engines'
 import type { SupportedModel } from '@shared/protocol'
 import type { SessionTask, ThreadItem } from '../../store/types'
 import { FileText } from '../icons'
 import { modelFactLabel } from '../lib/model-label'
+import { agentEngine } from '../../tasks/task-engine'
+import { AgentEngineMark, AgentEngineWords } from '../engines/AgentEngineMark'
 import { fullWindowTip } from '../lib/chords'
 import { stopBackgroundShown } from '../lib/presence'
 import { useNow } from '../lib/useNow'
 import type { TaskKind } from '../../tasks/task-kind'
-import { taskElapsedMs, taskIdleMs } from '../../tasks/task-status'
+import { isTaskRunning, taskElapsedMs, taskIdleMs } from '../../tasks/task-status'
 import { BgTaskFoot, type TaskFootActs } from './BgTaskFoot'
 import { BgTaskHead } from './BgTaskHead'
 import { BgTaskMeta, BgTaskRunState, Chev, deriveRunState, type RunState } from './BgTaskStates'
@@ -17,25 +20,31 @@ import { ShellOutput, type ReadTaskOutput } from './OutputTail'
 import { rosterRows } from '../../tasks/roster-view'
 import { RosterRowView } from './RosterRowView'
 import { taskInfo } from '../../tasks/roster-agents'
+import { getT, useT } from '../../i18n'
 import { deriveTaskView, shellTask, taskLive, type TaskSessionData, type TaskView } from '../../tasks/task-view'
 
 function NoTranscriptNote({
   kind,
   taskOnly,
   outputFile,
-  result
+  result,
+  task
 }: {
   kind: TaskKind
   taskOnly: boolean
   outputFile: boolean
   result: boolean
+  task: SessionTask | undefined
 }) {
+  const t = getT()
   if (kind === 'command') return null
+  if (task?.engine) return isTaskRunning(task) ? <div className="ad-note">{t('schedules.bg.note.waitingEngine', { engine: ENGINE_NAME[task.engine] })}</div> : null
+  const file = outputFile ? 'yes' : 'no'
   const text = taskOnly
-    ? `This task runs outside the thread — there’s no step-by-step transcript; its progress${outputFile ? ', result, and output file' : ' and result'} are below.`
+    ? t('schedules.bg.note.taskOnly', { file })
     : kind === 'monitor'
-      ? `This monitor watches outside the thread — there’s no step-by-step transcript; events it reports${outputFile ? ' and its output file' : ''} are below.`
-      : `Its steps aren’t shown here — only the result it returned to the main agent${result ? ', below' : ''}.`
+      ? t('schedules.bg.note.monitor', { file })
+      : t('schedules.bg.note.steps', { below: result ? 'yes' : 'no' })
   return <div className="ad-note">{text}</div>
 }
 
@@ -59,9 +68,10 @@ export interface TaskDetailProps {
 }
 
 function OutputFile({ path, onOpen }: { path: string; onOpen: TaskDetailActs['onOutputFile'] }) {
+  const t = useT()
   return (
     <div className="ad-outfile">
-      <span className="ad-section-label">Output file</span>
+      <span className="ad-section-label">{t('schedules.bg.outputFile')}</span>
       <button className="ad-outfile-open" data-tip={fullWindowTip(path)} onClick={(e) => onOpen(path, e)}>
         <FileText />
         <code>{path}</code>
@@ -71,10 +81,17 @@ function OutputFile({ path, onOpen }: { path: string; onOpen: TaskDetailActs['on
 }
 
 function TaskTop({ view, runState, now, model, effort }: { view: TaskView; runState: RunState; now: number; model: string | undefined; effort: string | undefined }) {
-  const { liveTask, command, title, heading, meta } = view
+  const { liveTask, command, title, heading, meta, info } = view
+  const engine = agentEngine(liveTask, info?.tool, info?.type)
   return (
     <div className="bt-top">
-      {title !== heading && title !== command && <div className="bt-title">{title}</div>}
+      {title !== heading && title !== command && (
+        <div className="bt-title">
+          {engine && <AgentEngineWords engine={engine} />}
+          {title}
+          {engine && <AgentEngineMark engine={engine} />}
+        </div>
+      )}
       {command !== undefined && <div className="bt-title mono">{command}</div>}
       <BgTaskMeta
         runState={runState}
@@ -110,6 +127,7 @@ function useTaskScroll(currentId: string | undefined, liveRunning: boolean, leng
 
 export function TaskDetailView(props: TaskDetailProps) {
   const { data, stack, localRunning, acts } = props
+  const t = useT()
   const live = taskLive(data, stack)
   const now = useNow(!!live && (live.liveRunning || live.ownedLive.length > 0))
   const [resultOpen, setResultOpen] = useState<boolean | null>(null)
@@ -134,7 +152,7 @@ export function TaskDetailView(props: TaskDetailProps) {
           <details className="bt-owned">
             <summary>
               <Chev />
-              <span className="bt-owned-label">Started in the background</span>
+              <span className="bt-owned-label">{t('schedules.bg.startedInBackground')}</span>
               <span className="bt-owned-n">{ownedRows.length}</span>
             </summary>
             {ownedRows.map((r) => (
@@ -148,7 +166,7 @@ export function TaskDetailView(props: TaskDetailProps) {
         {info?.hasRun || view.transcript.length > 0 ? (
           <div className="ad-transcript">{props.renderTranscript(view.transcript)}</div>
         ) : (
-          <NoTranscriptNote kind={kind} taskOnly={view.taskOnly} outputFile={!!outputFile} result={!!result} />
+          <NoTranscriptNote kind={kind} taskOnly={view.taskOnly} outputFile={!!outputFile} result={!!result} task={liveTask} />
         )}
 
         <BgTaskRunState

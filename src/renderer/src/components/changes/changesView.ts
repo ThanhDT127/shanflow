@@ -3,6 +3,7 @@ import type { BranchChanges, ChangesSummary, FileChange, SessionWorktree } from 
 import type { TurnChangesScope } from '../../store/types'
 import { reviewEmptyLine } from '../review/reviewLogic'
 import { type ReviewScope } from './ScopeChip'
+import { getT, type T } from '../../i18n'
 
 export interface ChangesTreeView {
   files: FileChange[]
@@ -11,12 +12,10 @@ export interface ChangesTreeView {
   offer: { branch: string; base: string } | null
 }
 
-function branchEmpty(branchChanges: BranchChanges | null, base: string, branch: string | undefined): string {
-  if (branchChanges?.mergeBase != null) return `No differences from ${base}.`
-  return (
-    reviewEmptyLine({ branchScoped: true, workingSummary: null, fileCount: 0, branchChanges, base, branch }) ??
-    `No differences from ${base}.`
-  )
+function branchEmpty(branchChanges: BranchChanges | null, base: string, branch: string | undefined, t: T): string {
+  const none = t('review.empty.noDifferences', { base })
+  if (branchChanges?.mergeBase != null) return none
+  return reviewEmptyLine({ branchScoped: true, workingSummary: null, fileCount: 0, branchChanges, base, branch }, t) ?? none
 }
 
 export function changesTreeView(input: {
@@ -28,21 +27,21 @@ export function changesTreeView(input: {
   revScope: ReviewScope
   branchChanges: BranchChanges | null
   worktree: SessionWorktree | null
-}): ChangesTreeView {
+}, t: T = getT()): ChangesTreeView {
   const { dockFiles, changesScope, activeId, branchScoped, changes, revScope, branchChanges, worktree } = input
   const turnScoped = !branchScoped && changesScope != null && changesScope.sessionId === activeId
   const files = turnScoped ? dockFiles.filter((f) => changesScope.paths.includes(f.path)) : dockFiles
   const hiddenByScope = turnScoped ? dockFiles.length - files.length : 0
   const isolatedClean = !turnScoped && !branchScoped && worktree != null && changes?.isGit === true
   const emptyMessage = turnScoped
-    ? 'None of this turn’s edited files are in the working tree now — they may be committed or reverted.'
+    ? t('review.empty.turnFilesGone')
     : revScope.kind === 'branch'
-      ? branchEmpty(branchChanges, revScope.base, revScope.branch)
+      ? branchEmpty(branchChanges, revScope.base, revScope.branch, t)
       : changes && !changes.isGit
-        ? 'Not a git repository — changes view needs version control.'
+        ? t('review.empty.notRepo')
         : isolatedClean
-          ? 'No uncommitted changes in this worktree.'
-          : 'No changes yet — diffs appear here as the agent works.'
+          ? t('review.empty.worktreeClean')
+          : t('review.empty.noChangesHere')
   return {
     files,
     hiddenByScope,

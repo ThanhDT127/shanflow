@@ -21,13 +21,15 @@ import { keepFileUrls } from './prose/fileLink'
 import { MdImage } from './prose/MdImage'
 import { MermaidBlock } from './prose/MermaidBlock'
 import { remarkChatBreaks } from './prose/remark-chat-breaks'
-import { ThreadLink } from './prose/ThreadLink'
+import { ThreadLink, type LeadAttrs } from './prose/ThreadLink'
 import { newSpawnState, rehypeStreamSpawn, SETTLE_LINGER_MS, syncSpawnMount } from './prose/stream-spawn'
 import { useRevealedText } from './prose/useRevealedText'
+import { useThrottledText } from './prose/useThrottledText'
 import { useReportDrain } from './prose/reveal-drain'
-import { closeOpenMarks } from './prose/close-open-marks'
+import { closeOpenMarks, holdOpenAddress } from './prose/close-open-marks'
 import { threadShown } from './prose/thread-shown'
 import { useThreadSession } from './thread-scope'
+import { useT } from '../../i18n'
 
 const REMARK_PLUGINS = [remarkGfm, remarkChatBreaks]
 const DOC_REMARK_PLUGINS = [remarkGfm]
@@ -137,7 +139,11 @@ const MARKDOWN_COMPONENTS: Components = {
   code: CodeText,
   span: ({ node: _node, ...props }) => <span ref={syncSpawnMount} {...props} />,
   li: ({ node: _node, ...props }) => <li ref={syncSpawnMount} {...props} />,
-  a: ({ href, children }) => <ThreadLink href={href}>{children}</ThreadLink>,
+  a: ({ href, children, className, style, 'data-sa': sa, 'data-dur': dur }: ComponentProps<'a'> & LeadAttrs) => (
+    <ThreadLink href={href} lead={{ className, style, 'data-sa': sa, 'data-dur': dur }}>
+      {children}
+    </ThreadLink>
+  ),
   img: ({ src, alt }) => <MdImage src={typeof src === 'string' ? src : undefined} alt={alt} />,
   table: ({ node: _node, ...props }) => (
     <div className="md-table">
@@ -150,64 +156,21 @@ const HUGE_TEXT = 50_000
 const PREVIEW = 2_000
 
 function HugeText({ text }: { text: string }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   return (
     <div className="huge-text">
       <pre className="huge-pre">{open ? text : text.slice(0, PREVIEW) + '…'}</pre>
       <button className="huge-toggle" onClick={() => setOpen((o) => !o)}>
-        {open ? 'Show less' : `Show full message (${text.length.toLocaleString()} chars)`}
+        {open ? t('common.showLess') : t('thread.markdown.showFull', { chars: t.number(text.length) })}
       </button>
     </div>
   )
 }
 
-export const RENDER_THROTTLE_MS = 80
+export { RENDER_THROTTLE_MS } from './prose/useThrottledText'
 
-function useThrottledText(text: string, active: boolean): string {
-  const [shown, setShown] = useState(text)
-  const latest = useRef(text)
-  latest.current = text
-  const cooling = useRef(false)
-  const pending = useRef(false)
-  const mounted = useRef(false)
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-
-  useEffect(() => {
-    if (!active) {
-      if (timer.current) clearTimeout(timer.current)
-      timer.current = undefined
-      cooling.current = false
-      pending.current = false
-      setShown(latest.current)
-      return
-    }
-    if (!mounted.current) {
-      mounted.current = true
-      setShown(latest.current)
-      return
-    }
-    if (cooling.current) {
-      pending.current = true
-      return
-    }
-    cooling.current = true
-    setShown(latest.current)
-    const tick = (): void => {
-      if (pending.current) {
-        pending.current = false
-        setShown(latest.current)
-        timer.current = setTimeout(tick, RENDER_THROTTLE_MS)
-      } else {
-        cooling.current = false
-      }
-    }
-    timer.current = setTimeout(tick, RENDER_THROTTLE_MS)
-  }, [text, active])
-
-  useEffect(() => () => clearTimeout(timer.current), [])
-
-  return active ? shown : text
-}
+const partialSource = (src: string, live: boolean): string => closeOpenMarks(live ? holdOpenAddress(src) : src)
 
 const liveMounted = new Set<string>()
 const FRESH_MAX = 200
@@ -268,8 +231,8 @@ export const MarkdownText = memo(function MarkdownText({
     return () => clearTimeout(t)
   }, [streaming, draining])
   useReportDrain(draining, revealKey)
-  const throttled = useThrottledText(revealed, live)
-  const source = live || throttled.length < text.length ? closeOpenMarks(throttled) : throttled
+  const throttled = useThrottledText(revealed, live && (!!streaming || draining))
+  const source = live || throttled.length < text.length ? partialSource(throttled, live) : throttled
   const rehype = live || linger ? spawn.current : undefined
   const md = useMemo(
     () => (

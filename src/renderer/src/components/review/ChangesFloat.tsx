@@ -6,8 +6,10 @@ import { ReviewDockReader } from './ReviewDockReader'
 import { REVIEW_RUNGS } from './placement'
 import { escHeldElsewhere } from './reviewEsc'
 import { usePlaceChanges } from './usePlaceChanges'
+import { useT } from '../../i18n'
 
 export function ChangesFloat(): React.JSX.Element {
+  const t = useT()
   const reading = useStore((s) => s.reviewDocked)
   const hideChanges = useStore((s) => s.hideChanges)
   const onPlacement = usePlaceChanges(null)
@@ -16,13 +18,13 @@ export function ChangesFloat(): React.JSX.Element {
       placement="float"
       allowedModes={REVIEW_RUNGS}
       onPlacement={onPlacement}
-      label="Changes"
-      title="Changes"
+      label={t('review.window.changes')}
+      title={t('review.window.changes')}
       head={false}
       widthTool="changes"
       overlayAbove={() => escHeldElsewhere(useStore.getState())}
       onClose={hideChanges}
-      closeTitle="Close Changes"
+      closeTitle={t('review.changes.close')}
       className="changes-float"
     >
       {reading ? <ReviewDockReader placement="float" /> : <ChangesListPane placement="float" />}

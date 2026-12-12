@@ -9,6 +9,7 @@ import type { InitializeParams } from './protocol/InitializeParams'
 import type { ServerNotification } from './protocol/ServerNotification'
 import { RpcConnection, type LineTransport, type ServerRequestHandler, type WireTap } from './rpc'
 import { spawnCodexServer } from './spawn'
+import { StartupExit, toUnavailable } from './startup-failure'
 
 export interface CodexLaunchSpec {
   binary: string
@@ -22,6 +23,7 @@ export interface CodexLaunchSpec {
 export interface ServerExitStatus {
   code: number | null
   signal: NodeJS.Signals | null
+  error?: string | undefined
 }
 
 export interface SpawnedServer {
@@ -81,12 +83,6 @@ interface LiveServer {
   phase: 'startup' | 'ready'
   stopRequested: boolean
   hasExited: boolean
-}
-
-class StartupExit extends Error {
-  public constructor(public readonly status: ServerExitStatus) {
-    super(`codex app-server exited during startup (code ${status.code}, signal ${status.signal})`)
-  }
 }
 
 const log = logger('codex/supervisor')
@@ -276,11 +272,6 @@ export class CodexSupervisor {
 }
 
 const shuttingDown = (): CodexUnavailableError => new CodexUnavailableError('spawn-failed', 'the Codex engine is shutting down')
-
-function toUnavailable(err: unknown): CodexUnavailableError {
-  if (err instanceof CodexUnavailableError) return err
-  return new CodexUnavailableError('spawn-failed', err instanceof Error ? err.message : String(err))
-}
 
 async function exitWithin(server: SpawnedServer, waitMs: number): Promise<ServerExitStatus | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined

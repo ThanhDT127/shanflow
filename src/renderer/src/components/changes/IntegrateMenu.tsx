@@ -7,6 +7,9 @@ import { ladderYield } from '../lib/overlay/useAppPopover'
 import { Send } from '../icons'
 import { trace } from '../lib/trace'
 import { FactDot } from '../lib/FactDot'
+import { useT } from '../../i18n'
+import { richT } from '../../i18n/rich'
+import { Button } from '../controls'
 import './integrate.css'
 
 const log = trace('changes')
@@ -24,6 +27,7 @@ export function IntegrateMenu({
   sessionId: string
   worktree: SessionWorktree
 }): React.JSX.Element {
+  const t = useT()
   const openReview = useStore((s) => s.openReview)
   const openReviewScoped = useStore((s) => s.openReviewScoped)
   const [open, setOpen] = useState(false)
@@ -60,54 +64,46 @@ export function IntegrateMenu({
   const n = facts?.summary.files.length ?? 0
   return (
     <div className="int-wrap" ref={wrapRef}>
-      <button
-        className="btn"
-        onClick={toggle}
-        aria-haspopup="menu"
-        aria-expanded={open}
-      >
-        Review &amp; integrate
-      </button>
+      <Button onClick={toggle} aria-haspopup="menu" aria-expanded={open}>
+        {t('review.integrate.button')}
+      </Button>
       {open && (
-        <div className="int-pop" role="menu" aria-label="Review and integrate">
+        <div className="int-pop" role="menu" aria-label={t('review.integrate.label')}>
           <div className="ip-facts">
             {facts == null ? (
               '…'
             ) : facts.mergeBase == null ? (
               <>
-                vs <b>{worktree.base}</b>
+                {richT(t, 'review.integrate.vs', { base: <b>{worktree.base}</b> })}
                 <FactDot />
-                merge-base unresolved
+                {t('review.integrate.unresolved')}
               </>
             ) : (
               <>
-                vs <b>{worktree.base}</b>
+                {richT(t, 'review.integrate.vs', { base: <b>{worktree.base}</b> })}
                 <FactDot />
-                merge-base <b>{facts.mergeBase.slice(0, 7)}</b>
+                {richT(t, 'review.integrate.mergeBase', { sha: <b>{facts.mergeBase.slice(0, 7)}</b> })}
                 <FactDot />
-                {n} file{n === 1 ? '' : 's'} +{facts.summary.additions} −{facts.summary.deletions}
+                {t('review.integrate.stats', { count: n, add: String(facts.summary.additions), del: String(facts.summary.deletions) })}
               </>
             )}
           </div>
           <button className="m-row" role="menuitem" onClick={readBranchDiff}>
-            <span className="nm">Read the branch diff</span>
-            <span className="desc">
-              Everything this session did since it branched — the same review you already know,
-              file by file.
-            </span>
+            <span className="nm">{t('review.integrate.read')}</span>
+            <span className="desc">{t('review.integrate.readDesc')}</span>
           </button>
           <button className="m-row" role="menuitem" onClick={commitAndPr}>
-            <span className="nm">Commit &amp; open a PR</span>
+            <span className="nm">{t('review.integrate.commitPr')}</span>
             <span className="ip-egress">
               <Send />
               <span>
-                Pushes <b>{worktree.branch}</b> → <b>origin</b>
+                {richT(t, 'review.integrate.pushes', { branch: <b>{worktree.branch}</b>, remote: <b>origin</b> })}
                 <FactDot />
-                PR vs <b>{worktree.base}</b>
+                {richT(t, 'review.integrate.prVs', { base: <b>{worktree.base}</b> })}
               </span>
             </span>
           </button>
-          <div className="m-foot">Review-first: nothing merges until you say so on the PR.</div>
+          <div className="m-foot">{t('review.integrate.foot')}</div>
         </div>
       )}
     </div>

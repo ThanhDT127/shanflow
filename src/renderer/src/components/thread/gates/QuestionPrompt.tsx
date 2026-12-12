@@ -10,11 +10,15 @@ import { DcHead, DecisionCard } from './DecisionCard'
 import { ChevronDown, ChevronUp } from '../../icons'
 import { cardChoice, cardKeys, useFocusOnAct } from './card-keys'
 import { useThreadSession } from '../thread-engine'
+import { getT, useT } from '../../../i18n'
 import { answersOf, initialDrafts, nextUnanswered, setText, toggle, toggleOther, type Draft } from './question-draft'
+import { TEST_IDS } from '../../../testids'
+import { Button } from '../../controls'
 
-const tagOf = (q: AgentQuestion, qi: number): string => q.header || `Q${qi + 1}`
+const tagOf = (q: AgentQuestion, qi: number): string => q.header || getT()('thread.question.tag', { n: String(qi + 1) })
 
 export function QuestionPrompt({ item }: { item: QuestionItem }) {
+  const t = useT()
   const sid = useThreadSession()
   const answer = useStore((s) => s.answerQuestion)
   const [drafts, setDrafts] = useState(() => initialDrafts(item.questions, !!item.async))
@@ -64,7 +68,7 @@ export function QuestionPrompt({ item }: { item: QuestionItem }) {
   }
 
   const multi = !!questions[active]?.multiSelect
-  const progress = <span className="aside prog">{`${count} of ${n}`}</span>
+  const progress = <span className="aside prog">{t('thread.pick.shownOf', { shown: count, total: n })}</span>
   const head = item.async ? (
     <>
       {shut && <span className="dc-ask">{questions[active]!.question}</span>}
@@ -77,7 +81,8 @@ export function QuestionPrompt({ item }: { item: QuestionItem }) {
   return (
     <DecisionCard
       className={`q-card${shut ? ' shut' : ''}`}
-      aria-label={`The agent has ${plural(n)}`}
+      data-testid={TEST_IDS.questionCard}
+      aria-label={t('thread.question.cardLabel', { count: n })}
       {...cardKeys(step)}
     >
       <DcHead kind="question" after={head}>
@@ -86,25 +91,20 @@ export function QuestionPrompt({ item }: { item: QuestionItem }) {
       {!shut && questions.map(row)}
       {!shut && (
         <div className="dc-acts">
-          <button
-            type="button"
-            className="dc-btn primary q-commit"
+          <Button
+            variant="primary"
+            className="q-commit"
             {...cardChoice(undefined, 'submit')}
             onClick={() => answer(sid, item.requestId, answers)}
             disabled={count < n}
-            data-tip="Send answers"
+            data-tip={t('thread.question.sendAnswers')}
             {...ownKeyTip(ENTER)}
           >
-            Send
-          </button>
-          <button
-            type="button"
-            className="dc-btn q-dismiss"
-            {...cardChoice(undefined)}
-            onClick={() => answer(sid, item.requestId, null)}
-          >
-            Dismiss
-          </button>
+            {t('common.send')}
+          </Button>
+          <Button className="q-dismiss" {...cardChoice(undefined)} onClick={() => answer(sid, item.requestId, null)}>
+            {t('thread.elicit.dismiss')}
+          </Button>
         </div>
       )}
     </DecisionCard>
@@ -112,7 +112,8 @@ export function QuestionPrompt({ item }: { item: QuestionItem }) {
 }
 
 export function SeatToggle({ shut, onToggle }: { shut: boolean; onToggle: () => void }) {
-  const label = shut ? 'Show' : 'Hide for now'
+  const t = useT()
+  const label = t(shut ? 'thread.question.show' : 'thread.question.hide')
   return (
     <button
       type="button"
@@ -205,12 +206,13 @@ function Option({
 }
 
 function DoneRow({ q, tag, answer, onOpen }: { q: AgentQuestion; tag: string; answer: string; onOpen: () => void }) {
+  const t = useT()
   return (
-    <button type="button" className="dc-done" onClick={onOpen} data-tip="Reopen">
+    <button type="button" className="dc-done" onClick={onOpen} data-tip={t('thread.question.reopen')}>
       <span className="dc-tag">{tag}</span>
       <span className="qq">{q.question}</span>
       <b className="q-ans">{answer}</b>
-      <span className="edit">Change</span>
+      <span className="edit">{t('thread.question.change')}</span>
     </button>
   )
 }

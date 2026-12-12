@@ -7,8 +7,9 @@ import { useDismiss } from '../lib/overlay/useDismiss'
 import { useConfirmKeys } from '../lib/overlay/useConfirmKeys'
 import { usePinnedAt, type MenuPos } from './RailMenu'
 import { trace } from '../lib/trace'
-import { keyText } from '../lib/chords'
 import { FactDot } from '../lib/FactDot'
+import { useT } from '../../i18n'
+import { Button } from '../controls'
 
 const log = trace('sidebar')
 
@@ -27,6 +28,7 @@ export function DetachConfirm({
   const id = useId()
   const style = usePinnedAt(ref, at)
   const detachSession = useStore((s) => s.detachSession)
+  const t = useT()
   useDismiss(true, ref, onClose)
   useConfirmKeys(ref, false)
 
@@ -44,16 +46,15 @@ export function DetachConfirm({
         e.stopPropagation()
       }}
     >
-      <b id={`${id}-t`}>Detach “{child.title}”?</b>
+      <b id={`${id}-t`}>{t('chrome.detach.head', { title: child.title })}</b>
       <p id={`${id}-b`}>
-        Stops reporting to {parentTitle ? `“${parentTitle}”` : 'its parent'}
+        {parentTitle ? t('chrome.detach.stopsReportingTo', { parent: parentTitle }) : t('chrome.detach.stopsReporting')}
         <FactDot />
-        <span className="nw">can’t be undone</span>
+        <span className="nw">{t('chrome.detach.cantUndo')}</span>
       </p>
       <div className="acts">
-        <button
-          type="button"
-          className="btn primary"
+        <Button
+          variant="primary"
           autoFocus
           onClick={() => {
             log('detach', { sessionId: child.id })
@@ -61,11 +62,11 @@ export function DetachConfirm({
             void detachSession(child.id)
           }}
         >
-          Detach
-        </button>
-        <button type="button" className="btn" onClick={onClose}>
-          Cancel <span className="key">{keyText({ key: 'Escape' })}</span>
-        </button>
+          {t('chrome.detach.button')}
+        </Button>
+        <Button keys={{ key: 'Escape' }} onClick={onClose}>
+          {t('common.cancel')}
+        </Button>
       </div>
     </div>,
     document.body

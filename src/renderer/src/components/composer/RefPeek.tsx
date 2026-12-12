@@ -6,6 +6,7 @@ import { Image, QuoteMark } from '../icons'
 import { useDismiss } from '../lib/overlay/useDismiss'
 import { ESC, ownKeyTip } from '../lib/keyHint'
 import { Dot, FactGap } from '../lib/FactDot'
+import { useT } from '../../i18n'
 
 export const RefGlyph = ({ kind }: { kind: ComposerBlock['kind'] }) => (kind === 'quote' ? <QuoteMark /> : <Image />)
 
@@ -22,6 +23,7 @@ export function RefPeek({
   onUnfold: (id: string) => void
   onClose: () => void
 }) {
+  const t = useT()
   const body = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLDivElement>(null)
   const media = block.media
@@ -39,7 +41,7 @@ export function RefPeek({
 
   if (quote)
     return (
-      <div ref={frame} className="ref-peek quote" role="dialog" aria-label="Quoted text">
+      <div ref={frame} className="ref-peek quote" role="dialog" aria-label={t('composer.peek.quoted')}>
         <blockquote className="pc-quote">
           <span className="q-text">{block.text}</span>
         </blockquote>
@@ -65,10 +67,10 @@ export function RefPeek({
             className="pk-act"
             onClick={() => onUnfold(block.id)}
           >
-            Unfold
+            {t('composer.peek.unfold')}
           </button>
         )}
-        <button className="pk-x" data-tip="Close" {...ownKeyTip(ESC)} aria-label="Close" onClick={onClose}>
+        <button className="pk-x" data-tip={t('common.close')} {...ownKeyTip(ESC)} aria-label={t('common.close')} onClick={onClose}>
           ×
         </button>
       </div>
@@ -84,7 +86,7 @@ export function RefPeek({
           suppressContentEditableWarning
           role={canEdit ? 'textbox' : undefined}
           aria-multiline={canEdit ? true : undefined}
-          aria-label={canEdit ? 'Pasted text' : undefined}
+          aria-label={canEdit ? t('composer.peek.pasted') : undefined}
           aria-readonly={canEdit ? undefined : true}
           onInput={(e) => onChange(block.id, e.currentTarget.textContent ?? '')}
         />

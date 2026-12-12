@@ -78,7 +78,7 @@ export interface SessionsSlice {
   openHistory(): void
   openFromHistory(id: string): Promise<void>
   openSession(id: string): Promise<void>
-  reloadHistory(id: string): Promise<void>
+  reloadHistory(id: string, opts?: { tail: true }): Promise<void>
   retryHistory(id: string): Promise<void>
   loadFullHistory(id: string): Promise<void>
   applyPresence(runningAgentSessionIds: string[]): void

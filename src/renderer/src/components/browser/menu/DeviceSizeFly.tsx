@@ -4,15 +4,18 @@ import { useStore } from '../state/bound'
 import { presetOf, sizeLabel } from '../PageSize'
 import { Flyout } from './Flyout'
 import { CheckGlyph } from './menuIcons'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../../../i18n'
 
-const PRESETS: { preset: BrowserViewportPreset; name: string }[] = [
-  { preset: 'mobile', name: 'Phone' },
-  { preset: 'tablet', name: 'Tablet' },
-  { preset: 'desktop', name: 'Laptop' }
+const PRESETS: { preset: BrowserViewportPreset; name: MessageKey }[] = [
+  { preset: 'mobile', name: 'files.browser.device.phone' },
+  { preset: 'tablet', name: 'files.browser.device.tablet' },
+  { preset: 'desktop', name: 'files.browser.device.laptop' }
 ]
 
 export function DeviceSizeFly(props: { page: BrowserPage; held: string | null; close: () => void }): React.JSX.Element {
   const { page, held, close } = props
+  const t = useT()
   const setViewport = useStore((s) => s.setBrowserViewport)
   const { viewport } = page
   const current = viewport && presetOf(viewport)
@@ -20,14 +23,15 @@ export function DeviceSizeFly(props: { page: BrowserPage; held: string | null; c
     close()
     setViewport(page.id, preset)
   }
-  const name = !viewport ? 'Fit' : (PRESETS.find((p) => p.preset === current)?.name ?? 'Custom')
+  const key = PRESETS.find((p) => p.preset === current)?.name
+  const name = !viewport ? t('files.image.fit') : key ? t(key) : t('files.browser.device.custom')
   return (
-    <Flyout label="Device size" right={name} held={held}>
-      <SizeItem label="Fit the panel" checked={!viewport} onClick={pick(null)} />
+    <Flyout label={t('files.browser.device.label')} right={name} held={held}>
+      <SizeItem label={t('files.browser.device.fitPanel')} checked={!viewport} onClick={pick(null)} />
       {PRESETS.map(({ preset, name: label }) => (
-        <SizeItem key={preset} label={label} size={sizeLabel(BROWSER_VIEWPORTS[preset])} checked={current === preset} onClick={pick(preset)} />
+        <SizeItem key={preset} label={t(label)} size={sizeLabel(BROWSER_VIEWPORTS[preset])} checked={current === preset} onClick={pick(preset)} />
       ))}
-      {viewport && !current && <SizeItem label="Custom" size={sizeLabel(viewport)} checked onClick={close} />}
+      {viewport && !current && <SizeItem label={t('files.browser.device.custom')} size={sizeLabel(viewport)} checked onClick={close} />}
     </Flyout>
   )
 }

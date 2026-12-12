@@ -5,6 +5,7 @@ import { sanitizeSvg } from './sanitize'
 import { trace } from '../components/lib/trace'
 import { Plus, Minus } from '../components/icons'
 import { docZoom } from '../fontScale'
+import { useT } from '../i18n'
 
 const log = trace('fileviewer')
 
@@ -88,6 +89,7 @@ export function useMermaidZoom(
   panRef: RefObject<HTMLDivElement | null>,
   scaleRef: RefObject<HTMLDivElement | null>
 ): MermaidZoom {
+  const t = useT()
   const [zoom, setZoom] = useState(1)
   const [pillOn, setPillOn] = useState(false)
   const pillTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -127,12 +129,12 @@ export function useMermaidZoom(
   })
 
   const control = (
-    <div className="mmd-zoom" role="group" aria-label="Diagram zoom">
+    <div className="mmd-zoom" role="group" aria-label={t('files.zoom.diagram')}>
       <button
         type="button"
         disabled={zoom <= MMD_MIN}
-        data-tip="Zoom out"
-        aria-label="Zoom out"
+        data-tip={t('files.zoom.out')}
+        aria-label={t('files.zoom.out')}
         onClick={() => zoomTo(zoom / MMD_STEP)}
       >
         <Minus />
@@ -140,8 +142,8 @@ export function useMermaidZoom(
       <button
         type="button"
         disabled={zoom === 1}
-        data-tip="Reset zoom"
-        aria-label="Reset zoom"
+        data-tip={t('files.zoom.reset')}
+        aria-label={t('files.zoom.reset')}
         onClick={() => zoomTo(1)}
       >
         <ResetGlyph />
@@ -149,8 +151,8 @@ export function useMermaidZoom(
       <button
         type="button"
         disabled={zoom >= MMD_MAX}
-        data-tip="Zoom in"
-        aria-label="Zoom in"
+        data-tip={t('files.zoom.in')}
+        aria-label={t('files.zoom.in')}
         onClick={() => zoomTo(zoom * MMD_STEP)}
       >
         <Plus />

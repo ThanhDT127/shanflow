@@ -6,9 +6,15 @@ import { shell } from 'electron'
 import { underAllowedRoot } from '../../allowed-root'
 import { logger } from '../../platform/logger'
 import { KeepAwake } from '../../platform/keep-awake'
+import { runsWhenOpened } from '../../platform/runs-when-opened'
 import type { HandlerContext, HandlersFor } from '../handler-context'
 
 const rlog = logger('renderer')
+
+export async function openUnlessRunnable(path: string, open: () => Promise<unknown>): Promise<void> {
+  if (await runsWhenOpened(path)) shell.showItemInFolder(path)
+  else await open()
+}
 
 interface TerminalExecSpec {
   cmd: string
@@ -31,13 +37,13 @@ export function osHandlers(
   return {
     openInEditor: async (path: string) => {
       if (!underAllowedRoot(path, ctx.projectStore.listProjects().map((p) => p.path))) return
-      await shell.openPath(path)
+      await openUnlessRunnable(path, () => shell.openPath(path))
     },
     showInFinder: async (path: string) => {
       if (!underAllowedRoot(path, ctx.projectStore.listProjects().map((p) => p.path))) return
       const st = await stat(path).catch(() => null)
       if (st?.isFile()) shell.showItemInFolder(path)
-      else await shell.openPath(path)
+      else await openUnlessRunnable(path, () => shell.openPath(path))
     },
     showInTerminal: async (path: string) => {
       if (!underAllowedRoot(path, ctx.projectStore.listProjects().map((p) => p.path))) return
@@ -51,7 +57,7 @@ export function osHandlers(
     },
     openInBrowser: async (path: string) => {
       if (!underAllowedRoot(path, ctx.projectStore.listProjects().map((p) => p.path))) return
-      await shell.openExternal(pathToFileURL(path).href)
+      await openUnlessRunnable(path, () => shell.openExternal(pathToFileURL(path).href))
     },
     getAccount: () => ctx.detectAccount(),
     setKeepAwake: async (on: boolean) => keepAwake.set(on)

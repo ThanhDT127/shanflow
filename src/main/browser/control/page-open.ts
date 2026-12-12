@@ -67,6 +67,7 @@ export class PageOpener {
     if (watch.refused !== undefined) throw browserError.needsAccess(watch.refused)
     const page = this.deps.model.find(op.page.id) ?? op.page
     const failure = outcome.ok ? undefined : outcome.reason
+    if (page.shows.kind === 'untrusted') throw browserError.untrusted(page.shows.url)
     if (failure !== undefined || page.shows.kind === 'unreachable') {
       throw browserError.unreachable(loadUrl(page, to), failure ?? op.memo.failure ?? 'no answer')
     }

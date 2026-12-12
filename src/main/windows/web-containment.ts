@@ -44,12 +44,12 @@ export function isAllowedExternalUrl(url: string): boolean {
 
 export class CrashLoopTracker {
   private readonly hits: number[] = []
-  constructor(
+  public constructor(
     private readonly max = 3,
     private readonly windowMs = 60_000
   ) {}
 
-  shouldReload(now: number): boolean {
+  public shouldReload(now: number): boolean {
     this.hits.push(now)
     while (this.hits.length > 0 && now - (this.hits[0] ?? now) > this.windowMs) this.hits.shift()
     return this.hits.length <= this.max

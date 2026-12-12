@@ -2,9 +2,11 @@
 import type { AgentEngine, ScheduleView } from '@shared/protocol'
 import { useStore } from '../../store'
 import type { RunFix } from './run-outcome'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../../i18n'
 import { useScheduleActions } from './schedule-actions'
 
-const LABEL: Record<RunFix, string> = { 'sign-in': 'Sign in', 'choose-model': 'Choose a model' }
+const LABEL: Record<RunFix, MessageKey> = { 'sign-in': 'schedules.fix.signIn', 'choose-model': 'schedules.fix.chooseModel' }
 
 function signedOut(view: ScheduleView): AgentEngine {
   const why = view.held?.kind === 'signed-out' ? view.held : view.runs.find((r) => r.why?.kind === 'signed-out')?.why
@@ -12,6 +14,7 @@ function signedOut(view: ScheduleView): AgentEngine {
 }
 
 export function FixLink({ fix, view }: { fix: RunFix; view: ScheduleView }) {
+  const t = useT()
   const openSettings = useStore((s) => s.openSettings)
   const act = useScheduleActions()
   return (
@@ -24,7 +27,7 @@ export function FixLink({ fix, view }: { fix: RunFix; view: ScheduleView }) {
         else act.edit(view)
       }}
     >
-      {LABEL[fix]}
+      {t(LABEL[fix])}
     </button>
   )
 }

@@ -4,30 +4,28 @@ import type { FileVsBranch } from '@shared/protocol'
 import { DiffPane, type ReaderPrefs } from '../review/DiffPane'
 import type { SideTitle } from '../review/reader/ReaderBar'
 import { trace } from '../components/lib/trace'
+import { getT, useT } from '../i18n'
+import { richFormat } from '../i18n/rich'
 
 const log = trace('fileviewer')
 
 export function CompareTitle({ name, branch }: { name: string; branch: string }): React.JSX.Element {
+  const t = useT()
   return (
     <span className="cmp-title">
       <b>{name}</b>
-      <span className="vs">
-        vs <code>{branch}</code>
-      </span>
+      <span className="vs">{richFormat((m) => t('files.compare.vs', m), { branch: <code>{branch}</code> })}</span>
     </span>
   )
 }
 
 function titles(res: Extract<FileVsBranch, { kind: 'diff' }>, branch: string): SideTitle {
-  const current = <span className="now">Current</span>
+  const t = getT()
+  const current = <span className="now">{t('files.compare.current')}</span>
   if (!res.onBranch)
     return {
       base: null,
-      current: (
-        <span>
-          Not on <span className="br">{branch}</span>
-        </span>
-      )
+      current: <span>{richFormat((m) => t('files.compare.notOn', m), { branch: <span className="br">{branch}</span> })}</span>
     }
   return {
     base: (
@@ -53,6 +51,7 @@ export function BranchCompare({
   prefs: ReaderPrefs
   onOpenAt?: ((line: number) => void) | undefined
 }): React.JSX.Element {
+  const t = useT()
   const [res, setRes] = useState<FileVsBranch | null>(null)
   useEffect(() => {
     let live = true
@@ -73,13 +72,12 @@ export function BranchCompare({
   if (res.kind === 'failed') return <div className="cmp-note">{res.message}</div>
   const f = res.file
   if (res.onBranch && f.additions === 0 && f.deletions === 0 && !f.binary)
-    return <div className="cmp-note">No differences from {branch}</div>
+    return <div className="cmp-note">{t('files.compare.same', { branch })}</div>
   return (
     <DiffPane
       {...prefs}
       sessionId={null}
       selected={f}
-      summary={res}
       titles={titles(res, branch)}
       fullText={res.text}
       openFile={onOpenAt ? (_p, line) => onOpenAt(line) : undefined}

@@ -3,6 +3,7 @@ import type { HookNote, HookNotePatch } from '@shared/protocol'
 import { appendItem, nextId, updateNote } from '../helpers'
 import type { EventHandlers } from './kit'
 import { trace } from '../../components/lib/trace'
+import { getT } from '../../i18n'
 
 const evlog = trace('event')
 
@@ -24,7 +25,7 @@ export const notesEvents: EventHandlers<'note.added' | 'note.updated' | 'convers
     const sid = e.sessionId
     evlog('conversation.reset', { sid })
     set((s) => ({
-      threads: { ...s.threads, [sid]: [{ id: nextId(), role: 'scope', label: 'Conversation reset' }] }
+      threads: { ...s.threads, [sid]: [{ id: nextId(), role: 'scope', label: getT()('chrome.thread.conversationReset') }] }
     }))
   }
 }

@@ -1,30 +1,31 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useState } from 'react'
-import { useStore, groupsForProject, freeBandName, inListedWorktree } from '../../store'
+import { useStore, inListedWorktree } from '../../store'
 import type { Session } from '@shared/protocol'
 import { isClaudeSession } from '@shared/engines'
 import { childrenOf, parentOf } from '../../store/nesting'
 import { IsoMark, NestUp } from '../icons'
 import { RailMenu, RailSubMenu, type MenuPos } from './RailMenu'
-import {
-  ArchiveGlyph, CompactGlyph, DeleteGlyph, PlusGlyph, RenameGlyph, ScheduleGlyph, TagGlyph, Tick, UngroupedGlyph
-} from './menu-glyphs'
+import { ArchiveGlyph, CompactGlyph, DeleteGlyph, RenameGlyph, ScheduleGlyph, TagGlyph, Tick } from './menu-glyphs'
+import { GroupChoices } from './GroupChoices'
 import { RowSheet, type RowSheetKind } from './FamilySheets'
-import { MOVE_HELD, moveHeldBy, moveHeldTip } from '../../store/worktree-move'
+import { moveHeld, moveHeldBy, moveHeldTip } from '../../store/worktree-move'
 import { trace } from '../lib/trace'
+import { getT, useT } from '../../i18n'
 
 const log = trace('sidebar')
 
-const onOff = (v: boolean): string => (v ? 'On' : 'Off')
+const onOff = (v: boolean): string => getT()(v ? 'chrome.setting.on' : 'chrome.setting.off')
 
 function IdleCompactSetting({ session, onClose }: { session: Session; onClose: () => void }) {
   const setSessionOption = useStore((s) => s.setSessionOption)
   const fromProject = useStore((s) => s.projects.find((p) => p.id === session.projectId)?.settings?.autoCompactIdle)
   const fromApp = useStore((s) => s.autoCompactIdle)
+  const t = useT()
   if (!isClaudeSession(session)) return null
   const own = session.options?.autoCompactIdle
   const def = fromProject ?? fromApp
-  const source = fromProject != null ? 'the project' : 'app settings'
+  const source = fromProject != null ? 'project' : 'app'
 
   const pick = (v: boolean | null): void => {
     onClose()
@@ -38,7 +39,7 @@ function IdleCompactSetting({ session, onClose }: { session: Session; onClose: (
         role="menuitemradio"
         aria-checked={on}
         className={on ? 'cur' : undefined}
-        data-tip={v === null ? `From ${source}` : undefined}
+        data-tip={v === null ? t('chrome.setting.from', { source }) : undefined}
         onClick={() => pick(v)}
       >
         {label}
@@ -54,73 +55,29 @@ function IdleCompactSetting({ session, onClose }: { session: Session; onClose: (
       <RailSubMenu
         className="rm-set"
         icon={<CompactGlyph />}
-        label="Auto-compact when idle"
+        label={t('chrome.setting.idleCompact')}
         value={
-          <span className={own != null ? 'rm-val set' : 'rm-val'} data-tip={own != null ? 'Set on this session' : `Default, from ${source}`}>
+          <span className={own != null ? 'rm-val set' : 'rm-val'} data-tip={own != null ? t('chrome.setting.setHere') : t('chrome.setting.defaultFrom', { source })}>
             {onOff(own ?? def)}
           </span>
         }
       >
-        {line('Default', null, <span className="rm-meta">{onOff(def)}</span>)}
+        {line(t('chrome.setting.default'), null, <span className="rm-meta">{onOff(def)}</span>)}
         <div className="rail-div" />
-        {line('On', true)}
-        {line('Off', false)}
+        {line(onOff(true), true)}
+        {line(onOff(false), false)}
       </RailSubMenu>
     </>
   )
 }
 
 function GroupBand({ session, onClose }: { session: Session; onClose: () => void }) {
-  const groups = useStore((s) => s.groups)
-  const assignSessionToGroup = useStore((s) => s.assignSessionToGroup)
-  const createGroup = useStore((s) => s.createGroup)
-  const projectGroups = groupsForProject(groups, session.projectId)
-
-  async function moveToNewGroup() {
-    const name = freeBandName(useStore.getState(), session.projectId, (n) => (n === 1 ? 'New group' : `New group ${n}`))
-    const reason = await createGroup(session.projectId, name)
-    if (reason) return
-    const created = useStore
-      .getState()
-      .groups.find((g) => g.projectId === session.projectId && g.name === name)
-    if (!created) return
-    void assignSessionToGroup(session.id, created.id)
-    useStore.getState().setNamingGroup(created.id)
-  }
-
+  const t = useT()
   return (
     <>
       <div className="rail-div" />
-      <RailSubMenu icon={<TagGlyph />} label="Move to group">
-        {projectGroups.map((g) => (
-          <button
-            key={g.id}
-            role="menuitemradio"
-            aria-checked={session.groupId === g.id}
-            className={session.groupId === g.id ? 'cur' : undefined}
-            onClick={() => { onClose(); if (session.groupId !== g.id) { log('rail-menu', { action: 'moveToGroup', sessionId: session.id, groupId: g.id }); void assignSessionToGroup(session.id, g.id) } }}
-          >
-            <TagGlyph />
-            {g.name}
-            <Tick on={session.groupId === g.id} />
-          </button>
-        ))}
-        {projectGroups.length > 0 && <div className="rail-div" />}
-        <button
-          role="menuitemradio"
-          aria-checked={!session.groupId}
-          className={session.groupId ? undefined : 'cur'}
-          onClick={() => { onClose(); if (session.groupId) { log('rail-menu', { action: 'ungroup', sessionId: session.id }); void assignSessionToGroup(session.id, null) } }}
-        >
-          <UngroupedGlyph />
-          Ungrouped
-          <Tick on={!session.groupId} />
-        </button>
-        <div className="rail-div" />
-        <button className="mk-new" onClick={() => { onClose(); log('rail-menu', { action: 'moveToNewGroup', sessionId: session.id }); void moveToNewGroup() }}>
-          <PlusGlyph />
-          New group…
-        </button>
+      <RailSubMenu className="rm-group" icon={<TagGlyph />} label={t('chrome.group.moveTo')}>
+        <GroupChoices sessions={[session]} onClose={onClose} />
       </RailSubMenu>
       {!session.worktree && !session.enteredWorktree && <MoveToWorktreeItem session={session} onClose={onClose} />}
     </>
@@ -132,12 +89,13 @@ function MoveToWorktreeItem({ session, onClose }: { session: Session; onClose: (
   const noGit = useStore((s) => s.gitInfo[session.projectId]?.isGit === false)
   const loadGitInfo = useStore((s) => s.loadGitInfo)
   const startMoveToWorktree = useStore((s) => s.startMoveToWorktree)
+  const t = useT()
   useEffect(() => void loadGitInfo(session.projectId), [loadGitInfo, session.projectId])
   return (
     <button
       disabled={noGit}
       aria-disabled={held ? true : undefined}
-      data-tip={noGit ? 'Not a git repo' : held ? moveHeldTip(held, session.id) : undefined}
+      data-tip={noGit ? t('chrome.git.notRepo') : held ? moveHeldTip(held, session.id) : undefined}
       onClick={() => {
         if (held) return
         onClose()
@@ -146,8 +104,8 @@ function MoveToWorktreeItem({ session, onClose }: { session: Session; onClose: (
       }}
     >
       <IsoMark />
-      Move to new worktree…
-      {held && !noGit && <span className="rm-meta">{MOVE_HELD}</span>}
+      {t('chrome.palette.moveToWorktree')}
+      {held && !noGit && <span className="rm-meta">{moveHeld()}</span>}
     </button>
   )
 }
@@ -171,12 +129,13 @@ function MenuItems({ session, pos, onClose, onRename, openSheet }: MenuProps & {
   const parent = useDetachParent(session)
   const kids = useStore((s) => childrenOf(s.sessions, session.id).length)
   const inWorktree = useStore((s) => inListedWorktree(s, session))
+  const t = useT()
 
   return (
     <RailMenu pos={pos} onClose={onClose} className="ctx-menu">
       <button onClick={() => { onClose(); onRename() }}>
         <RenameGlyph />
-        Rename
+        {t('common.rename')}
       </button>
       <button
         onClick={() => {
@@ -186,12 +145,12 @@ function MenuItems({ session, pos, onClose, onRename, openSheet }: MenuProps & {
         }}
       >
         <ScheduleGlyph />
-        Schedule a prompt…
+        {t('chrome.session.schedulePrompt')}
       </button>
       {}
       {session.parentId && (
         <button onClick={() => { onClose(); log('rail-menu', { action: 'detach', sessionId: session.id }); openSheet({ kind: 'detach', at: pos, parentTitle: parent.title }) }}>
-          <NestUp /> {parent.title ? `Detach from “${parent.title}”…` : 'Detach from its parent…'}
+          <NestUp /> {parent.title ? t('chrome.session.detachFrom', { parent: parent.title }) : t('chrome.session.detachParent')}
         </button>
       )}
       {!session.parentId && !inWorktree && <GroupBand session={session} onClose={onClose} />}
@@ -206,11 +165,11 @@ function MenuItems({ session, pos, onClose, onRename, openSheet }: MenuProps & {
         }}
       >
         <ArchiveGlyph />
-        Archive
+        {t('chrome.sheet.archive')}
       </button>
       <button className="danger" onClick={() => { onClose(); openSheet({ kind: 'delete' }) }}>
         <DeleteGlyph />
-        Delete
+        {t('common.delete')}
       </button>
     </RailMenu>
   )

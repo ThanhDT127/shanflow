@@ -3,9 +3,9 @@ import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'child_proc
 import { accessSync, constants } from 'fs'
 import { homedir } from 'os'
 import { delimiter, join } from 'path'
-import type { ClaudeSignIn, ClaudeSignInFailure, ClaudeSignInOutcome } from '@shared/protocol'
+import type { ClaudeSignIn, ClaudeSignInFailure, ClaudeSignInOutcome, UsageDimValue } from '@shared/protocol'
 import { logger } from '../platform/logger'
-import { signInCommand, signInEndLine } from './claude-code-terminal'
+import { endStep, signInCommand, signInEndLine } from './claude-code-terminal'
 import { resolveClaudeBinary, sdkSpawnEnv } from './env'
 
 const log = logger('claude-sign-in')
@@ -13,12 +13,12 @@ const STATUS_TIMEOUT_MS = 15_000
 
 export function readClaudeSignIn(): Promise<ClaudeSignIn | null> {
   return new Promise((resolve) => {
-    execFile(resolveClaudeBinary(), ['auth', 'status', '--json'], { env: sdkSpawnEnv(), timeout: STATUS_TIMEOUT_MS, windowsHide: true }, (_err, stdout) => {
+    execFile(resolveClaudeBinary(), ['auth', 'status', '--json'], { env: sdkSpawnEnv(), timeout: STATUS_TIMEOUT_MS, windowsHide: true }, (err, stdout) => {
       try {
         const s = JSON.parse(stdout) as { loggedIn?: boolean; email?: string }
         resolve({ signedIn: s.loggedIn === true, claudeCode: claudeCodeInstalled(), ...(s.email ? { email: s.email } : {}) })
       } catch {
-        log.warn(`auth status unreadable: ${stdout.slice(0, 120)}`)
+        log.warn(`auth status unreadable (exit ${err?.code ?? 0})`)
         resolve(null)
       }
     })
@@ -61,6 +61,15 @@ const FAILURES: ReadonlyArray<[RegExp, ClaudeSignInFailure]> = [
   [/ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|fetch failed|network|getaddrinfo|socket hang up/i, 'network']
 ]
 
+const NO_PLAN = /(requires?|needs?|don'?t have|does ?n[o']t have|without|not included in)[^\n]{0,60}(subscription|\bPro\b|\bMax\b|paid plan)/i
+const TIMEOUT = /Authentication timeout|timed out waiting/i
+
+export function signInWhy(text: string): UsageDimValue<'why'> {
+  const tail = text.slice(-2000)
+  if (NO_PLAN.test(tail)) return 'no-plan'
+  return FAILURES.find(([re]) => re.test(tail))?.[1] ?? (TIMEOUT.test(tail) ? 'timeout' : 'other')
+}
+
 export function classifySignInFailure(stderr: string): Extract<ClaudeSignInOutcome, { reason: ClaudeSignInFailure }> {
   const message = stderr.trim().split('\n').filter(Boolean).join(' ') || 'Login failed'
   const reason = FAILURES.find(([re]) => re.test(message))?.[1] ?? 'other'
@@ -74,25 +83,33 @@ export function manualLinkIn(stdout: string): string | null {
 
 export class ConsoleSignIn {
   private child: ChildProcessWithoutNullStreams | null = null
+  private stop: (() => void) | null = null
   private stdout = ''
-  private cancelled = false
 
   public start(): Promise<ClaudeSignInOutcome> {
     this.cancel()
-    this.cancelled = false
     this.stdout = ''
     let stderr = ''
+    let cancelled = false
     const child = spawn(resolveClaudeBinary(), ['auth', 'login', '--console'], { env: sdkSpawnEnv(), windowsHide: true })
     this.child = child
+    this.stop = () => {
+      cancelled = true
+      child.kill()
+    }
     child.stdout.on('data', (d: Buffer) => (this.stdout += d.toString()))
     child.stderr.on('data', (d: Buffer) => (stderr += d.toString()))
     return new Promise((resolve) => {
       const end = (code: number | null): void => {
-        if (this.child === child) this.child = null
+        if (this.child === child) {
+          this.child = null
+          this.stop = null
+        }
         if (code === 0) return resolve({ ok: true })
-        if (this.cancelled) return resolve({ ok: false, cancelled: true })
-        log.warn(`console sign-in failed (exit ${code}): ${stderr.trim().slice(0, 300)}`)
-        resolve(classifySignInFailure(stderr))
+        if (cancelled) return resolve({ ok: false, cancelled: true })
+        const failure = classifySignInFailure(stderr)
+        log.warn(`console sign-in failed (exit ${code}, ${failure.reason})`)
+        resolve(failure)
       }
       child.on('error', (e) => {
         stderr += e.message
@@ -111,23 +128,26 @@ export class ConsoleSignIn {
   }
 
   public cancel(): void {
-    if (!this.child) return
-    this.cancelled = true
-    this.child.kill()
+    this.stop?.()
   }
 }
 
+type IdentityListener = (signedIn: boolean, email?: string) => void
+
 export class ClaudeSignInService {
   private readonly console = new ConsoleSignIn()
-  private signedIn: boolean | undefined
-  private email: string | undefined
+  private readonly listeners = new Set<IdentityListener>()
   private installing = false
 
   public constructor(
-    private readonly forgetAccount: () => void,
     private readonly signedOut: () => void = () => undefined,
     private readonly saved: () => { email?: string | undefined } | undefined = () => undefined
   ) {}
+
+  public onIdentity(listener: IdentityListener): () => void {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
 
   public async status(recheck?: 'read'): Promise<ClaudeSignIn | null> {
     const saved = this.saved()
@@ -147,7 +167,7 @@ export class ClaudeSignInService {
 
   public async startConsole(): Promise<ClaudeSignInOutcome> {
     const outcome = await this.console.start()
-    if (outcome.ok) this.seen(true)
+    if (outcome.ok && !(await this.status())) this.seen(true)
     return outcome
   }
 
@@ -169,9 +189,12 @@ export class ClaudeSignInService {
     return signInCommand(found)
   }
 
-  public terminalEnded(end: { code: number | null; closed: boolean }): void {
-    const line = signInEndLine(end, this.installing, claudeCodeInstalled())
+  public terminalEnded(end: { code: number | null; closed: boolean; text?: string }): UsageDimValue<'why'> | null {
+    const installed = claudeCodeInstalled()
+    const line = signInEndLine(end, this.installing, installed)
     if (line) (end.closed ? log.info : log.warn)(line)
+    const failed = line !== undefined && !end.closed && endStep(end, this.installing, installed) === 'sign-in'
+    return failed ? signInWhy(end.text ?? '') : null
   }
 
   public claudeCodeFound(): boolean {
@@ -179,10 +202,6 @@ export class ClaudeSignInService {
   }
 
   private seen(signedIn: boolean, email?: string): void {
-    const known = this.email ?? this.saved()?.email
-    const switched = email !== undefined && known !== undefined && email !== known
-    if (signedIn ? this.signedIn === false || switched : this.signedIn !== false) this.forgetAccount()
-    this.signedIn = signedIn
-    this.email = signedIn ? (email ?? this.email) : undefined
+    for (const listener of this.listeners) listener(signedIn, email)
   }
 }

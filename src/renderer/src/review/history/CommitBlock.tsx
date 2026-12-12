@@ -4,29 +4,34 @@ import { copyText } from '../../components/lib/clipboard'
 import { FactDot } from '../../components/lib/FactDot'
 import { CopyGlyph } from '../../components/sidebar/menu-glyphs'
 import { stepsOf, type HistoryVM } from './historyModel'
+import { getT, useT, type T } from '../../i18n'
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-export function commitWhen(at: number, now = new Date()): string {
+export function commitWhen(at: number, now = new Date(), t: T = getT()): string {
   const d = new Date(at)
-  const year = d.getFullYear() === now.getFullYear() ? '' : ` ${d.getFullYear()}`
-  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-  return `${d.getDate()} ${MONTHS[d.getMonth()]}${year}, ${hm}`
+  const parts = {
+    day: d.getDate(),
+    month: t.date(d, { month: 'short' }),
+    time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  }
+  return d.getFullYear() === now.getFullYear()
+    ? t('review.history.when', parts)
+    : t('review.history.whenYear', { ...parts, year: String(d.getFullYear()) })
 }
 
 function CopyHash({ hash }: { hash: string }): React.JSX.Element {
+  const t = useT()
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     if (!copied) return
-    const t = setTimeout(() => setCopied(false), 1400)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => setCopied(false), 1400)
+    return () => clearTimeout(timer)
   }, [copied])
-  if (copied) return <span className="cb-copied">Copied</span>
+  if (copied) return <span className="cb-copied">{t('common.copied')}</span>
   return (
     <button
       className="cb-ib"
-      data-tip="Copy hash"
-      aria-label="Copy hash"
+      data-tip={t('review.history.copyHash')}
+      aria-label={t('review.history.copyHash')}
       onClick={() => void copyText(hash).then((ok) => ok && setCopied(true))}
     >
       <CopyGlyph />
@@ -35,7 +40,8 @@ function CopyHash({ hash }: { hash: string }): React.JSX.Element {
 }
 
 function StepButton({ dir, on, onStep }: { dir: 1 | -1; on: boolean; onStep: () => void }): React.JSX.Element {
-  const label = dir === -1 ? 'Newer commit' : 'Older commit'
+  const t = useT()
+  const label = dir === -1 ? t('review.history.newer') : t('review.history.older')
   return (
     <button className="cb-ib" data-tip={label} aria-label={label} disabled={!on} onClick={onStep}>
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
@@ -46,6 +52,7 @@ function StepButton({ dir, on, onStep }: { dir: 1 | -1; on: boolean; onStep: () 
 }
 
 export function CommitBlock({ history }: { history: HistoryVM }): React.JSX.Element | null {
+  const t = useT()
   const h = history.state
   const c = h?.shown
   const [all, setAll] = useState(false)
@@ -60,7 +67,7 @@ export function CommitBlock({ history }: { history: HistoryVM }): React.JSX.Elem
         <span>
           <FactDot />
         </span>
-        <span className="when">{commitWhen(c.at)}</span>
+        <span className="when">{commitWhen(c.at, undefined, t)}</span>
         <span className="cb-acts">
           <CopyHash hash={c.hash} />
           <StepButton dir={-1} on={steps.newer} onStep={() => history.step(-1)} />

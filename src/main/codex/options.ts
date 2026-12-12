@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import type { PermissionMode, PromptImage, ThinkingMode } from '@shared/protocol'
+import { engineFirePoint, type PermissionMode, type PromptImage, type ThinkingMode } from '@shared/protocol'
 import { logger } from '../platform/logger'
 import type { StartTurnParams } from '../ports'
 import { FAST_TIER } from './models'
@@ -133,6 +133,11 @@ export function clampEffort(effort: string, supported: string[] | undefined): st
   const below = offered.filter((e) => CLAMP_LADDER.indexOf(e) < rung)
   return below.at(-1) ?? offered[0] ?? effort
 }
+
+export const compactLimitOf = (compactAt: number | undefined, window: number | undefined): number | undefined => engineFirePoint(compactAt, window)
+
+export const compactConfig = (limit: number | undefined): Record<string, JsonValue> =>
+  limit === undefined ? {} : { model_auto_compact_token_limit: limit }
 
 export function threadConfig(cwd: string, additionalDirectories: string[]): Record<string, JsonValue> {
   return {

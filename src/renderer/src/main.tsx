@@ -4,6 +4,7 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import { useStore } from './store'
 import { trace } from './components/lib/trace'
+import { initI18n } from './i18n'
 import { loadKeyboardLayout } from './components/lib/chords'
 import { openLinkInApp } from './components/browser/openLink'
 import { FileLinkFolderContext, FileLinkOpenContext, LinkOpenContext } from './components/thread/prose/ThreadLink'
@@ -23,6 +24,7 @@ import './fileviewer/fileviewer.css'
 import './review/review.css'
 import './review/reader/reader.css'
 
+await initI18n()
 ;(window as unknown as { store: typeof useStore }).store = useStore
 bindKeepAwake(useStore)
 bindUsageWatch(useStore)

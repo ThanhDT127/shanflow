@@ -2,6 +2,7 @@
 import { ENGINE_NAME } from '@shared/codex'
 import type { AgentEngine } from '@shared/protocol'
 import { ENGINE_MARK } from '../icons'
+import { useT } from '../../i18n'
 import { byPressure, fmtLimitReset, severity, type EnginePlan } from './plan-engines'
 
 export function PlanAllLines({
@@ -11,6 +12,7 @@ export function PlanAllLines({
   plans: readonly EnginePlan[]
   onPick: (engine: AgentEngine) => void
 }): React.JSX.Element {
+  const t = useT()
   return (
     <div className="pu-all">
       {byPressure(plans).map(({ plan, limit }) => {
@@ -21,7 +23,7 @@ export function PlanAllLines({
           <button
             key={plan.engine}
             className={`pu-eng ${severity(limit.used)}`}
-            data-tip={`${name} plan usage`}
+            data-tip={t('schedules.insights.plan.engineUsage', { engine: name })}
             onClick={() => onPick(plan.engine)}
           >
             <Mark className="eng-ic" aria-hidden="true" />
@@ -31,7 +33,7 @@ export function PlanAllLines({
               <i style={{ width: `${Math.min(100, pct)}%` }} />
             </span>
             <span className="pct">{pct}%</span>
-            <span className="rs">{limit.resetsAt && `Resets ${fmtLimitReset(limit.resetsAt, limit.windowMins)}`}</span>
+            <span className="rs">{limit.resetsAt && t('schedules.insights.plan.resetsAt', { time: fmtLimitReset(limit.resetsAt, limit.windowMins) })}</span>
             <span className="go" aria-hidden="true">
               ›
             </span>

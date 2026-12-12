@@ -1,10 +1,13 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { useRef } from 'react'
 import { ScopeChip, type ReviewScope } from '../changes/ScopeChip'
 import { type DockHeadVM } from './reviewVm'
 import { shownDiff } from '../../review/history/historyModel'
 import { FactDot } from '../lib/FactDot'
+import { useHeadYield } from './headYield'
+import { useT, type T } from '../../i18n'
 
-function HeadScope({ rx, sessionId }: { rx: DockHeadVM; sessionId: string }): React.JSX.Element {
+function HeadScope({ rx, sessionId, tip }: { rx: DockHeadVM; sessionId: string; tip: string | undefined }): React.JSX.Element {
   const { worktree, revScope, setRevScope, lastTurn, turnScoped, scopeToLastTurn } = rx
   const vm = rx.history
   const onScope = (sc: ReviewScope): void => {
@@ -23,6 +26,7 @@ function HeadScope({ rx, sessionId }: { rx: DockHeadVM; sessionId: string }): Re
         turnOn={turnScoped}
         onTurnScope={onTurn}
         history={vm}
+        tip={tip}
       />
       <span className="sc-dot" aria-hidden="true">
         <FactDot />
@@ -31,50 +35,50 @@ function HeadScope({ rx, sessionId }: { rx: DockHeadVM; sessionId: string }): Re
   )
 }
 
-function HeadStats({ rx }: { rx: DockHeadVM }): React.JSX.Element {
+interface Facts {
+  files: string
+  add: string
+  del: string
+}
+
+function headFacts(rx: DockHeadVM, t: T): Facts {
   const h = rx.history?.state
   const sum = h?.shown ? shownDiff(h) : rx.activeSummary
   const count = h?.shown ? (sum?.files.length ?? 0) : rx.files.length
+  return { files: t('common.fileCount', { count }), add: `+${sum?.additions ?? 0}`, del: `−${sum?.deletions ?? 0}` }
+}
+
+function HeadStats({ facts, tip }: { facts: Facts; tip: string | undefined }): React.JSX.Element {
   return (
     <span className="stats">
-      <span className="files">
-        {count} file{count === 1 ? '' : 's'}
+      <span className="files" data-tip={tip}>
+        {facts.files}
       </span>
       <span className="delta">
-        <span className="add">+{sum?.additions ?? 0}</span>
-        <span className="del">−{sum?.deletions ?? 0}</span>
+        <span className="add">{facts.add}</span>
+        <span className="del">{facts.del}</span>
       </span>
     </span>
   )
 }
 
 export function DockHead({ rx }: { rx: DockHeadVM }): React.JSX.Element {
-  const { worktree, activeId, changes, toggleTm } = rx
+  const t = useT()
+  const { activeId, changes, toggleTm } = rx
+  const facts = headFacts(rx, t)
+  const factsTip = `${facts.files} · ${facts.add} ${facts.del}`
+  const ref = useRef<HTMLDivElement>(null)
+  const scopeKey = [JSON.stringify(rx.revScope), rx.turnScoped, rx.history?.state?.shown?.hash].join('|')
+  const step = useHeadYield(ref, `${factsTip}|${scopeKey}`)
   return (
-    <div className="dock-head">
-      {worktree && (
-        <span
-          className="rev-iso"
-          data-tip="Isolated worktree"
-        >
-          <span className="wt">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5}>
-              <line x1="4" y1="2" x2="4" y2="10" strokeLinecap="round" />
-              <circle cx="12" cy="4" r="2" />
-              <circle cx="4" cy="12" r="2" />
-              <path d="M12 6a6 6 0 0 1-6 6" strokeLinecap="round" />
-            </svg>
-            <span className="br">{worktree.branch}</span>
-          </span>
-        </span>
-      )}
-      {activeId != null && changes?.isGit && <HeadScope rx={rx} sessionId={activeId} />}
-      <HeadStats rx={rx} />
+    <div className={`dock-head${step ? ` y${step}` : ''}`} ref={ref}>
+      {activeId != null && changes?.isGit && <HeadScope rx={rx} sessionId={activeId} tip={step === 2 ? factsTip : undefined} />}
+      <HeadStats facts={facts} tip={step === 1 ? factsTip : undefined} />
       <span className="dspacer" />
       <button
         className="dh-act"
-        data-tip="Time Machine"
-        aria-label="Time Machine"
+        data-tip={t('review.tm.name')}
+        aria-label={t('review.tm.name')}
         onClick={toggleTm}
       >
         <TmClock />

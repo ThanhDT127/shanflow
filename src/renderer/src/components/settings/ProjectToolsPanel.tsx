@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useCallback, useEffect, useState } from 'react'
+import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import { offeredExternal } from '../composer/engine-models'
 import type { Project, ProjectAutomation, ProjectConfigEntry } from '@shared/protocol'
@@ -13,17 +14,16 @@ import { ClaudeMcpGroup, CodexMcpGroup } from './ToolsMcpGroups'
 const api = window.api
 const log = trace('settings')
 
-const HOOKS_TEACH = 'What runs automatically. Edit it at the source — the app never hides an automation it will obey.'
-
 function HooksGroup({ auto, onOpen, settingsPath }: { auto: ProjectAutomation | null; onOpen: (path: string) => void; settingsPath: string }) {
   const grouped = groupHooks(auto?.hooks ?? [])
   const hooks = [...grouped.configured, ...grouped.unknown].flatMap((g) => g.hooks)
+  const t = useT()
   return (
     <>
-      <ToolLbl label="Hooks" source=".claude/settings.json" title={HOOKS_TEACH}>
+      <ToolLbl label={t('settings.plugins.detail.hooks')} source=".claude/settings.json" title={t('settings.tools.hooksTeach')}>
         {hooks.length > 0 && (
           <button type="button" className="reset-link" onClick={() => onOpen(settingsPath)}>
-            Open ↗
+            {t('settings.openOut')}
           </button>
         )}
       </ToolLbl>
@@ -36,9 +36,9 @@ function HooksGroup({ auto, onOpen, settingsPath }: { auto: ProjectAutomation | 
             <b>
               {h.event}
               <FactDot />
-              {h.matcher || 'any tool'}
+              {h.matcher || t('settings.tools.anyTool')}
             </b>
-            <span>runs {h.command}</span>
+            <span>{t('settings.tools.runs', { command: h.command })}</span>
           </div>
         </div>
       ))}
@@ -58,26 +58,27 @@ function CommandsGroup({
   onScaffold: (kind: 'command' | 'agent') => void
 }) {
   const [picking, setPicking] = useState(false)
+  const t = useT()
   const pick = (kind: 'command' | 'agent'): void => {
     setPicking(false)
     onScaffold(kind)
   }
   return (
     <>
-      <ToolLbl label="Commands & agents" source=".claude/">
+      <ToolLbl label={t('settings.tools.commands')} source=".claude/">
         {picking ? (
           <span style={{ marginLeft: 'auto', display: 'inline-flex' }}>
             <button type="button" className="reset-link" onClick={() => pick('command')}>
-              Command ↗
+              {t('settings.tools.newCommand')}
             </button>
             <FactDot />
             <button type="button" className="reset-link" onClick={() => pick('agent')}>
-              Agent ↗
+              {t('settings.tools.newAgent')}
             </button>
           </span>
         ) : (
-          <button type="button" className="reset-link" data-tip="Create and open" onClick={() => setPicking(true)}>
-            New ↗
+          <button type="button" className="reset-link" data-tip={t('settings.instructions.createTip')} onClick={() => setPicking(true)}>
+            {t('settings.tools.new')}
           </button>
         )}
       </ToolLbl>
@@ -89,7 +90,7 @@ function CommandsGroup({
           <div className="info">
             <b>{e.name}</b>
             <span>
-              {e.kind}
+              {t('settings.tools.kind', { kind: e.kind })}
               {e.description && (
                 <>
                   <FactDot />
@@ -99,8 +100,8 @@ function CommandsGroup({
             </span>
           </div>
           <div className="ctl">
-            <button type="button" className="reset-link" data-tip={`Open ${e.relPath}`} onClick={() => onOpen(e.path)}>
-              Open ↗
+            <button type="button" className="reset-link" data-tip={t('settings.instructions.open', { file: e.relPath })} onClick={() => onOpen(e.path)}>
+              {t('settings.openOut')}
             </button>
           </div>
         </div>

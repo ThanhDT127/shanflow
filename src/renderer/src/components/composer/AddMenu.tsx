@@ -23,6 +23,7 @@ import type { PillMenu } from './pill-menu'
 import { trace } from '../lib/trace'
 import { FactDot } from '../lib/FactDot'
 import { chordAria, chordLabel } from '../lib/chords'
+import { getT, useT } from '../../i18n'
 
 const log = trace('composer')
 
@@ -31,6 +32,7 @@ type AddChild = 'mcp' | 'skill' | 'dirs' | null
 const sessionList = (mcp: SessionMcp): boolean => !mcp.ownsRoster && (!!mcp.activeId || mcp.atStart)
 
 function McpLauncher({ mcp, roster, lit, onOpen }: { mcp: SessionMcp; roster: RosterMcp; lit: boolean; onOpen: () => void }) {
+  const t = useT()
   if (!mcp.ownsRoster && !sessionList(mcp)) return null
   return (
     <button
@@ -39,11 +41,11 @@ function McpLauncher({ mcp, roster, lit, onOpen }: { mcp: SessionMcp; roster: Ro
       className="add-opt"
       aria-haspopup="menu"
       aria-expanded={lit}
-      data-tip={mcp.ownsRoster ? 'All projects' : 'This session'}
+      data-tip={t(mcp.ownsRoster ? 'composer.add.allProjects' : 'composer.add.thisSession')}
       onClick={onOpen}
     >
       <Plug className="ao-ic" />
-      <span className="ao-t">MCP servers</span>
+      <span className="ao-t">{t('composer.mcp.title')}</span>
       <span className="ao-n">
         {mcp.ownsRoster ? (
           roster.roster && <McpCount mcp={roster} />
@@ -53,7 +55,7 @@ function McpLauncher({ mcp, roster, lit, onOpen }: { mcp: SessionMcp; roster: Ro
             {mcp.waiting > 0 && (
               <>
                 <FactDot />
-                {mcp.waiting} waiting
+                {t('composer.add.waiting', { count: mcp.waiting })}
               </>
             )}
           </>
@@ -66,6 +68,7 @@ function McpLauncher({ mcp, roster, lit, onOpen }: { mcp: SessionMcp; roster: Ro
 
 function FoldersLauncher({ folders, lit, onOpen }: { folders: Folders; lit: boolean; onOpen: () => void }) {
   const n = addedCount(folders)
+  const t = useT()
   return (
     <button
       type="button"
@@ -76,7 +79,7 @@ function FoldersLauncher({ folders, lit, onOpen }: { folders: Folders; lit: bool
       onClick={onOpen}
     >
       <FoldersMark className="ao-ic" />
-      <span className="ao-t">Folders</span>
+      <span className="ao-t">{t('composer.folders.title')}</span>
       {n && <span className="ao-n">{n}</span>}
       <ChevronRight className="ao-cv" />
     </button>
@@ -94,11 +97,12 @@ const hasSkills = (skills: SessionSkills, engine: EngineSkills): boolean =>
   engine.engine ? !!engine.skills?.length : (!!skills.activeId || skills.atStart) && (skills.skills?.length ?? 0) > 0
 
 const skillsTip = (engine: EngineSkills): string | undefined => {
-  if (!engine.engine) return 'This session'
-  return engine.skills?.some((s) => s.readOnly) ? undefined : 'All projects'
+  if (!engine.engine) return getT()('composer.add.thisSession')
+  return engine.skills?.some((s) => s.readOnly) ? undefined : getT()('composer.add.allProjects')
 }
 
 function SkillsLauncher({ skills, engine, lit, onOpen }: { skills: SessionSkills; engine: EngineSkills; lit: boolean; onOpen: () => void }) {
+  const t = useT()
   if (!hasSkills(skills, engine)) return null
   return (
     <button
@@ -111,8 +115,8 @@ function SkillsLauncher({ skills, engine, lit, onOpen }: { skills: SessionSkills
       onClick={onOpen}
     >
       <SkillGlyph className="ao-ic" />
-      <span className="ao-t">Skills</span>
-      <span className="ao-n">{engine.engine ? engine.on : skills.active} on</span>
+      <span className="ao-t">{t('composer.skills.title')}</span>
+      <span className="ao-n">{t('composer.add.on', { count: engine.engine ? engine.on : skills.active })}</span>
       <ChevronRight className="ao-cv" />
     </button>
   )
@@ -144,6 +148,7 @@ export function AddMenu({
   onAttach: () => void
   newProjectId?: string | undefined
 }) {
+  const t = useT()
   const open = pillMenu === 'add'
   const [addChild, setAddChild] = useState<AddChild>(null)
   const newView = useNewView(newProjectId)
@@ -189,8 +194,8 @@ export function AddMenu({
         className="icon-btn add-btn"
         aria-haspopup="menu"
         aria-expanded={open}
-        data-tip="Add"
-        aria-label="Add — attach files, folders, skills, MCP, plugins"
+        data-tip={t('common.add')}
+        aria-label={t('composer.add.label')}
         onClick={() => setPillMenu((m) => (m === 'add' ? null : 'add'))}
       >
         <Plus />
@@ -199,10 +204,10 @@ export function AddMenu({
         style &&
         createPortal(
           <div className="add-portal" style={style}>
-            <div className="pill-dropdown cmenu-add" role="menu" aria-label="Add">
+            <div className="pill-dropdown cmenu-add" role="menu" aria-label={t('common.add')}>
               <button type="button" role="menuitem" className="add-opt" aria-keyshortcuts={chordAria('attach')} onClick={attach}>
                 <Paperclip className="ao-ic" />
-                <span className="ao-t">Attach files</span>
+                <span className="ao-t">{t('composer.add.attach')}</span>
                 <span className="ao-k">{chordLabel('attach')}</span>
               </button>
               <FoldersLauncher folders={folders} lit={addChild === 'dirs'} onOpen={() => drill('dirs')} />

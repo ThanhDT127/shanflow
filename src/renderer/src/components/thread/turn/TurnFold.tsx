@@ -9,17 +9,20 @@ import { turnElapsed } from './TurnStat'
 import { layoutRect } from '../../../fontScale'
 import type { FoldPoint } from '../answer-line'
 import { useThreadSession } from '../thread-engine'
+import { useT } from '../../../i18n'
 
 const clickable = (): boolean => localStorage.getItem('cc:turnFold') !== 'line'
 const FOLDS = clickable()
 
 const picked = new Map<string, boolean>()
 const sessionPick = new Map<string, boolean>()
+const clickOpened = new Set<string>()
 let under: WorkedSections | undefined
 function settle(setting: WorkedSections): void {
   if (under !== undefined && under !== setting) {
     picked.clear()
     sessionPick.clear()
+    clickOpened.clear()
   }
   under = setting
 }
@@ -39,6 +42,7 @@ export interface TurnFold {
   shut: boolean
   anchorY: number | undefined
   refocus: boolean
+  hint: boolean
   toggle: (anchorY: number | undefined, refocus: boolean, byFind?: boolean) => void
 }
 
@@ -50,11 +54,12 @@ export function useTurnFold(anchorId: string): TurnFold {
   const [click, setClick] = useState(() => ({
     shut: picked.get(anchorId) ?? sessionPick.get(sid),
     anchorY: undefined as number | undefined,
-    refocus: false
+    refocus: false,
+    hint: clickOpened.has(anchorId)
   }))
   if (seen !== setting) {
     setSeen(setting)
-    setClick({ shut: undefined, anchorY: undefined, refocus: false })
+    setClick({ shut: undefined, anchorY: undefined, refocus: false, hint: false })
   }
   const shut = click.shut ?? setting !== 'expanded'
   return {
@@ -62,15 +67,20 @@ export function useTurnFold(anchorId: string): TurnFold {
     shut,
     anchorY: click.anchorY,
     refocus: click.refocus,
+    hint: !shut && click.hint,
     toggle: (anchorY, refocus, byFind) => {
+      const hint = shut && !byFind
       picked.set(anchorId, !shut)
       if (!byFind) sessionPick.set(sid, !shut)
-      setClick({ shut: !shut, anchorY, refocus })
+      if (hint) clickOpened.add(anchorId)
+      else clickOpened.delete(anchorId)
+      setClick({ shut: !shut, anchorY, refocus, hint })
     }
   }
 }
 
 function FoldLine({ fold, fading }: { fold: TurnFold; fading: boolean }) {
+  const t = useT()
   const ref = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (fold.refocus) ref.current!.focus({ preventScroll: true })
@@ -78,9 +88,9 @@ function FoldLine({ fold, fading }: { fold: TurnFold; fading: boolean }) {
   return (
     <button
       ref={ref}
-      className={`answer-line tf-toggle${fading ? ' drain-hold' : ''}`}
+      className={`answer-line tf-toggle${fold.hint ? ' tf-hint' : ''}${fading ? ' drain-hold' : ''}`}
       aria-expanded={true}
-      aria-label="Collapse work"
+      aria-label={t('thread.fold.collapseWork')}
       onClick={(e) => {
         const r = layoutRect(e.currentTarget)
         fold.toggle(r.top + r.height / 2, e.detail === 0)
@@ -88,7 +98,7 @@ function FoldLine({ fold, fading }: { fold: TurnFold; fading: boolean }) {
     >
       <span className="tf-legend" aria-hidden="true">
         <ChevronRight className="tf-caret" />
-        Collapse
+        <span className="tf-word">{t('thread.fold.collapse')}</span>
       </span>
     </button>
   )
@@ -105,6 +115,7 @@ function FoldRow({
   timed?: string | undefined
   fading: boolean
 }) {
+  const t = useT()
   const ref = useRef<HTMLButtonElement>(null)
   const ms = useStore((s) => (timed === undefined ? undefined : s.turnWork[timed]?.durationMs))
   useLayoutEffect(() => {
@@ -126,7 +137,7 @@ function FoldRow({
         <svg className="act-tool tf-glyph" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.4} aria-hidden="true">
           <path d="M6 4h7.5M6 8h7.5M6 12h7.5M2.5 4h.5M2.5 8h.5M2.5 12h.5" />
         </svg>
-        {ms === undefined ? 'Worked' : `Worked for ${turnElapsed(ms)}`}
+        {ms === undefined ? t('thread.fold.worked') : t('thread.fold.workedFor', { dur: turnElapsed(ms) })}
         <ChevronRight className="grp-chev" aria-hidden="true" />
       </span>
     </button>

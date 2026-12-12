@@ -52,7 +52,17 @@ export function liveHost(r: RunParts): LiveHost {
 
 export function listenerHost(r: RunParts): ListenerHost {
   const { params, turnId, normalizer, signal } = r
-  return { params, turnId, normalizer, signal, mode: () => r.mode(), accepted: (live) => r.prompts.accepted(live), nextQuestionId: () => r.nextQuestionId(), lost: (why) => r.lost(why) }
+  return {
+    params,
+    turnId,
+    normalizer,
+    signal,
+    mode: () => r.mode(),
+    runEarly: (tool, s) => r.deps.appTools.runEarly(params.sessionId, params.appTools, tool, s),
+    accepted: (live) => r.prompts.accepted(live),
+    nextQuestionId: () => r.nextQuestionId(),
+    lost: (why) => r.lost(why)
+  }
 }
 
 export function steerHost(r: RunParts): SteerHost {

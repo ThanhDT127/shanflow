@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { PromptImage } from '@shared/protocol'
+import type { ComposerBlock } from '../../store/types'
 
 export interface Attachment {
   id: string
@@ -21,6 +22,12 @@ export function attachmentFromImage(img: PromptImage): Attachment {
     mediaType: img.mediaType,
     data: img.data
   }
+}
+
+export function attachmentBlock(a: Attachment): ComposerBlock {
+  const size = Math.round((a.data.length * 3) / 4)
+  const held = { name: a.name, mediaType: a.mediaType, data: a.data, size }
+  return { id: a.id, kind: 'media', text: '', media: { mediaType: a.mediaType, data: a.data, bytes: size, width: a.width, height: a.height, held } }
 }
 
 const MAX_EDGE = 1568

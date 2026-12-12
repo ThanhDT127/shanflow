@@ -34,6 +34,7 @@ export function sessionHandlers(
   | 'getUsageStats'
   | 'getCachedUsageStats'
   | 'readImageFile'
+  | 'fullImage'
   | 'copyImage'
   | 'renameSession'
   | 'archiveSession'
@@ -49,7 +50,7 @@ export function sessionHandlers(
       ctx.manager.createSession(projectId, title, isolation, setup),
     resumeSession: (sessionId: string) => {
       const session = ctx.manager.resumeSession(sessionId)
-      if (process.env.E2E_HEADLESS !== '1') ctx.manager.engine.preWarm(sessionId)
+      if (ctx.preWarmEnabled) ctx.manager.engine.preWarm(sessionId)
       return session
     },
     forkSession: (sessionId: string, promptCheckpointUuid?: string, engine?: AgentEngine) =>
@@ -59,10 +60,14 @@ export function sessionHandlers(
     previewRewindFiles: (sessionId: string, promptCheckpointUuid: string) =>
       ctx.manager.previewRewindFiles(sessionId, promptCheckpointUuid),
     warmNewSession: (projectId: string, options?: OptionOverrides) => {
-      if (process.env.E2E_HEADLESS !== '1') ctx.manager.engine.preWarmNew(projectId, options)
+      if (ctx.preWarmEnabled) ctx.manager.engine.preWarmNew(projectId, options)
     },
-    getHistory: (sessionId: string, opts?: { all?: boolean }) => ctx.manager.reads.getHistory(sessionId, opts),
-    getSubAgentRuns: (sessionId: string) => ctx.manager.reads.getSubAgentRuns(sessionId),
+    getHistory: async (sessionId: string, opts?: { all?: boolean; tail?: boolean }) =>
+      ctx.toolImages.page(await ctx.manager.reads.getHistory(sessionId, opts)),
+    getSubAgentRuns: async (sessionId: string) => {
+      const runs = Object.entries(await ctx.manager.reads.getSubAgentRuns(sessionId))
+      return Object.fromEntries(await Promise.all(runs.map(async ([id, items]) => [id, await ctx.toolImages.items(items)] as const)))
+    },
     getSubAgentMeta: (sessionId: string) => ctx.manager.reads.getSubAgentMeta(sessionId),
     getWorkflowAgentHistory: (sessionId: string, agentId: string) =>
       ctx.manager.reads.getWorkflowAgentHistory(sessionId, agentId),
@@ -81,6 +86,7 @@ export function sessionHandlers(
     getUsageStats: (filters?: UsageFilters) => ctx.usageStats(filters),
     getCachedUsageStats: (filters?: UsageFilters) => ctx.cachedUsageStats(filters),
     readImageFile: (path: string) => ctx.readImageData(path),
+    fullImage: (key: string) => ctx.toolImages.full(key),
     copyImage: (dataUrl: string) => {
       clipboard.writeImage(nativeImage.createFromDataURL(dataUrl))
     },

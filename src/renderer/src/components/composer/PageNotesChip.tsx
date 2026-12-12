@@ -7,6 +7,7 @@ import { markLabel, type MarkShot, type PageMark } from '../browser/annotate/mar
 import { useShotImage } from '../browser/annotate/useShotImage'
 import { useDismiss } from '../lib/overlay/useDismiss'
 import { FactDot } from '../lib/FactDot'
+import { useT } from '../../i18n'
 
 const NO_MARKS: PageMark[] = []
 const NO_SHOTS: MarkShot[] = []
@@ -15,6 +16,7 @@ export function PageNotesChip({ sessionId }: { sessionId: string }): React.JSX.E
   const marks = useStore((s) => s.browserMarks[sessionId] ?? NO_MARKS)
   const shots = useStore((s) => s.browserShots[sessionId] ?? NO_SHOTS)
   const clearMarks = useStore((s) => s.clearMarks)
+  const t = useT()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useDismiss(open, ref, () => setOpen(false))
@@ -26,12 +28,12 @@ export function PageNotesChip({ sessionId }: { sessionId: string }): React.JSX.E
       <span className="att" data-tip={`${host}${path}`}>
         <Thumb shot={shots.find((sh) => sh.id === first.shotId)} marks={marks} />
         <button className="att-open" aria-expanded={open} onClick={() => setOpen(!open)}>
-          Page notes
+          {t('composer.notes.title')}
           <FactDot />
           {marks.length}
         </button>
         <span className="sub">{host}</span>
-        <button className="ico-btn" data-tip="Remove all" aria-label="Remove all marks" onClick={() => clearMarks(sessionId)}>
+        <button className="ico-btn" data-tip={t('composer.notes.removeAll')} aria-label={t('composer.notes.removeAllLabel')} onClick={() => clearMarks(sessionId)}>
           <XGlyph />
         </button>
       </span>
@@ -64,8 +66,9 @@ function Thumb({ shot, marks }: { shot: MarkShot | undefined; marks: readonly Pa
 
 function MarkList({ marks }: { marks: readonly PageMark[] }): React.JSX.Element {
   const removeMark = useStore((s) => s.removeMark)
+  const t = useT()
   return (
-    <div className="att-list" role="list" aria-label="Page notes">
+    <div className="att-list" role="list" aria-label={t('composer.notes.title')}>
       {marks.map((m, i) => (
         <div className="att-row" role="listitem" key={m.id}>
           <span className="no">{i + 1}</span>
@@ -73,7 +76,7 @@ function MarkList({ marks }: { marks: readonly PageMark[] }): React.JSX.Element 
             <span className="what">{markLabel(m)}</span>
             {m.note && <span className="note">{m.note}</span>}
           </span>
-          <button className="ico-btn" data-tip="Remove mark" aria-label="Remove this mark" onClick={() => removeMark(m.id)}>
+          <button className="ico-btn" data-tip={t('composer.notes.removeMark')} aria-label={t('composer.notes.removeMarkLabel')} onClick={() => removeMark(m.id)}>
             <TrashGlyph />
           </button>
         </div>

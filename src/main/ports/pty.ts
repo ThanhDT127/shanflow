@@ -15,6 +15,7 @@ export interface PtyCommand {
   readonly file: string
   readonly args: readonly string[]
   readonly cwd?: string | undefined
+  readonly env?: NodeJS.ProcessEnv | undefined
 }
 
 export interface SignInTerminal {

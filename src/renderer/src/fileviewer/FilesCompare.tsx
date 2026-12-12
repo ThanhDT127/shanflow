@@ -8,6 +8,7 @@ import { useGitFiles } from '../components/lib/useGitFiles'
 import { useReaderPrefs } from '../components/review/TimePointReader'
 import { BranchCompare, CompareTitle } from './BranchCompare'
 import { FILES_RUNGS, useFilesPlacement } from './filesPlacement'
+import { useT } from '../i18n'
 
 export function FilesCompareReader({
   placement,
@@ -23,6 +24,7 @@ export function FilesCompareReader({
   onToggleMaximize?: (() => void) | undefined
 }): React.JSX.Element {
   const closeFile = useStore((s) => s.closeFilesFile)
+  const t = useT()
   const hideFiles = useStore((s) => s.hideFiles)
   const browseFile = useStore((s) => s.browseFile)
   const onPlacement = useFilesPlacement()
@@ -35,9 +37,9 @@ export function FilesCompareReader({
     <div className={`glance-reader cmp-reader${narrow ? ' docked' : ''}${maximized ? ' maximized' : ''}`}>
       <SurfaceHead
         dock={narrow}
-        back={narrow ? { label: 'Files', title: 'Back', onClick: closeFile } : undefined}
+        back={narrow ? { label: t('files.title'), title: t('common.back'), onClick: closeFile } : undefined}
         title={
-          <span className="cmp-head" data-tip={`${path} vs ${branch}`}>
+          <span className="cmp-head" data-tip={t('files.compare.tip', { path, branch })}>
             <CompareGlyph className="cmp-ico" />
             <CompareTitle name={name} branch={branch} />
           </span>
@@ -46,9 +48,9 @@ export function FilesCompareReader({
         placement={placement}
         allowedModes={FILES_RUNGS}
         onPlacement={onPlacement}
-        switcherLabel="Files placement"
+        switcherLabel={t('files.placement')}
         onClose={hideFiles}
-        closeTitle="Close Files"
+        closeTitle={t('files.close')}
       />
       <div className="cmp-body-wrap">
         <BranchCompare path={path} branch={branch} stamp={stamp} prefs={prefs} onOpenAt={(line) => browseFile(path, line)} />

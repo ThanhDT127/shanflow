@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import { CascadeSelect, SettingRow } from './controls'
 
@@ -11,12 +12,13 @@ export function OutputStyleRow() {
   const value = useStore((s) => s.outputStyle)
   const setOutputStyle = useStore((s) => s.setOutputStyle)
   const options = useStyleOptions()
+  const t = useT()
   return (
-    <SettingRow label="Output style" teach="How Claude answers.">
+    <SettingRow label={t('settings.outputStyle.label')} teach={t('settings.outputStyle.teach')}>
       <CascadeSelect
-        ariaLabel="Default output style"
+        ariaLabel={t('settings.outputStyle.aria')}
         value={value}
-        inheritLabel="Default"
+        inheritLabel={t('settings.default')}
         options={options}
         onChange={setOutputStyle}
       />

@@ -1,13 +1,13 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ReactNode } from 'react'
-import type { EngineAuth, ExternalEngine } from '@shared/protocol'
+import type { EngineAuth, EngineBinarySource, ExternalEngine } from '@shared/protocol'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import {
   BUTTON,
   CODEX_INSTALL_URL,
-  ENV_NOTE,
-  RESTART_PENDING,
-  DOWNLOAD_TEACH,
+  CODEX_NOTE,
   canDownload,
   downloadLine,
   newerThanTestedLine,
@@ -19,6 +19,7 @@ import { trace } from '../lib/trace'
 import { InfoDot } from './controls'
 import { FactDot } from '../lib/FactDot'
 import { codexStateWord } from './EngineStatus'
+import { Button } from '../controls'
 
 const log = trace('settings')
 
@@ -53,9 +54,9 @@ export function CheckAgain({ engine = 'codex' }: { engine?: ExternalEngine }) {
   const checking = useStore((s) => s.engineChecking)
   const checkAgain = useCheckAgain(engine)
   return (
-    <button type="button" className="btn sm" disabled={checking} onClick={checkAgain}>
+    <Button small disabled={checking} onClick={checkAgain}>
       {checking ? BUTTON.checking : BUTTON.check}
-    </button>
+    </Button>
   )
 }
 
@@ -86,14 +87,15 @@ function BinaryLinks({ auth }: { auth: EngineAuth }) {
 
 export function SignInRow() {
   const openSignIn = useStore((s) => s.openSignIn)
+  const t = useT()
   return (
     <Row
-      label="Account"
-      teach="Sign in with your ChatGPT account, or with an OpenAI API key. Codex keeps the login, shared with your other Codex tools."
+      label={t('settings.account.label')}
+      teach={t('settings.codex.account.signInTeach')}
       ctl={
-        <button type="button" className="btn sm" onClick={() => openSignIn('settings', { engine: 'codex' })}>
-          Sign in…
-        </button>
+        <Button small onClick={() => openSignIn('settings', { engine: 'codex' })}>
+          {t('settings.account.signIn')}
+        </Button>
       }
     />
   )
@@ -101,6 +103,7 @@ export function SignInRow() {
 
 export function DownloadRow({ auth }: { auth: EngineAuth }) {
   const downloadEngine = useStore((s) => s.downloadEngine)
+  const t = useT()
   const { download } = auth
   if (!download || !canDownload(auth)) return null
   const { received, installing, error } = download
@@ -111,34 +114,35 @@ export function DownloadRow({ auth }: { auth: EngineAuth }) {
   }
   return (
     <Row
-      label={`Download Codex ${download.version}`}
-      teach={DOWNLOAD_TEACH}
+      label={t('settings.codex.download.label', { version: download.version })}
+      teach={CODEX_NOTE.downloadTeach}
       lines={[downloadLine(download)]}
       lineTip={download.errorDetail}
       ctl={
-        <button type="button" className="btn sm" disabled={running} onClick={start}>
-          {error && !running ? 'Try again' : 'Download'}
-        </button>
+        <Button small disabled={running} onClick={start}>
+          {error && !running ? t('settings.tryAgain') : t('settings.codex.download.button')}
+        </Button>
       }
     />
   )
 }
 
 export function InstallRows({ auth }: { auth: EngineAuth }) {
+  const t = useT()
   return (
     <>
       <DownloadRow auth={auth} />
       <Row
-        label="Install Codex"
-        teach="Install Codex yourself, sign in with codex login, and it shows up here and on the New session page."
+        label={t('settings.codex.install.label')}
+        teach={t('settings.codex.install.teach')}
         ctl={
           <a className="lnk" href={CODEX_INSTALL_URL} target="_blank" rel="noreferrer">
-            How to install ↗
+            {t('settings.codex.install.how')}
           </a>
         }
       />
       <Row
-        label="Already installed?"
+        label={t('settings.codex.install.already')}
         teach={reasonFor(auth)}
         ctl={
           <>
@@ -152,9 +156,10 @@ export function InstallRows({ auth }: { auth: EngineAuth }) {
 }
 
 export function StatusRow({ auth }: { auth: EngineAuth | undefined }) {
+  const t = useT()
   return (
     <Row
-      label="Status"
+      label={t('settings.codex.status')}
       teach={auth && reasonFor(auth)}
       lines={[codexStateWord(auth?.state ?? 'unknown')]}
       ctl={<CheckAgain />}
@@ -164,37 +169,51 @@ export function StatusRow({ auth }: { auth: EngineAuth | undefined }) {
 
 export function AccountRow({ auth }: { auth: EngineAuth }) {
   const openSignIn = useStore((s) => s.openSignIn)
+  const t = useT()
   return (
     <Row
-      label="Account"
-      teach="Your own Codex login, shared with every Codex tool on this computer. Signing out signs them all out. ShanFlow never stores it."
+      label={t('settings.account.label')}
+      teach={t('settings.codex.account.teach')}
       ctl={
         <>
           <span className="prov-state">{auth.email ?? planShort(auth)}</span>
-          <button type="button" className="btn sm" onClick={() => openSignIn('settings', { engine: 'codex', signOut: true })}>
-            Sign out…
-          </button>
+          <Button small onClick={() => openSignIn('settings', { engine: 'codex', signOut: true })}>
+            {t('settings.account.signOut')}
+          </Button>
         </>
       }
     />
   )
 }
 
+const VERSION_TEACH: Partial<Record<EngineBinarySource, MessageKey>> = {
+  managed: 'settings.codex.version.managed',
+  bundled: 'settings.codex.version.bundled',
+  updated: 'settings.codex.version.updated'
+}
+const VERSION_WORD: Partial<Record<EngineBinarySource, MessageKey>> = {
+  'bundled': 'settings.codex.version.wordBundled',
+  'updated': 'settings.codex.version.wordUpdated',
+  'codex-app': 'settings.codex.version.wordOwn',
+  'path': 'settings.codex.version.wordOwn'
+}
+
 export function VersionRow({ auth }: { auth: EngineAuth }) {
   const { binary } = auth
+  const t = useT()
   return (
     <Row
-      label="Version"
-      teach={binary && (binary.source === 'managed' ? `Downloaded by ShanFlow: ${binary.path}` : `The Codex installed on this computer: ${binary.path}`)}
+      label={t('settings.version.label')}
+      teach={binary && t(VERSION_TEACH[binary.source] ?? 'settings.codex.version.installed', { path: binary.path })}
       lines={[
         newerThanTestedLine(auth),
-        auth.restartPending && RESTART_PENDING,
-        binary?.source === 'env' ? ENV_NOTE : undefined
+        auth.restartPending && CODEX_NOTE.restartPending,
+        binary?.source === 'env' ? CODEX_NOTE.envNote : undefined
       ]}
       ctl={
         <>
           <span className="prov-state">
-            installed
+            {t((binary && VERSION_WORD[binary.source]) ?? 'settings.codex.version.word')}
             {binary?.version && (
               <>
                 <FactDot />

@@ -66,3 +66,4 @@ export function taskElapsedMs(t: SessionTask, now: number): number | undefined {
   const idle = isTaskRunning(t) ? taskIdleMs(t, now) : undefined
   return idle === undefined ? base : (base ?? 0) + idle
 }
+

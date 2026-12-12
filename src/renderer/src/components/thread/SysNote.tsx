@@ -14,16 +14,19 @@ import { Brain, Chat, ChevronRight, Plug, Refresh, Spark, Stop, TerminalGlyph, W
 import { trace } from '../lib/trace'
 import { Dot, FactGap, Facts } from '../lib/FactDot'
 import { useThreadSession } from './thread-engine'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../../i18n'
+import { richT } from '../../i18n/rich'
 
 const log = trace('thread')
 
 type NoteItem = Extract<ThreadItem, { role: 'note' }>
 type WithId<T> = T & { id: string }
 
-const MEMORY_SCOPE: Record<MemoryNote['entries'][number]['scope'], string> = {
-  personal: 'Personal',
-  team: 'Team',
-  organization: 'Organization'
+const MEMORY_SCOPE: Record<MemoryNote['entries'][number]['scope'], MessageKey> = {
+  personal: 'thread.note.scope.personal',
+  team: 'thread.note.scope.team',
+  organization: 'thread.note.scope.organization'
 }
 
 export const SysNote = memo(function SysNote({ item }: { item: NoteItem }) {
@@ -53,6 +56,7 @@ export const SysNote = memo(function SysNote({ item }: { item: NoteItem }) {
 })
 
 function MemoryRow({ note }: { note: WithId<MemoryNote> }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const n = note.entries.length
   const canExpand = note.mode === 'synthesize' ? !!note.synthesized : n > 0
@@ -60,11 +64,11 @@ function MemoryRow({ note }: { note: WithId<MemoryNote> }) {
     <div className="sys-note memory" role="status">
       <button className="sn-head" onClick={() => setOpen((o) => !o)} disabled={!canExpand}>
         <Brain />
-        <span className="sn-t">Recalled from memory</span>
+        <span className="sn-t">{t('thread.note.recalled')}</span>
         <span className="sn-prose">
           <Dot />
           <FactGap />
-          {n} {n === 1 ? 'file' : 'files'}
+          {t('common.fileCount', { count: n })}
         </span>
         {canExpand && <ChevronRight className={`sn-chev${open ? ' open' : ''}`} />}
       </button>
@@ -76,7 +80,7 @@ function MemoryRow({ note }: { note: WithId<MemoryNote> }) {
           {note.entries.map((e, i) => (
             <div className="sn-mem" key={i}>
               <b>{e.path}</b>
-              <span className="sn-scope">{MEMORY_SCOPE[e.scope]}</span>
+              <span className="sn-scope">{t(MEMORY_SCOPE[e.scope])}</span>
             </div>
           ))}
         </div>
@@ -85,21 +89,22 @@ function MemoryRow({ note }: { note: WithId<MemoryNote> }) {
   )
 }
 
-const LEVEL_TITLE: Record<InfoNote['level'], string> = {
-  info: 'Note',
-  notice: 'Notice',
-  suggestion: 'Suggestion',
-  warning: 'Warning'
+const LEVEL_TITLE: Record<InfoNote['level'], MessageKey> = {
+  info: 'thread.note.level.info',
+  notice: 'thread.note.level.notice',
+  suggestion: 'thread.note.level.suggestion',
+  warning: 'thread.note.level.warning'
 }
 
 function InfoRow({ note }: { note: WithId<InfoNote> }) {
+  const t = useT()
   if (note.preventContinuation)
     return (
       <div className="sys-note info blocking" role="alert">
         <Stop />
-        <span className="sn-t">Turn stopped</span>
+        <span className="sn-t">{t('thread.note.turnStopped')}</span>
         <span className="sn-prose">{note.text}</span>
-        <span className="sn-why">Send a new message to continue.</span>
+        <span className="sn-why">{t('thread.note.sendToContinue')}</span>
       </div>
     )
   const prominent = note.level === 'suggestion' || note.level === 'warning'
@@ -107,7 +112,7 @@ function InfoRow({ note }: { note: WithId<InfoNote> }) {
     <ProseRow
       className={`info${prominent ? ' prominent' : ''}`}
       icon={note.level === 'warning' ? <Warn /> : note.level === 'suggestion' ? <Spark /> : <Chat />}
-      title={LEVEL_TITLE[note.level]}
+      title={t(LEVEL_TITLE[note.level])}
       text={note.text}
     />
   )
@@ -145,12 +150,13 @@ function ProseRow({ className, icon, title, text }: { className: string; icon: R
   )
 }
 
-function hookStatus(note: HookNote): string {
-  if (note.phase !== 'done') return 'Running…'
-  return note.outcome === 'blocked' ? 'Blocked' : note.outcome === 'failed' ? 'Failed' : 'Done'
+function hookStatus(note: HookNote): MessageKey {
+  if (note.phase !== 'done') return 'thread.note.hook.running'
+  return note.outcome === 'blocked' ? 'thread.note.hook.blocked' : note.outcome === 'failed' ? 'thread.note.hook.failed' : 'common.done'
 }
 
 function HookRow({ note }: { note: WithId<HookNote> }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const blocked = note.outcome === 'blocked'
   const facts = [note.event, note.command].filter(Boolean).join(' · ')
@@ -158,7 +164,7 @@ function HookRow({ note }: { note: WithId<HookNote> }) {
     <div className={`sys-note hook${blocked ? ' blocking' : ''}`} role={blocked ? 'alert' : 'status'}>
       <button className="sn-head" onClick={() => setOpen((o) => !o)} disabled={!note.text}>
         {blocked ? <Stop /> : <Plug />}
-        <span className="sn-t">Hook</span>
+        <span className="sn-t">{t('thread.note.hook')}</span>
         {facts && (
           <span className="sn-prose">
             <Dot />
@@ -166,7 +172,7 @@ function HookRow({ note }: { note: WithId<HookNote> }) {
             <Facts text={facts} />
           </span>
         )}
-        <span className="sn-status">{hookStatus(note)}</span>
+        <span className="sn-status">{t(hookStatus(note))}</span>
         {note.text && <ChevronRight className={`sn-chev${open ? ' open' : ''}`} />}
       </button>
       {open && note.text && <div className="term sn-term">{note.text}</div>}
@@ -174,18 +180,19 @@ function HookRow({ note }: { note: WithId<HookNote> }) {
   )
 }
 
-const PLUGIN_TITLE: Record<PluginNote['status'], string> = {
-  started: 'Installing plugin',
-  installed: 'Installed plugin',
-  completed: 'Plugins ready',
-  failed: 'Plugin install failed'
+const PLUGIN_TITLE: Record<PluginNote['status'], MessageKey> = {
+  started: 'thread.note.plugin.started',
+  installed: 'thread.note.plugin.installed',
+  completed: 'thread.note.plugin.completed',
+  failed: 'thread.note.plugin.failed'
 }
 
 function PluginRow({ note }: { note: WithId<PluginNote> }) {
+  const t = useT()
   return (
     <div className="sys-note plugin" role="status">
       <Plug />
-      <span className="sn-t">{PLUGIN_TITLE[note.status]}</span>
+      <span className="sn-t">{t(PLUGIN_TITLE[note.status])}</span>
       {note.name && <span className="sn-prose">{note.name}</span>}
       {note.status === 'failed' && note.error && (
         <span className="sn-why" data-tip={note.error}>
@@ -197,11 +204,12 @@ function PluginRow({ note }: { note: WithId<PluginNote> }) {
 }
 
 function CommandOutputRow({ content }: { content: string }) {
+  const t = useT()
   return (
     <div className="sys-note command" role="status">
       <div className="sn-head static">
         <TerminalGlyph />
-        <span className="sn-t">Command output</span>
+        <span className="sn-t">{t('thread.note.commandOutput')}</span>
       </div>
       <div className="term sn-term">{content}</div>
     </div>
@@ -209,22 +217,25 @@ function CommandOutputRow({ content }: { content: string }) {
 }
 
 function ModelFallbackRow({ note }: { note: WithId<ModelFallbackNote> }) {
+  const t = useT()
   return (
     <div className="sys-note fallback" role="status">
       <Refresh />
-      <span className="sn-t">Switched model</span>
+      <span className="sn-t">{t('thread.note.switchedModel')}</span>
       <span className="sn-prose">
-        to <b>{note.to || 'a fallback model'}</b> for this turn
+        {richT(t, 'thread.note.switchedTo', { model: <b>{note.to || t('thread.note.fallbackModel')}</b> })}
       </span>
     </div>
   )
 }
 
 function NotificationRow({ note }: { note: WithId<NotificationNote> }) {
-  return <ProseRow className="notice" icon={<Chat />} title="Notice" text={note.text} />
+  const t = useT()
+  return <ProseRow className="notice" icon={<Chat />} title={t('thread.note.level.notice')} text={note.text} />
 }
 
 function ModelRefusalRow() {
+  const t = useT()
   const sid = useThreadSession()
   const retry = (): void => {
     const prompt = lastUserPrompt(useStore.getState().threads[sid] ?? [])
@@ -234,10 +245,10 @@ function ModelRefusalRow() {
   return (
     <div className="sys-note refusal blocking" role="alert">
       <Stop />
-      <span className="sn-t">Model declined</span>
-      <span className="sn-prose">The model declined and there was no fallback</span>
-      <button className="sn-act" onClick={retry} data-tip="Rewrite and resend">
-        Edit &amp; retry
+      <span className="sn-t">{t('thread.note.declined')}</span>
+      <span className="sn-prose">{t('thread.note.declinedWhy')}</span>
+      <button className="sn-act" onClick={retry} data-tip={t('thread.note.retryTip')}>
+        {t('thread.note.editRetry')}
       </button>
     </div>
   )

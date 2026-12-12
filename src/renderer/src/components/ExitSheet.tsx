@@ -6,33 +6,35 @@ import { ScheduleClock } from './icons'
 import { useConfirmKeys } from './lib/overlay/useConfirmKeys'
 import { factsLine } from './sidebar/FamilySheets'
 import { nextInLine, quitScheduledLine, quitScheduledTip } from './sidebar/schedule-words'
-import { keyText } from './lib/chords'
 import { ESC } from './lib/keyHint'
 import { QuitSessionRow, useFadeMore, useQuitCompaction, useQuitRoster, useQuitRows } from './quit/QuitRows'
 import type { QuitRow } from './quit/quit-rows'
 import { QuitProcessRow, useQuitProcesses } from './quit/QuitProcessRow'
 import { processKey } from './quit/quit-process'
+import { getT, useT } from '../i18n'
+import { Button } from './controls'
 
-const noun = (n: number, one: string, many = `${one}s`): string => (n === 1 ? one : many)
 
 export function quitFactLine(facts: QuitFacts, listed = false): { n: number; what: string }[] {
   if (listed) return []
+  const t = getT()
   return [
-    { n: facts.running, what: `${noun(facts.running, 'turn')} running` },
-    { n: facts.queued, what: `${noun(facts.queued, 'prompt')} queued` },
-    { n: facts.large, what: `large ${noun(facts.large, 'session')}` }
+    { n: facts.running, what: t('chrome.quit.turnsRunning', { count: facts.running }) },
+    { n: facts.queued, what: t('chrome.quit.promptsQueued', { count: facts.queued }) },
+    { n: facts.large, what: t('chrome.quit.largeSessions', { count: facts.large }) }
   ].filter((f) => f.n > 0)
 }
 
 function ScheduledRow({ count, next }: { count: number; next?: number | undefined }) {
   const tip = useStore((s) => quitScheduledTip(s.schedules, s.sessions))
+  const t = useT()
   return (
     <li className="sch" data-tip={tip}>
       <span className="gl">
         <ScheduleClock className="ck" />
       </span>
       <span className="nm">{quitScheduledLine(count)}</span>
-      <span className="sz">{next !== undefined && `next ${nextInLine(next)}`}</span>
+      <span className="sz">{next !== undefined && t('chrome.schedule.next', { when: nextInLine(next) })}</span>
       <span className="acts" />
     </li>
   )
@@ -62,6 +64,7 @@ function QuitSheet({
   const dismiss = useStore((s) => s.dismissQuitSheet)
   const ref = useRef<HTMLDivElement>(null)
   const cancel = useRef<HTMLButtonElement>(null)
+  const t = useT()
   useConfirmKeys(ref, true)
   const rows = useQuitRows(roster)
   const fade = useFadeMore()
@@ -95,15 +98,15 @@ function QuitSheet({
         className="sheet q"
         role="alertdialog"
         aria-modal="true"
-        aria-label="Quit ShanFlow"
+        aria-label={t('chrome.quit.label')}
         onKeyDown={enterCancels}
       >
         <div className="sheet-head">
-          <b>Quit ShanFlow?</b>
+          <b>{t('chrome.quit.head')}</b>
         </div>
         {line.length > 0 && <div className="sheet-body">{factsLine(line.map((f) => [f.n, f.what] as const))}</div>}
         {(rows.length > 0 || processes.length > 0 || !!facts.scheduled) && (
-          <ul {...fade} className="q-list" aria-label="What quitting touches">
+          <ul {...fade} className="q-list" aria-label={t('chrome.quit.touches')}>
             {rows.map((row) => (
               <QuitSessionRow
                 key={row.sessionId}
@@ -121,18 +124,18 @@ function QuitSheet({
           </ul>
         )}
         <div className="sheet-actions">
-          <button ref={cancel} type="button" className="btn default" autoFocus onClick={dismiss}>
-            Cancel <span className="key">{keyText(ESC)}</span>
-          </button>
+          <Button variant="default" keys={ESC} ref={cancel} autoFocus onClick={dismiss}>
+            {t('common.cancel')}
+          </Button>
           {waiting && (
             <span className="q-wait">
               <span className="spin" />
-              Quits when compacting is done
+              {t('chrome.quit.whenDone')}
             </span>
           )}
-          <button type="button" className={live ? 'btn danger' : 'btn'} onClick={quit}>
-            {waiting ? 'Quit now' : 'Quit'}
-          </button>
+          <Button variant={live ? 'danger' : 'secondary'} onClick={quit}>
+            {t(waiting ? 'chrome.quit.now' : 'chrome.quit.quit')}
+          </Button>
         </div>
         <div className="vh" aria-live="polite">
           {said}

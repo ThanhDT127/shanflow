@@ -23,6 +23,8 @@ export interface AppTier {
   codexThinking?: ThinkingMode | undefined
   antigravityModel?: ModelId | undefined
   antigravityThinking?: ThinkingMode | undefined
+  codexCompactAt?: number | undefined
+  antigravityCompactAt?: number | undefined
 }
 
 export interface EngineTier {
@@ -64,10 +66,12 @@ export function resolveSessionOptions(engine: AgentEngine, layers: OptionLayers)
   const defaults = engineDefaults(engine, project, app)
   const model = engineModel(engine, [perCall?.model, session?.model, defaults.model])
   if (engine === 'claude') return { ...resolved, model, network: undefined }
+  const compact = ENGINES[engine].settingsKeys!.compact
   return {
     ...resolved,
     model,
     thinking: perCall?.thinking ?? session?.thinking ?? defaults.thinking,
+    compactAt: perCall?.compactAt ?? session?.compactAt ?? project?.[compact] ?? (app[compact] || undefined),
     permissionMode: resolved.permissionMode === 'plan' && !planAllowed(engine) ? 'default' : resolved.permissionMode,
     fallbackModel: undefined,
     skills: undefined,

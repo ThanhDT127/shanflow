@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { LARGE_CONTEXT_WINDOW } from '@shared/protocol'
-import { relTime, useStore } from '../../store'
+import { relAgo, useStore } from '../../store'
 import { asideTokens } from '../../store/aside-selectors'
 import type { SessionUsage } from '../../store/usage-types'
 import { trace } from '../lib/trace'
@@ -10,6 +10,8 @@ import { PROVIDERS, parseProviderModel } from '@shared/providers'
 import { CeilingControl } from './CeilingControl'
 import { fmtCount, type ContextReadout } from './context-readout'
 import { FactDot } from '../lib/FactDot'
+import { useT } from '../../i18n'
+import { NODE, withNodes } from '../../i18n/rich'
 
 const log = trace('app')
 
@@ -36,6 +38,7 @@ export function ContextPanel({
 
   const { window, pct, compactAt, remaining } = readout
   const totalTokens = usage.tokens + asideSpent
+  const t = useT()
   const reach = (action: string): void => {
     log('context-meter', { action })
     if (projectId) openUsage(projectId)
@@ -57,15 +60,15 @@ export function ContextPanel({
       <div className="ctxp-body">
         <div className="ctxp-row">
           <span className="k">
-            Auto-compacts at <b className="cur num">{fmtCount(compactAt)}</b>
+            {withNodes(t('chrome.ctx.autoCompactsAt', { at: NODE[0] }), <b className="cur num">{fmtCount(compactAt)}</b>)}
             {window < LARGE_CONTEXT_WINDOW && (
-              <span data-tip="Fixed below 1M">
+              <span data-tip={t('chrome.ctx.fixedBelow')}>
                 <FactDot />
-                fixed
+                {t('chrome.ctx.fixed')}
               </span>
             )}
           </span>
-          <span className="v num">{remaining > 0 ? `${fmtCount(remaining)} left` : 'on next send'}</span>
+          <span className="v num">{remaining > 0 ? t('chrome.ctx.left', { n: fmtCount(remaining) }) : t('chrome.ctx.onNextSend')}</span>
         </div>
         {lastCompaction && (
           <button
@@ -78,13 +81,11 @@ export function ContextPanel({
               lastCompaction.initiator
             ]
               .filter(Boolean)
-              .join(' · ') || 'Compaction record'}
+              .join(' · ') || t('chrome.ctx.compactionRecord')}
             onClick={() => reach('compaction-record')}
           >
-            <span className="k">Last compaction</span>
-            <span className="v">
-              {relTime(lastCompaction.at) === 'now' ? 'just now' : `${relTime(lastCompaction.at)} ago`}
-            </span>
+            <span className="k">{t('chrome.ctx.lastCompaction')}</span>
+            <span className="v">{relAgo(lastCompaction.at)}</span>
             <span className="go">↗</span>
           </button>
         )}
@@ -95,7 +96,7 @@ export function ContextPanel({
             data-tip={burnChipTitle(burn)}
             onClick={() => reach('burn-record')}
           >
-            <span className="k">Last cold write</span>
+            <span className="k">{t('chrome.ctx.lastColdWrite')}</span>
             <span className="v num">{fmtCount(burn.tokens)}</span>
             <span className="go">↗</span>
           </button>
@@ -104,14 +105,14 @@ export function ContextPanel({
       {totalTokens > 0 && (
         <div className="ctxp-foot">
           <div className="ctxp-row">
-            <span className="k">Session total</span>
+            <span className="k">{t('chrome.ctx.sessionTotal')}</span>
             <span
               className="v num"
-              data-tip={asideSpent > 0 ? `Estimate · incl. ${fmtCount(asideSpent)} in side chats` : 'Estimate'}
+              data-tip={asideSpent > 0 ? t('chrome.ctx.estimateAside', { n: fmtCount(asideSpent) }) : t('chrome.ctx.estimate')}
             >
-              {fmtCount(totalTokens)} tokens
+              {t('chrome.ctx.tokens', { n: fmtCount(totalTokens) })}
               <FactDot />
-              {providerOf ? `billed via ${PROVIDERS[providerOf].label}` : `$${usage.costUsd.toFixed(2)}`}
+              {providerOf ? t('chrome.ctx.billedVia', { provider: PROVIDERS[providerOf].label }) : `$${usage.costUsd.toFixed(2)}`}
             </span>
           </div>
         </div>

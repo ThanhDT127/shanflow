@@ -21,15 +21,20 @@ export function endOf(reason: StopReason): AgyTurnEnd {
 
 const ERROR_REPLY = /^\W*([A-Z_]+) \(code (\d{3})\): (.+)$/
 
-export function answerEnd(end: AgyTurnEnd, answer: string | undefined): AgyTurnEnd {
+export function answerEnd(end: AgyTurnEnd, answer: string | undefined, last = answer): AgyTurnEnd {
   if (end.end !== 'completed' || answer === undefined) return end
-  const text = answer.trim()
-  if (isAgyVerifyReply(text)) return failedEnd({ failure: 'auth', message: text })
+  if (isAgyVerifyReply(answer.trim())) return failedEnd({ failure: 'auth', message: answer.trim() })
+  const text = (last ?? '').trim()
   const m = ERROR_REPLY.exec(text)
   if (!m) return end
   const line = text.replace(/^\W*/, '')
   return failedEnd(knownFailure(`Error ${m[2]}\nStatus: ${m[1]}\n${m[3]}`) ?? other(`Antigravity: ${line}`))
 }
+
+export const spokenEnd = (end: AgyTurnEnd, said: { answerText: string; lastAnswer: string | undefined } | undefined): AgyTurnEnd =>
+  answerEnd(end, said?.answerText, said?.lastAnswer)
+
+export const isPassing = (end: AgyTurnEnd): boolean => end.end === 'failed' && end.copy.passing === true
 
 export const failedEnd = (copy: FailureCopy): AgyTurnEnd => ({ end: copy.planLimit ? 'planLimit' : 'failed', copy })
 

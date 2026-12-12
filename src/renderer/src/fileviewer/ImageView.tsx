@@ -5,6 +5,7 @@ import { trace } from '../components/lib/trace'
 import { Facts } from '../components/lib/FactDot'
 import { formatBytes } from './bytes'
 import type { ImageZoom } from './useImageZoom'
+import { useT } from '../i18n'
 
 const log = trace('fileviewer')
 const COPIED_MS = 1200
@@ -81,22 +82,23 @@ export function ImageView({
 
 function ImageBar({ content, zoom }: { content: FileContent; zoom: ImageZoom }): React.JSX.Element {
   const { copied, copy } = useCopyImage(content)
+  const t = useT()
   return (
     <div className="fv-imgbar">
-      <button type="button" data-tip="Copy image" onClick={copy}>
-        {copied ? 'Copied' : 'Copy'}
+      <button type="button" data-tip={t('files.image.copy')} onClick={copy}>
+        {copied ? t('common.copied') : t('common.copy')}
       </button>
       {!(zoom.atFit && zoom.fitsAtFull) && (
         <button
           type="button"
           aria-pressed={!zoom.atFit}
-          data-tip={zoom.atFit ? 'Actual size' : undefined}
+          data-tip={zoom.atFit ? t('files.image.actualSize') : undefined}
           onClick={() => {
             log('image-mode', { path: content.path, mode: zoom.atFit ? 'actual' : 'fit' })
             zoom.toggle()
           }}
         >
-          {zoom.atFit ? '100%' : 'Fit'}
+          {zoom.atFit ? '100%' : t('files.image.fit')}
         </button>
       )}
     </div>

@@ -76,6 +76,9 @@ function usePinnedSwap(el: RefObject<HTMLDivElement | null>, swapping: boolean):
     const row = el.current
     if (!swapping || !row) return
     const { offsetLeft, offsetWidth, offsetTop } = row
+    const box = row.parentElement!
+    const alone = !row.nextElementSibling
+    if (alone) box.style.minHeight = `${box.offsetHeight}px`
     const s = row.style
     s.position = 'absolute'
     s.left = `${offsetLeft}px`
@@ -90,6 +93,7 @@ function usePinnedSwap(el: RefObject<HTMLDivElement | null>, swapping: boolean):
       s.width = ''
       s.margin = ''
       s.top = ''
+      if (alone) box.style.minHeight = ''
     }
   }, [swapping, el])
 }

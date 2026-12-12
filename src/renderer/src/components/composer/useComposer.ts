@@ -16,7 +16,7 @@ import {
   type PromptImage,
   type SendMention
 } from '@shared/protocol'
-import { attachmentFromImage } from './image'
+import { attachmentBlock, attachmentFromImage } from './image'
 import { composerKey } from './composer-keys'
 import { leadingTarget, expandAgentMentions, resolveTypedMention, type RichValue } from './mention'
 import { useTriggerMenu } from './useTriggerMenu'
@@ -35,10 +35,12 @@ import { useEscape } from '../lib/overlay/escape'
 import { chordLabel } from '../lib/chords'
 import { pillEngine } from './engine-models'
 import { runStartFix, startFixKind } from '../newsession/StartFix'
+import { startInFlight } from '../../store/slices/session-lifecycle'
 import { REPLY_PLACEHOLDER } from '../engines/engine-copy'
 import type { PillMenu } from './pill-menu'
 import { type RichInputHandle } from './RichInput'
 import { trace } from '../lib/trace'
+import { useT } from '../../i18n'
 
 const log = trace('send')
 
@@ -66,8 +68,9 @@ export interface NewSessionCtx {
 }
 
 export function useComposer(newSession?: NewSessionCtx) {
+  const t = useT()
   const newProjectId = newSession?.projectId
-  const keyFor = (aid: string | null): string => (newProjectId ? `new:${newProjectId}` : aid ?? '')
+  const keyFor = (aid: string | null): string => (newSession ? 'new' : aid ?? '')
   const [text, setText] = useState(() => {
     const s = useStore.getState()
     return s.drafts[keyFor(s.activeId)] ?? ''
@@ -129,7 +132,8 @@ export function useComposer(newSession?: NewSessionCtx) {
     onPickFiles,
     pasteFiles,
     dropFiles,
-    addFiles
+    addFiles,
+    staging
   } = useAttachments()
   useBrowserImage(addFiles)
   const pageNotes = usePageNotes(!!newSession)
@@ -185,7 +189,7 @@ export function useComposer(newSession?: NewSessionCtx) {
   useEffect(() => {
     if (pendingQuote == null) return
     if (pendingQuote.text.trim()) {
-      const block: ComposerBlock = { id: nextChipId('q'), kind: 'quote', text: pendingQuote.text, turn: pendingQuote.turn }
+      const block: ComposerBlock = { id: nextChipId('q'), kind: 'quote', text: pendingQuote.text }
       applyBlocks([...blocksLive.current, block])
       rich.current?.insertQuote(block)
       closeMenu()
@@ -222,6 +226,7 @@ export function useComposer(newSession?: NewSessionCtx) {
   useEscape(!!pillMenu, () => setPillMenu(null))
 
   function handleInput() {
+    clearTimeout(blurTimer.current)
     landing.current = null
     sync()
     const live = termPeek && rich.current?.getValue().terminals?.some((t) => t.terminalId === termPeek.terminalId)
@@ -253,11 +258,11 @@ export function useComposer(newSession?: NewSessionCtx) {
   }
 
   function sendOrQueue(): void {
-    if (!newViewBlocked()) submitPrompt(localRunning ? 'queue' : 'fresh')
+    if (!staging && !newViewBlocked()) submitPrompt(localRunning ? 'queue' : 'fresh')
   }
 
   function steerIntoRunningTurn(): void {
-    if (!newViewBlocked()) submitPrompt('steer')
+    if (!staging && !newViewBlocked()) submitPrompt('steer')
   }
 
   function submitPrompt(intent: SendIntent): void {
@@ -286,7 +291,7 @@ export function useComposer(newSession?: NewSessionCtx) {
     })
     const ns = newSession
     if (ns) {
-      if (!ns.projectId) return
+      if (!ns.projectId || startInFlight()) return
       startSession(asProjectId(ns.projectId), wire, {
         isolation: ns.isolation ?? undefined,
         images,
@@ -405,6 +410,11 @@ export function useComposer(newSession?: NewSessionCtx) {
     return true
   }
 
+  const peekBlock = (): ComposerBlock | null => {
+    const att = attachments.find((a) => a.id === peekId)
+    return blocks.find((b) => b.id === peekId) ?? (att ? attachmentBlock(att) : null)
+  }
+
   function insertMediaRefs(imgs: PastedImage[]): void {
     const next = [...blocksLive.current]
     const taken = new Set(next.map((b) => b.media?.file?.name ?? b.media?.held?.name))
@@ -470,10 +480,10 @@ export function useComposer(newSession?: NewSessionCtx) {
   }
 
   const placeholder = localRunning
-    ? `Queue a message · ${chordLabel('steer')} steers`
+    ? t('composer.placeholder.queue', { chord: chordLabel('steer') })
     : activeId
       ? REPLY_PLACEHOLDER[engine]
-      : 'Describe a task, or paste an error to debug…'
+      : t('composer.placeholder.new')
 
   const editRef = (id: string, t: string): void => {
     const next = blocksLive.current.map((b) => (b.id === id ? { ...b, text: t } : b))
@@ -522,6 +532,7 @@ export function useComposer(newSession?: NewSessionCtx) {
       images: attachments,
       files,
       error: imgError,
+      staging,
       removeImage: removeAttachment,
       removeFile,
       dropFiles,
@@ -529,7 +540,7 @@ export function useComposer(newSession?: NewSessionCtx) {
       openFilePicker
     },
     refPeek: {
-      block: blocks.find((b) => b.id === peekId) ?? null,
+      block: peekBlock(),
       find: (id: string) => blocks.find((b) => b.id === id),
       open: (id: string) => {
         setTermPeek(null)

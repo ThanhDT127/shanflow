@@ -26,6 +26,8 @@ import { useThreadSession } from '../thread-engine'
 import type { NextReply } from './next-step'
 import { parseFixMessage } from '@shared/code-review'
 import { FixBody } from '../review/FixBubble'
+import { useT } from '../../../i18n'
+import { richT } from '../../../i18n/rich'
 
 const log = trace('thread')
 
@@ -37,6 +39,7 @@ const userTurnClass = (item: UserItem, unsend: string | undefined): string =>
   ['turn user-turn', fromMsg(item) && 'from-msg', unsend].filter(Boolean).join(' ')
 
 function FromTag({ item }: { item: UserItem }) {
+  const t = useT()
   if (item.nest?.kind === 'scheduled') return <ScheduledFrame nest={item.nest} at={item.at} />
   if (item.nest?.kind === 'brief') return <StartedBy parentId={item.nest.parentId} parentTitle={item.nest.parentTitle} at={item.at} />
   if (!item.from) return null
@@ -44,7 +47,7 @@ function FromTag({ item }: { item: UserItem }) {
     <div className="from-tag">
       <Mail />{' '}
       <span>
-        Message from “{item.from.title}”
+        {t('thread.user.messageFrom', { name: item.from.title })}
         {item.from.project && (
           <>
             <FactDot />
@@ -60,19 +63,21 @@ function FromTag({ item }: { item: UserItem }) {
 function StartedBy({ parentId, parentTitle, at }: { parentId: string; parentTitle: string; at?: number | undefined }) {
   const parent = useStore((s) => s.sessions.find((x) => x.id === parentId))
   const openSession = useStore((s) => s.openSession)
+  const t = useT()
   const name = parent?.title ?? parentTitle
   return (
     <div className="from-tag brief">
       <NestDown />
       <span>
-        Started by{' '}
-        {parent ? (
-          <button type="button" data-tip={`Open “${name}”`} onClick={() => void openSession(parentId)}>
-            {name}
-          </button>
-        ) : (
-          name
-        )}
+        {richT(t, 'thread.user.startedBy', {
+          name: parent ? (
+            <button type="button" data-tip={t('thread.nest.open', { name })} onClick={() => void openSession(parentId)}>
+              {name}
+            </button>
+          ) : (
+            name
+          )
+        })}
         {at !== undefined && (
           <span data-tip={absoluteTime(at)}>
             <FactDot />
@@ -85,7 +90,7 @@ function StartedBy({ parentId, parentTitle, at }: { parentId: string; parentTitl
 }
 
 function ViewToggle({ markdown, onToggle }: { markdown: boolean; onToggle: () => void }) {
-  const label = markdown ? 'View raw Markdown' : 'View formatted'
+  const label = useT()(markdown ? 'thread.user.viewRaw' : 'thread.user.viewFormatted')
   return (
     <span className="ta-group">
       <button className="ta-btn" onClick={onToggle} aria-pressed={markdown} aria-label={label} data-tip={label}>
@@ -106,6 +111,7 @@ interface ViewState {
 }
 
 function TurnActions({ item, view }: { item: UserItem; view: ViewState | undefined }) {
+  const t = useT()
   const rewindTo = useStore((s) => s.rewindTo)
   const sid = useThreadSession()
   const running = useStore((s) => turnRunning(s, sid))
@@ -124,8 +130,8 @@ function TurnActions({ item, view }: { item: UserItem; view: ViewState | undefin
       <span className={`ta-group${running ? ' held' : ''}${rwAt ? ' show' : ''}`}>
         <IconCopyButton
           className="ta-btn"
-          label="Copy prompt"
-          tip="Copy prompt"
+          label={t('thread.user.copyPrompt')}
+          tip={t('thread.user.copyPrompt')}
           getText={() => item.text}
         />
         {item.checkpointUuid && (
@@ -136,10 +142,10 @@ function TurnActions({ item, view }: { item: UserItem; view: ViewState | undefin
               const at = confirmAt(e.currentTarget)
               setRwAt((open) => (open ? null : at))
             }}
-            aria-label="Rewind to here"
+            aria-label={t('thread.user.rewindHere')}
             aria-haspopup="dialog"
             aria-expanded={!!rwAt}
-            data-tip="Rewind to here"
+            data-tip={t('thread.user.rewindHere')}
           >
             <Rewind />
           </button>

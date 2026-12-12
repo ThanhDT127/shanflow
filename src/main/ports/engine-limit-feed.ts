@@ -5,4 +5,5 @@ export interface EngineLimitFeed {
   limits(): Promise<EngineLimits | null>
   onLimits(listener: (limits: EngineLimits) => void): () => void
   onPlanWall(listener: (windows: EngineLimitWindow[]) => void): () => void
+  forget(): void
 }

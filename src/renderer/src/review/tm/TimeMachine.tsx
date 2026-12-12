@@ -11,6 +11,7 @@ import { shownFile } from './PointFiles'
 import { TmPointDiff } from './TmPointDiff'
 import { useTransport } from './useTransport'
 import { trace } from '../../components/lib/trace'
+import { useT } from '../../i18n'
 
 const log = trace('tm')
 
@@ -23,6 +24,7 @@ export function TimeMachine({
   prefs: ReaderPrefs
   onExit: () => void
 }) {
+  const t = useT()
   const api = useMemo(
     () => tmApi() ?? (window.location.protocol === 'http:' ? fixtureTmApi() : null),
     []
@@ -32,7 +34,7 @@ export function TimeMachine({
   const [scope, setScope] = useState<TimelineScope>({
     kind: 'session',
     sessionId,
-    name: 'This session'
+    name: t('review.tm.thisSession')
   })
   const [diffCache, setDiffCache] = useState<Record<string, TimelinePointDiff>>({})
   const requested = useRef(new Set<string>())

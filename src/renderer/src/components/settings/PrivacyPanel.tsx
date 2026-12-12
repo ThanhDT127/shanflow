@@ -3,7 +3,8 @@ import type { AnalyticsStatus } from '@shared/protocol'
 import { useStore } from '../../store'
 import { trace } from '../lib/trace'
 import { USAGE_DATA } from '../usage-data/copy'
-import { SettingRow, Switch } from './controls'
+import { SettingRow } from './controls'
+import { Switch } from '../controls'
 
 const log = trace('settings')
 

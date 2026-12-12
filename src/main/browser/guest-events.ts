@@ -16,6 +16,8 @@ export type GuestEvent =
 const ERR_ABORTED = -3
 const ZOOM_EPSILON = 0.001
 
+const isCertError = (code: number): boolean => code <= -200 && code > -300
+
 export function applyGuestEvent(page: BrowserPage, ev: GuestEvent): PagePatch | undefined {
   switch (ev.kind) {
     case 'navigated':
@@ -27,7 +29,8 @@ export function applyGuestEvent(page: BrowserPage, ev: GuestEvent): PagePatch | 
     case 'loading':
       return { loading: ev.loading }
     case 'failed':
-      return ev.code === ERR_ABORTED ? undefined : { loading: false, shows: { kind: 'unreachable', url: ev.url } }
+      if (ev.code === ERR_ABORTED) return undefined
+      return { loading: false, shows: { kind: isCertError(ev.code) ? 'untrusted' : 'unreachable', url: ev.url } }
     case 'refused':
       return page.control === 'agent' ? undefined : { shows: { kind: 'refused', url: ev.url } }
     case 'popup':

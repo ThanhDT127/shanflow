@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { asProjectId, type BrowserMarksAct, type ToolAct } from '@shared/protocol'
 import { trace } from '../components/lib/trace'
-import type { StoreGet } from './slices/kit'
+import type { StoreGet, StoreSet } from './slices/kit'
+import { ensureSubAgentRuns } from './slices/subagent-runs'
 import { sessionEngineOf } from './context-window'
 import { deriveTaskView, redirectPrefill } from '../tasks/task-view'
 
@@ -11,7 +12,8 @@ export function browserMarksFromWindow(get: StoreGet, act: BrowserMarksAct): voi
   get().receivePageNotes(act)
 }
 
-export function redirectFromWindow(get: StoreGet, sessionId: string, taskId: string): void {
+export async function redirectFromWindow(set: StoreSet, get: StoreGet, sessionId: string, taskId: string): Promise<void> {
+  await ensureSubAgentRuns(set, get, sessionId)
   const s = get()
   const tasks = s.tasks[sessionId]
   const data = { thread: s.threads[sessionId] ?? [], runs: s.subAgentRuns[sessionId] ?? {}, meta: {}, tasks }
@@ -20,7 +22,7 @@ export function redirectFromWindow(get: StoreGet, sessionId: string, taskId: str
   s.requestRestore(redirectPrefill(sessionEngineOf(s, sessionId), view?.subject ?? 'delegated', task))
 }
 
-export async function runToolAct(get: StoreGet, act: ToolAct): Promise<void> {
+export async function runToolAct(set: StoreSet, get: StoreGet, act: ToolAct): Promise<void> {
   log('toolWindows.act', { kind: act.kind })
   if (act.kind === 'open-settings') {
     get().selectProject(asProjectId(act.projectId))
@@ -40,7 +42,7 @@ export async function runToolAct(get: StoreGet, act: ToolAct): Promise<void> {
     case 'browser-marks':
       return browserMarksFromWindow(get, act)
     case 'redirect':
-      return redirectFromWindow(get, act.sessionId, act.taskId)
+      return redirectFromWindow(set, get, act.sessionId, act.taskId)
     case 'tasks-open':
       return get().showAgentStack(act.stack)
   }

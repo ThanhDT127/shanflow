@@ -6,42 +6,8 @@
 .panel-recap .recap-tools + .crc-row {
   margin-top: var(--sp-2);
 }
-.crc-door {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: calc(28px * var(--ui-k, 1));
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-2);
-  background: transparent;
-  font: inherit;
-  font-size: var(--fs-label);
-  color: var(--text-2);
-  white-space: nowrap;
-  cursor: pointer;
-}
-.crc-door svg {
-  width: 13px;
-  height: 13px;
-  flex: none;
-  stroke-width: 1.5;
-}
-.crc-door:hover:not(:disabled) {
-  color: var(--text);
-  border-color: var(--border-strong);
-}
-.crc-door:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-.crc-door.busy {
-  color: var(--text-3);
-  opacity: 1;
-}
 .crc-door.on {
-  background: var(--card-2);
-  color: var(--text);
+  background: var(--ctl-fill-hover);
 }
 .crc-door .crc-fnd {
   margin: 0 0 0 2px;
@@ -185,7 +151,7 @@
 .crc-bar .crc-sp {
   flex: 1;
 }
-.crc-bar .dc-btn {
+.crc-bar .btn {
   margin: 0 2px;
 }
 .crc-ib {

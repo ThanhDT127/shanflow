@@ -3,6 +3,8 @@ import { useState, useSyncExternalStore } from 'react'
 import type { TerminalInfo } from '@shared/protocol'
 import { Copy, Quote, AskAside } from '../../icons'
 import { exitLabel, getTermSelection, subscribeTermHosts } from './termHosts'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../../../i18n'
 
 type Verb = 'copy' | 'quote' | 'aside'
 
@@ -12,9 +14,9 @@ function sourceEnvelope(info: TerminalInfo): string {
   return parts.join(' · ')
 }
 
-const VERBS: { verb: Exclude<Verb, 'copy'>; title: string; label: string; icon: React.JSX.Element }[] = [
-  { verb: 'quote', title: 'Quote', label: 'Quote', icon: <Quote /> },
-  { verb: 'aside', title: 'Ask in side chat', label: 'Ask in side chat', icon: <AskAside /> }
+const VERBS: { verb: Exclude<Verb, 'copy'>; label: MessageKey; icon: React.JSX.Element }[] = [
+  { verb: 'quote', label: 'files.terminal.va.quote', icon: <Quote /> },
+  { verb: 'aside', label: 'files.terminal.va.aside', icon: <AskAside /> }
 ]
 
 export function TermViewActions({
@@ -30,6 +32,7 @@ export function TermViewActions({
   src: boolean
   onSrc: (v: boolean) => void
 }): React.JSX.Element | null {
+  const t = useT()
   const selection = useSyncExternalStore(subscribeTermHosts, () => getTermSelection(info.terminalId))
   const [flash, setFlash] = useState<Verb | null>(null)
   if (!selection.trim()) return null
@@ -46,38 +49,38 @@ export function TermViewActions({
       <button
         className={`va-btn${flash === 'copy' ? ' flash' : ''}`}
         data-va-verb="copy"
-        data-tip="Copy"
+        data-tip={t('common.copy')}
         onClick={() => {
           if (navigator.clipboard?.writeText) navigator.clipboard.writeText(payload()).catch(() => {})
           flashVerb('copy')
         }}
       >
         <Copy />
-        <span className="va-lbl">Copy</span>
+        <span className="va-lbl">{t('common.copy')}</span>
       </button>
-      {VERBS.map(({ verb, title, label, icon }) => (
+      {VERBS.map(({ verb, label, icon }) => (
         <button
           key={verb}
           className={`va-btn${flash === verb ? ' flash' : ''}`}
           data-va-verb={verb}
-          data-tip={title}
+          data-tip={t(label)}
           onClick={() => {
             send[verb](payload())
             flashVerb(verb)
           }}
         >
           {icon}
-          <span className="va-lbl">{label}</span>
+          <span className="va-lbl">{t(label)}</span>
         </button>
       ))}
       <button
         className="va-src"
         data-va-src
         aria-pressed={src}
-        data-tip="Include source"
+        data-tip={t('files.viewer.includeSource')}
         onClick={() => onSrc(!src)}
       >
-        Source
+        {t('files.terminal.va.source')}
       </button>
     </div>
   )

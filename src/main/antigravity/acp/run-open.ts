@@ -2,6 +2,8 @@
 import type { AgentEvent, PermissionMode } from '@shared/protocol'
 import type { Logger } from '../../platform/logger'
 import type { RemoteOpenFacts, StartTurnParams } from '../../ports'
+import { NEXT_STEP_GUIDANCE } from '../../prompts/next-step-guidance'
+import { AGY_PLAN_GUIDANCE } from '../../prompts/plan-guidance'
 import { mediaCopier } from '../images'
 import type { PromptLedger } from '../ledger'
 import { workspacesOf } from '../conversation'
@@ -9,25 +11,30 @@ import { AcpNormalizer } from './normalize'
 import { PhaseClock } from './phase-clock'
 import type { AcpRunDeps, Live } from './run-deps'
 import { AcpPipeline } from './run-pipeline'
+import { AGY_COMPACT_ENV, agyStartLimit } from './compact'
 import type { AcpSession, OpenRequest } from './sessions'
 import { AcpStop } from './stop'
 import type { SideUpdate } from './updates'
 
 export const turnClock = (log: Logger): PhaseClock => new PhaseClock('turn', log)
 
-export async function openSession(deps: AcpRunDeps, params: StartTurnParams, run: { cid: string; mode: PermissionMode; signal: AbortSignal; clock: PhaseClock }): Promise<AcpSession> {
+export async function openSession(deps: AcpRunDeps, params: StartTurnParams, run: { cid: string; mode: PermissionMode; signal: AbortSignal; clock: PhaseClock; window: number }): Promise<AcpSession> {
   await deps.remoteReady?.(params.sessionId)
   const warm = deps.sessions.current(params.sessionId)
-  const session = await deps.sessions.open(params.sessionId, run.cid, await openRequestOf(deps, params, run.mode, run.signal))
+  const session = await deps.sessions.open(params.sessionId, run.cid, await openRequestOf(deps, params, run.mode, { signal: run.signal, window: run.window }))
   run.clock.mark(session === warm ? 'session reused' : 'agy up + session open')
   return session
 }
 
 export type OpenFacts = Omit<RemoteOpenFacts, 'resume' | 'permissionMode'>
 
-export async function openRequestOf(deps: Pick<AcpRunDeps, 'appTools' | 'where' | 'settings'>, params: OpenFacts, mode: PermissionMode, signal?: AbortSignal): Promise<OpenRequest> {
+export async function openRequestOf(deps: Pick<AcpRunDeps, 'appTools' | 'where' | 'settings' | 'windows'>, params: OpenFacts, mode: PermissionMode, at: { signal?: AbortSignal; window?: number } = {}): Promise<OpenRequest> {
   const specs = await deps.appTools.servers(params.sessionId, params.nextStepsOff === true)
-  return { cwd: params.cwd, dirs: workspacesOf(params).slice(1), specs, where: deps.where, settings: deps.settings(params), mode, signal }
+  const settings = deps.settings(params)
+  const ownVar = params.compactAt === undefined && deps.where.env[AGY_COMPACT_ENV] !== undefined
+  const compactAt = ownVar ? undefined : agyStartLimit(params.compactAt, at.window || deps.windows.of(settings.model))
+  const guidance = [AGY_PLAN_GUIDANCE, ...(params.nextStepsOff === true ? [] : [NEXT_STEP_GUIDANCE])].join('\n\n')
+  return { cwd: params.cwd, dirs: workspacesOf(params).slice(1), specs, where: deps.where, settings, mode, signal: at.signal, compactAt, compactDefault: params.compactAt === undefined, guidance }
 }
 
 export interface LiveHost {
@@ -84,6 +91,7 @@ export function newNormalizer({ deps, params, turnId, ledger, cid }: NormalizerH
     cwd: params.cwd,
     commit: () => ledger.commit(),
     media: mediaCopier(deps.saveDir, cid),
-    autoCompactRatio: deps.profile.autoCompactRatio
+    autoCompactRatio: deps.profile.autoCompactRatio,
+    compactAt: params.compactAt
   })
 }

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useStore } from '../../store'
+import { useT } from '../../i18n'
 import { useReviewState } from './useReviewState'
 import { ReviewBody } from './ReviewBody'
 import { ReviewReaderHead, useFileHead } from './ReviewReaderHead'
@@ -14,6 +15,7 @@ export function ReviewDockReader({ placement = 'dock' }: { placement?: 'dock' | 
   const onPlacement = usePlaceChanges(rx.tmOn || history ? null : (rx.selected?.path ?? null))
   const close = (): void => (rx.tmOn ? rx.back() : hideChanges())
   const head = useFileHead(rx)
+  const t = useT()
   return (
     <div className="review-view review-dock" tabIndex={-1}>
       <ReviewReaderHead
@@ -24,7 +26,7 @@ export function ReviewDockReader({ placement = 'dock' }: { placement?: 'dock' | 
         onPlacement={onPlacement}
         onBack={rx.back}
         onClose={close}
-        closeTitle={rx.tmOn ? 'Close point' : 'Close Changes'}
+        closeTitle={rx.tmOn ? t('review.tm.closePoint') : t('review.changes.close')}
       />
       {history ? (
         <HistoryReaderPane maximized={false} />

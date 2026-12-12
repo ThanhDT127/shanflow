@@ -9,24 +9,32 @@ import { fmtDuration } from '../../lib/format'
 import { OkTick, XMark } from '../../icons'
 import { wakeRowLabel } from '../fold-summaries'
 import type { WakeItem } from '../units'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../../../i18n'
+import { AgentEngineMark, AgentEngineWords } from '../../engines/AgentEngineMark'
 
 function EndMark({ status }: { status: WakeTask['status'] }) {
+  const t = useT()
   if (status === 'failed')
     return (
-      <span className="act-fail" role="img" aria-label="failed">
+      <span className="act-fail" role="img" aria-label={t('thread.report.failed')}>
         <XMark />
       </span>
     )
   if (status === 'stopped')
     return (
-      <svg className="wk-halt" viewBox="0 0 12 12" role="img" aria-label="stopped">
+      <svg className="wk-halt" viewBox="0 0 12 12" role="img" aria-label={t('thread.report.stopped')}>
         <rect x="2.5" y="2.5" width="7" height="7" rx="1.2" />
       </svg>
     )
   return <OkTick />
 }
 
-const OPENS = { command: 'Open task', agent: 'Open agent', workflow: 'Open workflow' }
+const OPENS: Record<WakeTask['kind'], MessageKey> = {
+  command: 'thread.wake.openTask',
+  agent: 'thread.wake.openAgent',
+  workflow: 'thread.wake.openWorkflow'
+}
 
 function canOpen(task: WakeTask, tasks: Record<string, SessionTask> | undefined): boolean {
   if (task.kind !== 'command') return true
@@ -34,6 +42,7 @@ function canOpen(task: WakeTask, tasks: Record<string, SessionTask> | undefined)
 }
 
 export function WakeRow({ task }: { task: WakeTask }) {
+  const t = useT()
   const sessionId = useThreadSession()
   const openable = useStore((s) => canOpen(task, s.tasks[sessionId]))
   const open = (): void => {
@@ -41,13 +50,17 @@ export function WakeRow({ task }: { task: WakeTask }) {
     if (task.toolUseId) s.openAgent(task.toolUseId)
     else s.focusBackgroundTasks()
   }
-  const opens = openable ? { className: 'act-h expandable', ...activateProps(open, 'button'), 'data-tip': OPENS[task.kind] } : { className: 'act-h' }
+  const opens = openable ? { className: 'act-h expandable', ...activateProps(open, 'button'), 'data-tip': t(OPENS[task.kind]) } : { className: 'act-h' }
   return (
     <div className="act wake">
       <div {...opens}>
         <ToolMark kind={task.kind === 'command' ? 'bash' : 'task'} tool={task.kind === 'workflow' ? 'Workflow' : undefined} />
-        <span className="act-verb">{wakeRowLabel(task)}</span>
+        <span className="act-verb">
+          {task.engine && <AgentEngineWords engine={task.engine} bare />}
+          {wakeRowLabel(task)}
+        </span>
         {task.kind !== 'workflow' && <span className="act-target obj">{task.title}</span>}
+        {task.engine && <AgentEngineMark engine={task.engine} />}
         <span className="act-status">
           {task.durationMs !== undefined && (
             <span className="act-stat">{fmtDuration(Math.round(task.durationMs / 1000))}</span>

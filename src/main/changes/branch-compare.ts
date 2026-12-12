@@ -4,7 +4,7 @@ import { tmpdir } from 'os'
 import { basename, join } from 'path'
 import type { BranchInfo, FileVsBranch } from '@shared/protocol'
 import { git, listBranches, repoPathOf, repoRoot } from './git-exec'
-import { fileChangeOf } from './diff-parse'
+import { DIFF, fileChangeOf } from './diff-parse'
 import { fileDiff } from './file-size'
 
 const MAX_TEXT_BYTES = 2 * 1024 * 1024
@@ -50,12 +50,12 @@ async function diffAgainstBranch(root: string, rel: string, path: string, branch
     () => true,
     () => false
   )
-  if (tracked) return git(root, [...LIT, 'diff', branch, '--', rel]).catch(() => '')
+  if (tracked) return git(root, [...LIT, ...DIFF, branch, '--', rel]).catch(() => '')
   const dir = await mkdtemp(join(tmpdir(), 'shanflow-cmp-'))
   try {
     const side = join(dir, basename(rel))
     await writeFile(side, await git(root, ['show', `${branch}:${rel}`]))
-    return await git(root, ['diff', '--no-index', '--', side, path]).catch(stdoutOf)
+    return await git(root, [...DIFF, '--no-index', '--', side, path]).catch(stdoutOf)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

@@ -8,6 +8,8 @@ import { isCmdOrCtrl, isComposing } from '../components/lib/keyboard'
 import { trace } from '../components/lib/trace'
 import { FactDot } from '../components/lib/FactDot'
 import { keyTip } from '../components/lib/chords'
+import { useT } from '../i18n'
+import { richT } from '../i18n/rich'
 
 const log = trace('vcs')
 
@@ -71,6 +73,7 @@ export function CommitBox({
   setPushOpen: (open: boolean) => void
   push: PushFlow
 }): React.JSX.Element {
+  const t = useT()
   const reasons = commitActionReasons({
     turnRunning,
     noneSelected: includedCount === 0,
@@ -79,7 +82,7 @@ export function CommitBox({
     gh,
     branch,
     unpushedCount
-  })
+  }, t)
   const commitDisabled = reasons.commit != null || commitBusy
   const draftDisabled = draftBusy || includedCount === 0 || turnRunning
   const prDisabled = reasons.pr != null || prBusy
@@ -144,8 +147,8 @@ export function CommitBox({
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               onKeyDown={onMsgKey}
-              placeholder="Commit message — a concise summary line; the PR carries the long description"
-              aria-label="Commit message"
+              placeholder={t('review.commit.message.placeholder')}
+              aria-label={t('review.commit.message.label')}
             />
             <span className={`cm-count${firstLineLen > SUBJECT_GUIDELINE ? ' over' : ''}`}>{firstLineLen}</span>
           </div>
@@ -155,8 +158,8 @@ export function CommitBox({
             aria-disabled={draftDisabled}
             aria-busy={draftBusy}
             onClick={onDraft}
-            data-tip="Draft message"
-            aria-label="Generate commit message"
+            data-tip={t('review.commit.draft.tip')}
+            aria-label={t('review.commit.draft.label')}
           >
             <GenerateGlyph />
           </button>
@@ -166,21 +169,20 @@ export function CommitBox({
             className="cmt-btn primary"
             disabled={commitDisabled}
             aria-disabled={commitDisabled}
-            data-tip={reasons.commit ?? 'Commit'}
+            data-tip={reasons.commit ?? t('review.commit.button.tip')}
             {...(reasons.commit ? {} : keyTip('commit'))}
             onClick={() => {
               log('commit', { files: includedCount })
               onCommit(false)
             }}
           >
-            Commit{includedCount > 0 ? ` ${includedCount} file${includedCount === 1 ? '' : 's'}` : ''}
+            {t('review.commit.button', { count: includedCount })}
           </button>
           {buildNote && (
             <div className="build-note" role="status">
               <Caution />
               <span>
-                Kept <code>{buildNote.kept}</code> references <code>{buildNote.leftOut}</code>, which
-                you’ve left out — this commit may not build on its own.
+                {richT(t, 'review.commit.buildNote', { kept: <code>{buildNote.kept}</code>, leftOut: <code>{buildNote.leftOut}</code> })}
               </span>
             </div>
           )}
@@ -217,8 +219,8 @@ function ShipStep({
   prBusy: boolean
   onOpenPr: () => void
 }): React.JSX.Element {
+  const t = useT()
   const prDisabled = prReason != null || prBusy
-  const files = `${receipt.count} file${receipt.count === 1 ? '' : 's'}`
   return (
     <div className="commit-fit">
       <div className="commit-row">
@@ -227,14 +229,15 @@ function ShipStep({
             <path d="M3 8.5L6.5 12 13 4.5" />
           </svg>
           <span>
-            Committed <b>{files}</b>
-            {receipt.sha && (
-              <>
-                <FactDot />
-                <span className="cs-sha">{receipt.sha}</span>
-              </>
-            )}{' '}
-            — ship it?
+            {richT(t, 'review.ship.committed', {
+              files: <b>{t('common.fileCount', { count: receipt.count })}</b>,
+              sha: receipt.sha && (
+                <>
+                  <FactDot />
+                  <span className="cs-sha">{receipt.sha}</span>
+                </>
+              )
+            })}
           </span>
         </div>
         <div className="commit-actions">
@@ -256,7 +259,7 @@ function ShipStep({
               data-tip={prReason ?? undefined}
               onClick={onOpenPr}
             >
-              {prBusy ? 'Opening PR…' : 'Open a pull request'}
+              {prBusy ? t('review.pr.opening') : t('review.pr.open')}
             </button>
           </div>
         </div>

@@ -5,6 +5,7 @@ import { DiffText, type Line } from '../../components/diff/diffTokens'
 import { FactDot } from '../../components/lib/FactDot'
 import type { Row } from './rows'
 import { foldStep } from './model'
+import { useT } from '../../i18n'
 
 export type PaneSide = 'l' | 'r' | 'u'
 
@@ -26,6 +27,7 @@ const FoldIcon = (): React.JSX.Element => (
 )
 
 function Keep({ b, ctx }: { b: number; ctx: RowCtx }): React.JSX.Element | null {
+  const t = useT()
   if (!ctx.keep) return null
   const out = ctx.keep.isOut(b)
   return (
@@ -35,8 +37,8 @@ function Keep({ b, ctx }: { b: number; ctx: RowCtx }): React.JSX.Element | null 
         className={`keep hk${out ? '' : ' on'}`}
         role="checkbox"
         aria-checked={!out}
-        data-tip="Include change"
-        aria-label={`Include change ${b + 1} in the commit`}
+        data-tip={t('review.keep.tip')}
+        aria-label={t('review.keep.label', { n: b + 1 })}
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation()
@@ -52,14 +54,18 @@ function Keep({ b, ctx }: { b: number; ctx: RowCtx }): React.JSX.Element | null 
   )
 }
 
-const LeftOut = (): React.JSX.Element => <span className="lo-tag">Left out</span>
+function LeftOut(): React.JSX.Element {
+  const t = useT()
+  return <span className="lo-tag">{t('review.keep.leftOut')}</span>
+}
 
 function Num({ n, ctx }: { n: number | undefined; ctx: RowCtx }): React.JSX.Element {
+  const t = useT()
   if (n == null || !ctx.openAt) return <span className="g">{n ?? ''}</span>
   return (
     <span
       className="g open"
-      data-tip={`Open at line ${n}`}
+      data-tip={t('review.reader.openAtLine', { n: String(n) })}
       onClick={(e) => {
         e.stopPropagation()
         ctx.openAt!(n)
@@ -130,10 +136,11 @@ export function TailRow({ side }: { side: RowCtx['side'] }): React.JSX.Element {
 }
 
 function FoldRow({ r, cls, ctx }: { r: FoldRowData; cls: string; ctx: RowCtx }): React.JSX.Element {
+  const t = useT()
   const label = (
     <span className="tx">
       <FoldIcon />
-      {r.count} unchanged line{r.count === 1 ? '' : 's'}
+      {t('review.fold.unchanged', { count: r.count })}
       {r.scope && (
         <>
           <FactDot />
@@ -165,8 +172,8 @@ function FoldRow({ r, cls, ctx }: { r: FoldRowData; cls: string; ctx: RowCtx }):
       className={cls}
       role="button"
       tabIndex={ctx.side === 'l' ? -1 : 0}
-      aria-label={`Show ${step} unchanged line${step === 1 ? '' : 's'}`}
-      data-tip={step < r.count ? `Show ${step} more lines` : 'Show lines'}
+      aria-label={t('review.fold.showLabel', { count: step })}
+      data-tip={step < r.count ? t('review.fold.showMore', { count: step }) : t('review.fold.show')}
       onClick={(e) => open(e.currentTarget)}
       onKeyDown={(e) => {
         if ((e.key !== 'Enter' && e.key !== ' ') || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return

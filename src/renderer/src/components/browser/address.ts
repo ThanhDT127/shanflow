@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { BrowserPage } from '@shared/protocol'
+import { getT } from '../../i18n'
 
 export interface AddressParts {
   host: string
@@ -25,7 +26,7 @@ export function addressText(url: string): string {
 }
 
 export function pageTitle(page: BrowserPage): string {
-  return page.title || addressText(page.url) || 'New page'
+  return page.title || addressText(page.url) || getT()('files.browser.newPage')
 }
 
 export function fileUrlPath(url: string): string | null {

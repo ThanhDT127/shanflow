@@ -1,7 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useRef } from 'react'
+import { useT } from '../../i18n'
 import { onEscape } from '../lib/overlay/escape'
+import { richT } from '../../i18n/rich'
 import { useConfirmKeys } from '../lib/overlay/useConfirmKeys'
+import { Button } from '../controls'
 
 export function McpAckSheet({
   name,
@@ -18,8 +21,9 @@ export function McpAckSheet({
 }): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
   useConfirmKeys(ref, true)
+  const t = useT()
   return (
-    <div ref={ref} className="mcp-ack" role="alertdialog" aria-modal="true" aria-label={`Install ${name}?`} onKeyDown={onEscape(onCancel)}>
+    <div ref={ref} className="mcp-ack" role="alertdialog" aria-modal="true" aria-label={t('settings.mcp.ack.title', { name })} onKeyDown={onEscape(onCancel)}>
       <div className="mcp-ack-card">
         <div className="mcp-ack-icon">
           <svg fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
@@ -27,22 +31,19 @@ export function McpAckSheet({
             <path d="M12 9v4M12 17h.01" />
           </svg>
         </div>
-        <h2>Install {name}?</h2>
-        <p>
-          This is a <b>community</b> server. Installing downloads and runs third-party code on your machine with your
-          permissions. Only continue if you trust the source.
-        </p>
+        <h2>{t('settings.mcp.ack.title', { name })}</h2>
+        <p>{richT(t, 'settings.mcp.ack.body', { community: <b>{t('settings.mcp.ack.community')}</b> })}</p>
         <label className="mcp-ack-check">
           <input type="checkbox" checked={remember} onChange={(e) => onRemember(e.target.checked)} />
-          Don’t ask again for community servers
+          {t('settings.mcp.ack.remember')}
         </label>
         <div className="mcp-ack-foot">
-          <button type="button" className="btn" autoFocus onClick={onCancel}>
-            Cancel
-          </button>
-          <button type="button" className="btn primary" onClick={onInstall}>
-            Install anyway
-          </button>
+          <Button autoFocus onClick={onCancel}>
+            {t('common.cancel')}
+          </Button>
+          <Button variant="primary" onClick={onInstall}>
+            {t('settings.mcp.ack.install')}
+          </Button>
         </div>
       </div>
     </div>

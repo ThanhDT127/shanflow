@@ -13,11 +13,13 @@ import { pressed } from '../toolKeys'
 import { useToolPush } from '../toolPush'
 import { ToolWindowFrame } from '../ToolWindowFrame'
 import { applyPush, handOff, handOffNow, hydrate, useWindowBrowser as useStore } from './windowBrowser'
+import { useT } from '../../i18n'
 
 const NO_PAGES: BrowserPage[] = []
 const ACCEL = window.api.platform === 'darwin' ? 'metaKey' : 'ctrlKey'
 
 export function BrowserWindowView({ sessionId }: { sessionId: string }): React.JSX.Element {
+  const t = useT()
   const pages = useStore((s) => s.browserPages[sessionId]) ?? NO_PAGES
   const id = useStore((s) => browserShownId(s, sessionId, true))
   const listOff = useStore((s) => s.browserListOff)
@@ -25,15 +27,15 @@ export function BrowserWindowView({ sessionId }: { sessionId: string }): React.J
   const page = pages.find((p) => p.id === id) ?? null
   useWindowSession(sessionId)
   useEffect(() => {
-    document.title = page ? `${pageTitle(page)} — Browser` : 'Browser'
-  }, [page])
-  const reason = pages.some((p) => p.control === 'agent') ? `${engine} is using this page` : undefined
+    document.title = page ? t('files.browser.windowTitle', { title: pageTitle(page) }) : t('files.browser.title')
+  }, [page, t])
+  const reason = pages.some((p) => p.control === 'agent') ? t('files.browser.held.page', { engine }) : undefined
   return (
     <>
       <ToolWindowFrame
         tool="browser"
         scope={{ kind: 'session', sessionId }}
-        title={<span className="bw-title">{page ? pageTitle(page) : listOff ? 'Browser' : 'New page'}</span>}
+        title={<span className="bw-title">{page ? pageTitle(page) : listOff ? t('files.browser.title') : t('files.browser.newPage')}</span>}
         offered={['dock', 'full']}
         waiting={reason ? { dock: reason, full: reason } : undefined}
         beforeBack={() => handOff(sessionId)}

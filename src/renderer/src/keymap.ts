@@ -57,6 +57,7 @@ export const escLadder: Array<(s: AppState, e: KeyboardEvent) => boolean> = [
     if (st.page.at === 'new' && !st.draft.trim() && st.list.length) return closed(e, 'leaveNewAside', s.leaveNewAside)
     return closed(e, 'toggleAsides', s.toggleAsides)
   },
+  (s, e) => !!s.rowSel && closed(e, 'clearRowSel', () => s.setRowSel(null)),
   (s, e) => s.agentStack.length > 0 && closed(e, 'popAgent', () => s.popAgentTo(s.agentStack.length - 2)),
   (s, e) => s.tmOn && !s.reviewDocked && !s.reviewFull && !s.reviewFloat && closed(e, 'leaveTm', s.leaveTm)
 ]

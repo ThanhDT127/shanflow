@@ -30,7 +30,6 @@ export class CodexRateLimits implements RateLimitFeed {
   private reading: Promise<EngineLimits | null> | undefined
   private shown: EngineLimits | undefined
   private authKey: string | undefined
-  private knownLogin: string | undefined
 
   public constructor(
     private readonly access: ServerAccess,
@@ -80,11 +79,17 @@ export class CodexRateLimits implements RateLimitFeed {
     const key = `${auth.account ?? ''}:${auth.state}`
     if (key !== this.authKey) this.unlatch()
     this.authKey = key
-    if (auth.account === undefined) return
-    const login = [auth.account, auth.plan, auth.email].join(':')
-    const known = this.knownLogin
-    this.knownLogin = login
-    if (known !== undefined && known !== login) this.forget()
+  }
+
+  public forget(): void {
+    this.epoch++
+    this.reading = undefined
+    this.seenAtMs = undefined
+    this.snapshots = {}
+    this.ordinaryUsageAllowed = null
+    this.shown = undefined
+    this.unlatch()
+    this.weekly?.clear()
   }
 
   private async refresh(epoch = this.epoch): Promise<EngineLimits | null> {
@@ -156,19 +161,6 @@ export class CodexRateLimits implements RateLimitFeed {
   private unlatch(): void {
     this.refusedGeneration = undefined
     this.readAtMs = undefined
-  }
-
-  private forget(): void {
-    this.epoch++
-    this.reading = undefined
-    this.seenAtMs = undefined
-    this.snapshots = {}
-    this.ordinaryUsageAllowed = null
-    this.unlatch()
-    this.weekly?.clear()
-    if (this.shown === undefined) return
-    this.shown = undefined
-    this.emit({ engine: 'codex', windows: [], at: this.now() })
   }
 }
 

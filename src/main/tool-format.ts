@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ActionKind, CodeReviewCall, NextStep } from '@shared/protocol'
-import { READ_REPLY_TOOL, REPORT_CODE_REVIEW_TOOL, WRAP_UP_TOOL, classify } from '@shared/tool-kind'
+import { CROSS_AGENT_TOOL, READ_REPLY_TOOL, REPORT_CODE_REVIEW_TOOL, WRAP_UP_TOOL, classify, engineAgentType } from '@shared/tool-kind'
 import { bashTitle } from './bash-title'
 import { messageParts, sendOutcome } from './message-card'
 import { browserSubtitle, isBrowserTool, isChromeTool } from './browser/tool-rows'
@@ -48,7 +48,8 @@ const LABEL_BY_TOOL: Record<string, string> = {
   EnterPlanMode: 'Plan mode',
   [WRAP_UP_TOOL]: 'Next step',
   [READ_REPLY_TOOL]: 'Session reply',
-  [REPORT_CODE_REVIEW_TOOL]: 'Code review'
+  [REPORT_CODE_REVIEW_TOOL]: 'Code review',
+  [CROSS_AGENT_TOOL]: 'Agent'
 }
 
 export function label(toolName: string): string {
@@ -94,7 +95,7 @@ export function summarize(
 ): string {
   const i = input ?? {}
   if (toolName.includes('send_message_to_session')) return nonBlank(i.title) ?? `→ ${i.target ?? ''}`
-  switch (toolName) {
+  switch (toolName === CROSS_AGENT_TOOL ? 'Agent' : toolName) {
     case 'SendMessage':
       return nonBlank(i.summary) ?? `→ ${resolveAgent(String(i.to ?? ''))}`
     case 'Monitor':
@@ -249,7 +250,7 @@ export function taskCardFields(
 ): { agentType?: string; prompt?: string; background?: true } {
   if (kind === 'bash') return input?.run_in_background === true ? { background: true } : {}
   if (kind !== 'task') return {}
-  const agentType = nonBlank(input?.subagent_type)
+  const agentType = nonBlank(input?.subagent_type) ?? engineAgentType(input?.engine)
   const prompt = nonBlank(input?.prompt)?.trim()
   return { ...(agentType !== undefined ? { agentType } : {}), ...(prompt !== undefined ? { prompt } : {}) }
 }
@@ -283,15 +284,9 @@ export function extractText(content: unknown): string {
   return text.length > MAX_RESULT_TEXT ? `${text.slice(0, MAX_RESULT_TEXT)}\n… [output truncated]` : text
 }
 
-export function showsOutput(kind: ActionKind): boolean {
-  return (
-    kind === 'bash' ||
-    kind === 'search' ||
-    kind === 'web' ||
-    kind === 'other' ||
-    kind === 'task'
-  )
-}
+const OUTPUT_KINDS: ReadonlySet<ActionKind> = new Set(['bash', 'search', 'web', 'other', 'task'])
+
+export const showsOutput = (kind: ActionKind): boolean => OUTPUT_KINDS.has(kind)
 
 export function isToolDenial(toolUseResult: unknown): boolean {
   return toolUseResult === 'User rejected tool use'

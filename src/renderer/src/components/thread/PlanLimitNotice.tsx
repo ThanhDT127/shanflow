@@ -8,12 +8,14 @@ import { ENGINE_MARK } from '../icons'
 import { engineAvailable } from '../composer/engine-models'
 import { focusComposer } from '../lib/composerRecovery'
 import { useThreadEngine, useThreadSession } from './thread-engine'
+import { useT } from '../../i18n'
 
 function isLatestTurn(items: ThreadItem[] | undefined, id: string): boolean {
   return items?.findLast((it) => it.role === 'user' || it.id === id)?.id === id
 }
 
 export function PlanLimitNotice({ id, children }: { id: string; children: ReactElement }) {
+  const t = useT()
   const sessionId = useThreadSession()
   const engine = useThreadEngine()
   const others = useStore(useShallow((s) => carryTargets(engine).filter((e) => engineAvailable(s, e))))
@@ -36,13 +38,13 @@ export function PlanLimitNotice({ id, children }: { id: string; children: ReactE
       {children}
       <div className="go-others">
         {others.length === 1 ? (
-          button(others[0]!, `Continue on ${ENGINE_NAME[others[0]!]}`)
+          button(others[0]!, t('thread.notice.continueOnEngine', { engine: ENGINE_NAME[others[0]!] }))
         ) : (
           <>
             <span className="lead" aria-hidden="true">
-              Continue on
+              {t('thread.notice.continueOn')}
             </span>
-            <div role="group" aria-label="Continue on" className="go-group">
+            <div role="group" aria-label={t('thread.notice.continueOn')} className="go-group">
               {others.map((e) => button(e, ENGINE_NAME[e]))}
             </div>
           </>

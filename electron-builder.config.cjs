@@ -1,5 +1,16 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-const { beforePack } = require('./scripts/bytecode-arch-guard.cjs')
+const { ARCH_NAMES, beforePack: archGuard } = require('./scripts/bytecode-arch-guard.cjs')
+const { bundleCodex } = require('./scripts/codex-bundle.cjs')
+
+async function beforePack(context) {
+  await archGuard(context)
+  await bundleCodex(context.electronPlatformName, ARCH_NAMES[context.arch])
+}
+
+const codexResources = (platform) => [
+  { from: `.cache/codex-bundle/${platform}-\${arch}`, to: 'codex' },
+  { from: 'build/LICENSE.codex.txt', to: 'LICENSE.codex.txt' }
+]
 
 const flavor = process.env.APP_FLAVOR === 'shanflow' ? 'shanflow' : 'prime'
 
@@ -43,6 +54,7 @@ module.exports = {
     entitlements: 'build/entitlements.mac.plist',
     entitlementsInherit: 'build/entitlements.mac.inherit.plist',
     signIgnore: ['claude-agent-sdk-darwin-[^/]+/claude$'],
+    extraResources: codexResources('darwin'),
     files: [...APP_FILES, '!node_modules/node-pty/prebuilds/**'],
     extendInfo: {
       NSAppleEventsUsageDescription: 'Scripts run from your sessions may control other apps.',
@@ -57,6 +69,7 @@ module.exports = {
   },
   win: {
     icon: 'build/icon.ico',
+    extraResources: codexResources('win32'),
     target: ['nsis']
   },
   linux: {

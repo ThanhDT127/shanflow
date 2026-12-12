@@ -3,6 +3,7 @@ import type {
   AccountFacts,
   AgentEngine,
   Density,
+  ExternalEngine,
   FontSizeKey,
   ModelId,
   OptionOverrides,
@@ -20,10 +21,10 @@ import type {
 import { DEFAULT_SETTINGS } from '@shared/protocol'
 import { NEW_OPTS, mergeOverrides } from '@shared/options'
 import { CODEX_DEFAULT_MODEL, CODEX_DEFAULT_THINKING } from '@shared/codex'
-import { EXTERNAL_ENGINES, modelEngine } from '@shared/engines'
+import { ENGINES, EXTERNAL_ENGINES, modelEngine } from '@shared/engines'
 import type { State } from '../types'
 import type { Slice, StoreGet, StoreSet } from './kit'
-import { advertisedWindow } from '../context-window'
+import { advertisedWindow, sessionEngineOf } from '../context-window'
 import { effectiveOptions } from '../effective-options'
 import { applyDensity, applyTheme, resolveTheme } from '../helpers'
 import { applyDocZoom, applyFontSizes } from '../../fontScale'
@@ -51,7 +52,7 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 function reseedContextWindow(set: StoreSet, get: StoreGet, sessionId: string): void {
   const s = get()
   const prev = s.usage[sessionId]
-  if (!prev) return
+  if (!prev || sessionEngineOf(s, sessionId) !== 'claude') return
   const contextWindow = advertisedWindow(s, sessionId)
   if (contextWindow === prev.contextWindow) return
   set({ usage: { ...s.usage, [sessionId]: { ...prev, contextWindow, percentage: undefined } } })
@@ -98,6 +99,8 @@ export interface SettingsSlice {
   codexThinking: ThinkingMode
   antigravityModel?: ModelId | undefined
   antigravityThinking?: ThinkingMode | undefined
+  codexCompactAt: number
+  antigravityCompactAt: number
   outputStyle: string
   notifyOnNeedsYou: boolean
   notifyOnTurnEnd: boolean
@@ -113,6 +116,7 @@ export interface SettingsSlice {
   setCodexThinking(thinking: ThinkingMode): void
   setAntigravityModel(model: ModelId): void
   setAntigravityThinking(thinking: ThinkingMode): void
+  setEngineCompactAt(engine: ExternalEngine, compactAt: number): void
   setOutputStyle(style: string): void
   listOutputStyles(sessionId: string): Promise<string[]>
   refreshAccount(): Promise<void>
@@ -170,6 +174,8 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
   setNewOpts: (patch) => set((s) => ({ newOpts: { ...s.newOpts, ...patch } })),
   codexModel: CODEX_DEFAULT_MODEL,
   codexThinking: CODEX_DEFAULT_THINKING,
+  codexCompactAt: 0,
+  antigravityCompactAt: 0,
   outputStyle: '',
   notifyOnNeedsYou: true,
   notifyOnTurnEnd: false,
@@ -203,6 +209,12 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
     if (isWorkflowTier(antigravityThinking)) return
     set({ antigravityThinking })
     bestEffort(api.saveSettings({ antigravityThinking }), 'saveSettings')
+  },
+  setEngineCompactAt: (engine, compactAt) => {
+    const key = ENGINES[engine].settingsKeys!.compact
+    log('setEngineCompactAt', { engine, compactAt })
+    set({ [key]: compactAt })
+    bestEffort(api.saveSettings({ [key]: compactAt }), 'saveSettings')
   },
   setOutputStyle: (outputStyle) => {
     set({ outputStyle })

@@ -7,6 +7,7 @@ import { Band, LineDot } from './Band'
 import { BgTasksFact } from './BgTasksFact'
 import { useNow } from '../../lib/useNow'
 import { keyText } from '../../lib/chords'
+import { useT } from '../../../i18n'
 import { bandTicks, deriveBand, selectBandInputs, type BandView } from './band-derive'
 
 export function WorkingIndicator({ sessionId, draining }: { sessionId: string; draining?: boolean | undefined }) {
@@ -34,17 +35,19 @@ export function WorkingIndicator({ sessionId, draining }: { sessionId: string; d
 }
 
 function EscStopNote({ sessionId }: { sessionId: string }) {
+  const t = useT()
   const armed = useStore((s) => s.escStopFor === sessionId)
   if (!armed) return null
   return (
     <span className="wb-escstop">
       <LineDot />
-      {keyText({ key: 'Escape' })} again to stop
+      {t('thread.band.escAgain', { key: keyText({ key: 'Escape' }) })}
     </span>
   )
 }
 
 function ComputerUseNote({ sessionId }: { sessionId: string }) {
+  const t = useT()
   const engine = useStore((s) => (s.computerUser?.sessionId === sessionId ? s.computerUser.engine : null))
   const armed = useStore((s) => s.escStopFor === sessionId)
   if (!engine) return null
@@ -52,12 +55,12 @@ function ComputerUseNote({ sessionId }: { sessionId: string }) {
     <>
       <span className="wb-held wb-computer">
         <LineDot />
-        <span className="hw">{ENGINE_NAME[engine]} is using your computer</span>
+        <span className="hw">{t('thread.band.usingComputer', { engine: ENGINE_NAME[engine] })}</span>
       </span>
       {!armed && (
         <span className="wb-escstop">
           <LineDot />
-          {keyText({ key: 'Escape' })} to stop
+          {t('thread.band.escStop', { key: keyText({ key: 'Escape' }) })}
         </span>
       )}
     </>

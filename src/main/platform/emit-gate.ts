@@ -17,12 +17,12 @@ export class EmitGate {
   private ready = false
   private pending: AgentEvent[] = []
 
-  constructor(
+  public constructor(
     private readonly send: (event: AgentEvent) => void,
     private readonly warn: (message: string) => void = () => {}
   ) {}
 
-  emit(event: AgentEvent): void {
+  public emit(event: AgentEvent): void {
     if (!this.ready) {
       this.pending.push(event)
       if (this.pending.length > MAX_PENDING) this.pending.shift()
@@ -34,7 +34,7 @@ export class EmitGate {
     this.send(event)
   }
 
-  markReady(first: readonly AgentEvent[] = []): void {
+  public markReady(first: readonly AgentEvent[] = []): void {
     this.ready = true
     const buffered = new Set(this.pending)
     const backlog = [...first.filter((e) => !buffered.has(e)), ...this.pending]
@@ -42,11 +42,11 @@ export class EmitGate {
     for (const event of backlog) this.send(event)
   }
 
-  suspend(): void {
+  public suspend(): void {
     this.ready = false
   }
 
-  reset(): void {
+  public reset(): void {
     this.ready = false
     this.pending = []
   }

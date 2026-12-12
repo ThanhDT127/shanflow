@@ -4,6 +4,7 @@ import { logger } from '../platform/logger'
 import type { EngineFeed, ServerAccess } from './m3-seams'
 import type { ServerNotification } from './server/protocol/ServerNotification'
 import type { LoginAccountParams } from './server/protocol/v2/LoginAccountParams'
+import { REDACTED } from './server/remote-wire'
 import { METHOD_NOT_FOUND, RpcError } from './server/rpc'
 
 const log = logger('codex/sign-in')
@@ -20,6 +21,8 @@ const PARAMS: Record<CodexSignInStart['way'], (s: CodexSignInStart) => LoginAcco
   device: () => ({ type: 'chatgptDeviceCode' }),
   apiKey: (s) => ({ type: 'apiKey', apiKey: s.way === 'apiKey' ? s.key : '' })
 }
+
+const keyless = (text: string, s: CodexSignInStart): string => (s.way === 'apiKey' && s.key ? text.split(s.key).join(REDACTED) : text)
 
 export class CodexAccountSignIn implements EngineFeed {
   private pending: Pending | undefined
@@ -61,10 +64,10 @@ export class CodexAccountSignIn implements EngineFeed {
       }
       return { at: 'waiting' }
     } catch (err) {
-      if (this.pending === pending) this.pending = undefined
+      const message = keyless(err instanceof Error ? err.message : String(err), start)
+      pending.settle({ ok: false, message })
       if (err instanceof RpcError && err.code === METHOD_NOT_FOUND) return { at: 'unavailable' }
-      const message = err instanceof Error ? err.message : String(err)
-      log.warn(`sign-in didn't start: ${message}`)
+      log.warn(`sign-in didn't start: ${err instanceof RpcError ? `error ${err.code}` : err instanceof Error ? err.name : 'unknown'}`)
       return { at: 'failed', message }
     }
   }

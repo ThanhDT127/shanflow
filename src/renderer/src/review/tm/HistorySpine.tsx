@@ -5,12 +5,8 @@ import { isComposing } from '../../components/lib/keyboard'
 import { FactDot, Facts } from '../../components/lib/FactDot'
 import { PointFiles } from './PointFiles'
 import { PointSummary, useJustSummarized } from './PointSummary'
-import {
-  fmtPointTime,
-  plural,
-  pointRowLabel,
-  type TimelineScope
-} from './timelineScope'
+import { fmtPointTime, pointRowLabel, type TimelineScope } from './timelineScope'
+import { useT } from '../../i18n'
 
 export function HistorySpine({
   points,
@@ -29,6 +25,7 @@ export function HistorySpine({
   onFile: (path: string) => void
   onSummarize: (pointId: string) => void
 }) {
+  const t = useT()
   const spineRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     spineRef.current
@@ -48,11 +45,11 @@ export function HistorySpine({
   const newestFirst = points.map((p, i) => ({ p, i })).reverse()
   const onRowKey = spineRowKeys(pick)
   return (
-    <div className="tm-spine" ref={spineRef} role="listbox" aria-label="History points">
+    <div className="tm-spine" ref={spineRef} role="listbox" aria-label={t('review.tm.spine')}>
       {newestFirst.map(({ p, i }) => {
         const cls = i === selIdx ? ' on' : i < selIdx ? ' reached' : ''
         const open = i === selIdx && folded !== p.pointId
-        const label = pointRowLabel(p, i, points.length, scope)
+        const label = pointRowLabel(p, { index: i, count: points.length }, scope, t)
         return (
           <Fragment key={p.pointId}>
           <div
@@ -74,7 +71,7 @@ export function HistorySpine({
               <span className="t">{fmtPointTime(p.at)}</span>
               {label.turn != null && <span className="tp-turn"><Facts text={label.turn} /></span>}
               {label.sess != null && (
-                <span className="sess" data-tip={`Session: ${label.sess}`}>
+                <span className="sess" data-tip={t('review.tm.session', { name: label.sess })}>
                   {label.sess}
                 </span>
               )}
@@ -91,11 +88,14 @@ export function HistorySpine({
 }
 
 function PointCounts({ p }: { p: TimelinePoint }) {
+  const t = useT()
   const { additions: add, deletions: del } = p
   return (
     <span className="d">
-      {plural(p.files.length, 'file')}
-      {(add > 0 || del > 0) && <FactDot />}
+      <span className="d-files">
+        {t('common.fileCount', { count: p.files.length })}
+        {(add > 0 || del > 0) && <FactDot />}
+      </span>
       {add > 0 && <span className="plus">+{add}</span>}
       {add > 0 && del > 0 && ' '}
       {del > 0 && <span className="minus">−{del}</span>}

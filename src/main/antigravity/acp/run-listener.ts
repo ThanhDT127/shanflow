@@ -3,7 +3,7 @@ import type { PermissionMode } from '@shared/protocol'
 import type { StartTurnParams } from '../../ports'
 import { workspacesOf } from '../conversation'
 import type { AcpNormalizer } from './normalize'
-import { AcpPermissions } from './permissions'
+import { AcpPermissions, type PermissionHost } from './permissions'
 import { answerElicitation } from './elicitation'
 import type { Live } from './run-deps'
 import type { AcpListener } from './sessions'
@@ -15,6 +15,7 @@ export interface ListenerHost {
   readonly normalizer: AcpNormalizer
   readonly signal: AbortSignal
   mode(): PermissionMode
+  runEarly: PermissionHost['runEarly']
   accepted(live: Live): void
   nextQuestionId(): string
   lost(why: AcpCloseReason): void
@@ -49,6 +50,7 @@ function permissionsOf(host: ListenerHost, { session, pipeline }: Live): AcpPerm
     requestPermission: (r) => params.requestPermission(session.shared ? { ...r, foreign: true } : r),
     known: (id) => pipeline.known(id),
     itemIdOf: (id) => normalizer.itemIdOfHook(id),
-    denied: (call) => pipeline.denied(call)
+    denied: (call) => pipeline.denied(call),
+    runEarly: (tool, signal) => host.runEarly(tool, signal)
   })
 }

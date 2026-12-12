@@ -43,9 +43,6 @@
   flex: 1;
 }
 .plg-tools > .btn {
-  min-height: 26px;
-  padding: 0 10px;
-  font-size: var(--fs-label);
   flex: none;
   margin-left: auto;
 }
@@ -200,13 +197,8 @@
   color: var(--danger);
 }
 .plg-x .btn {
-  min-height: 24px;
-  padding: 0 10px;
-  font-size: var(--fs-label);
   flex: none;
   text-decoration: none;
-  display: inline-flex;
-  align-items: center;
 }
 .plg-det {
   grid-column: 1 / -1;
@@ -300,7 +292,6 @@
 }
 .plg-whole .btn {
   margin-top: var(--sp-3);
-  min-height: 28px;
 }
 .plg-whole.reading {
   display: flex;
@@ -397,11 +388,6 @@
 .plg-offer .r {
   grid-column: 2;
   grid-row: 1 / span 3;
-}
-.plg-offer .r .btn {
-  min-height: 26px;
-  padding: 0 10px;
-  font-size: var(--fs-label);
 }
 .plg-offer .r .done {
   font-size: var(--fs-label);

@@ -23,6 +23,7 @@ import { sessionStatus } from '../session-status'
 import { sessionsForProject, shownTopIds } from '../session-sort'
 import { usage } from '../../usage'
 import { PLAYGROUND_ID } from '../playground'
+import { getT } from '../../i18n'
 
 const api = window.api
 const log = trace('store')
@@ -52,6 +53,8 @@ function placeOf(get: StoreGet, projectId: ProjectId): { isolation?: IsolationSe
 
 let starting = false
 
+export const startInFlight = (): boolean => starting
+
 export async function startSessionImpl(set: StoreSet, get: StoreGet, args: StartSessionArgs): Promise<void> {
   if (starting) return
   starting = true
@@ -66,7 +69,7 @@ function giveBack(set: StoreSet, get: StoreGet, args: StartSessionArgs): void {
   const doc = args.opts?.doc
   if (!doc) return
   if (get().view === 'new') set({ pendingRestore: { doc, focus: true } })
-  else get().restoreDoc(`new:${args.projectId}`, doc)
+  else get().restoreDoc('new', doc)
 }
 
 interface Created {
@@ -207,7 +210,9 @@ export async function refreshSessionsImpl(set: StoreSet, get: StoreGet): Promise
 
 export function startFailed(message: string): string {
   const why = message.replace(/^(fatal|error): /i, '').trim()
-  return why ? `Couldn’t start the session. ${why[0]!.toUpperCase()}${why.slice(1)}` : 'Couldn’t start the session'
+  return why
+    ? getT()('chrome.session.startFailedWhy', { why: `${why[0]!.toUpperCase()}${why.slice(1)}` })
+    : getT()('chrome.session.startFailed')
 }
 
 const readable = (err: unknown): string =>
@@ -229,7 +234,7 @@ async function forkAndOpen(set: StoreSet, get: StoreGet, id: string, at: ForkAt 
   } catch (err) {
     log.error('fork.err', { sid: id, err: readable(err) })
     if (engine) get().flashHint(readable(err), 6000)
-    else get().flashHint('Couldn’t fork this session', 4000)
+    else get().flashHint(getT()('chrome.session.forkFailed'), 4000)
     return
   } finally {
     set({ forking: false })
@@ -270,7 +275,7 @@ export async function forkBeforeImpl(
   engine?: AgentEngine
 ): Promise<void> {
   if (itemId === null) {
-    if (LIVE.has(sessionStatus(get(), id) ?? '')) return get().flashHint('Fork after this turn ends', 3000)
+    if (LIVE.has(sessionStatus(get(), id) ?? '')) return get().flashHint(getT()('chrome.session.forkAfterTurn'), 3000)
     await forkAndOpen(set, get, id, { engine })
     return
   }

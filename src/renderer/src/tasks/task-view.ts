@@ -4,8 +4,11 @@ import type { ThreadItem } from '../store/thread-types'
 import { buildInfo, topLevelAgents, type SubAgentInfo } from './roster-agents'
 import { taskDisplayLabel, taskKind, taskKindLabel, type TaskKind } from './task-kind'
 import { findTask } from './task-fold'
+import { agentEngine } from './task-engine'
 import { isTaskLive, isTaskRunning } from './task-status'
 import { collectTaskCards, delegatedPrompt, returnedResult, taskOutput, transcriptItems } from './task-transcript'
+import type { MessageKey } from '@shared/i18n'
+import { getT } from '../i18n'
 
 export interface TaskSessionData {
   thread: ThreadItem[]
@@ -55,6 +58,11 @@ export interface TaskView extends TaskLive {
   parentName: string | undefined
 }
 
+function agentType(kind: TaskKind, info: SubAgentInfo | undefined, liveTask: SessionTask | undefined, tool: string | undefined): string | undefined {
+  if (agentEngine(liveTask, tool, info?.type)) return taskKindLabel(kind)
+  return info?.type ?? liveTask?.subagentType ?? (liveTask ? taskDisplayLabel(liveTask, tool) : undefined)
+}
+
 function subjectOf(kind: TaskKind, type: string | undefined, title: string, liveTask: SessionTask | undefined): string {
   if (kind === 'subagent' || kind === 'remote') return type ?? title
   return liveTask?.workflowName ?? title
@@ -64,11 +72,11 @@ function parentNameOf(data: TaskSessionData, stack: string[], cards: ReturnType<
   const parentId = stack[stack.length - 2]
   if (!parentId) return undefined
   const card = cards.get(parentId)
-  return card?.agentType ?? card?.subtitle ?? data.tasks?.[parentId]?.description ?? 'task'
+  return card?.agentType ?? card?.subtitle ?? data.tasks?.[parentId]?.description ?? getT()('files.task.parentFallback')
 }
 
 function isKnownRoot(root: string | undefined, cards: ReturnType<typeof collectTaskCards>, tasks: TaskSessionData['tasks']): boolean {
-  return root !== undefined && (cards.has(root) || !!tasks?.[root])
+  return root !== undefined && (cards.has(root) || !!findTask(tasks, root))
 }
 
 function resultOf(data: TaskSessionData, live: TaskLive, run: ThreadItem[] | undefined): string | undefined {
@@ -88,8 +96,8 @@ export function deriveTaskView(
   const card = cards.get(currentId)
   const kind = taskKind(liveTask, card?.tool)
   const info = card ? buildInfo(card, data.runs[currentId]) : undefined
-  const type = info?.type ?? liveTask?.subagentType ?? (liveTask ? taskDisplayLabel(liveTask, card?.tool) : undefined)
-  const title = info?.task ?? liveTask?.description ?? 'Background task'
+  const type = agentType(kind, info, liveTask, card?.tool)
+  const title = info?.task ?? liveTask?.description ?? getT()('files.task.titleFallback')
   const subject = subjectOf(kind, type, title, liveTask)
   const shell = kind === 'command' || kind === 'monitor'
   const run = data.runs[currentId]
@@ -116,16 +124,17 @@ export function effortTarget(live: TaskLive | undefined): { id: string | undefin
   return { id, version: `${t?.status}:${t?.progressAt ?? 0}` }
 }
 
-const EFFORT_LABEL: Record<string, string> = {
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
-  xhigh: 'Extra',
-  max: 'Max'
+const EFFORT_LABEL: Record<string, MessageKey> = {
+  low: 'files.task.effort.low',
+  medium: 'files.task.effort.medium',
+  high: 'files.task.effort.high',
+  xhigh: 'files.task.effort.xhigh',
+  max: 'files.task.effort.max'
 }
 
 export function effortLabel(level: string): string {
-  return EFFORT_LABEL[level] ?? level
+  const key = EFFORT_LABEL[level]
+  return key ? getT()(key) : level
 }
 
 const REDIRECT: Record<AgentEngine, (subject: string, task: Pick<SessionTask, 'taskId' | 'agentPath'>) => string> = {

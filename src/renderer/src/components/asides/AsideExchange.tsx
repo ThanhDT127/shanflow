@@ -8,6 +8,7 @@ import { MagnifyGlyph } from './asideGlyphs'
 import { AsideStatus, AsideTrail, AsideWebCard } from './AsideLookups'
 import { fmtAsideCost, labelHeads, partialAnswer, splitNeeds } from './asideFormat'
 import { Facts } from '../lib/FactDot'
+import { useT } from '../../i18n'
 
 function AnswerText({ text, digest, streaming, revealKey }: { text: string; digest: boolean; streaming: boolean; revealKey: string }) {
   if (!digest) return <MarkdownText text={text} streaming={streaming} revealKey={revealKey} />
@@ -39,8 +40,14 @@ function Answer({ id, entry, digest }: { id: string; entry: AsideEntry; digest: 
 }
 
 function AnswerFoot({ sessionId, asideId, entry }: { sessionId: string; asideId: string; entry: AsideEntry }) {
+  const t = useT()
   const openMagnify = useStore((s) => s.openMagnify)
-  const said = [entry.stopped && 'Stopped', entry.tokens && `${fmtAsideCost(entry.tokens)} tokens`].filter(Boolean).join(' · ')
+  const said = [
+    entry.stopped && t('thread.notice.stopped'),
+    entry.tokens && t('thread.thinking.tokens', { tokens: fmtAsideCost(entry.tokens) })
+  ]
+    .filter(Boolean)
+    .join(' · ')
   return (
     <div className="a-foot">
       {said && (
@@ -50,14 +57,14 @@ function AnswerFoot({ sessionId, asideId, entry }: { sessionId: string; asideId:
       )}
       {entry.answer && (
         <span className="tail-acts">
-          <IconCopyButton className="tail-act" label="Copy answer" tip="Copy answer" getText={() => entry.answer!} />
+          <IconCopyButton className="tail-act" label={t('thread.question.copyAnswer')} tip={t('thread.question.copyAnswer')} getText={() => entry.answer!} />
         </span>
       )}
       {entry.answer && (
         <button
           className="magnify"
-          aria-label="Expand answer"
-          data-tip="Expand"
+          aria-label={t('thread.aside.expandAnswer')}
+          data-tip={t('thread.mermaid.expand')}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => openMagnify({ sessionId, who: 'aside', text: entry.answer!, id: asideId })}
         >
@@ -74,14 +81,15 @@ function InFlight({ sessionId, entry }: { sessionId: string; entry: AsideEntry }
 }
 
 function Settled({ sessionId, aside, entry, last }: { sessionId: string; aside: Aside; entry: AsideEntry; last: boolean }) {
+  const t = useT()
   const retry = useStore((s) => s.retryAside)
   if (entry.failed)
     return (
       <div className="aside-err">
-        Couldn&rsquo;t answer
+        {t('thread.aside.couldntAnswer')}
         {last && (
           <button type="button" className="retry" onClick={() => retry(sessionId, aside.id)}>
-            Try again
+            {t('thread.computer.button.tryAgain')}
           </button>
         )}
       </div>

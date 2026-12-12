@@ -28,7 +28,16 @@ function firstString(source: Json, keys: readonly string[]): string | undefined 
   return undefined
 }
 
+function wrappedMcp(rawInput: unknown): ToolRef | undefined {
+  if (!isRecord(rawInput)) return undefined
+  const { ServerName: server, ToolName: tool, Arguments: args } = rawInput
+  if (typeof server !== 'string' || !server || typeof tool !== 'string' || !tool) return undefined
+  return { name: tool, serverName: server, args: isRecord(args) ? args : {} }
+}
+
 export function toolNameOf(title: string, rawInput: unknown): string | undefined {
+  const wrapped = wrappedMcp(rawInput)
+  if (wrapped) return `mcp__${wrapped.serverName}__${wrapped.name}`
   const named = isRecord(rawInput) ? firstString(rawInput, ['toolName', 'tool_name']) : undefined
   const mcp = AGY_MCP_TITLE.exec(title.trim())
   const run = RUN_NAME.exec(title.trim())?.[1]
@@ -63,17 +72,29 @@ const BUILD: Partial<Record<ToolKind, Build>> = {
     name: 'run_command',
     args: { command_line: firstString(input, COMMAND_KEYS) ?? (typeof p.rawInput === 'string' ? p.rawInput : p.title) }
   }),
-  search: (p, input) => ({ name: 'search_directory', args: { query: firstString(input, QUERY_KEYS) ?? p.title, directory_path: firstString(input, DIR_KEYS) ?? '' } }),
+  search: (p, input, path) => {
+    const query = firstString(input, QUERY_KEYS) ?? p.title
+    const dir = firstString(input, DIR_KEYS)
+    if (dir === undefined && !path) return { name: 'search_web', args: { query } }
+    return { name: 'search_directory', args: { query, directory_path: dir ?? '' } }
+  },
   fetch: (p, input) => {
     const url = firstString(input, URL_KEYS)
     return url ? { name: 'read_url_content', args: { url } } : { name: 'search_web', args: { query: firstString(input, QUERY_KEYS) ?? p.title } }
   }
 }
 
-export function toolRefOf(p: AcpPayload, overrides: AgyProfile['toolNames']): ToolRef {
-  const input: Json = isRecord(p.rawInput) ? p.rawInput : {}
+export function mcpRefOf(p: Pick<AcpPayload, 'name' | 'rawInput'>): ToolRef | undefined {
+  const wrapped = wrappedMcp(p.rawInput)
+  if (wrapped) return wrapped
   const mcp = mcpOf(p.name)
-  if (mcp) return { name: mcp.tool, serverName: mcp.server, args: input }
+  return mcp ? { name: mcp.tool, serverName: mcp.server, args: isRecord(p.rawInput) ? p.rawInput : {} } : undefined
+}
+
+export function toolRefOf(p: AcpPayload, overrides: AgyProfile['toolNames']): ToolRef {
+  const mcp = mcpRefOf(p)
+  if (mcp) return mcp
+  const input: Json = isRecord(p.rawInput) ? p.rawInput : {}
   if (p.name !== undefined && SKILL_TOOLS.has(p.name)) return { name: p.name, args: input }
   const path = p.locations[0]?.path ?? diffOf(p.content)?.path ?? firstString(input, PATH_KEYS) ?? ''
   const build = BUILD[kindOf(p, overrides)]

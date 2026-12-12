@@ -4,14 +4,16 @@ import type { QueueItemView } from '@shared/protocol'
 import type { ComposerDoc, DocSeg, QueuedPrompt } from '../../../store/types'
 import { Paperclip } from '../../icons'
 import { composedToken } from '../prose/composedTokens'
-import { plural } from '../../lib/plural'
+import { getT } from '../../../i18n'
 
 function attachedNames(doc: ComposerDoc): string[] {
-  return [...doc.images.map(() => 'image'), ...doc.files.map((f) => f.name)]
+  return [...doc.images.map(() => getT()('thread.queue.imageName')), ...doc.files.map((f) => f.name)]
 }
 
 function AttachBox({ names, known }: { names: string[]; known: boolean }) {
-  const title = known ? `${names.length} attached: ${names.join(' · ')}` : 'Includes attachments'
+  const title = known
+    ? getT()('thread.queue.attachedList', { count: String(names.length), names: names.join(' · ') })
+    : getT()('thread.queue.hasAttachments')
   return (
     <span className="iref qt-attach" data-tip={title} aria-label={title}>
       <Paperclip />
@@ -23,7 +25,9 @@ function AttachBox({ names, known }: { names: string[]; known: boolean }) {
 const isBlank = (segs: readonly DocSeg[]): boolean => segs.every((s) => s.k === 'text' && !s.text.trim())
 
 function emptyLabel(doc: ComposerDoc, names: string[]): string {
-  return names.length === doc.images.length ? plural(names.length, 'image') : `${names.length} attached`
+  return names.length === doc.images.length
+    ? getT()('thread.queue.images', { count: names.length })
+    : getT()('thread.queue.attached', { count: String(names.length) })
 }
 
 function ComposedText({ doc }: { doc: ComposerDoc }) {

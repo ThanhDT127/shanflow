@@ -1,60 +1,39 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ActionCard, ActionKind } from '@shared/protocol'
+import type { MessageKey } from '@shared/i18n'
 import { classify } from '@shared/tool-kind'
 import type { ThreadItem } from '../../store/types'
 import { leafName } from './uniqueSuffix'
+import { getT } from '../../i18n'
 
 type ActionItem = Extract<ThreadItem, { role: 'action' }>
 
-export function verb(kind: ActionKind): string {
-  switch (kind) {
-    case 'read':
-      return 'Read'
-    case 'search':
-      return 'Searched'
-    case 'edit':
-      return 'Edited'
-    case 'write':
-      return 'Wrote'
-    case 'bash':
-      return 'Ran'
-    case 'web':
-      return 'Fetched'
-    case 'task':
-      return 'Sub-agent'
-    case 'skill':
-      return 'Skill'
-    case 'message':
-      return 'Message'
-    default:
-      return 'Ran'
-  }
+const DONE: Partial<Record<ActionKind, MessageKey>> = {
+  read: 'chrome.verb.read',
+  search: 'chrome.verb.searched',
+  edit: 'chrome.verb.edited',
+  write: 'chrome.verb.wrote',
+  web: 'chrome.verb.fetched',
+  task: 'chrome.verb.subAgent',
+  skill: 'chrome.verb.skill',
+  message: 'chrome.verb.message'
 }
 
-export function gerund(kind: ActionKind): string {
-  switch (kind) {
-    case 'read':
-      return 'Reading'
-    case 'search':
-      return 'Searching'
-    case 'edit':
-      return 'Editing'
-    case 'write':
-      return 'Writing'
-    case 'bash':
-      return 'Running'
-    case 'web':
-      return 'Fetching'
-    case 'task':
-      return 'Delegating'
-    case 'skill':
-      return 'Running'
-    case 'message':
-      return 'Messaging'
-    default:
-      return 'Working on'
-  }
+const DOING: Partial<Record<ActionKind, MessageKey>> = {
+  read: 'chrome.verb.reading',
+  search: 'chrome.verb.searching',
+  edit: 'chrome.verb.editing',
+  write: 'chrome.verb.writing',
+  bash: 'chrome.verb.running',
+  web: 'chrome.verb.fetching',
+  task: 'chrome.verb.delegating',
+  skill: 'chrome.verb.running',
+  message: 'chrome.verb.messaging'
 }
+
+export const verb = (kind: ActionKind): string => getT()(DONE[kind] ?? 'chrome.verb.ran')
+
+export const gerund = (kind: ActionKind): string => getT()(DOING[kind] ?? 'chrome.verb.workingOn')
 
 export function target(card: ActionCard): string {
   if (
@@ -87,44 +66,55 @@ function searchTarget(card: ActionCard): string {
   return cut < GREP_IN.length ? s : s.slice(0, cut) + leafName(s.slice(cut))
 }
 
-const TOOL_VERBS: Record<string, { doing: string; done: string }> = {
-  WebSearch: { doing: 'Searching', done: 'Searched' },
-  ToolSearch: { doing: 'Loading', done: 'Loaded' },
-  Monitor: { doing: 'Watching', done: 'Watched' },
-  Workflow: { doing: 'Running workflow', done: 'Ran workflow' },
-  ImageGeneration: { doing: 'Generating image', done: 'Generated image' },
-  TaskStop: { doing: 'Stopping', done: 'Stopped' },
-  KillBash: { doing: 'Stopping', done: 'Stopped' },
-  KillShell: { doing: 'Stopping', done: 'Stopped' },
-  BashOutput: { doing: 'Reading', done: 'Read' },
-  TaskOutput: { doing: 'Reading', done: 'Read' },
-  Artifact: { doing: 'Publishing', done: 'Published' },
-  ScheduleWakeup: { doing: 'Scheduling', done: 'Scheduled' },
-  CronCreate: { doing: 'Scheduling', done: 'Cron +' },
-  CronDelete: { doing: 'Cancelling', done: 'Cron −' },
-  CronList: { doing: 'Listing', done: 'Listed' },
-  ReportFindings: { doing: 'Reporting', done: 'Reported' },
-  RefreshMcpTools: { doing: 'Refreshing', done: 'Refreshed MCP' },
-  PushNotification: { doing: 'Triggering', done: 'Triggered' },
-  RemoteTrigger: { doing: 'Triggering', done: 'Triggered' },
-  DesignSync: { doing: 'Syncing', done: 'Synced' }
+type VerbKeys = { doing: MessageKey; done: MessageKey }
+const pair = (doing: MessageKey, done: MessageKey): VerbKeys => ({ doing, done })
+const STOPPING = pair('chrome.verb.stopping', 'chrome.verb.stopped')
+const READING = pair('chrome.verb.reading', 'chrome.verb.read')
+const TRIGGERING = pair('chrome.verb.triggering', 'chrome.verb.triggered')
+
+const TOOL_VERBS: Record<string, VerbKeys> = {
+  WebSearch: pair('chrome.verb.searching', 'chrome.verb.searched'),
+  ToolSearch: pair('chrome.verb.loading', 'chrome.verb.loaded'),
+  Monitor: pair('chrome.verb.watching', 'chrome.verb.watched'),
+  Workflow: pair('chrome.verb.runningWorkflow', 'chrome.verb.ranWorkflow'),
+  ImageGeneration: pair('chrome.verb.generatingImage', 'chrome.verb.generatedImage'),
+  TaskStop: STOPPING,
+  KillBash: STOPPING,
+  KillShell: STOPPING,
+  BashOutput: READING,
+  TaskOutput: READING,
+  Artifact: pair('chrome.verb.publishing', 'chrome.verb.published'),
+  ScheduleWakeup: pair('chrome.verb.scheduling', 'chrome.verb.scheduled'),
+  CronCreate: pair('chrome.verb.scheduling', 'chrome.verb.cronAdd'),
+  CronDelete: pair('chrome.verb.cancelling', 'chrome.verb.cronRemove'),
+  CronList: pair('chrome.verb.listing', 'chrome.verb.listed'),
+  ReportFindings: pair('chrome.verb.reporting', 'chrome.verb.reported'),
+  RefreshMcpTools: pair('chrome.verb.refreshing', 'chrome.verb.refreshedMcp'),
+  PushNotification: TRIGGERING,
+  RemoteTrigger: TRIGGERING,
+  DesignSync: pair('chrome.verb.syncing', 'chrome.verb.synced')
 }
 
-const NAME_VERBS: Record<string, { doing: string; done: string }> = {
-  Question: { doing: 'Asking', done: 'Asked' },
-  'Plan mode': { doing: 'Entering', done: 'Entered' },
-  Plan: { doing: 'Proposing', done: 'Proposed' },
-  Browser: { doing: 'Browser', done: 'Browser' },
-  Chrome: { doing: 'Chrome', done: 'Chrome' }
+const NAME_VERBS: Record<string, VerbKeys> = {
+  Question: pair('chrome.verb.asking', 'chrome.verb.asked'),
+  'Plan mode': pair('chrome.verb.entering', 'chrome.verb.entered'),
+  Plan: pair('chrome.verb.proposing', 'chrome.verb.proposed')
 }
+
+const TOOL_NAMED = new Set(['Browser', 'Chrome'])
 
 export function verbsForCard(card: ActionCard): { doing: string; done: string } {
   const byTool = card.tool ? TOOL_VERBS[card.tool] : undefined
-  return byTool ?? NAME_VERBS[card.name] ?? { doing: gerund(card.kind), done: verb(card.kind) }
+  if (!byTool && TOOL_NAMED.has(card.name)) return { doing: card.name, done: card.name }
+  const keys = byTool ?? NAME_VERBS[card.name]
+  if (!keys) return { doing: gerund(card.kind), done: verb(card.kind) }
+  const t = getT()
+  return { doing: t(keys.doing), done: t(keys.done) }
 }
 
 export function toolDoing(toolName: string): string {
-  return TOOL_VERBS[toolName]?.doing ?? gerund(classify(toolName))
+  const doing = TOOL_VERBS[toolName]?.doing
+  return doing ? getT()(doing) : gerund(classify(toolName))
 }
 
 export function progressPhrase(card: ActionCard, max = 42): string {
@@ -150,7 +140,7 @@ export function narrateAction(item: ActionItem): string {
   const { card } = item
   if (card.kind === 'bash') {
     const title = (item.summaryText ?? card.subtitle ?? '').trim()
-    return title ? `Running ${clip(bashObject(title))}` : 'Running…'
+    return title ? getT()('chrome.verb.runningObject', { object: clip(bashObject(title)) }) : getT()('chrome.verb.runningEllipsis')
   }
   const doing = verbsForCard(card).doing
   if (card.kind === 'task') {
@@ -174,7 +164,7 @@ export function liveVerb(items: ThreadItem[] | undefined): string | null {
   if (running.length >= 2) {
     const kind = running[0]!.card.kind
     const oneKind = running.every((r) => r.card.kind === kind)
-    if (oneKind && FILE_KINDS.has(kind)) return `${gerund(kind)} ${running.length} files…`
+    if (oneKind && FILE_KINDS.has(kind)) return getT()('chrome.verb.manyFiles', { verb: gerund(kind), count: running.length })
   }
   return narrateAction(running[0]!)
 }

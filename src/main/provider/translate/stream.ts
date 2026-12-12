@@ -15,12 +15,12 @@ export class OpenAiToAnthropicStream {
   private outputChars = 0
   private buffer = ''
 
-  constructor(
+  public constructor(
     private model: string,
     private write: (frame: string) => void
   ) {}
 
-  push(chunk: string): void {
+  public push(chunk: string): void {
     this.buffer += chunk
     let nl: number
     while ((nl = this.buffer.indexOf('\n')) !== -1) {
@@ -36,7 +36,7 @@ export class OpenAiToAnthropicStream {
     }
   }
 
-  end(): void {
+  public end(): void {
     this.ensureStarted()
     this.closeOpenBlocks()
     this.event('message_delta', {

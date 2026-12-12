@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { Project } from '@shared/protocol'
+import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import { trace } from '../lib/trace'
 import { SetEmpty } from './controls'
@@ -12,11 +13,12 @@ const log = trace('settings')
 
 export function ClaudeMcpGroup({ project, active }: { project: Project; active: boolean }) {
   const openMcp = useStore((s) => s.openMcp)
+  const t = useT()
   return (
     <>
-      <ToolLbl label="MCP servers" source=".mcp.json">
+      <ToolLbl label={t('settings.plugins.detail.mcpServers')} source=".mcp.json">
         <button type="button" className="reset-link" onClick={() => openMcp()}>
-          Manage ↗
+          {t('settings.manageOut')}
         </button>
       </ToolLbl>
       <McpSummary projectId={project.id} scope="project" active={active} />
@@ -28,9 +30,10 @@ export function CodexMcpGroup({ project, active }: { project: Project; active: b
   const roster = useCodexRoster(project.id, active)
   const servers = roster?.filter((s) => s.source === 'project')
   const source = `${project.path}/.codex/config.toml`
+  const t = useT()
   return (
     <>
-      <ToolLbl label="MCP servers" source=".codex/config.toml">
+      <ToolLbl label={t('settings.plugins.detail.mcpServers')} source=".codex/config.toml">
         {!!servers?.length && (
           <button
             type="button"
@@ -40,7 +43,7 @@ export function CodexMcpGroup({ project, active }: { project: Project; active: b
               void api.openConfigFile(project.id, source)
             }}
           >
-            Open ↗
+            {t('settings.openOut')}
           </button>
         )}
       </ToolLbl>
@@ -56,8 +59,8 @@ export function CodexMcpGroup({ project, active }: { project: Project; active: b
             </b>
           </div>
           <div className="ctl">
-            <span className="prov-state" data-tip="Set in the project’s Codex settings">
-              Always on
+            <span className="prov-state" data-tip={t('settings.tools.codexSet')}>
+              {t('settings.tools.alwaysOn')}
             </span>
           </div>
         </div>

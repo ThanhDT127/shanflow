@@ -4,6 +4,7 @@ import type { AgentEngine } from '@shared/protocol'
 import { useShallow } from 'zustand/react/shallow'
 import { ENGINE_IDS, ENGINE_NAME, isExternalEngine } from '@shared/engines'
 import type { State } from '../../store/types'
+import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import { ENGINE_MARK } from '../icons/engine'
 import { CascadeNote } from './controls'
@@ -46,12 +47,13 @@ export function EnginesListPanel({ onOpen, active }: { onOpen: (e: AgentEngine) 
   }, [active, loadEngineAuth])
   useClaudeAccount(active)
   const engines = useStore(useShallow(listed))
+  const t = useT()
   return (
     <>
       {engines.map((e) => (
         <EngineRow key={e} engine={e} onOpen={onOpen} />
       ))}
-      <CascadeNote>A session picks its engine when you start it, and keeps it.</CascadeNote>
+      <CascadeNote>{t('settings.engines.note')}</CascadeNote>
     </>
   )
 }

@@ -65,6 +65,8 @@ export function mountDemo(fileAbsPath: string, roots: string[]): { url: string }
   const ses = demoSession()
 
   ses.webRequest.onBeforeRequest((details, cb) => cb({ cancel: !details.url.startsWith(`${DEMO_SCHEME}://`) }))
+  ses.setPermissionRequestHandler((_wc, _perm, cb) => cb(false))
+  ses.setPermissionCheckHandler(() => false)
 
   ses.protocol.handle(DEMO_SCHEME, (request) => {
     const rel = decodeURIComponent(new URL(request.url).pathname).replace(/^\/+/, '')

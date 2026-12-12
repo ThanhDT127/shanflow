@@ -15,6 +15,7 @@ import { DiagramDownload, ImageTools } from './ImageTools'
 import { useImageZoom } from './useImageZoom'
 import { FILES_RUNGS } from './filesPlacement'
 import { MaximizeButton } from '../components/lib/placement/MaximizeButton'
+import { useT } from '../i18n'
 
 const log = trace('fileviewer')
 
@@ -109,6 +110,7 @@ function GlanceFrame({
   keys?: ((e: React.KeyboardEvent) => boolean) | undefined
   body: ReactNode
 }): React.JSX.Element {
+  const t = useT()
   const title = <Breadcrumb path={path} />
   const promote = (): void => {
     log('glance-promote', { path })
@@ -125,8 +127,8 @@ function GlanceFrame({
       return
     }
     if (e.key !== 'Enter' || e.defaultPrevented || isComposing(e) || overlayAbove?.()) return
-    const t = e.target as HTMLElement
-    if (isEditableTarget(t) || t.closest('button, a, [role="button"], [role^="menu"]')) return
+    const el = e.target as HTMLElement
+    if (isEditableTarget(el) || el.closest('button, a, [role="button"], [role^="menu"]')) return
     e.preventDefault()
     promote()
   }
@@ -142,11 +144,11 @@ function GlanceFrame({
           resizable
           allowedModes={[]}
           onPlacement={() => {}}
-          label="File"
+          label={t('files.file.label')}
           title={title}
           head={head}
           onClose={onClose ?? (() => {})}
-          closeTitle="Close file"
+          closeTitle={t('files.file.close')}
         >
           {body}
         </PlacementShell>
@@ -159,7 +161,7 @@ function GlanceFrame({
     <div className={`glance-reader${narrow ? ' docked' : ''}${maximized ? ' maximized' : ''}`}>
       <SurfaceHead
         dock={narrow}
-        back={onBack ? { label: 'Files', title: 'Back', onClick: onBack } : undefined}
+        back={onBack ? { label: t('files.title'), title: t('common.back'), onClick: onBack } : undefined}
         title={title}
         actions={
           <>
@@ -170,8 +172,8 @@ function GlanceFrame({
         placement={placement ?? 'dock'}
         allowedModes={FILES_RUNGS}
         onPlacement={onPlacement}
-        switcherLabel="Files placement"
-        {...(onClose ? { onClose, closeTitle: 'Close Files' } : {})}
+        switcherLabel={t('files.placement')}
+        {...(onClose ? { onClose, closeTitle: t('files.close') } : {})}
       />
       {body}
     </div>

@@ -9,6 +9,9 @@ import { useCopyFeedback } from '../lib/clipboard'
 import { QrMark } from '../lib/QrMark'
 import { Check, Copy } from '../icons'
 import { CodexPairing } from './CodexPairing'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../../i18n'
+import { Switch } from '../controls'
 
 const PhoneGlyph = ({ className }: { className?: string }): React.JSX.Element => (
   <svg
@@ -30,51 +33,47 @@ const ExtGlyph = (): React.JSX.Element => (
   </svg>
 )
 
-const READINGS: Record<RemoteSyncReason, string> = {
-  stopped: 'Phone control ended.',
-  superseded: 'Another device took over.',
-  'jwt-expired': 'Phone control ended.',
-  'creds-untrusted': 'This device isn’t trusted for your account yet.',
-  'creds-stale-login': 'Sign in to your Claude account, then flip this on again.',
-  'creds-invalid': 'Phone control ended.',
-  'not-entitled': 'Claude hasn’t enabled phone control for your account yet.',
-  'no-token': 'Sign in to your Claude account, then flip this on again.',
-  network: 'Can’t reach Claude — check your connection.',
-  'engine-unsupported': 'Phone control isn’t available for this session.',
-  'chatgpt-sign-in': 'Phone control needs a ChatGPT sign-in for Codex.',
-  'policy-disabled': 'Your organization has turned off phone control.',
-  'codex-unavailable': 'Codex couldn’t start phone control. Try again.',
-  'command-refused': 'Phone control didn’t turn on. Try again.'
+const READINGS: Record<RemoteSyncReason, MessageKey> = {
+  stopped: 'chrome.remote.ended',
+  superseded: 'chrome.remote.superseded',
+  'jwt-expired': 'chrome.remote.ended',
+  'creds-untrusted': 'chrome.remote.untrusted',
+  'creds-stale-login': 'chrome.remote.signInAgain',
+  'creds-invalid': 'chrome.remote.ended',
+  'not-entitled': 'chrome.remote.notEntitled',
+  'no-token': 'chrome.remote.signInAgain',
+  network: 'chrome.remote.network',
+  'engine-unsupported': 'chrome.remote.engineUnsupported',
+  'chatgpt-sign-in': 'chrome.remote.chatgptSignIn',
+  'policy-disabled': 'chrome.remote.policyDisabled',
+  'codex-unavailable': 'chrome.remote.codexUnavailable',
+  'command-refused': 'chrome.remote.commandRefused'
 }
 
-const CODEX_READINGS: Partial<Record<RemoteSyncReason, string>> = {
-  network: 'Can’t reach ChatGPT — check your connection.',
-  stopped: 'Phone control ended.'
+const CODEX_READINGS: Partial<Record<RemoteSyncReason, MessageKey>> = {
+  network: 'chrome.remote.networkChatgpt',
+  stopped: 'chrome.remote.ended'
 }
 
-const AGY_READINGS: Partial<Record<RemoteSyncReason, string>> = {
-  'engine-unsupported': 'This Antigravity sign-in can’t share sessions. It needs a Google account.',
-  'command-refused': 'Antigravity didn’t turn on phone control. Try again.',
-  stopped: 'Phone control ended.'
+const AGY_READINGS: Partial<Record<RemoteSyncReason, MessageKey>> = {
+  'engine-unsupported': 'chrome.remote.agyUnsupported',
+  'command-refused': 'chrome.remote.agyRefused',
+  stopped: 'chrome.remote.ended'
 }
-const AGY_DISCLOSURE = 'Sends this conversation to Antigravity on the web, so you can follow and reply from your phone. Needs the same Google account.'
-const AGY_LINK = 'Open this link on your phone, signed in to the same Google account.'
-const AGY_NO_LINK = 'Open Antigravity on the web on your phone, signed in to the same Google account.'
 
-function reading(status: RemoteSyncStatus, agy: boolean): string {
+function reading(status: RemoteSyncStatus, agy: boolean): MessageKey {
   const reason = status.reason ?? 'stopped'
   const over = status.scope === 'machine' ? CODEX_READINGS : agy ? AGY_READINGS : {}
   return over[reason] ?? READINGS[reason]
 }
 
-function note(status: RemoteSyncStatus, agy: boolean): string | null {
-  if (status.state === 'connecting') return 'Connecting…'
-  if (status.state === 'reconnecting') return 'Reconnecting…'
+function noteKey(status: RemoteSyncStatus, agy: boolean): MessageKey | null {
+  if (status.state === 'connecting') return 'chrome.remote.connecting'
+  if (status.state === 'reconnecting') return 'chrome.remote.reconnecting'
   if (status.state === 'error') return reading(status, agy)
-  if (agy) return status.state === 'off' ? AGY_DISCLOSURE : status.url ? AGY_LINK : AGY_NO_LINK
-  if (status.view === 'resumed') return 'Picked up where you left off.'
-  if (status.view === 'fresh')
-    return 'Started a fresh view on your phone — nothing was lost from this session.'
+  if (agy) return status.state === 'off' ? 'chrome.remote.agyDisclosure' : status.url ? 'chrome.remote.agyLink' : 'chrome.remote.agyNoLink'
+  if (status.view === 'resumed') return 'chrome.remote.resumed'
+  if (status.view === 'fresh') return 'chrome.remote.fresh'
   return null
 }
 
@@ -99,29 +98,25 @@ export function RemoteSwitch({ sessionId }: { sessionId: string }): React.JSX.El
   }, [focus, focused])
   const checked = status.state !== 'off' && (machine || status.state !== 'error')
   const on = status.state === 'connected'
-  const line = note(status, agy)
+  const t = useT()
+  const line = noteKey(status, agy)
   return (
     <>
       <div className={`dtl-row rc${on ? ' on' : ''}`}>
         <PhoneGlyph className="g" />
-        <span className="t">Remote control</span>
+        <span className="t">{t('chrome.remote.title')}</span>
         <span className="end">
-          <button
+          <Switch
             ref={ref}
-            type="button"
-            role="switch"
-            aria-checked={checked}
-            aria-label="Remote control"
-            data-tip={on ? 'Connected' : undefined}
-            className={`switch${checked ? ' on' : ''}`}
+            on={checked}
+            ariaLabel={t('chrome.remote.title')}
+            tip={on ? t('chrome.remote.connected') : undefined}
             disabled={status.state === 'off' && noChatGpt}
-            onClick={() => void (checked ? stop(sessionId) : start(sessionId))}
-          >
-            <i />
-          </button>
+            onChange={() => void (checked ? stop(sessionId) : start(sessionId))}
+          />
         </span>
       </div>
-      {line && <p className="dtl-note">{line}</p>}
+      {line && <p className="dtl-note">{t(line)}</p>}
       {on && machine && <CodexPairing status={status} />}
       {on && !machine && status.url && <LinkRow url={status.url} qr={agy} />}
     </>
@@ -130,15 +125,16 @@ export function RemoteSwitch({ sessionId }: { sessionId: string }): React.JSX.El
 
 function LinkRow({ url, qr }: { url: string; qr: boolean }): React.JSX.Element {
   const { copied, copy } = useCopyFeedback(() => url)
+  const t = useT()
   return (
     <>
       <div className="dtl-rc-more">
         <span className="dtl-rc-url">
           <span className="u">{url}</span>
-          <a href={url} target="_blank" rel="noreferrer" data-tip="Open in browser" aria-label="Open in browser">
+          <a href={url} target="_blank" rel="noreferrer" data-tip={t('chrome.remote.openInBrowser')} aria-label={t('chrome.remote.openInBrowser')}>
             <ExtGlyph />
           </a>
-          <button type="button" className={copied ? 'flash' : undefined} data-tip="Copy link" aria-label="Copy link" onClick={copy}>
+          <button type="button" className={copied ? 'flash' : undefined} data-tip={t('chrome.remote.copyLink')} aria-label={t('chrome.remote.copyLink')} onClick={copy}>
             {copied ? <Check /> : <Copy />}
           </button>
         </span>
@@ -157,6 +153,7 @@ export function RemoteControl(): React.JSX.Element | null {
   const connected = useStore((s) => remoteStatusOf(s, s.activeId).state === 'connected')
   const seed = useStore((s) => s.seedRemoteSync)
   const open = useStore((s) => s.openRemoteControl)
+  const t = useT()
   useEffect(() => {
     if (sid) void seed(sid)
   }, [sid, seed])
@@ -165,8 +162,8 @@ export function RemoteControl(): React.JSX.Element | null {
     <span className="tb-phone-wrap no-drag">
       <button
         className="tb-phone on"
-        aria-label="Remote control — connected. Open Details"
-        data-tip="Remote control"
+        aria-label={t('chrome.remote.connectedOpen')}
+        data-tip={t('chrome.remote.title')}
         onClick={open}
       >
         <PhoneGlyph />

@@ -3,14 +3,17 @@ import { useEffect, useState } from 'react'
 import { useStore } from '../../store'
 import type { HistoryGap } from '../../store/thread-reconcile'
 import { trace } from '../lib/trace'
+import { getT, useT } from '../../i18n'
 
 const log = trace('thread')
 
 const fmtMb = (bytes: number): string => `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 
-const gapSize = (gap: HistoryGap): string => (gap.bytes > 0 ? fmtMb(gap.bytes) : `${gap.items} items`)
+const gapSize = (gap: HistoryGap): string =>
+  gap.bytes > 0 ? fmtMb(gap.bytes) : getT()('thread.history.items', { count: String(gap.items) })
 
 export function HistoryNotices({ sessionId }: { sessionId: string }) {
+  const t = useT()
   const historyError = useStore((s) => s.historyState[sessionId] === 'error')
   const historyGap = useStore((s) => s.historyGap[sessionId])
   const [loadingGap, setLoadingGap] = useState(false)
@@ -33,22 +36,22 @@ export function HistoryNotices({ sessionId }: { sessionId: string }) {
     <>
       {historyError && (
         <div className="history-error">
-          <span>Couldn’t load this session’s history.</span>
+          <span>{t('thread.history.error')}</span>
           <button
             onClick={() => {
               log('history-retry', { sessionId })
               void useStore.getState().retryHistory(sessionId)
             }}
           >
-            Retry
+            {t('common.retry')}
           </button>
         </div>
       )}
       {historyGap && (
         <div className="history-gap">
-          <span>Earlier history isn’t loaded ({gapSize(historyGap)})</span>
+          <span>{t('thread.history.gap', { size: gapSize(historyGap) })}</span>
           <button onClick={() => void loadAll()} disabled={loadingGap}>
-            {loadingGap ? 'Loading…' : 'Load all'}
+            {t(loadingGap ? 'common.loading' : 'thread.history.loadAll')}
           </button>
         </div>
       )}

@@ -13,6 +13,8 @@ import { keyTip } from './approval-copy'
 import { cardChoice, cardKeys } from './card-keys'
 import { initialSetup } from './start-setup'
 import { UnattendedLine } from './UnattendedLine'
+import { useT } from '../../../i18n'
+import { Button } from '../../controls'
 
 export function StartCard({ item }: { item: StartGateItem }) {
   if (item.status === 'done') return null
@@ -20,6 +22,7 @@ export function StartCard({ item }: { item: StartGateItem }) {
 }
 
 function SingleStart({ item, proposal }: { item: StartGateItem; proposal: StartProposal }) {
+  const t = useT()
   const models = useStore((s) => s.supportedModels)
   const [setup, setSetup] = useState(() => initialSetup(proposal, models))
   const [opts, setOpts] = useState(false)
@@ -29,62 +32,51 @@ function SingleStart({ item, proposal }: { item: StartGateItem; proposal: StartP
   const answer = (choice: StartChoice): void =>
     send([choice === 'start' ? { index: proposal.index, choice, setup } : { index: proposal.index, choice }])
   return (
-    <DecisionCard className="start" aria-label="Start a session" {...cardKeys()}>
+    <DecisionCard className="start" aria-label={t('thread.start.label')} {...cardKeys()}>
       <DcHead
         kind="nest"
         after={
           <span className="aside" data-tip={reviewTitle(proposal)}>
-            {proposal.kind}
+            {t('thread.start.kind', { kind: proposal.kind })}
           </span>
         }
       >
-        {`Start “${proposal.title}”?`}
+        {t('thread.start.title', { title: proposal.title })}
       </DcHead>
       <BriefQuote brief={proposal.brief} />
       <StartFacts proposal={proposal} setup={setup} />
       <UnavailableLine proposal={proposal} />
       {opts && <StartOptions id={optsId} proposal={proposal} setup={setup} onChange={setSetup} />}
-      <UnattendedLine requestId={item.requestId} safe="Not started" />
+      <UnattendedLine requestId={item.requestId} safe={t('thread.start.notStarted')} />
       <div className="dc-acts">
-        <button
-          type="button"
-          className="dc-btn primary"
+        <Button
+          variant="primary"
           disabled={busy}
-          {...keyTip(1, 'Runs as its own session')}
+          {...keyTip(1, t('thread.start.ownSession'))}
           {...cardChoice(1)}
           onClick={() => answer('start')}
         >
-          Start
-        </button>
-        <button
-          type="button"
-          className="dc-btn"
+          {t('thread.start.start')}
+        </Button>
+        <Button
           disabled={busy}
-          {...keyTip(2, 'The agent does it here')}
+          {...keyTip(2, t('thread.start.hereTip'))}
           {...cardChoice(2)}
           onClick={() => answer('here')}
         >
-          Do it here
-        </button>
-        <button
-          type="button"
-          className="dc-btn"
-          aria-expanded={opts}
-          aria-controls={optsId}
-          onClick={() => setOpts(!opts)}
-        >
-          Options
-        </button>
-        <button
-          type="button"
-          className="dc-btn"
+          {t('thread.start.doHere')}
+        </Button>
+        <Button aria-expanded={opts} aria-controls={optsId} onClick={() => setOpts(!opts)}>
+          {t('thread.start.options')}
+        </Button>
+        <Button
           disabled={busy}
-          {...keyTip(3, 'Cancel')}
+          {...keyTip(3, t('common.cancel'))}
           {...cardChoice(3, 'safe')}
           onClick={() => answer('decline')}
         >
-          Cancel
-        </button>
+          {t('common.cancel')}
+        </Button>
       </div>
     </DecisionCard>
   )
@@ -100,6 +92,7 @@ function ClosedRecord({ item, proposal }: { item: StartGateItem; proposal: Start
 }
 
 function BriefQuote({ brief }: { brief: string }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const overflows = useClampOverflow(ref, brief)
@@ -110,7 +103,7 @@ function BriefQuote({ brief }: { brief: string }) {
       </div>
       {overflows && (
         <button type="button" className="dc-more" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Show less' : 'Show more'}
+          {t(open ? 'common.showLess' : 'common.showMore')}
         </button>
       )}
     </>

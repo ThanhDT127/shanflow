@@ -5,11 +5,13 @@ import { FileFindBar } from '../../FileFindBar'
 import { focusFindField, useFindTarget } from '../../../shortcuts/findTargets'
 import { trace } from '../../lib/trace'
 import { openFoldHolding } from './TurnFold'
+import { useT } from '../../../i18n'
 
 const log = trace('thread')
 
 const HL_ALL = 'session-find'
 const HL_CUR = 'session-find-cur'
+const MAX_HITS = 10_000
 
 const canHighlight = (): boolean => typeof Highlight !== 'undefined' && 'highlights' in CSS
 
@@ -23,6 +25,7 @@ function computeRanges(root: HTMLElement, query: string): Range[] {
     let from = 0
     let idx: number
     while ((idx = hay.indexOf(q, from)) !== -1) {
+      if (out.length === MAX_HITS) return out
       const r = document.createRange()
       r.setStart(node, idx)
       r.setEnd(node, idx + q.length)
@@ -44,6 +47,7 @@ export function SessionFind({
   reveal: (el: Element, how: ScrollIntoViewOptions) => void
   showWhole: (on: boolean) => void
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [activeIdx, setActiveIdx] = useState(0)
@@ -51,6 +55,7 @@ export function SessionFind({
   const [scan, setScan] = useState(0)
   const ranges = useRef<Range[]>([])
   const barRef = useRef<HTMLDivElement>(null)
+  const kept = useRef(false)
   const length = useStore((s) => s.threads[sessionId]?.length ?? 0)
 
   useFindTarget(
@@ -77,10 +82,22 @@ export function SessionFind({
   useEffect(() => {
     const root = colRef.current
     if (!open || !root) return
-    const watch = new MutationObserver(() => setScan((n) => n + 1))
+    let frame = 0
+    const watch = new MutationObserver(() => {
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        setScan((n) => n + 1)
+      })
+    })
     watch.observe(root, { childList: true, subtree: true, characterData: true })
-    return () => watch.disconnect()
+    return () => {
+      watch.disconnect()
+      cancelAnimationFrame(frame)
+    }
   }, [open, colRef])
+
+  const current = (): Range | undefined => ranges.current[Math.min(activeIdx, ranges.current.length - 1)]
 
   useEffect(() => {
     const root = colRef.current
@@ -93,14 +110,17 @@ export function SessionFind({
       }
       return
     }
+    const prev = current()
     ranges.current = computeRanges(root, query)
     setTotal(ranges.current.length)
-    setActiveIdx((i) => Math.max(0, Math.min(i, ranges.current.length - 1)))
+    const at = prev
+      ? ranges.current.findIndex((r) => r.startContainer === prev.startContainer && r.startOffset === prev.startOffset)
+      : -1
+    if (at >= 0 && at !== activeIdx) kept.current = true
+    setActiveIdx((i) => (at >= 0 ? at : Math.max(0, Math.min(i, ranges.current.length - 1))))
   }, [open, query, length, scan, colRef])
 
   useEffect(() => setActiveIdx(0), [open, query])
-
-  const current = (): Range | undefined => ranges.current[Math.min(activeIdx, ranges.current.length - 1)]
 
   useEffect(() => {
     if (!canHighlight()) return
@@ -110,17 +130,23 @@ export function SessionFind({
       CSS.highlights.delete(HL_CUR)
       return
     }
-    CSS.highlights.set(HL_ALL, new Highlight(...ranges.current))
+    const all = new Highlight()
+    for (const r of ranges.current) all.add(r)
+    CSS.highlights.set(HL_ALL, all)
     CSS.highlights.set(HL_CUR, new Highlight(cur))
   }, [activeIdx, total, open, query, scan])
 
   useEffect(() => {
     const cur = current()
+    if (kept.current) {
+      kept.current = false
+      return
+    }
     if (!cur) return
     const show = () => reveal(cur.startContainer.parentElement!, { block: 'center' })
     if (openFoldHolding(cur.startContainer)) requestAnimationFrame(show)
     else show()
-  }, [activeIdx, total, open, query])
+  }, [activeIdx, open, query])
 
   const step = (dir: 1 | -1) => {
     const n = ranges.current.length
@@ -139,10 +165,13 @@ export function SessionFind({
   return (
     <div className="thread-find" ref={barRef}>
       <FileFindBar
-        label="Find in session"
+        label={t('thread.find.label')}
         query={query}
         count={{ cur: total ? Math.min(activeIdx, total - 1) + 1 : 0, total }}
-        onQuery={setQuery}
+        onQuery={(q) => {
+          ranges.current = []
+          setQuery(q)
+        }}
         onNext={() => step(1)}
         onPrev={() => step(-1)}
         onClose={close}

@@ -2,7 +2,7 @@
 import { create } from 'zustand'
 import type { State, View } from './store/types'
 import { applyTheme, resolveTheme, applyDensity } from './store/helpers'
-import { createHandleEvent } from './store/events'
+import { createHandleEvent, createHandleEvents } from './store/events'
 import { applyDocZoom, applyFontSizes } from './fontScale'
 import { applyMutedContrast } from './mutedContrast'
 import { seedSendTrust } from './store/slices/messaging'
@@ -27,6 +27,7 @@ import { createTermLayoutSlice } from './store/slices/term-layout'
 import { createShellSlice } from './store/slices/shell'
 import { createRailSlice } from './store/slices/rail'
 import { createProjectFocusSlice } from './store/slices/project-focus'
+import { createRowSelectSlice } from './store/slices/row-select'
 import { createGlanceSlice } from './store/slices/glance'
 import { createNavHistorySlice } from './store/slices/nav-history'
 import { createTasksSurfaceSlice } from './store/slices/tasks-surface'
@@ -69,7 +70,7 @@ import { createToolWindowsSlice } from './store/slices/tool-windows'
 import { createThreadSnapSlice } from './store/slices/thread-snap'
 import { carryFoldDefault } from './store/fold-carry'
 import { seedStatuses } from './store/session-status'
-import { eventIntake } from './store/event-intake'
+import { intakeEvents } from './store/event-intake'
 
 export type {
   View,
@@ -143,6 +144,7 @@ export const useStore = create<State>((set, get, store) => ({
   ...createShellSlice(set, get, store),
   ...createRailSlice(set, get, store),
   ...createProjectFocusSlice(set, get, store),
+  ...createRowSelectSlice(set, get, store),
   ...createGlanceSlice(set, get, store),
   ...createNavHistorySlice(set, get, store),
   ...createTasksSurfaceSlice(set, get, store),
@@ -233,7 +235,7 @@ export const useStore = create<State>((set, get, store) => ({
     void get().loadWorktrees()
     void get().loadNearLimit().catch(() => {})
     void get().loadSchedules()
-    void get().loadAvailableUpdate()
+    void get().loadUpdateState()
     void get().loadAnalytics()
 
     mediaCleanup?.()
@@ -250,7 +252,7 @@ export const useStore = create<State>((set, get, store) => ({
     mediaCleanup = () => media.removeEventListener('change', onMediaChange)
 
     unsubscribeEvents?.()
-    unsubscribeEvents = api.onEvent(eventIntake((e) => get().handleEvent(e)))
+    unsubscribeEvents = intakeEvents(api.onEvent, store)
     unsubscribeOpened?.()
     unsubscribeOpened = api.onPtyData((m) => {
       if (m.kind === 'opened') get().addTerminal(m.info)
@@ -274,7 +276,8 @@ export const useStore = create<State>((set, get, store) => ({
       .catch(() => {})
   },
 
-  handleEvent: createHandleEvent(set, get)
+  handleEvent: createHandleEvent(set, get),
+  handleEvents: createHandleEvents(set, get)
 }))
 
 bindBrowserStore(useStore, {

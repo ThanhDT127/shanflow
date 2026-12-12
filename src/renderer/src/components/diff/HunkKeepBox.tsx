@@ -1,4 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { useT } from '../../i18n'
+
 export interface HunkKeep {
   isOut: (hunkIndex: number) => boolean
   toggle: (hunkIndex: number) => void
@@ -15,6 +17,7 @@ export function hunkOrdinals<T>(rows: T[], isHunk: (r: T) => boolean): number[] 
 }
 
 export function HunkKeepBox({ out, onToggle }: { out: boolean; onToggle: () => void }): React.JSX.Element {
+  const t = useT()
   const on = !out
   const act = (): void => onToggle()
   return (
@@ -22,8 +25,8 @@ export function HunkKeepBox({ out, onToggle }: { out: boolean; onToggle: () => v
       className={`keep hk${on ? ' on' : ''}`}
       role="checkbox"
       aria-checked={on}
-      data-tip="Include hunk"
-      aria-label="Include this hunk in commit"
+      data-tip={t('review.hunk.tip')}
+      aria-label={t('review.hunk.label')}
       tabIndex={0}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => {

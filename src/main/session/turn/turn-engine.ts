@@ -31,7 +31,7 @@ export { PREWARM_DEBOUNCE_MS, WARM_FLOOR } from '../warm/warm-pool-spawner'
 
 export class TurnEngine {
   private readonly registry: RunRegistry
-  readonly warmPark: WarmParkManager
+  public readonly warmPark: WarmParkManager
   private readonly status: RunStatus
   private readonly spawner: WarmPoolSpawner
   private readonly idlePark: IdleParkController
@@ -41,7 +41,7 @@ export class TurnEngine {
   private readonly stops: StopFlow
   public readonly crossAgents: CrossAgents
 
-  constructor(
+  public constructor(
     private ports: Ports,
     state: TurnEngineState,
     parts: TurnEngineParts
@@ -58,23 +58,19 @@ export class TurnEngine {
     this.crossAgents = parts.crossAgents
   }
 
-  isRunning(sessionId: string): boolean {
+  public isRunning(sessionId: string): boolean {
     return this.status.isRunning(sessionId)
   }
 
-  isStopped(sessionId: string): boolean {
-    return this.status.isStopped(sessionId)
-  }
-
-  liveRun(sessionId: string): AgentRun | undefined {
+  public liveRun(sessionId: string): AgentRun | undefined {
     return this.status.liveRun(sessionId)
   }
 
-  parkedRun(sessionId: string): AgentRun | undefined {
+  public parkedRun(sessionId: string): AgentRun | undefined {
     return this.status.parkedRun(sessionId)
   }
 
-  evictParked(sessionId: string): void {
+  public evictParked(sessionId: string): void {
     this.warmPark.evict(sessionId)
   }
 
@@ -87,23 +83,19 @@ export class TurnEngine {
     await this.spawner.inFlightRevive(sessionId)?.catch(() => null)
   }
 
-  turnTargetHint(sessionId: string): string | undefined {
-    return this.status.turnTargetHint(sessionId)
-  }
-
-  runningIds(): string[] {
+  public runningIds(): string[] {
     return this.status.runningIds()
   }
 
-  runCount(): number {
+  public runCount(): number {
     return this.status.runCount()
   }
 
-  parkedSessionIds(): string[] {
+  public parkedSessionIds(): string[] {
     return this.status.parkedSessionIds()
   }
 
-  warmSessionIds(): string[] {
+  public warmSessionIds(): string[] {
     const ids = new Set([
       ...this.registry.runningIds(),
       ...this.warmPark.parkedSessionIds(),
@@ -117,11 +109,11 @@ export class TurnEngine {
     return session === undefined ? 'claude' : sessionEngine(session)
   }
 
-  allRuns(): AgentRun[] {
+  public allRuns(): AgentRun[] {
     return [...this.registry.liveRuns(), ...this.warmPark.parkedRuns()]
   }
 
-  sendPrompt(
+  public sendPrompt(
     sessionId: string,
     prompt: string,
     overrides: OptionOverrides = {},
@@ -152,11 +144,11 @@ export class TurnEngine {
     return true
   }
 
-  runTurn(sessionId: string, prompt: string, perCall: OptionOverrides, images?: PromptImage[]): void {
+  public runTurn(sessionId: string, prompt: string, perCall: OptionOverrides, images?: PromptImage[]): void {
     this.runner.runTurn({ sessionId, prompt, perCall, images })
   }
 
-  interrupt(sessionId: string, opts?: { unsend?: boolean }): Promise<void> {
+  public interrupt(sessionId: string, opts?: { unsend?: boolean }): Promise<void> {
     this.crossAgents.stopAll(sessionId)
     return this.stops.interrupt(sessionId, opts)
   }
@@ -171,7 +163,7 @@ export class TurnEngine {
     return (await run?.readTaskOutput?.(taskId).catch(() => null)) ?? null
   }
 
-  detachRun(sessionId: string): void {
+  public detachRun(sessionId: string): void {
     this.stops.detachRun(sessionId)
   }
 
@@ -187,27 +179,27 @@ export class TurnEngine {
     this.mirror.speak(sessionId, text, ids)
   }
 
-  preWarmBoot(): void {
+  public preWarmBoot(): void {
     this.spawner.preWarmBoot()
   }
 
-  preWarm(sessionId: string): void {
+  public preWarm(sessionId: string): void {
     this.spawner.preWarm(sessionId)
   }
 
-  preWarmNew(projectId: string, options?: OptionOverrides): void {
+  public preWarmNew(projectId: string, options?: OptionOverrides): void {
     this.spawner.preWarmNew(projectId, options)
   }
 
-  takeWarmNewId(projectId: string): string | undefined {
+  public takeWarmNewId(projectId: string): string | undefined {
     return this.spawner.takeWarmNewId(projectId)
   }
 
-  discardWarmNewFor(projectId: string): void {
+  public discardWarmNewFor(projectId: string): void {
     this.spawner.discardWarmNewFor(projectId)
   }
 
-  reviveAndPark(sessionId: string): Promise<AgentRun | null> {
+  public reviveAndPark(sessionId: string): Promise<AgentRun | null> {
     return this.spawner.reviveAndPark(sessionId)
   }
 
@@ -219,19 +211,19 @@ export class TurnEngine {
     return this.spawner.carrySeedParams(session)
   }
 
-  coldWriteRisk(sessionId: string): ColdWriteRisk {
+  public coldWriteRisk(sessionId: string): ColdWriteRisk {
     return this.warmPark.predictor.coldWriteRisk(sessionId)
   }
 
-  atRiskRoster(): AtRiskEntry[] {
+  public atRiskRoster(): AtRiskEntry[] {
     return this.warmPark.predictor.atRiskRoster()
   }
 
-  reArmAutoCompact(sessionId: string): void {
+  public reArmAutoCompact(sessionId: string): void {
     this.warmPark.reArmAutoCompact(sessionId)
   }
 
-  reArmAllAutoCompact(): void {
+  public reArmAllAutoCompact(): void {
     this.warmPark.reArmAllAutoCompact()
   }
 
@@ -255,11 +247,11 @@ export class TurnEngine {
     return session !== undefined && predictor.overFloor(session) && predictor.compactionBurnReason(sessionId) === undefined
   }
 
-  largeParkedSessionCount(): number {
+  public largeParkedSessionCount(): number {
     return this.largeParkedSessions().length
   }
 
-  async compactLargeSessions(timeoutMs = 60_000): Promise<void> {
+  public async compactLargeSessions(timeoutMs = 60_000): Promise<void> {
     const batch = this.largeParkedSessions().map((id) => {
       this.runner.runTurn({ sessionId: id, prompt: '/compact', perCall: {} })
       return this.registry.released(id)
@@ -267,7 +259,7 @@ export class TurnEngine {
     await Promise.race([Promise.allSettled(batch), new Promise((r) => setTimeout(r, timeoutMs).unref())])
   }
 
-  dispose(): void {
+  public dispose(): void {
     this.idlePark.disposeTimers()
     this.registry.dispose()
     this.warmPark.dispose()

@@ -7,11 +7,13 @@ import { useStore } from '../../../store'
 import { useDismiss } from '../../lib/overlay/useDismiss'
 import { Eye, OkTick } from '../../icons'
 import { useThreadSession } from '../thread-engine'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../../../i18n'
 
-const POSTURES: { v: ThinkingDisplay; label: string }[] = [
-  { v: 'hidden', label: 'Hidden' },
-  { v: 'collapsed', label: 'Collapsed' },
-  { v: 'expanded', label: 'Expanded' }
+const POSTURES: { v: ThinkingDisplay; label: MessageKey }[] = [
+  { v: 'hidden', label: 'thread.thinking.posture.hidden' },
+  { v: 'collapsed', label: 'thread.thinking.posture.collapsed' },
+  { v: 'expanded', label: 'thread.thinking.posture.expanded' }
 ]
 
 export function useThinkingPosture(): ThinkingDisplay {
@@ -20,6 +22,7 @@ export function useThinkingPosture(): ThinkingDisplay {
 }
 
 export function ThinkingEye() {
+  const t = useT()
   const sid = useThreadSession()
   const posture = useThinkingPosture()
   const setSessionOption = useStore((s) => s.setSessionOption)
@@ -32,8 +35,8 @@ export function ThinkingEye() {
     <span className="think-eye-wrap" ref={wrapRef} onClick={(e) => e.stopPropagation()}>
       <button
         className="think-eye"
-        data-tip="Thinking display"
-        aria-label="Thinking line display"
+        data-tip={t('thread.thinking.display')}
+        aria-label={t('thread.thinking.lineDisplay')}
         aria-haspopup="true"
         aria-expanded={open}
         onClick={(e) => {
@@ -46,7 +49,7 @@ export function ThinkingEye() {
       </button>
       {open &&
         createPortal(
-          <div ref={popRef} className="think-pop" style={at} role="radiogroup" aria-label="Thinking line display">
+          <div ref={popRef} className="think-pop" style={at} role="radiogroup" aria-label={t('thread.thinking.lineDisplay')}>
             {POSTURES.map((p) => (
               <button
                 key={p.v}
@@ -59,7 +62,7 @@ export function ThinkingEye() {
                 }}
               >
                 <OkTick className="ck" />
-                <span className="nm">{p.label}</span>
+                <span className="nm">{t(p.label)}</span>
               </button>
             ))}
           </div>,

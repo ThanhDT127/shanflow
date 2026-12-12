@@ -1,14 +1,15 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { Session, SessionStatus } from '@shared/protocol'
+import { getT } from '../i18n'
 import { shownStatuses } from './session-status'
 import type { State } from './types'
 
 const AT_WORK: ReadonlySet<SessionStatus | undefined> = new Set(['running', 'awaiting-input', 'awaiting-permission'])
 
-export const MOVE_HELD = 'A turn is running'
+export const moveHeld = (): string => getT()('chrome.move.held')
 
 export const moveHeldTip = (held: Pick<Session, 'id' | 'title'>, sessionId: string): string =>
-  held.id === sessionId ? 'Waits for this turn to end' : `Waits for “${held.title}” to end`
+  held.id === sessionId ? getT()('chrome.move.waitsThis') : getT()('chrome.move.waitsOther', { title: held.title })
 
 export function moveHeldBy(
   s: Pick<State, 'sessions' | 'tasks' | 'statuses' | 'presenceLit' | 'runMeta' | 'runPhase'>,

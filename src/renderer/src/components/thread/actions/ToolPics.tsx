@@ -5,6 +5,7 @@ import { useStore, type GlancePic, type ThreadItem } from '../../../store'
 import { leafName } from '../../lib/uniqueSuffix'
 import { target } from '../../lib/actionVerb'
 import { subAgentParentId, type ActionItem } from '../units'
+import { getT } from '../../../i18n'
 
 export interface ToolPic extends GlancePic {
   key: string
@@ -14,14 +15,14 @@ const STACK_MAX = 3
 
 function picLabel(card: ActionCard): string {
   if (card.kind === 'read' && card.subtitle) return leafName(card.subtitle)
-  return `Screenshot · ${target(card) || card.name}`
+  return getT()('thread.pics.screenshot', { name: target(card) || card.name })
 }
 
 export function cardPics(item: ActionItem): ToolPic[] {
   const { card } = item
   if (card.status !== 'done' || card.tool === 'ImageGeneration' || !card.images) return []
   const label = picLabel(card)
-  return card.images.map((src, i) => ({ key: `${item.id}:${i}`, src, label }))
+  return card.images.map((src, i) => ({ key: `${item.id}:${i}`, src, label, full: card.imageKeys?.[i] || undefined }))
 }
 
 export function picsOf(items: ThreadItem[]): ToolPic[] {
@@ -58,7 +59,7 @@ export function ToolPics({ pics }: { pics: ToolPic[] }) {
           onMouseDown={(e) => e.preventDefault()}
           onClick={() =>
             glancePics(
-              walk.map(({ src, label }) => ({ src, label })),
+              walk.map(({ src, label, full }) => ({ src, label, full })),
               walk.findIndex((w) => w.key === p.key)
             )
           }

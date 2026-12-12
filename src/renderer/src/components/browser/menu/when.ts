@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { getT } from '../../../i18n'
 const DAY_MS = 86_400_000
 
 function dayStart(at: number): number {
@@ -12,20 +13,20 @@ function daysAgo(at: number, now: number): number {
 }
 
 export function timeLabel(at: number): string {
-  return new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  return getT().time(at, { hour: 'numeric', minute: '2-digit' })
 }
 
 function dateLabel(at: number): string {
-  return new Date(at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+  return getT().date(at, { weekday: 'short', month: 'short', day: 'numeric' })
 }
 
 export function dayLabel(at: number, now: number): string {
   const days = daysAgo(at, now)
-  return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : dateLabel(at)
+  return days === 0 ? getT()('files.when.today') : days === 1 ? getT()('files.when.yesterday') : dateLabel(at)
 }
 
 export function whenLabel(at: number, now: number): string {
-  if (now - at < 60_000) return 'Just now'
+  if (now - at < 60_000) return getT()('files.when.justNow')
   const days = daysAgo(at, now)
-  return days === 0 ? timeLabel(at) : days === 1 ? 'Yesterday' : dateLabel(at)
+  return days === 0 ? timeLabel(at) : days === 1 ? getT()('files.when.yesterday') : dateLabel(at)
 }

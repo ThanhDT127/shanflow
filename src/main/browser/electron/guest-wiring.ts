@@ -4,6 +4,8 @@ import type { GuestInput, GuestUnload } from '../guest-driver'
 import type { GuestEvent } from '../guest-events'
 import { isQuitChord } from '../../windows/accel'
 import { routeKey, takesOver, type KeyRoute } from '../guest-keys'
+import { isLoopbackUrl } from '../local-page'
+import { mainT } from '../../i18n/main-translator'
 
 export interface GuestSink {
   allows(guest: WebContents, url: string): boolean
@@ -19,13 +21,16 @@ export interface GuestSink {
   spaceUp(guest: WebContents): void
 }
 
-const LEAVE_BOX: MessageBoxSyncOptions = {
-  type: 'question',
-  buttons: ['Leave', 'Stay'],
-  defaultId: 0,
-  cancelId: 1,
-  message: 'Leave this page?',
-  detail: 'Changes you made may not be saved.'
+function leaveBox(): MessageBoxSyncOptions {
+  const { t } = mainT()
+  return {
+    type: 'question',
+    buttons: [t('main.leavePage.leave.button'), t('main.leavePage.stay.button')],
+    defaultId: 0,
+    cancelId: 1,
+    message: t('main.leavePage.message'),
+    detail: t('main.leavePage.detail')
+  }
 }
 
 export function wireGuest(guest: WebContents, sink: GuestSink): void {
@@ -37,6 +42,11 @@ export function wireGuest(guest: WebContents, sink: GuestSink): void {
     e.preventDefault()
     const withoutCertificate = callback as (certificate?: Certificate) => void
     withoutCertificate()
+  })
+  guest.on('certificate-error', (...[e, url, , , callback]) => {
+    if (!isLoopbackUrl(url)) return callback(false)
+    e.preventDefault()
+    callback(true)
   })
   guest.on('will-prevent-unload', (e) => {
     if (leaves(guest, sink.unload(guest))) e.preventDefault()
@@ -61,7 +71,7 @@ function leaves(guest: WebContents, unload: GuestUnload): boolean {
   if (unload !== 'ask') return unload === 'leave'
   const host = guest.hostWebContents
   const win = host && !host.isDestroyed() ? BrowserWindow.fromWebContents(host) : null
-  return !win || dialog.showMessageBoxSync(win, LEAVE_BOX) === 0
+  return !win || dialog.showMessageBoxSync(win, leaveBox()) === 0
 }
 
 function wirePageState(guest: WebContents, sink: GuestSink): void {

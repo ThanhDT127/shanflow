@@ -22,7 +22,11 @@ export interface EngineEntry {
   readonly prefix: '' | 'codex:' | 'agy:'
   readonly defaultModel: ModelId
   readonly defaultThinking: ThinkingMode
-  readonly settingsKeys?: { model: 'codexModel' | 'antigravityModel'; thinking: 'codexThinking' | 'antigravityThinking' }
+  readonly settingsKeys?: {
+    model: 'codexModel' | 'antigravityModel'
+    thinking: 'codexThinking' | 'antigravityThinking'
+    compact: 'codexCompactAt' | 'antigravityCompactAt'
+  }
   readonly capabilities: EngineCapabilities
 }
 
@@ -51,6 +55,7 @@ export const ENGINES: Readonly<Record<AgentEngine, EngineEntry>> = {
       schedules: true,
       nests: true,
       subAgents: true,
+      unsend: true,
       idleCompact: true,
       remote: 'claude-bridge'
     }
@@ -61,7 +66,7 @@ export const ENGINES: Readonly<Record<AgentEngine, EngineEntry>> = {
     prefix: CODEX_PREFIX,
     defaultModel: CODEX_DEFAULT_MODEL,
     defaultThinking: CODEX_DEFAULT_THINKING,
-    settingsKeys: { model: 'codexModel', thinking: 'codexThinking' },
+    settingsKeys: { model: 'codexModel', thinking: 'codexThinking', compact: 'codexCompactAt' },
     capabilities: {
       modes: ['default', 'acceptEdits', 'auto', 'bypass'],
       liveMode: false,
@@ -77,6 +82,7 @@ export const ENGINES: Readonly<Record<AgentEngine, EngineEntry>> = {
       schedules: true,
       nests: true,
       subAgents: true,
+      unsend: false,
       idleCompact: false,
       remote: 'codex-env'
     }
@@ -87,7 +93,7 @@ export const ENGINES: Readonly<Record<AgentEngine, EngineEntry>> = {
     prefix: AGY_PREFIX,
     defaultModel: AGY_DEFAULT_MODEL,
     defaultThinking: AGY_DEFAULT_THINKING,
-    settingsKeys: { model: 'antigravityModel', thinking: 'antigravityThinking' },
+    settingsKeys: { model: 'antigravityModel', thinking: 'antigravityThinking', compact: 'antigravityCompactAt' },
     capabilities: {
       modes: ['default', 'acceptEdits', 'plan', 'auto', 'bypass'],
       liveMode: true,
@@ -103,6 +109,7 @@ export const ENGINES: Readonly<Record<AgentEngine, EngineEntry>> = {
       schedules: true,
       nests: true,
       subAgents: true,
+      unsend: false,
       idleCompact: false,
       remote: 'session-command'
     }

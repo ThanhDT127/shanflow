@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { PluginOffer, PluginView } from '@shared/protocol'
 import { ENGINE_NAME } from '@shared/codex'
 import { capsOf } from '@shared/engines'
+import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import type { PluginsTarget } from '../../store/slices/plugins'
 import { Close, ENGINE_MARK } from '../icons'
@@ -35,6 +36,7 @@ function Plugins({ target, projectId }: { target: PluginsTarget; projectId: stri
   const [focus, setFocus] = useState(target.focus)
   const [failures, setFailures] = useState<Record<string, string>>({})
   const [installing, setInstalling] = useState<string | null>(null)
+  const t = useT()
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -76,7 +78,7 @@ function Plugins({ target, projectId }: { target: PluginsTarget; projectId: stri
   const Mark = ENGINE_MARK[engine]
   const count = state.roster?.marketplaces.reduce((n, m) => n + m.plugins.length, 0) ?? 0
   return (
-    <ModalShell label={`${ENGINE_NAME[engine]} plugins`} onScrimClick={close} overlayClass="mcp-overlay" modalClass="mcp-modal plg-modal">
+    <ModalShell label={t('settings.plugins.modalLabel', { engine: ENGINE_NAME[engine] })} onScrimClick={close} overlayClass="mcp-overlay" modalClass="mcp-modal plg-modal">
       <div className="modal-h mcp-h">
         <div className="mcp-htitle">
           <div className="eyebrow plg-eb">
@@ -84,11 +86,11 @@ function Plugins({ target, projectId }: { target: PluginsTarget; projectId: stri
             {ENGINE_NAME[engine]}
           </div>
           <h2>
-            Plugins
+            {t('settings.plugins.title')}
             {count > 0 && <span className="plg-n">{count}</span>}
           </h2>
         </div>
-        <button className="x" onClick={close} data-tip="Close" {...ownKeyTip(ESC)}>
+        <button className="x" onClick={close} data-tip={t('common.close')} {...ownKeyTip(ESC)}>
           <Close />
         </button>
       </div>

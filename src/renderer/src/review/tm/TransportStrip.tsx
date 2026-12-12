@@ -4,6 +4,7 @@ import { transportKeyAction, type TransportSpeed } from './transport'
 import { useDismiss } from '../../components/lib/overlay/useDismiss'
 import { isComposing } from '../../components/lib/keyboard'
 import { ownKeyTip } from '../../components/lib/keyHint'
+import { useT } from '../../i18n'
 
 const SPEEDS: { v: TransportSpeed; label: string }[] = [
   { v: 0.5, label: '½×' },
@@ -32,9 +33,10 @@ export function TransportStrip({
   onSpeed: (speed: TransportSpeed) => void
   onLive: () => void
 }) {
+  const tr = useT()
   const atFirst = count === 0 || sel <= 0
   const atLast = count === 0 || sel >= count - 1
-  const playTitle = playing ? 'Pause (Space)' : 'Play (Space)'
+  const playTitle = playing ? tr('review.transport.pauseKey') : tr('review.transport.playKey')
   const onKey = (e: React.KeyboardEvent): void => {
     if (e.defaultPrevented || isComposing(e)) return
     const t = e.target as HTMLElement
@@ -50,16 +52,16 @@ export function TransportStrip({
     <div
       className={`tm-strip${live ? ' at-head' : ''}`}
       role="group"
-      aria-label="Playback"
+      aria-label={tr('review.transport.label')}
       tabIndex={-1}
       onKeyDown={onKey}
     >
       <button
         className="tp-btn tm-prev"
         disabled={atFirst}
-        data-tip="Step back"
+        data-tip={tr('review.transport.back')}
         {...ownKeyTip({ key: 'ArrowLeft' })}
-        aria-label="Step back (older)"
+        aria-label={tr('review.transport.backLabel')}
         onClick={() => onStep(-1)}
       >
         <svg viewBox="0 0 16 16">
@@ -69,7 +71,7 @@ export function TransportStrip({
       </button>
       <button
         className={`tp-btn tm-play${playing ? ' playing' : ''}`}
-        data-tip={playing ? 'Pause' : 'Play'}
+        data-tip={playing ? tr('review.transport.pause') : tr('review.transport.play')}
         {...ownKeyTip({ key: ' ' })}
         aria-label={playTitle}
         onClick={onPlayPause}
@@ -84,9 +86,9 @@ export function TransportStrip({
       <button
         className="tp-btn tm-next"
         disabled={atLast}
-        data-tip="Step forward"
+        data-tip={tr('review.transport.forward')}
         {...ownKeyTip({ key: 'ArrowRight' })}
-        aria-label="Step forward (newer)"
+        aria-label={tr('review.transport.forwardLabel')}
         onClick={() => onStep(1)}
       >
         <svg viewBox="0 0 16 16">
@@ -98,8 +100,8 @@ export function TransportStrip({
       <button
         className="tp-btn tm-live"
         aria-pressed={live}
-        data-tip={live ? 'Live' : 'Go live'}
-        aria-label="Go live"
+        data-tip={live ? tr('review.transport.live') : tr('review.transport.goLive')}
+        aria-label={tr('review.transport.goLive')}
         onClick={onLive}
       >
         <span className="ldot" />
@@ -115,6 +117,7 @@ function SpeedPicker({
   speed: TransportSpeed
   onSpeed: (speed: TransportSpeed) => void
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
 
@@ -126,7 +129,7 @@ function SpeedPicker({
         className="tp-btn tm-speed-btn"
         aria-haspopup="menu"
         aria-expanded={open}
-        data-tip="Playback speed"
+        data-tip={t('review.transport.speed')}
         onClick={() => setOpen((o) => !o)}
       >
         <span className="sp-val">{SPEEDS.find((s) => s.v === speed)?.label}</span>

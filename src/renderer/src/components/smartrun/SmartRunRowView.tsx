@@ -5,8 +5,10 @@ import { RenameableName } from '../lib/RenameableName'
 import { Facts } from '../lib/FactDot'
 import { RowTrash } from '../lib/RowTrash'
 import { useNow } from '../lib/useNow'
-import { fmtElapsed, readyAddress, runDisabledReason, runVerb, settledEnd, stopRunTip, UNSEEN_TIP } from './runMeta'
+import { fmtElapsed, readyAddress, runDisabledReason, runVerb, settledEnd, stopRunTip, unseenTip } from './runMeta'
+import { getT, useT } from '../../i18n'
 import { WorktreeTag } from '../dock/terminal/WorktreeTag'
+import { RowState, type RowMark } from '../dock/terminal/RowState'
 
 export function SmartRunMark(props: SVGProps<SVGSVGElement>): React.JSX.Element {
   return (
@@ -19,11 +21,7 @@ export function SmartRunMark(props: SVGProps<SVGSVGElement>): React.JSX.Element 
 
 export type RunPending = 'starting' | 'stopping' | 'restarting'
 
-export const PENDING_WORD: Record<RunPending, string> = {
-  starting: 'Starting…',
-  stopping: 'Stopping…',
-  restarting: 'Restarting…'
-}
+export const pendingWord = (p: RunPending): string => getT()(`composer.run.pending.${p}`)
 
 export function OpenMark(): React.JSX.Element {
   return (
@@ -58,106 +56,124 @@ export function SmartRunRowView({
   runWaiting?: string | undefined
   worktree?: string | undefined
 }): React.JSX.Element {
+  const t = useT()
   const unseen = run.status === 'running' && run.service?.state === 'unseen'
-  const live = run.status === 'running' && !pending
+  const after = (
+    <>
+      {!pending && <RunStatus status={run.status} />}
+      <WorktreeTag name={worktree} />
+    </>
+  )
   return (
     <div
       className={`srun-row${run.status === 'running' ? ' running' : ''}${selected ? ' sel' : ''}`}
       role="button"
       tabIndex={0}
       aria-current={selected || undefined}
-      data-tip={unseen && !pending ? UNSEEN_TIP : undefined}
+      data-tip={unseen && !pending ? unseenTip() : undefined}
       onClick={onOpen}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') onOpen()
       }}
     >
-      <span className={`t-ic${live ? ' live' : ''}`} aria-hidden="true">
-        <SmartRunMark />
+      <span className="srun-lead">
+        <RowState mark={runMark(run, pending)} />
+        {!pending && run.status !== 'analyzing' && <RunAct run={run} onRun={onRun} onStop={onStop} waiting={runWaiting} />}
       </span>
       {onRename ? (
-        <RenameableName name={run.name} editTitle="Rename run" onCommit={onRename} after={<WorktreeTag name={worktree} />} />
+        <RenameableName name={run.name} editTitle={t('composer.run.rename')} onCommit={onRename} after={after} />
       ) : (
         <span className="nm">
           <span className="pname">{run.name}</span>
-          <WorktreeTag name={worktree} />
+          {after}
         </span>
       )}
       <span className="rt">
-        <RunControl run={run} pending={pending} onRun={onRun} onStop={onStop} onOpenAddress={onOpenAddress} waiting={runWaiting} />
+        <RunEnd run={run} pending={pending} onOpenAddress={onOpenAddress} />
       </span>
-      {onRemove && <RowTrash title="Remove run" onRemove={onRemove} />}
+      {onRemove && <RowTrash title={t('composer.run.remove')} onRemove={onRemove} />}
     </div>
   )
 }
 
-function RunControl({
+function runMark(run: SmartRunView, pending: RunPending | undefined): RowMark {
+  if (pending || run.status === 'analyzing') return 'wait'
+  if (run.status === 'running') return 'run'
+  if (run.status === 'stopped') return 'stop'
+  if (run.status === 'success') return 'ok'
+  return run.status === 'failed' ? 'fail' : 'idle'
+}
+
+function RunStatus({ status }: { status: SmartRunView['status'] }): React.JSX.Element | null {
+  const shape =
+    status === 'running' ? (
+      <circle cx="8" cy="8" r="4" fill="currentColor" />
+    ) : status === 'success' ? (
+      <path d="M3.5 8.4l3 3 6-6.8" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+    ) : status === 'failed' ? (
+      <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" />
+    ) : null
+  if (!shape) return null
+  return (
+    <svg className={`run-st rs-${status}`} viewBox="0 0 16 16" aria-hidden="true">
+      {shape}
+    </svg>
+  )
+}
+
+function RunAct({
   run,
-  pending,
   onRun,
   onStop,
-  onOpenAddress,
   waiting
 }: {
   run: SmartRunView
-  pending: RunPending | undefined
   onRun: () => void
   onStop: () => void
-  onOpenAddress: (url: string) => void
   waiting: string | undefined
 }): React.JSX.Element {
-  if (pending)
-    return (
-      <span className="rt-wait">
-        <span className="rt-spin" />
-        {PENDING_WORD[pending]}
-      </span>
-    )
-  if (run.status === 'running')
-    return (
-      <>
-        <LiveEnd run={run} onOpenAddress={onOpenAddress} />
-        <button
-          className="run-act stop"
-          data-tip={stopRunTip(run)}
-          onClick={(e) => {
-            e.stopPropagation()
-            onStop()
-          }}
-        >
-          <svg viewBox="0 0 10 10">
-            <rect x="1.5" y="1.5" width="7" height="7" rx="1" />
-          </svg>
-          Stop
-        </button>
-      </>
-    )
-  const reason = runDisabledReason(run) ?? waiting ?? null
-  const end = settledEnd(run)
-  const verb = runVerb(run)
+  const t = useT()
+  const up = run.status === 'running'
+  const verb = up ? t('common.stop') : runVerb(run)
+  const reason = up ? null : (runDisabledReason(run) ?? waiting ?? null)
+  const tip = up ? (stopRunTip(run) ?? verb) : (reason ?? (run.type === 'service' ? t('composer.run.startTip') : verb))
   return (
-    <>
-      {end && (
-        <span className={`el${end.tone ? ` ${end.tone}` : ''}`} data-tip={end.tip}>
-          <Facts text={end.text} />
-        </span>
-      )}
-      <button
-        className="run-act"
-        disabled={reason != null}
-        data-tip={reason ?? (verb === 'Start' ? 'Runs the recorded start script' : undefined)}
-        onClick={(e) => {
-          e.stopPropagation()
-          onRun()
-        }}
-      >
-        <svg viewBox="0 0 10 10">
-          <path d="M2 1.5l6 3.5-6 3.5z" />
-        </svg>
-        {verb}
-      </button>
-    </>
+    <button
+      className={`run-act${up ? ' stop' : ''}`}
+      disabled={reason != null}
+      aria-label={verb}
+      data-tip={tip}
+      onClick={(e) => {
+        e.stopPropagation()
+        if (up) onStop()
+        else onRun()
+      }}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
+      <svg viewBox="0 0 10 10" aria-hidden="true">
+        {up ? <rect x="1.5" y="1.5" width="7" height="7" rx="1" /> : <path d="M2 1.5l6 3.5-6 3.5z" />}
+      </svg>
+    </button>
   )
+}
+
+function RunEnd({
+  run,
+  pending,
+  onOpenAddress
+}: {
+  run: SmartRunView
+  pending: RunPending | undefined
+  onOpenAddress: (url: string) => void
+}): React.JSX.Element | null {
+  if (pending) return <span className="rt-wait">{pendingWord(pending)}</span>
+  if (run.status === 'running') return <LiveEnd run={run} onOpenAddress={onOpenAddress} />
+  const end = settledEnd(run)
+  return end ? (
+    <span className="el" data-tip={end.tip}>
+      <Facts text={end.text} />
+    </span>
+  ) : null
 }
 
 export function AddrHost({ host }: { host: string }): React.JSX.Element {
@@ -171,12 +187,13 @@ export function AddrHost({ host }: { host: string }): React.JSX.Element {
 }
 
 function LiveEnd({ run, onOpenAddress }: { run: SmartRunView; onOpenAddress: (url: string) => void }): React.JSX.Element {
+  const t = useT()
   const address = readyAddress(run)
   if (address)
     return (
       <button
-        className="el addr live"
-        data-tip={`Open ${address.host}`}
+        className="el addr"
+        data-tip={t('composer.run.openAddress', { host: address.host })}
         onClick={(e) => {
           e.stopPropagation()
           onOpenAddress(address.url)
@@ -186,11 +203,11 @@ function LiveEnd({ run, onOpenAddress }: { run: SmartRunView; onOpenAddress: (ur
         <OpenMark />
       </button>
     )
-  if (run.service?.state === 'starting') return <span className="el live">starting</span>
+  if (run.service?.state === 'starting') return <span className="el">{t('composer.run.startingWord')}</span>
   return <TickingElapsed startedAt={run.startedAt ?? Date.now()} />
 }
 
 function TickingElapsed({ startedAt }: { startedAt: number }): React.JSX.Element {
   const now = useNow()
-  return <span className="el live">{fmtElapsed(now - startedAt)}</span>
+  return <span className="el">{fmtElapsed(now - startedAt)}</span>
 }

@@ -15,15 +15,20 @@ import {
   type ForecastFamily
 } from '../lib/burn'
 
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../../i18n'
+import { richFormat } from '../../i18n/rich'
+
 const api = window.api
 
-const CLOSER: Record<ForecastFamily, string> = {
-  away: 'That’s the tradeoff that lets you leave a long session and pick it back up later.',
-  switch: 'That’s the tradeoff for switching models mid-session.',
-  generic: 'That’s the tradeoff that keeps a long session cheap to work in.'
+const CLOSER: Record<ForecastFamily, MessageKey> = {
+  away: 'composer.burn.closer.away',
+  switch: 'composer.burn.closer.switch',
+  generic: 'composer.burn.closer.generic'
 }
 
 export function BurnForecast() {
+  const t = useT()
   const activeId = useStore((s) => s.activeId)
   const external = useStore((s) => sessionEngineOf(s, s.activeId) !== 'claude')
   const status = useStore((s) => (activeId ? (sessionStatus(s, activeId) ?? 'idle') : 'idle'))
@@ -85,20 +90,16 @@ export function BurnForecast() {
 
   if (external || !visible || !forecast || !activeId) return null
 
-  const tokens = <b>~{fmtBurn(forecast.tokens)} tokens</b>
+  const tokens = <b>{t('composer.burn.tokens', { tokens: fmtBurn(forecast.tokens) })}</b>
   const idleMs = lastActiveAt != null ? now - lastActiveAt : null
   const family = forecastFamily(forecast.reason, idleMs)
-  const lead =
-    family === 'away' ? (
-      <>
-        You’d been away {coarseIdle(idleMs!)}, so the session’s gone cold — next send re-writes{' '}
-        {tokens}.
-      </>
-    ) : family === 'switch' ? (
-      <>Switching models started a fresh cache, so your next send re-writes {tokens} cold.</>
-    ) : (
-      <>The session’s gone cold — next send re-writes {tokens}.</>
-    )
+  const lead = richFormat(
+    (m) =>
+      family === 'away'
+        ? t('composer.burn.lead.away', { idle: coarseIdle(idleMs!), ...m })
+        : t(family === 'switch' ? 'composer.burn.lead.switch' : 'composer.burn.lead.generic', m),
+    { tokens }
+  )
 
   return (
     <>
@@ -111,15 +112,15 @@ export function BurnForecast() {
           aria-controls="coldNote"
           onClick={() => setNoteOpen((o) => !o)}
         >
-          Why
+          {t('composer.burn.why')}
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6">
             <path d="M6 4l4 4-4 4" />
           </svg>
         </button>
         <button
           className="fc-x"
-          data-tip="Dismiss"
-          aria-label="Dismiss forecast"
+          data-tip={t('composer.burn.dismiss')}
+          aria-label={t('composer.burn.dismissLabel')}
           onClick={() => dismissForecast(activeId)}
         >
           <svg fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
@@ -128,14 +129,15 @@ export function BurnForecast() {
         </button>
       </div>
       {noteOpen && (
-        <div className="coldnote" id="coldNote" role="region" aria-label="Why the cold write">
-          <span className="lbl">Why this happens</span>
+        <div className="coldnote" id="coldNote" role="region" aria-label={t('composer.burn.noteLabel')}>
+          <span className="lbl">{t('composer.burn.noteTitle')}</span>
           <p>
-            Claude keeps your session <b>warm</b> while you work, so each send stays cheap. When
-            that warmth doesn’t carry over it goes <b>cold</b> — your next send re-writes the
-            context once (~{fmtBurn(forecast.tokens)} tokens), then it’s warm again.
+            {richFormat((m) => t('composer.burn.note', { tokens: fmtBurn(forecast.tokens), ...m }), {
+              warm: <b>{t('composer.burn.warm')}</b>,
+              cold: <b>{t('composer.burn.cold')}</b>
+            })}
           </p>
-          <p>{CLOSER[family]}</p>
+          <p>{t(CLOSER[family])}</p>
           <div className="cn-tip">
             <button
               className="cn-tip-head"
@@ -147,26 +149,23 @@ export function BurnForecast() {
               <svg className="cn-chev" viewBox="0 0 10 10" strokeWidth="1.5">
                 <path d="M3 1.5L7 5l-4 3.5" />
               </svg>
-              The app can keep cold writes small for you
+              {t('composer.burn.tipHead')}
             </button>
             {tipOpen && (
               <div className="cn-more" id="cnTipMore">
-                <p>
-                  Auto-compact trims the conversation as the window fills, so your next reopen
-                  re-writes fewer tokens cold — automatically, nothing for you to manage.
-                </p>
+                <p>{t('composer.burn.tipBody')}</p>
                 <button className="cn-cta" type="button" onClick={() => openSettings('claude')}>
-                  Turn on Auto-compact
+                  {t('composer.burn.turnOn')}
                   <svg viewBox="0 0 14 14" strokeWidth="1.5">
                     <path d="M5 3h6v6M11 3L4 10" />
                   </svg>
                 </button>
-                <p className="cn-manual">You can also compact any time from the composer.</p>
+                <p className="cn-manual">{t('composer.burn.manual')}</p>
               </div>
             )}
           </div>
           <button className="cn-usage" type="button" onClick={openContextPanel}>
-            See full usage
+            {t('composer.burn.fullUsage')}
             <svg viewBox="0 0 14 14" strokeWidth="1.5">
               <path d="M5 3h6v6M11 3L4 10" />
             </svg>

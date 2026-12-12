@@ -14,6 +14,8 @@ import { useGitLines } from './useGitLines'
 import { GitWord, gitClass, gitMarkOf, gitPathTip } from '../components/lib/gitStatus'
 import { useGitFiles } from '../components/lib/useGitFiles'
 import { FacesPair } from './FacesPair'
+import { useT } from '../i18n'
+import { richFormat } from '../i18n/rich'
 
 const log = trace('fileviewer')
 
@@ -51,6 +53,7 @@ export function ReaderBody({
   onOpenWindow: () => void
 }): React.JSX.Element {
   const { content, path, raw, preview, rk, bodyRef, find, isCode, wrap, toggleWrap, canWrap, stale } = reader
+  const t = useT()
   const [menu, setMenu] = useState<MenuPos | null>(null)
   const git = useGitLines(path, stale ? undefined : content)
   const zoomOff = paneOwnsZoom(content, rk, raw, preview)
@@ -69,10 +72,13 @@ export function ReaderBody({
     <div className="glance-bodywrap">
       {stale && (
         <div className="fv-stale" role="status">
-          File changed on disk ·{' '}
-          <button type="button" onClick={reader.reload}>
-            Reload
-          </button>
+          {richFormat((m) => t('files.stale.note', m), {
+            reload: (
+              <button type="button" onClick={reader.reload}>
+                {t('files.stale.reload')}
+              </button>
+            )
+          })}
         </div>
       )}
       <div
@@ -123,7 +129,7 @@ export function ReaderBody({
                 toggleWrap()
               }}
             >
-              Wrap long lines
+              {t('files.wrap')}
               {wrap && <Check className="rm-cur" />}
             </button>
           </RailMenu>

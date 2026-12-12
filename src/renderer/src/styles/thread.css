@@ -222,17 +222,6 @@
   width: 14px;
   height: 14px;
 }
-.turn-sticky .ts-kbd {
-  font: inherit;
-  font-size: var(--fs-micro);
-  font-weight: var(--fw-semibold);
-  line-height: 1;
-  color: var(--text-3);
-  padding: 2px 5px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-1);
-  background: var(--card);
-}
 @media (prefers-reduced-motion: reduce) {
   .turn-sticky {
     transition: opacity 0.14s ease;
@@ -632,7 +621,7 @@ button.compact-mark:is(:hover, .is-open) .cm-chev {
 .col:has(> .queue-tail) > .col-flow > .turn .turn-outcome {
   display: none;
 }
-.turn.assist:is(:has(~ .turn), .col:has(> .queue-tail) > .col-flow > *):not(:has(.content > :not(.turn-outcome))) {
+.turn.assist:is(:has(~ .turn), .col:has(> .queue-tail) > .col-flow > .turn):not(:has(.content > :not(.turn-outcome))) {
   display: none;
 }
 .scroll-latest {
@@ -766,6 +755,9 @@ button.compact-mark:is(:hover, .is-open) .cm-chev {
   contain-intrinsic-size: auto 200px;
   overflow-clip-margin: var(--sp-3);
   scroll-margin-top: 52px;
+}
+.turn:not(:has(~ .turn)) {
+  content-visibility: visible;
 }
 .turn ~ .turn.woken {
   margin-top: calc(var(--sp-2) + 24px);

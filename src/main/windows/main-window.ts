@@ -10,6 +10,7 @@ import { CrashLoopTracker, memoryNote, pickRendererMemory, type RendererMemory }
 import { LiveTaskLedger } from './live-task-ledger'
 import { OpenGateLedger } from './open-gate-ledger'
 import { routeAppCommands } from '../menu/app-command'
+import { mainT } from '../i18n/main-translator'
 
 const rlog = logger('renderer')
 const wlog = logger('window')
@@ -23,6 +24,7 @@ const MEMORY_SAMPLE_MS = 15_000
 let rendererMemory: RendererMemory | undefined
 let memoryTimer: NodeJS.Timeout | undefined
 let windowClosing = false
+let rendererDead = false
 const emitGate = new EmitGate(
   (event) => {
     if (windowClosing || !mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return
@@ -34,7 +36,14 @@ const emitGate = new EmitGate(
 const liveTasks = new LiveTaskLedger()
 const openGates = new OpenGateLedger()
 
-export function emit(event: AgentEvent): void {
+let shapeEvent = (event: AgentEvent): AgentEvent => event
+
+export function shapeEvents(shape: (event: AgentEvent) => AgentEvent): void {
+  shapeEvent = shape
+}
+
+export function emit(raw: AgentEvent): void {
+  const event = shapeEvent(raw)
   attention.observe(event)
   liveTasks.observe(event)
   openGates.observe(event)
@@ -42,6 +51,7 @@ export function emit(event: AgentEvent): void {
 }
 
 export function markRendererReady(): void {
+  rendererDead = false
   emitGate.markReady([...liveTasks.snapshot(), ...openGates.snapshot()])
   hooks.onRendererReady()
 }
@@ -51,7 +61,7 @@ export function getMainWindow(): BrowserWindow | null {
 }
 
 export function hasLiveMainWindow(): boolean {
-  return !!mainWindow && !mainWindow.isDestroyed()
+  return !!mainWindow && !mainWindow.isDestroyed() && !rendererDead
 }
 
 export function showSession(sessionId: string | undefined): void {
@@ -65,6 +75,7 @@ export function reopenMainWindow(why: string): void {
     createWindow()
     return
   }
+  if (rendererDead) mainWindow.webContents.reload()
   if (mainWindow.isMinimized()) mainWindow.restore()
   mainWindow.show()
   mainWindow.focus()
@@ -84,7 +95,7 @@ const attention = new AttentionTracker({
       if (!mainWindow || mainWindow.isDestroyed()) return
       mainWindow.setOverlayIcon(
         count > 0 ? nativeImage.createFromDataURL(WAITING_OVERLAY) : null,
-        count > 0 ? `${count} waiting` : ''
+        count > 0 ? mainT().t('main.notice.waiting.badge', { count }) : ''
       )
       return
     }
@@ -98,7 +109,7 @@ const attention = new AttentionTracker({
   notify(body, onClick) {
     if (!hooks.notifyOnNeedsYouEnabled()) return
     if (!Notification.isSupported()) return
-    const n = new Notification({ title: 'Waiting for you', body })
+    const n = new Notification({ title: mainT().t('main.notice.waiting.title'), body })
     notices.add(n)
     n.on('click', () => {
       notices.delete(n)
@@ -152,6 +163,7 @@ function onRendererGone(details: Electron.RenderProcessGoneDetails): void {
   if (details.reason === 'clean-exit') return
   if (!crashLoop.shouldReload(Date.now())) {
     rlog.error('renderer crash loop — not reloading; relaunch required')
+    rendererDead = true
     return
   }
   if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
@@ -162,6 +174,7 @@ function onRendererGone(details: Electron.RenderProcessGoneDetails): void {
 export function createWindow(): void {
   const e2eHeadless = process.env.E2E_HEADLESS === '1'
   windowClosing = false
+  rendererDead = false
   emitGate.reset()
   const shared = sharedWindowOptions()
   mainWindow = new BrowserWindow({

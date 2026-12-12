@@ -76,6 +76,9 @@ type Frame = Record<string, unknown>
 
 const log = logger('codex/rpc')
 
+const keyless = (method: string, params: unknown): unknown =>
+  method === 'account/login/start' && typeof params === 'object' && params !== null && 'apiKey' in params ? { ...params, apiKey: REDACTED } : params
+
 const failClosedDefault: ServerRequestHandler = (req) =>
   Promise.resolve({ error: { code: METHOD_NOT_FOUND, message: `Not supported by this client: ${req.method}` } })
 
@@ -175,7 +178,7 @@ export class RpcConnection {
       }, timeoutMs)
       this.pending.set(id, { method, resolve, reject, timer, ...(redacted ? { redacted } : {}) })
       const frame = params === undefined ? { id, method } : { id, method, params }
-      this.write(frame, redacted && params !== undefined ? { ...frame, params: REDACTED } : frame)
+      this.write(frame, params === undefined ? frame : { ...frame, params: redacted ? REDACTED : keyless(method, params) })
     })
   }
 

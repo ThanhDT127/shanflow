@@ -23,6 +23,7 @@ let cachedAt = 0
 export const CATALOG_TTL_MS = 24 * 60 * 60 * 1000
 let savedPath: string | undefined
 let inflight: Promise<SupportedModel[]> | null = null
+let generation = 0
 
 function toSupported(m: ModelInfo): SupportedModel {
   const displayVersion = modelVersion(m.description)
@@ -48,12 +49,13 @@ export function isSupportedModel(value: ModelId): boolean {
   return !cache?.length || cache.some((m) => m.value === value)
 }
 
-async function subscriptionType(handle: Query, planUsage: PlanUsageMemory): Promise<string | null> {
+async function subscriptionType(handle: Query, planUsage: PlanUsageMemory, stale: () => boolean): Promise<string | null> {
   try {
     const askedAt = Date.now()
     const res = (await handle.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({
       skipBehaviors: true
     })) as SdkUsageResponse
+    if (stale()) return null
     const perModel = planUsage.read(res, askedAt)?.modelScoped?.map((m) => m.label)
     log.info(`plan usage at catalog probe: per-model weekly ${perModel?.join(', ') || 'none'}`)
     return res.subscription_type ?? null
@@ -73,9 +75,10 @@ export function authWithoutConnectorsOf({ apiProvider, apiKeySource }: AccountIn
   return apiKeySource && apiKeySource !== 'none' ? 'api-key' : undefined
 }
 
-async function readAuth(handle: Query): Promise<void> {
+async function readAuth(handle: Query, stale: () => boolean): Promise<void> {
   try {
     const info = await handle.accountInfo()
+    if (stale()) return
     authWithoutConnectors = authWithoutConnectorsOf(info)
     authRead = true
     if (info.email) claude = { ...claude, email: info.email }
@@ -97,6 +100,11 @@ export function claudeLogin(): ClaudeLogin {
   return authRead ? (authWithoutConnectors ?? null) : 'unread'
 }
 
+export function probedSignIn(): { email?: string } | undefined {
+  if (!authRead || !(authWithoutConnectors || claude.email)) return undefined
+  return claude.email ? { email: claude.email } : {}
+}
+
 async function initFacts(handle: Query): Promise<Pick<ClaudeAccount, 'version' | 'outputStyles'>> {
   try {
     const r = await handle.initializationResult()
@@ -107,6 +115,8 @@ async function initFacts(handle: Query): Promise<Pick<ClaudeAccount, 'version' |
 }
 
 export function forgetClaudeAccount(): void {
+  generation++
+  inflight = null
   cache = null
   authRead = false
   authWithoutConnectors = undefined
@@ -126,8 +136,12 @@ export function keepClaudeProbeAt(path: string): void {
 }
 
 export function refreshClaudeCatalog(cwd: string, planUsage: PlanUsageMemory): Promise<SupportedModel[]> {
-  inflight ??= probeSupportedModels(cwd, planUsage).finally(() => (inflight = null))
-  return inflight
+  if (inflight) return inflight
+  const probe = probeSupportedModels(cwd, planUsage).finally(() => {
+    if (inflight === probe) inflight = null
+  })
+  inflight = probe
+  return probe
 }
 
 export function claudeAccount(): ClaudeAccount {
@@ -145,6 +159,8 @@ export function refreshStaleClaudeCatalog(cwd: string, planUsage: PlanUsageMemor
 async function probeSupportedModels(cwd: string, planUsage: PlanUsageMemory): Promise<SupportedModel[]> {
   const abort = new AbortController()
   const timer = setTimeout(() => abort.abort(), PROBE_TIMEOUT_MS)
+  const gen = generation
+  const stale = (): boolean => gen !== generation
   try {
     const handle = query({
       prompt: 'noop',
@@ -160,8 +176,9 @@ async function probeSupportedModels(cwd: string, planUsage: PlanUsageMemory): Pr
       }
     })
     const models = await handle.supportedModels()
-    const plan = await subscriptionType(handle, planUsage)
-    await readAuth(handle)
+    const plan = await subscriptionType(handle, planUsage, stale)
+    await readAuth(handle, stale)
+    if (stale()) return cache ?? []
     claude = { ...claude, ...(plan ? { plan } : {}), ...(await initFacts(handle)) }
     cache = withCuratedLegacy(models.map(toSupported), plan)
     cachedAt = Date.now()

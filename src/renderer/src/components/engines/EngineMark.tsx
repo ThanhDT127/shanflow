@@ -5,6 +5,7 @@ import { ENGINE_NAME } from '@shared/codex'
 import { useStore } from '../../store'
 import { ENGINE_MARK } from '../icons'
 import { markRule } from './mark-rule'
+import { useT } from '../../i18n'
 
 export function useEngineMarks(): boolean {
   const [sessions, archived, auth] = useStore(useShallow((s) => [s.sessions, s.archivedSessions, s.engineAuth] as const))
@@ -13,10 +14,11 @@ export function useEngineMarks(): boolean {
 
 export function EngineMark({ engine, className }: { engine: AgentEngine; className: string }) {
   const Mark = ENGINE_MARK[engine]
+  const t = useT()
   return (
     <>
       <Mark className={className} aria-hidden="true" />
-      <span className="vh"> · {ENGINE_NAME[engine]} session</span>
+      <span className="vh"> · {t('chrome.engine.session', { engine: ENGINE_NAME[engine] })}</span>
     </>
   )
 }

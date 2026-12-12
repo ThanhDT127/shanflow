@@ -50,7 +50,7 @@ export interface VcsFacadeHost {
 }
 
 export class VcsFacade {
-  constructor(
+  public constructor(
     private ports: VcsFacadePorts,
     private host: VcsFacadeHost
   ) {}
@@ -59,22 +59,22 @@ export class VcsFacade {
     return this.ports.settings.getSettings().reviewDiffIgnore
   }
 
-  async getChanges(sessionId: string): Promise<ChangesSummary> {
+  public async getChanges(sessionId: string): Promise<ChangesSummary> {
     const session = this.host.requireSession(sessionId)
     return this.ports.changes.getChanges(sessionRoot(session), this.reviewIgnore())
   }
 
-  async gitBranch(sessionId: string): Promise<string | null> {
+  public async gitBranch(sessionId: string): Promise<string | null> {
     const session = this.host.requireSession(sessionId)
     return this.ports.changes.gitBranch(sessionRoot(session))
   }
 
-  async listBranches(sessionId: string): Promise<BranchInfo[]> {
+  public async listBranches(sessionId: string): Promise<BranchInfo[]> {
     const session = this.host.requireSession(sessionId)
     return this.ports.changes.listBranches(sessionRoot(session))
   }
 
-  async getBranchChanges(sessionId: string, base: string): Promise<BranchChanges> {
+  public async getBranchChanges(sessionId: string, base: string): Promise<BranchChanges> {
     const session = this.host.requireSession(sessionId)
     return this.ports.changes.getBranchChanges(sessionRoot(session), base, this.reviewIgnore())
   }
@@ -118,7 +118,7 @@ export class VcsFacade {
     return this.ports.changes.fileAtRef(root, ref, rel.split(sep).join('/'))
   }
 
-  async recapChanges(sessionId: string, mode: RecapMode): Promise<RecapResult | null> {
+  public async recapChanges(sessionId: string, mode: RecapMode): Promise<RecapResult | null> {
     const session = this.ports.sessionStore.getSession(sessionId)
     if (!session) return null
     const summary = await this.ports.changes.getChanges(sessionRoot(session))
@@ -151,13 +151,13 @@ export class VcsFacade {
     }
   }
 
-  async probeVcs(sessionId: string): Promise<VcsState> {
+  public async probeVcs(sessionId: string): Promise<VcsState> {
     const session = this.ports.sessionStore.getSession(sessionId)
     if (!session) return { git: false, remote: false, gh: false, branch: null, unpushed: [], head: null }
     return this.ports.vcs.probe(sessionRoot(session))
   }
 
-  async draftCommit(
+  public async draftCommit(
     sessionId: string,
     paths: string[]
   ): Promise<{ message: string; costUsd: number } | null> {
@@ -171,7 +171,7 @@ export class VcsFacade {
     return message ? { message, costUsd: 0 } : null
   }
 
-  async draftPr(
+  public async draftPr(
     sessionId: string,
     base?: string
   ): Promise<{ title: string; body: string; costUsd: number } | null> {
@@ -213,7 +213,7 @@ export class VcsFacade {
     return this.ports.vcs.listPrParticipants(sessionRoot(session))
   }
 
-  async commitChanges(
+  public async commitChanges(
     sessionId: string,
     paths: string[],
     message: string
@@ -221,7 +221,7 @@ export class VcsFacade {
     return this.mutate(sessionId, (cwd) => this.ports.vcs.commit(cwd, paths, message))
   }
 
-  async trackFiles(sessionId: string, paths: string[]): Promise<VcsActionResult> {
+  public async trackFiles(sessionId: string, paths: string[]): Promise<VcsActionResult> {
     return this.mutate(sessionId, (cwd) => this.ports.vcs.track(cwd, paths))
   }
 
@@ -238,7 +238,7 @@ export class VcsFacade {
   }
 
   public async pushBranch(sessionId: string): Promise<PushResult> {
-    const cwd = this.gate(sessionId)
+    const cwd = this.liveRoot(sessionId)
     if (typeof cwd !== 'string') return cwd
     const r = await this.ports.vcs.push(cwd)
     if (r.kind === 'ok') this.host.onReviewSignal?.(sessionId, 'recompute')
@@ -246,7 +246,7 @@ export class VcsFacade {
   }
 
   public async runPushFix(sessionId: string, req: PushFixRequest): Promise<PushFixResult> {
-    const cwd = this.gate(sessionId)
+    const cwd = this.liveRoot(sessionId)
     if (typeof cwd !== 'string') return cwd
     const r = await this.ports.vcs.runPushFix(cwd, req)
     if (r.kind === 'ssh-key' || r.kind === 'device-code') await this.ports.urlOpener?.open(r.url).catch(() => {})
@@ -254,15 +254,19 @@ export class VcsFacade {
     return r
   }
 
-  async createPr(sessionId: string, draft: PrDraft): Promise<VcsActionResult> {
+  public async createPr(sessionId: string, draft: PrDraft): Promise<VcsActionResult> {
     return this.mutate(sessionId, (cwd) => this.ports.vcs.createPr(cwd, draft))
   }
 
   private gate(sessionId: string): string | Refused {
+    const cwd = this.liveRoot(sessionId)
+    if (typeof cwd === 'string' && this.host.hasActiveTurn(sessionId)) return { kind: 'refused', reason: 'turn-running' }
+    return cwd
+  }
+
+  private liveRoot(sessionId: string): string | Refused {
     const session = this.ports.sessionStore.getSession(sessionId)
-    if (!session) return { kind: 'refused', reason: 'session-gone' }
-    if (this.host.hasActiveTurn(sessionId)) return { kind: 'refused', reason: 'turn-running' }
-    return sessionRoot(session)
+    return session ? sessionRoot(session) : { kind: 'refused', reason: 'session-gone' }
   }
 
   private async mutate(

@@ -93,8 +93,6 @@
 .mcp-notice .btn {
   margin-left: auto;
   flex: none;
-  min-height: 24px;
-  font-size: var(--fs-label);
 }
 
 .mcp-grp-h {
@@ -204,9 +202,6 @@
   justify-self: end;
 }
 .mcp-acts .btn {
-  min-height: 26px;
-  padding: 0 10px;
-  font-size: var(--fs-label);
   flex: none;
 }
 .mcp-acts .mcp-icon-btn {
@@ -273,9 +268,6 @@
   color: var(--text);
 }
 .mcp-x .btn {
-  min-height: 24px;
-  padding: 0 9px;
-  font-size: var(--fs-label);
   flex: none;
 }
 .mcp-cmd {
@@ -286,10 +278,6 @@
   border-radius: var(--r-2);
   background: var(--card-2);
   padding: 2px 3px 2px 8px;
-}
-.mcp-cmd .btn {
-  min-height: 20px;
-  padding: 0 7px;
 }
 
 .mcp-mk {

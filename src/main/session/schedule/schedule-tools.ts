@@ -56,7 +56,7 @@ function parsed<S extends ZodRawShape>(shape: S, args: Record<string, unknown>):
 }
 
 const visible = (task: ScheduledTask, session: Session): boolean =>
-  task.projectId === session.projectId && (task.target.kind === 'new-session' || task.target.sessionId === session.id)
+  task.projectId === session.projectId && (task.target.kind !== 'session' || task.target.sessionId === session.id)
 
 function whenOf(w: SaveArgs['when']): ScheduleWhen | string {
   if ('cron' in w) return { kind: 'cron', expr: w.cron }
@@ -65,17 +65,20 @@ function whenOf(w: SaveArgs['when']): ScheduleWhen | string {
   return Number.isNaN(at) ? `refused: once_at ${JSON.stringify(w.once_at)} isn't a date and time` : { kind: 'once', at }
 }
 
+const newKind = (before: ScheduledTask | undefined): 'new-session' | 'kept-session' =>
+  before?.target.kind === 'kept-session' ? 'kept-session' : 'new-session'
+
 function draftOf(a: SaveArgs, session: Session, before: ScheduledTask | undefined): ScheduleDraft | string {
   const when = whenOf(a.when)
   if (typeof when === 'string') return when
-  const worktree = a.worktree ?? (before?.target.kind === 'new-session' && before.target.worktree)
+  const worktree = a.worktree ?? (before?.target.kind !== 'session' && !!before?.target.worktree)
   return {
     id: a.id,
     projectId: session.projectId,
     name: a.name,
     prompt: a.prompt,
     when,
-    target: a.target === 'this_session' ? { kind: 'session', sessionId: session.id } : { kind: 'new-session', worktree },
+    target: a.target === 'this_session' ? { kind: 'session', sessionId: session.id } : { kind: newKind(before), worktree },
     permissionMode: a.permission_mode
   }
 }

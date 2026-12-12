@@ -7,6 +7,8 @@ import { ENGINE_MARK } from '../icons'
 import { ENGINE_NEEDS, STATUS_WORD, canDownload } from '../engines/engine-copy'
 import { codexStateWord } from '../settings/EngineStatus'
 import { engineStateWord } from '../engines/engine-words'
+import { getT, useT } from '../../i18n'
+import { Button } from '../controls'
 
 interface RowState {
   dot?: 'warn'
@@ -14,8 +16,12 @@ interface RowState {
   action?: { label: string; run: () => void } | undefined
 }
 
-const signedOut = (run: () => void): RowState => ({ dot: 'warn', word: 'Not signed in', action: { label: 'Sign in…', run } })
-const notInstalled = (run: () => void): RowState => ({ word: STATUS_WORD.missing, action: { label: 'Set up…', run } })
+const signedOut = (run: () => void): RowState => ({
+  dot: 'warn',
+  word: getT()('chrome.engine.status.signedOut'),
+  action: { label: getT()('chrome.profile.signIn'), run }
+})
+const notInstalled = (run: () => void): RowState => ({ word: STATUS_WORD.missing, action: { label: getT()('chrome.firstRun.setUp'), run } })
 
 function EngineRow({ engine, row }: { engine: AgentEngine; row: RowState }) {
   const Mark = ENGINE_MARK[engine]
@@ -30,9 +36,9 @@ function EngineRow({ engine, row }: { engine: AgentEngine; row: RowState }) {
         {row.dot && <span className={`fr-dot ${row.dot}`} />}
         {row.word}
         {row.action && (
-          <button type="button" className="btn" onClick={row.action.run}>
+          <Button small onClick={row.action.run}>
             {row.action.label}
-          </button>
+          </Button>
         )}
       </span>
     </div>
@@ -47,7 +53,7 @@ function codexRow(auth: EngineAuth | undefined, open: () => void, settings: () =
       return signedOut(open)
     case 'missing':
     case 'unsupported':
-      return { word: STATUS_WORD[auth.state], action: { label: 'Set up…', run: canDownload(auth) ? open : settings } }
+      return { word: STATUS_WORD[auth.state], action: { label: getT()('chrome.firstRun.setUp'), run: canDownload(auth) ? open : settings } }
     default:
       return { word: codexStateWord(auth.state) }
   }
@@ -74,6 +80,7 @@ export function EngineRows() {
   const agy = useStore((s) => s.engineAuth.antigravity)
   const openSignIn = useStore((s) => s.openSignIn)
   const openSettings = useStore((s) => s.openSettings)
+  const t = useT()
 
   return (
     <>
@@ -85,7 +92,7 @@ export function EngineRows() {
         />
         {agy && <EngineRow engine="antigravity" row={agyRow(agy, () => openSignIn('first-run', { engine: 'antigravity' }))} />}
       </div>
-      <div className="fr-either">{agy ? 'Any one is enough.' : 'Either one is enough.'}</div>
+      <div className="fr-either">{t(agy ? 'chrome.firstRun.anyOne' : 'chrome.firstRun.eitherOne')}</div>
     </>
   )
 }

@@ -8,12 +8,14 @@ import { CHANGES_LIST } from '../review/placement'
 import { DragEdge } from '../lib/placement/DragEdge'
 import { listWidth, setToolWidth, type ListRange } from '../lib/placement/widths'
 import type { ExpandStage } from './useExpandStage'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../../i18n'
 
 export type FullTool = 'changes' | 'files'
 
-const LIST: Record<FullTool, { range: ListRange; label: string }> = {
-  changes: { range: CHANGES_LIST, label: 'Resize the list' },
-  files: { range: FILES_TREE, label: 'Resize the tree' }
+const LIST: Record<FullTool, { range: ListRange; label: MessageKey }> = {
+  changes: { range: CHANGES_LIST, label: 'files.resizeList' },
+  files: { range: FILES_TREE, label: 'files.tree.resize' }
 }
 
 export function FullSheet({
@@ -27,6 +29,7 @@ export function FullSheet({
   sheetRef: RefObject<HTMLDivElement | null>
   reader: ReactNode
 }): React.JSX.Element {
+  const t = useT()
   const listRef = useRef<HTMLElement>(null)
   const { range, label } = LIST[tool]
   const on = stage === 'on' ? ' on' : ''
@@ -36,7 +39,7 @@ export function FullSheet({
         <DragEdge
           side="right"
           className="list-edge"
-          label={label}
+          label={t(label)}
           min={() => range.min}
           max={() => range.max}
           width={() => listRef.current!.getBoundingClientRect().width / docZoom()}

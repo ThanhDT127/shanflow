@@ -1,13 +1,13 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ScheduleWhen } from '@shared/protocol'
-import { describeWhen } from '@shared/schedule-time'
-import { ScheduleClock } from '../icons'
+import { whenPhrase } from './when-phrase'
 import { DateField } from './DateField'
-import { Pick } from './form-controls'
+import { Select } from '../controls'
 import { HowOftenMenu } from './HowOftenMenu'
 import { MonthDayField } from './MonthDayField'
 import { TimeField } from './TimeField'
 import { Facts } from '../lib/FactDot'
+import { useT } from '../../i18n'
 import { intervalLabel, intervalsFor, weekDays, weekStart, type Echo, type WhenFields } from './when-form'
 
 interface FieldProps {
@@ -21,13 +21,14 @@ interface RowProps extends FieldProps {
 }
 
 function Days({ fields, onFields }: FieldProps) {
+  const t = useT()
   const flip = (day: number): void => {
     const on = fields.days.includes(day)
     if (on && fields.days.length === 1) return
     onFields({ ...fields, days: on ? fields.days.filter((d) => d !== day) : [...fields.days, day].sort((a, b) => a - b) })
   }
   return (
-    <span className="days" role="group" aria-label="Days">
+    <span className="days" role="group" aria-label={t('schedules.when.days')}>
       {weekDays(weekStart()).map((w) => (
         <button key={w.day} type="button" className={fields.days.includes(w.day) ? 'on' : undefined} aria-pressed={fields.days.includes(w.day)} aria-label={w.long} data-tip={w.long} onClick={() => flip(w.day)}>
           {w.short}
@@ -38,7 +39,13 @@ function Days({ fields, onFields }: FieldProps) {
 }
 
 function ChoiceField({ fields, onFields, inSession, now }: RowProps) {
-  const time = (date: string | null) => <TimeField time={fields.time} date={date} now={now} onTime={(t) => onFields({ ...fields, time: t })} />
+  const t = useT()
+  const time = (date: string | null) => (
+    <>
+      <span className="sf-at">{t('schedules.when.at')}</span>
+      <TimeField time={fields.time} date={date} now={now} onTime={(t) => onFields({ ...fields, time: t })} />
+    </>
+  )
   switch (fields.choice) {
     case 'once':
       return (
@@ -49,12 +56,15 @@ function ChoiceField({ fields, onFields, inSession, now }: RowProps) {
       )
     case 'every':
       return (
-        <Pick
-          label="Interval"
+        <Select
+          ariaLabel={t('schedules.when.interval')}
           value={String(fields.minutes)}
-          title={inSession ? '5 minutes is the shortest' : 'An hour is the shortest'}
-          options={intervalsFor(inSession).map((m) => ({ value: String(m), label: intervalLabel(m) }))}
-          onPick={(v) => onFields({ ...fields, minutes: Number(v) })}
+          tip={t(inSession ? 'schedules.when.shortestSession' : 'schedules.when.shortestNew')}
+          options={intervalsFor(inSession).map((m) => ({
+            value: String(m),
+            label: intervalLabel(m)
+          }))}
+          onChange={(v) => onFields({ ...fields, minutes: Number(v) })}
         />
       )
     case 'weekly':
@@ -81,14 +91,14 @@ function ChoiceField({ fields, onFields, inSession, now }: RowProps) {
 }
 
 export function WhenRow({ fields, onFields, inSession, now, kept, echo }: RowProps & { kept: ScheduleWhen; echo: Echo | null }) {
+  const t = useT()
   return (
     <>
       {fields.choice === 'custom' ? (
-        <div className="custom" data-tip="Set by the agent">
-          <ScheduleClock className="ck" />
-          {describeWhen(kept)}
+        <div className="custom" data-tip={t('schedules.when.customTip')}>
+          {whenPhrase(kept)}
           <button type="button" className="chg" onClick={() => onFields({ ...fields, choice: null })}>
-            Change
+            {t('schedules.when.change')}
           </button>
         </div>
       ) : (
@@ -98,7 +108,7 @@ export function WhenRow({ fields, onFields, inSession, now, kept, echo }: RowPro
         </span>
       )}
       {echo && (
-        <span className={echo.warn ? 'echo warn' : 'echo'} data-tip={inSession ? 'Ends 7 days after creation' : undefined}>
+        <span className={echo.warn ? 'echo warn' : 'echo'} data-tip={inSession ? t('schedules.when.endsTip') : undefined}>
           <Facts text={echo.text} />
         </span>
       )}

@@ -7,6 +7,7 @@ import { modelsOf, readModels, writeModels, type AcpModel } from './models'
 import type { AgyLocation } from './locate'
 import { acpEnv, AcpProcess, AGY_ACP_ARGV, type LadderTimings, type SpawnAgy } from './process'
 import { ACP_LOCAL, AcpRpcError, isAuthRequired } from './wire/rpc-error'
+import { tierOf } from './session-open'
 import type { InitializeParams, SessionState } from './wire/types'
 
 const TTL_MS = 60_000
@@ -21,6 +22,7 @@ export interface AcpAuthDeps {
   clientInfo: InitializeParams['clientInfo']
   probeDir: string
   catalogFile: string
+  email?: (() => string | undefined) | undefined
   ladder?: LadderTimings | undefined
   ttlMs?: number | undefined
   requestTimeoutMs?: number | undefined
@@ -31,6 +33,7 @@ interface Probed {
   state: EngineState
   detail?: string
   models?: AcpModel[]
+  plan?: string | undefined
 }
 
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err))
@@ -75,7 +78,14 @@ export class AcpAuth {
 
   public signedOut(): void {
     this.probedAt = this.now()
-    this.publish({ ...(this.snapshot ?? this.located()), state: 'signed-out' })
+    this.publish({ ...(this.snapshot ?? this.located()), state: 'signed-out', plan: undefined, email: undefined })
+  }
+
+  public planSeen(plan: string): void {
+    const email = this.deps.email?.()
+    if (this.snapshot?.plan === plan && this.snapshot.email === email) return
+    this.snapshot = { ...(this.snapshot ?? this.located()), plan, email }
+    for (const listener of this.listeners) listener(this.snapshot)
   }
 
   public dispose(): Promise<void> | undefined {
@@ -129,7 +139,7 @@ export class AcpAuth {
     try {
       const state = await conn.request<SessionState>('session/new', { cwd: this.deps.probeDir, mcpServers: [] }, this.requestTimeout())
       if (conn.caps.sessionCapabilities?.close) await conn.request('session/close', { sessionId: state.sessionId }, this.requestTimeout()).catch(() => undefined)
-      return { state: 'ready', models: modelsOf(state.configOptions) }
+      return { state: 'ready', models: modelsOf(state.configOptions), plan: tierOf(state) }
     } catch (err) {
       if (isAuthRequired(err)) return { state: 'signed-out' }
       log.warn(`agy session probe failed: ${messageOf(err)}`)
@@ -142,6 +152,7 @@ export class AcpAuth {
   }
 
   private authOf(located: AgyLocation, probed: Probed): EngineAuth {
+    const email = probed.state === 'ready' || probed.state === 'unknown' ? this.deps.email?.() : undefined
     const binary: EngineBinaryInfo | undefined =
       located.kind === 'found' ? { path: located.path, version: this.version ?? '', source: located.source === 'usual' ? 'path' : located.source } : undefined
     return {
@@ -152,6 +163,8 @@ export class AcpAuth {
       supportedVersions: 'ACP v1',
       modelCount: this.catalog.length,
       ...(binary ? { binary } : {}),
+      ...(probed.plan ? { plan: probed.plan } : {}),
+      ...(email ? { email } : {}),
       ...(probed.detail ? { detail: probed.detail } : {})
     }
   }

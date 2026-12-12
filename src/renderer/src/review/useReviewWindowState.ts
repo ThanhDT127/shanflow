@@ -21,11 +21,13 @@ import { useKeyRouter } from '../shortcuts/useKeyRouter'
 import { REVIEW_BINDINGS, reviewEscape } from '../shortcuts/window-bindings'
 import { trace } from '../components/lib/trace'
 import { usePushFlow } from '../components/changes/push/usePushFlow'
+import { useT, type T } from '../i18n'
 
 const log = trace('review')
 const vcsLog = trace('vcs')
 
 export function useReviewWindowState(): ReviewVM {
+  const t = useT()
   const [payload, setPayload] = useState<ReviewChanges | null>(null)
   const [selectedPath, setSelectedPath] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -162,8 +164,8 @@ export function useReviewWindowState(): ReviewVM {
       setNotice(text)
       setTimeout(() => setNotice((n) => (n === text ? null : n)), 2000)
     }
-    if (!vcs?.remote || vcs.unpushed.length === 0) return say('Nothing to push')
-    if (tmOn || ((summary?.files.length ?? 0) === 0 && committedCount == null)) return say('Push from the Changes panel')
+    if (!vcs?.remote || vcs.unpushed.length === 0) return say(t('review.reason.nothingToPush'))
+    if (tmOn || ((summary?.files.length ?? 0) === 0 && committedCount == null)) return say(t('review.notice.pushFromPanel'))
     vcsLog('push.ask', { unpushed: vcs.unpushed.length })
     if (revScope.kind === 'branch') setRevScope({ kind: 'working' })
     if (!dockOpen) openDock(true)
@@ -171,7 +173,7 @@ export function useReviewWindowState(): ReviewVM {
   }
   useKeyRouter(REVIEW_BINDINGS, { commitError, pushFailure: push.failure, clearErrors, askPush }, reviewEscape)
 
-  const title = payload?.projectName ? `Review changes — ${payload.projectName}` : 'Review changes'
+  const title = payload?.projectName ? t('review.window.titleProject', { project: payload.projectName }) : t('review.window.title')
   useEffect(() => {
     document.title = title
   }, [title])
@@ -183,7 +185,7 @@ export function useReviewWindowState(): ReviewVM {
   const selected: FileChange | undefined = files.find((f) => f.path === selectedPath) ?? files[0]
   useEffect(() => {
     if (selected && selected.path !== selectedPath) {
-      if (selectedPath != null) setNotice(`Changes updated — now showing ${selected.fileName}`)
+      if (selectedPath != null) setNotice(t('review.notice.updated', { file: selected.fileName }))
       setSelectedPath(selected.path)
     }
   }, [selected, selectedPath])
@@ -227,6 +229,13 @@ export function useReviewWindowState(): ReviewVM {
     setLeftOutChanges(drop)
     setChangeSigs(drop)
   }
+  const excludeFiles = (paths: string[]): void => {
+    const out = new Set(paths)
+    setIncluded((prev) => new Set([...prev].filter((p) => !out.has(p))))
+    const drop = <T,>(m: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(m).filter(([p]) => !out.has(p)))
+    setLeftOutChanges(drop)
+    setChangeSigs(drop)
+  }
   const toggleChange = (path: string, index: number, total: number): void => {
     const next = toggleChangeState({ included, leftOutChanges }, path, index, total)
     setIncluded(next.included)
@@ -243,7 +252,7 @@ export function useReviewWindowState(): ReviewVM {
     if (!sessionId || paths.length === 0) return
     vcsLog('track', { files: paths.length })
     const res = await window.api.trackFiles(sessionId, paths)
-    if (res.kind === 'failed') setCommitError(`Couldn’t add to version control — ${res.message}`)
+    if (res.kind === 'failed') setCommitError(t('review.error.initGit', { message: res.message }))
   }
   const openDock = (open: boolean): void => {
     if (open) {
@@ -294,7 +303,7 @@ export function useReviewWindowState(): ReviewVM {
         if (thenPush) setPushOpen(true)
       } else if (res.kind === 'failed') {
         vcsLog.error('commit.result', { kind: res.kind })
-        setCommitError(`Commit failed — ${res.message}`)
+        setCommitError(t('review.error.commit', { message: res.message }))
       } else {
         vcsLog.warn('commit.result', { kind: res.kind })
       }
@@ -345,7 +354,7 @@ export function useReviewWindowState(): ReviewVM {
         window.setTimeout(() => setCommitFlash(null), 1600)
       } else if (res.kind === 'failed') {
         vcsLog.error('pr.result', { kind: res.kind })
-        setCommitError(`PR failed — ${res.message}`)
+        setCommitError(t('review.error.pr', { message: res.message }))
       } else {
         vcsLog.warn('pr.result', { kind: res.kind })
       }
@@ -360,7 +369,7 @@ export function useReviewWindowState(): ReviewVM {
     fileCount: files.length,
     branchChanges,
     base: branchScoped ? revScope.base : ''
-  })
+  }, t)
 
   const local = useLocalHistory(sessionId)
   const history: HistoryVM = {
@@ -396,7 +405,7 @@ export function useReviewWindowState(): ReviewVM {
     prDraftBusy,
     branches,
     participants,
-    commitFlash: receiptOr(receiptCount, vcs?.head, commitFlash, workingFiles.length > 0),
+    commitFlash: receiptOr({ count: receiptCount, head: vcs?.head, flash: commitFlash, left: workingFiles.length > 0 }, t),
     commitError,
     committed: commitReceipt(committedCount, vcs, files.length === 0 && !branchScoped),
     lastCommit: commitReceipt(lastCommitCount, vcs, workingFiles.length === 0),
@@ -424,6 +433,7 @@ export function useReviewWindowState(): ReviewVM {
     openReviewWindow: () => {},
     setAllIncluded,
     toggleInclude,
+    excludeFiles,
     toggleChange,
     trackFiles,
     openDock,
@@ -450,5 +460,6 @@ export function useReviewWindowState(): ReviewVM {
   }
 }
 
-const receiptOr = (count: number | null, head: string | null | undefined, flash: string | null, left: boolean): string | null =>
-  count != null && left ? receiptLine(count, head) : flash
+type ReceiptIn = { count: number | null; head: string | null | undefined; flash: string | null; left: boolean }
+const receiptOr = ({ count, head, flash, left }: ReceiptIn, t: T): string | null =>
+  count != null && left ? receiptLine(count, head, t) : flash

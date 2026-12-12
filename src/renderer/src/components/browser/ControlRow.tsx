@@ -1,8 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { BrowserPage } from '@shared/protocol'
 import { browserHost, engineName, useStore } from './state/bound'
+import { useT } from '../../i18n'
 
 export function ControlRow({ page }: { page: BrowserPage }): React.JSX.Element | null {
+  const t = useT()
   const engine = useStore((s) => engineName(s, page.sessionId))
   const takeOver = useStore((s) => s.takeOverBrowser)
   if (page.control === 'none') return null
@@ -12,21 +14,21 @@ export function ControlRow({ page }: { page: BrowserPage }): React.JSX.Element |
         <span className="mk">
           <HandGlyph />
         </span>
-        <span className="bw-ctl-say">You took over. {engine} will ask before it uses this page again.</span>
+        <span className="bw-ctl-say">{t('files.browser.control.tookOver', { engine })}</span>
       </div>
     )
   return (
     <div className="bw-ctl" role="status">
-      <span className="bw-ctl-say">{engine} is using this page</span>
+      <span className="bw-ctl-say">{t('files.browser.held.page', { engine })}</span>
       <span className="acts">
         <button
           className="bw-ctl-btn"
           onClick={() => takeOver(page.id)}
         >
-          Take over
+          {t('files.browser.control.takeOver')}
         </button>
         <button className="bw-ctl-btn" onClick={() => browserHost().stop(page.sessionId)}>
-          Stop
+          {t('common.stop')}
         </button>
       </span>
     </div>

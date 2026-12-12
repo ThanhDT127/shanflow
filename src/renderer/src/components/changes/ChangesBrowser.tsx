@@ -10,6 +10,7 @@ import { trace } from '../lib/trace'
 import type { TreeMenuTarget } from '../../fileviewer/TreeRowMenu'
 import { FindingMarks } from './FindingCount'
 import type { FileMark } from './findings'
+import { useT } from '../../i18n'
 
 export { formatSizeDelta } from './ChangesTreeRows'
 
@@ -34,6 +35,7 @@ export function ChangesBrowser({
   onRowContext?: ((t: TreeMenuTarget) => void) | undefined
   marks?: ReadonlyMap<string, FileMark> | undefined
 }): React.JSX.Element {
+  const t = useT()
   const [view, setView] = useState<FileView>(loadView)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const [filterOpen, setFilterOpen] = useState(false)
@@ -67,6 +69,11 @@ export function ChangesBrowser({
     if (q) list = list.filter((f) => f.path.toLowerCase().includes(q))
     return list
   }, [files, q, hideUntracked])
+  useEffect(() => {
+    if (!hideUntracked || !commit) return
+    const out = files.filter((f) => f.changeType === 'N' && commit.included.has(f.path)).map((f) => f.path)
+    if (out.length > 0) commit.exclude(out)
+  }, [hideUntracked, commit, files])
   const tree = useMemo(
     () => (view === 'folder' ? buildChangesTree(shownFiles, { compact: true }) : []),
     [view, shownFiles]
@@ -147,17 +154,15 @@ export function ChangesBrowser({
       />
       {commit && (
         <div className="tree-lbl">
-          <span className="lbl">Include in commit</span>
-          <span className="n">
-            {includedCount} of {files.length}
-          </span>
+          <span className="lbl">{t('review.tree.include')}</span>
+          <span className="n">{t('review.tree.includedOf', { included: includedCount, total: files.length })}</span>
           {commit.setAll && (
             <button
               className="keep-bulk"
               onClick={() => commit.setAll!(includedCount < files.length)}
-              data-tip={includedCount < files.length ? 'Include all' : 'Include none'}
+              data-tip={includedCount < files.length ? t('review.tree.includeAll') : t('review.tree.includeNone')}
             >
-              {includedCount < files.length ? 'all' : 'none'}
+              {includedCount < files.length ? t('review.tree.all') : t('review.tree.none')}
             </button>
           )}
         </div>
@@ -165,12 +170,12 @@ export function ChangesBrowser({
       <FindingMarks value={marks}>
         <div className="tree-scroll" onContextMenu={onCtx}>
           {noMatch ? (
-            <div className="tf-none">No files or folders match.</div>
+            <div className="tf-none">{t('review.tree.noMatch')}</div>
           ) : view === 'folder' ? (
             <div
               className="rfiles tree"
               role="tree"
-              aria-label="Changed files by folder"
+              aria-label={t('review.tree.byFolder')}
               ref={railRef}
               onKeyDown={onRailKey}
             >
@@ -191,7 +196,7 @@ export function ChangesBrowser({
             <div
               className="rfiles"
               role="listbox"
-              aria-label="Changed files"
+              aria-label={t('review.tree.files')}
               ref={railRef}
               onKeyDown={onRailKey}
             >

@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { getT } from '../../i18n'
 import type { EngineLimits, EngineLimitWindow, PlanUsage, PlanUsageBucket } from '@shared/protocol'
+import { relTime } from '../lib/rel-time'
 
 export interface LimitRow {
   label: string
@@ -12,6 +14,7 @@ const WARN_PCT = 80
 const MS_PER_MIN = 60_000
 const MINS_PER_HOUR = 60
 const MINS_PER_DAY = 1440
+const STALE_MS = 10 * 60_000
 
 const resetMs = (w: EngineLimitWindow): number =>
   w.resetsAt === undefined ? Number.POSITIVE_INFINITY : Date.parse(w.resetsAt)
@@ -22,9 +25,10 @@ export function resetShort(iso: string, nowMs: number): string {
   const ms = Date.parse(iso) - nowMs
   if (!Number.isFinite(ms) || ms <= 0) return 'now'
   const mins = Math.max(1, Math.round(ms / MS_PER_MIN))
-  if (mins >= MINS_PER_DAY) return `${Math.round(mins / MINS_PER_DAY)}d`
-  if (mins >= MINS_PER_HOUR) return `${Math.round(mins / MINS_PER_HOUR)}h`
-  return `${mins}m`
+  const t = getT()
+  if (mins >= MINS_PER_DAY) return t('chrome.time.days', { n: Math.round(mins / MINS_PER_DAY) })
+  if (mins >= MINS_PER_HOUR) return t('chrome.time.hours', { n: Math.round(mins / MINS_PER_HOUR) })
+  return t('chrome.time.minutes', { n: mins })
 }
 
 export function limitRows(limits: EngineLimits | null | undefined, nowMs: number): LimitRow[] {
@@ -38,12 +42,13 @@ export function limitRows(limits: EngineLimits | null | undefined, nowMs: number
 }
 
 export function planRows(plan: PlanUsage, nowMs: number): LimitRow[] {
+  const t = getT()
   const buckets: [string, PlanUsageBucket | null][] = [
-    ['5-hour limit', plan.fiveHour],
-    ['Weekly · all models', plan.sevenDay],
-    ['Weekly · Opus', plan.sevenDayOpus],
-    ['Weekly · Sonnet', plan.sevenDaySonnet],
-    ...(plan.modelScoped ?? []).map((m): [string, PlanUsageBucket] => [`Weekly · ${m.label}`, m])
+    [t('chrome.limits.fiveHour'), plan.fiveHour],
+    [t('chrome.limits.weeklyAll'), plan.sevenDay],
+    [t('chrome.limits.weeklyModel', { model: 'Opus' }), plan.sevenDayOpus],
+    [t('chrome.limits.weeklyModel', { model: 'Sonnet' }), plan.sevenDaySonnet],
+    ...(plan.modelScoped ?? []).map((m): [string, PlanUsageBucket] => [t('chrome.limits.weeklyModel', { model: m.label }), m])
   ]
   const rows: LimitRow[] = []
   for (const [label, b] of buckets) {
@@ -65,11 +70,12 @@ export function reachedNote(limits: EngineLimits | null | undefined, nowMs: numb
   )
   if (!resting || !isLive(resting, nowMs)) return undefined
   return resting.resetsAt === undefined
-    ? 'limit reached'
-    : `limit reached · resets ${resetShort(resting.resetsAt, nowMs)}`
+    ? getT()('chrome.limits.reached')
+    : getT()('chrome.limits.reachedResets', { reset: resetShort(resting.resetsAt, nowMs) })
 }
 
-export const resetsText = (reset: string): string => (reset === 'now' ? 'resetting' : `resets ${reset}`)
+export const resetsText = (reset: string): string =>
+  reset === 'now' ? getT()('chrome.limits.resetting') : getT()('chrome.limits.resets', { reset })
 
 export const rowTitle = (r: LimitRow): string => r.label
 
@@ -80,4 +86,8 @@ export function tightest(rows: readonly LimitRow[]): LimitRow {
 export function nextResetAt(limits: EngineLimits | null | undefined, nowMs: number): number | undefined {
   const upcoming = (limits?.windows ?? []).map(resetMs).filter((ms) => ms > nowMs && Number.isFinite(ms))
   return upcoming.length > 0 ? Math.min(...upcoming) : undefined
+}
+
+export function readingAge(readAt: number | undefined, nowMs: number): string | undefined {
+  return readAt !== undefined && nowMs - readAt > STALE_MS ? `as of ${relTime(readAt, nowMs)} ago` : undefined
 }

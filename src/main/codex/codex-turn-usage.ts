@@ -22,6 +22,7 @@ export interface MeterDeps {
   sentModel: () => string | undefined
   work?: TurnWorkStore | undefined
   totals?: UsageTotals | undefined
+  learnWindow?: ((slug: string, window: number) => void) | undefined
 }
 
 type UsageEvent = Extract<AgentEvent, { type: 'usage' }>
@@ -59,6 +60,7 @@ export class TurnUsageMeter implements TurnUsageMeterPort {
       tokens: usage.total.totalTokens,
       ...this.takeRanModel()
     }
+    if (this.ranModel !== undefined && usage.modelContextWindow) this.deps.learnWindow?.(this.ranModel, usage.modelContextWindow)
     if (!spent) return [fill]
     this.outputTokens += last.outputTokens
     this.spend.input += last.inputTokens

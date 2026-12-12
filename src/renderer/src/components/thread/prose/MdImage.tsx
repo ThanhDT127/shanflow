@@ -6,6 +6,7 @@ import { isAbsolutePath } from '../../lib/viewerPath'
 import { classifyMdUrl } from './fileLink'
 import { openTargetProps } from './openTarget'
 import { useLocalImage } from './useLocalImage'
+import { useT } from '../../../i18n'
 
 export interface ImageHost {
   open: (e: { metaKey: boolean; ctrlKey: boolean }, path: string) => void
@@ -20,6 +21,7 @@ function imagePath(src: string, host: ImageHost | null): string | undefined {
 }
 
 export function MdImage({ src = '', alt }: { src?: string | undefined; alt?: string | undefined }) {
+  const t = useT()
   const host = useContext(OpenImageContext)
   const path = imagePath(src, host)
   const url = useLocalImage(path)
@@ -36,7 +38,7 @@ export function MdImage({ src = '', alt }: { src?: string | undefined; alt?: str
   if (url === undefined) return null
   if (!url)
     return (
-      <span className="img-ref" data-tip={`Can’t show ${path}`}>
+      <span className="img-ref" data-tip={t('thread.image.cantShow', { path })}>
         <Image /> {name}
       </span>
     )

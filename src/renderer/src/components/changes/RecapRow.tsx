@@ -1,11 +1,19 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useRef, useState } from 'react'
 import type { RecapMode } from '@shared/protocol'
+import type { MessageKey } from '@shared/i18n'
 import { trace } from '../lib/trace'
+import { useT } from '../../i18n'
+import { Button } from '../controls'
 
 const log = trace('review')
 
 const MODES: RecapMode[] = ['brief', 'files', 'technical']
+const MODE_LABEL: Record<RecapMode, MessageKey> = {
+  brief: 'review.recap.mode.brief',
+  files: 'review.recap.mode.files',
+  technical: 'review.recap.mode.technical'
+}
 
 const RecapMark = ({ className }: { className?: string }): React.JSX.Element => (
   <svg className={className} viewBox="0 0 16 16" fill="none" strokeWidth={1.5} stroke="currentColor">
@@ -29,6 +37,7 @@ export function RecapRow({
   onModeChange?: (mode: RecapMode) => void
   door?: React.ReactNode
 }): React.JSX.Element {
+  const t = useT()
   const [mode, setMode] = useState<RecapMode>('brief')
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
   const seq = useRef(0)
@@ -87,24 +96,24 @@ export function RecapRow({
           <span className="recap-text">{phase.text}</span>
         </p>
         <div className="recap-tools">
-          <span className="lbl">View</span>
+          <span className="lbl">{t('review.recap.view')}</span>
           <select
             className="recap-mode"
             value={mode}
             onChange={(e) => pickMode(e.target.value as RecapMode)}
-            aria-label="Recap view"
+            aria-label={t('review.recap.viewLabel')}
           >
             {MODES.map((m) => (
               <option key={m} value={m}>
-                {m}
+                {t(MODE_LABEL[m])}
               </option>
             ))}
           </select>
           <button
             className="recap-regen"
             onClick={() => generate(mode)}
-            data-tip="Regenerate"
-            aria-label="Regenerate recap"
+            data-tip={t('review.recap.regen')}
+            aria-label={t('review.recap.regenLabel')}
           >
             ↻
           </button>
@@ -117,18 +126,13 @@ export function RecapRow({
   return (
     <div className="panel-recap">
       {phase.kind === 'failed' && (
-        <p className="recap-miss">Recap unavailable — try again.</p>
+        <p className="recap-miss">{t('review.recap.failed')}</p>
       )}
       <div className="crc-row">
-        <button
-          className="recap-btn"
-          disabled={phase.kind === 'busy'}
-          aria-disabled={phase.kind === 'busy'}
-          onClick={() => generate(mode)}
-        >
+        <Button small className="recap-btn" disabled={phase.kind === 'busy'} onClick={() => generate(mode)}>
           <RecapMark />
-          <span>{phase.kind === 'busy' ? 'recapping…' : 'Recap'}</span>
-        </button>
+          <span>{phase.kind === 'busy' ? t('review.recap.busy') : t('review.recap.button')}</span>
+        </Button>
         {door}
       </div>
     </div>

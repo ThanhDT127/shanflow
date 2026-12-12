@@ -63,7 +63,7 @@ export class PermissionBroker {
   private readonly planGates = new Map<string, Set<string>>()
   public readonly grants = new CardGrants()
 
-  constructor(
+  public constructor(
     private emit: (event: AgentEvent) => void,
     private status: Pick<StatusFacts, 'gateOpened' | 'gateSettled'>,
     private policies: Pick<PolicyStore, 'findPolicy'>,
@@ -86,7 +86,7 @@ export class PermissionBroker {
     this.held = new HeldCards(emit, status)
   }
 
-  async request(args: PermissionRequestArgs): Promise<PermissionOutcome> {
+  public async request(args: PermissionRequestArgs): Promise<PermissionOutcome> {
     if (args.kind === 'plan' && args.toolUseId) addTo(this.planGates, args.sessionId, args.toolUseId)
     const auto = args.foreign ? undefined : ((isAutoAllowable(args) ? this.autoOutcome(args) : undefined) ?? this.fromGrants(args))
     if (auto) return auto
@@ -144,7 +144,7 @@ export class PermissionBroker {
     return outcomeFor('allow-once', args.approval !== undefined)
   }
 
-  answer(requestId: string, decision: PermissionDecision): string | undefined {
+  public answer(requestId: string, decision: PermissionDecision): string | undefined {
     const p = this.gate.take(requestId)
     if (!p) return undefined
     const { request } = p.meta
@@ -209,7 +209,7 @@ export class PermissionBroker {
     return this.gate.openFor(sessionId).map((g) => g.meta.request)
   }
 
-  answerPlan(requestId: string, allow: boolean): PlanGateResolution | undefined {
+  public answerPlan(requestId: string, allow: boolean): PlanGateResolution | undefined {
     const p = this.gate.take(requestId)
     if (!p) return this.answerHeldPlan(requestId, allow)
     plog.info(`[${p.sessionId.slice(0, 8)}] ${p.meta.toolName}: plan ${allow ? 'approve' : 'keep-planning'}`)
@@ -229,11 +229,11 @@ export class PermissionBroker {
     return takeFrom(this.planGates, sessionId, toolUseId)
   }
 
-  has(sessionId: string): boolean {
+  public has(sessionId: string): boolean {
     return this.gate.has(sessionId)
   }
 
-  cancel(sessionId: string): void {
+  public cancel(sessionId: string): void {
     this.granted.delete(sessionId)
     this.planGates.delete(sessionId)
     this.gate.cancel(sessionId, (p, requestId) => {

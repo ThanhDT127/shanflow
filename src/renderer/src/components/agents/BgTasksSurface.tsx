@@ -8,6 +8,7 @@ import { focusComposer } from '../lib/composerRecovery'
 import { WorkflowDrill } from './AgentDrillIn'
 import { BgTaskDetail } from './BgTaskDetail'
 import { BgTasksList } from './BgTasksList'
+import { useT } from '../../i18n'
 
 function claimed(e: KeyboardEvent, root: HTMLElement | null): boolean {
   return e.key !== 'Escape' || e.defaultPrevented || overlayAbove(useStore.getState(), 'agent') || !!root?.querySelector('.vm.open, .stop-pop')
@@ -30,6 +31,7 @@ function useTasksEscape(root: React.RefObject<HTMLElement | null>, over: boolean
 }
 
 export function BgTasksSurface() {
+  const t = useT()
   const runId = useStore(workflowDrillId)
   const full = useStore((s) => s.workflowFull)
   const detailId = useStore(tasksDetailId)
@@ -42,7 +44,7 @@ export function BgTasksSurface() {
   }, [held])
   if (held) return null
   return (
-    <section ref={rootRef} className="bt-frame facet" aria-label="Background tasks">
+    <section ref={rootRef} className="bt-frame facet" aria-label={t('schedules.bg.title')}>
       {runId && !full ? <WorkflowDrill runId={runId} /> : detailId ? <BgTaskDetail /> : <BgTasksList />}
     </section>
   )

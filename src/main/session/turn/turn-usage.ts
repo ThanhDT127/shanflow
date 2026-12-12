@@ -6,7 +6,7 @@ import type { Ports } from '../../ports'
 type UsageRecorderPorts = Pick<Ports, 'sessionStore'>
 
 export class UsageRecorder {
-  constructor(
+  public constructor(
     private readonly ports: UsageRecorderPorts,
     private readonly predictedReasonFor: (sessionId: string) => ColdWriteReason | undefined
   ) {}

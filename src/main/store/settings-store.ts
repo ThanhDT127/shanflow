@@ -11,6 +11,7 @@ import {
   type Session
 } from '@shared/protocol'
 import { ENGINE_IDS } from '@shared/engines'
+import { isLanguagePref } from '@shared/i18n/locales'
 import { mergeOverrides } from '@shared/options'
 import type { Persistence } from './store'
 
@@ -99,6 +100,7 @@ function validateEngineKeys(merged: AppSettings): void {
   if (merged.newSessionEngine !== undefined && !ENGINE_IDS.includes(merged.newSessionEngine)) delete merged.newSessionEngine
   if (merged.outputStyle !== undefined && typeof merged.outputStyle !== 'string') delete merged.outputStyle
   if (merged.computerUse !== undefined && merged.computerUse !== 'on' && merged.computerUse !== 'off') delete merged.computerUse
+  if (merged.language !== undefined && !isLanguagePref(merged.language)) delete merged.language
 }
 
 function withoutWorkflowTiers(partial: Partial<AppSettings>): Partial<AppSettings> {
@@ -119,13 +121,13 @@ function validatePaths(merged: AppSettings): void {
 export class SettingsStore {
   private ephemeralEffort = new Map<string, 'max' | 'ultra'>()
 
-  constructor(private readonly persist: Persistence) {}
+  public constructor(private readonly persist: Persistence) {}
 
   private get data(): Persistence['data'] {
     return this.persist.data
   }
 
-  getSettings(): AppSettings {
+  public getSettings(): AppSettings {
     const { viewerFontScale: _retired, promptSuggest: _gone, ...raw } = this.data.settings as RawSettings
     const merged = { ...DEFAULT_SETTINGS, ...raw }
     migrateLegacyKeys(raw, merged)
@@ -137,13 +139,13 @@ export class SettingsStore {
     return merged
   }
 
-  saveSettings(partial: Partial<AppSettings>): AppSettings {
+  public saveSettings(partial: Partial<AppSettings>): AppSettings {
     this.data.settings = { ...this.getSettings(), ...withoutWorkflowTiers(partial) }
     this.persist.flush()
     return this.getSettings()
   }
 
-  saveProjectSettings(projectId: string, patch: OptionPatch): Project | undefined {
+  public saveProjectSettings(projectId: string, patch: OptionPatch): Project | undefined {
     const project = this.data.projects.find((p) => p.id === projectId)
     if (!project) return undefined
     project.settings = mergeOverrides(project.settings, patch)
@@ -151,7 +153,7 @@ export class SettingsStore {
     return project
   }
 
-  saveSessionOptions(sessionId: string, patch: OptionPatch): Session | undefined {
+  public saveSessionOptions(sessionId: string, patch: OptionPatch): Session | undefined {
     const session = this.data.sessions.find((s) => s.id === sessionId)
     if (!session) return undefined
     let toPersist = patch
@@ -167,15 +169,15 @@ export class SettingsStore {
     return session
   }
 
-  getEphemeralEffort(sessionId: string): 'max' | 'ultra' | undefined {
+  public getEphemeralEffort(sessionId: string): 'max' | 'ultra' | undefined {
     return this.ephemeralEffort.get(sessionId)
   }
 
-  dropEphemeralEffort(sessionId: string): void {
+  public dropEphemeralEffort(sessionId: string): void {
     this.ephemeralEffort.delete(sessionId)
   }
 
-  saveDynamicWorkflows(projectId: string, value: 'on' | 'off' | null): Project | undefined {
+  public saveDynamicWorkflows(projectId: string, value: 'on' | 'off' | null): Project | undefined {
     const project = this.data.projects.find((p) => p.id === projectId)
     if (!project) return undefined
     if (value === null) delete project.dynamicWorkflows

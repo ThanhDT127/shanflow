@@ -14,6 +14,8 @@ import { useReviewRunning } from '../thread/review/code-reviews'
 import type { LatestFindings } from '../review/findings/useFindingsView'
 import { FindingGlyph } from './FindingCount'
 import { openCount } from './findings'
+import { useT } from '../../i18n'
+import { Button } from '../controls'
 
 const log = trace('review')
 
@@ -26,6 +28,7 @@ export function CodeReviewDoor({
   findings: LatestFindings | null
   listed: boolean
 }) {
+  const t = useT()
   const busy = useReviewRunning(sessionId)
   const [open, setOpen] = useState(false)
   const btnRef = useRef<HTMLButtonElement>(null)
@@ -44,25 +47,25 @@ export function CodeReviewDoor({
   return (
     <>
       {open && <DoorMenu sessionId={sessionId} menuRef={menuRef} close={close} />}
-      <button
+      <Button
+        small
         ref={btnRef}
-        type="button"
-        className={`crc-door${busy ? ' busy' : ''}${open ? ' on' : ''}`}
+        className={`crc-door${open ? ' on' : ''}`}
         disabled={busy || (!listed && !walking)}
         aria-haspopup={walking ? undefined : 'menu'}
         aria-expanded={walking ? undefined : open}
-        data-tip={walking ? 'Walk the open findings' : undefined}
+        data-tip={walking ? t('review.door.walk') : undefined}
         onClick={onClick}
       >
         <CodeReviewGlyph />
-        {busy ? 'Reviewing…' : 'Code review'}
+        {busy ? t('review.door.reviewing') : t('review.door.name')}
         {walking && (
           <span className="crc-fnd">
             <FindingGlyph />
             {n}
           </span>
         )}
-      </button>
+      </Button>
     </>
   )
 }
@@ -76,6 +79,7 @@ function DoorMenu({
   menuRef: RefObject<HTMLDivElement | null>
   close: () => void
 }) {
+  const t = useT()
   const files = useStore((s) => s.changes[sessionId]?.files.length ?? 0)
   const [targets] = useReviewTargets(sessionId, true)
   const [commits, setCommits] = useState(false)
@@ -98,20 +102,20 @@ function DoorMenu({
       ref={menuRef}
       className={`crc-menu${commits ? ' commits' : ''}`}
       role="menu"
-      aria-label="Code review"
+      aria-label={t('review.door.name')}
       onKeyDown={(e) => roveMenu(e, menuItems(menuRef.current!))}
     >
       {commits ? (
         <CommitPicker
           page={history.state ?? { commits: [], more: false, loading: true, loaded: false }}
-          empty="No commits yet"
+          empty={t('review.door.noCommits')}
           onMore={history.more}
           onPick={(c) => pick({ kind: 'commit', sha: c.hash.slice(0, 7), title: c.subject })}
         />
       ) : (
         targets && (
           <>
-            <div className="cr-mh">Code review</div>
+            <div className="cr-mh">{t('review.door.name')}</div>
             <ReviewTargetItems targets={targets} files={files} shown={COMMITS} onPick={pick} onMore={more} />
           </>
         )

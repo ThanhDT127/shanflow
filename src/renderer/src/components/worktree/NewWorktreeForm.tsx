@@ -5,14 +5,17 @@ import { freeName, typedWorktreeName, worktreeBranch, worktreeNameFromTitle } fr
 import { useStore, freeBandName, bandNameTaken } from '../../store'
 import { IsoMark, Plus } from '../icons'
 import { isComposing } from '../lib/keyboard'
-import { keyText } from '../lib/chords'
 import { useModalFocus } from '../lib/overlay/useModalFocus'
 import { onEscape } from '../lib/overlay/escape'
-import { NAME_USED, type WorktreeRetry } from '../../store/slices/worktree'
+import { nameUsed, type WorktreeRetry } from '../../store/slices/worktree'
 import { trace } from '../lib/trace'
 import { BranchList } from './BranchList'
 import { nameFromBranch, type BranchChoice } from './branch-pick'
 import './worktree.css'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../../i18n'
+import { NODE, withNodes } from '../../i18n/rich'
+import { Button } from '../controls'
 
 const log = trace('sidebar')
 
@@ -30,27 +33,29 @@ function firstName(projectId: ProjectId, moving: SessionId | undefined): string 
 }
 
 function BranchFact({ branch, base }: { branch: string; base: string | null }) {
+  const t = useT()
   return (
     <div className="pick fact" id="wf-br-v">
       <span className="ic"><Plus /></span>
       <span className="v">{branch}</span>
-      <span className="m">{base ? `new from ${base}` : 'new'}</span>
+      <span className="m">{base ? t('chrome.wt.newFrom', { base }) : t('chrome.setup.new')}</span>
     </div>
   )
 }
 
 function CarryLine({ carry }: { carry: number | null | undefined }) {
+  const t = useT()
   if (!carry) return null
   return (
     <p className="wf-carry">
-      <b>{carry === 1 ? '1 changed file' : `${carry} changed files`}</b> in the project folder move with it
+      {withNodes(t('chrome.wt.carry', { files: NODE[0] }), <b>{t('chrome.wt.changedFiles', { count: carry })}</b>)}
     </p>
   )
 }
 
-const COPY = {
-  create: { title: 'New worktree', go: 'Create', cls: 'sheet wt-form' },
-  move: { title: 'Move to new worktree', go: 'Move', cls: 'sheet wt-form move' }
+const COPY: Record<'create' | 'move', { title: MessageKey; go: MessageKey; cls: string }> = {
+  create: { title: 'chrome.palette.newWorktree', go: 'chrome.wt.create', cls: 'sheet wt-form' },
+  move: { title: 'chrome.wt.moveTitle', go: 'chrome.wt.move', cls: 'sheet wt-form move' }
 }
 
 function Form({ projectId }: { projectId: ProjectId }) {
@@ -65,6 +70,7 @@ function Form({ projectId }: { projectId: ProjectId }) {
   const [pick, setPick] = useState<BranchChoice>(retry?.pick ?? null)
   const [error, setError] = useState<WorktreeRetry['error'] | null>(retry?.error ?? null)
   const [listOpen, setListOpen] = useState(false)
+  const t = useT()
   const sheetRef = useRef<HTMLDivElement>(null)
   const nameRef = useRef<HTMLInputElement>(null)
   const pickRef = useRef<HTMLButtonElement>(null)
@@ -84,12 +90,12 @@ function Form({ projectId }: { projectId: ProjectId }) {
   const copy = move ? COPY.move : COPY.create
   const branch = worktreeBranch(pick, name)
   const base = git?.branch ?? null
-  const branchError = git?.isGit === false ? 'Not a git repo' : error?.field === 'branch' ? error.text : null
+  const branchError = git?.isGit === false ? t('chrome.git.notRepo') : error?.field === 'branch' ? error.text : null
 
   const create = (): void => {
     if (!name) return selectName()
     if (bandNameTaken(useStore.getState(), projectId, name)) {
-      setError({ field: 'name', text: NAME_USED })
+      setError({ field: 'name', text: nameUsed() })
       return selectName()
     }
     if (move) {
@@ -123,16 +129,16 @@ function Form({ projectId }: { projectId: ProjectId }) {
         className={copy.cls}
         role="dialog"
         aria-modal="true"
-        aria-label={copy.title}
+        aria-label={t(copy.title)}
         tabIndex={-1}
         onKeyDown={onKeyDown}
         onMouseDown={() => listOpen && setListOpen(false)}
       >
         <div className="sheet-head">
-          <b>{copy.title}</b>
+          <b>{t(copy.title)}</b>
         </div>
         <div className="wf-grid">
-          <label className="k" htmlFor="wf-name">Name</label>
+          <label className="k" htmlFor="wf-name">{t('chrome.wt.name')}</label>
           <div className="c">
             <input
               ref={nameRef}
@@ -149,7 +155,7 @@ function Form({ projectId }: { projectId: ProjectId }) {
             />
             {error?.field === 'name' && <div className="wf-err" role="alert">{error.text}</div>}
           </div>
-          <span className="k" id="wf-br-k">Branch</span>
+          <span className="k" id="wf-br-k">{t('chrome.setup.branch')}</span>
           <div className="c">
             {move ? <BranchFact branch={branch} base={base} /> : <button
               ref={pickRef}
@@ -163,7 +169,7 @@ function Form({ projectId }: { projectId: ProjectId }) {
             >
               <span className="ic">{pick?.existing ? <IsoMark /> : <Plus />}</span>
               <span className="v" id="wf-br-v">{branch}</span>
-              {!pick?.existing && <span className="m">{base ? `new from ${base}` : 'new'}</span>}
+              {!pick?.existing && <span className="m">{base ? t('chrome.wt.newFrom', { base }) : t('chrome.setup.new')}</span>}
               <svg className="chev" viewBox="0 0 10 10" aria-hidden="true">
                 <path d="M2 4l3 3 3-3" />
               </svg>
@@ -186,12 +192,12 @@ function Form({ projectId }: { projectId: ProjectId }) {
         </div>
         <CarryLine carry={move?.carry} />
         <div className="sheet-actions">
-          <button type="button" className="btn" onClick={close}>
-            Cancel <span className="key">{keyText({ key: 'Escape' })}</span>
-          </button>
-          <button type="button" className="btn primary" onClick={create}>
-            {copy.go} <span className="key">{keyText({ key: 'Enter' })}</span>
-          </button>
+          <Button keys={{ key: 'Escape' }} onClick={close}>
+            {t('common.cancel')}
+          </Button>
+          <Button variant="primary" keys={{ key: 'Enter' }} onClick={create}>
+            {t(copy.go)}
+          </Button>
         </div>
       </div>
     </div>

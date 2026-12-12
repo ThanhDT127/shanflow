@@ -6,6 +6,7 @@ import { StatusGlyph } from '../lib/StatusGlyph'
 import { FactDot } from '../lib/FactDot'
 import { Close } from '../icons'
 import { trace } from '../lib/trace'
+import { useT } from '../../i18n'
 
 const log = trace('attention')
 
@@ -40,7 +41,8 @@ export function TurnNotices() {
 }
 
 function NoticeCard({ notice, held }: { notice: TurnNotice; held: boolean }) {
-  const title = useStore((s) => s.sessions.find((x) => x.id === notice.sessionId)?.title) ?? 'A session'
+  const t = useT()
+  const title = useStore((s) => s.sessions.find((x) => x.id === notice.sessionId)?.title) ?? t('chrome.notice.aSession')
   const openSession = useStore((s) => s.openSession)
   const dropTurnNotice = useStore((s) => s.dropTurnNotice)
   const [out, setOut] = useState(false)
@@ -48,26 +50,25 @@ function NoticeCard({ notice, held }: { notice: TurnNotice; held: boolean }) {
 
   useEffect(() => {
     if (held || out) return
-    const t = setTimeout(() => setOut(true), waited.current ? AGAIN_MS : STAY_MS)
+    const timer = setTimeout(() => setOut(true), waited.current ? AGAIN_MS : STAY_MS)
     return () => {
-      clearTimeout(t)
+      clearTimeout(timer)
       waited.current = true
     }
   }, [held, out])
 
   useEffect(() => {
     if (!out) return
-    const t = setTimeout(() => dropTurnNotice(notice.sessionId), OUT_MS)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => dropTurnNotice(notice.sessionId), OUT_MS)
+    return () => clearTimeout(timer)
   }, [out, notice.sessionId, dropTurnNotice])
 
-  const word = notice.failed ? 'failed' : 'finished'
   return (
     <div className={`tf-note${out ? ' out' : ''}`}>
       <button
         type="button"
         className="tf-note-open"
-        aria-label={`${title}, ${word}. Open`}
+        aria-label={t(notice.failed ? 'chrome.notice.failedOpen' : 'chrome.notice.finishedOpen', { title })}
         onClick={() => {
           log('turn-notice-open', { sid: notice.sessionId })
           void openSession(notice.sessionId)
@@ -79,7 +80,7 @@ function NoticeCard({ notice, held }: { notice: TurnNotice; held: boolean }) {
           <span className="tf-note-text">
             {notice.failed ? (
               <>
-                <em>Failed</em>
+                <em>{t('chrome.notice.failed')}</em>
                 {notice.text && (
                   <>
                     <FactDot />
@@ -88,12 +89,12 @@ function NoticeCard({ notice, held }: { notice: TurnNotice; held: boolean }) {
                 )}
               </>
             ) : (
-              notice.text || 'Finished'
+              notice.text || t('chrome.recent.finished')
             )}
           </span>
         </span>
       </button>
-      <button type="button" className="tf-note-x" aria-label="Dismiss" data-tip="Dismiss" onClick={() => setOut(true)}>
+      <button type="button" className="tf-note-x" aria-label={t('chrome.notice.dismiss')} data-tip={t('chrome.notice.dismiss')} onClick={() => setOut(true)}>
         <Close />
       </button>
     </div>

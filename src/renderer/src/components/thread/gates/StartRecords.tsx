@@ -7,13 +7,15 @@ import { absoluteTime, useStore, type ThreadItem } from '../../../store'
 import { NestDown } from '../../icons'
 import { ActionRow } from '../actions/ActionRow'
 import { FactDot, Facts } from '../../lib/FactDot'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../../../i18n'
 
 type ActionItem = Extract<ThreadItem, { role: 'action' }>
 
-const VERB: Record<StartRecord['verb'], string> = {
-  started: 'Started',
-  here: 'Doing it here',
-  'not-started': 'Not started'
+const VERB: Record<StartRecord['verb'], MessageKey> = {
+  started: 'thread.start.started',
+  here: 'thread.start.doingHere',
+  'not-started': 'thread.start.notStarted'
 }
 
 export function StartRecords({ item }: { item: ActionItem }) {
@@ -30,13 +32,14 @@ export function StartRecords({ item }: { item: ActionItem }) {
 }
 
 export function StartRecordLine({ record, at }: { record: StartRecord; at?: number | undefined }) {
+  const t = useT()
   const started = record.verb === 'started'
   const facts = started && record.engine ? ` · ${ENGINE_NAME[record.engine]} · ${record.access ?? ''}` : ''
   return (
     <div className="perm-note nest-rec">
       <NestDown />
       <span className="nr-t">
-        {VERB[record.verb]}
+        {t(VERB[record.verb])}
         <FactDot />
         <b>{record.title}</b>
         <Facts text={facts} />
@@ -53,12 +56,13 @@ export function StartRecordLine({ record, at }: { record: StartRecord; at?: numb
 }
 
 function OpenChild({ id }: { id: string }) {
+  const t = useT()
   const listed = useStore((s) => s.sessions.some((x) => x.id === id))
   const openSession = useStore((s) => s.openSession)
   if (!listed) return null
   return (
     <button type="button" className="open" onClick={() => void openSession(id)}>
-      open ↦
+      {t('thread.scheduleNote.open')}
     </button>
   )
 }

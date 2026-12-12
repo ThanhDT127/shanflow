@@ -47,10 +47,11 @@ export class WarmParkManager {
   public readonly predictor: ColdWritePredictor
   private starter?: WarmTurnStarter
 
-  constructor(
+  public constructor(
     private ports: WarmParkManagerPorts,
     private config: TurnConfigResolver,
-    private host: WarmParkHost
+    private host: WarmParkHost,
+    private readonly maxParked = MAX_PARKED_RUNS
   ) {
     const turns: AutoCompactHost = { isRunning: (id) => host.isRunning(id), runTurn: (...a) => this.runTurn(...a) }
     this.scheduler = new IdleAutoCompactScheduler(ports, config, turns, {
@@ -81,7 +82,7 @@ export class WarmParkManager {
     return rec
   }
 
-  park(sessionId: string, run: AgentRun): void {
+  public park(sessionId: string, run: AgentRun): void {
     const existing = this.parked.get(sessionId)
     if (existing) {
       clearTimeout(existing.timer)
@@ -90,7 +91,7 @@ export class WarmParkManager {
     const closing = this.closeAfterCompact.delete(sessionId)
     if (!closing) this.makeRoom()
     const fingerprint = this.traces.get(sessionId)?.fingerprint ?? ''
-    wlog.debug(`[${sessionId.slice(0, 8)}] idle → PARK warm run (TTL ${PARK_TTL_MS}ms + ${PARK_LINGER_MS}ms linger, pool ${this.parked.size + 1}/${MAX_PARKED_RUNS})${closing ? ' → closing, compacted for a full pool' : ''}`)
+    wlog.debug(`[${sessionId.slice(0, 8)}] idle → PARK warm run (TTL ${PARK_TTL_MS}ms + ${PARK_LINGER_MS}ms linger, pool ${this.parked.size + 1}/${this.maxParked})${closing ? ' → closing, compacted for a full pool' : ''}`)
     const timer = this.armEviction(sessionId, closing ? 0 : PARK_TTL_MS + PARK_LINGER_MS)
     const warm = this.traces.get(sessionId)?.lastWarm
     if (!this.settleWarm(sessionId) && warm) this.stampWarm(sessionId, { ...warm, at: Date.now() })
@@ -102,7 +103,7 @@ export class WarmParkManager {
   private makeRoom(): void {
     const idle = [...this.parked].filter(([, p]) => !busy(p.run)).map(([id]) => id)
     const stale = (id: string): boolean => (this.traces.get(id)?.lastWarm?.at ?? 0) <= Date.now() - EVICT_FREE_MIN_IDLE_MS
-    for (let excess = this.parked.size + 1 - MAX_PARKED_RUNS; excess > 0 && idle.length; excess--) {
+    for (let excess = this.parked.size + 1 - this.maxParked; excess > 0 && idle.length; excess--) {
       const free = idle.findIndex((id) => stale(id) && !this.scheduler.hasPendingCompaction(id))
       const victim = idle.splice(Math.max(free, 0), 1)[0]!
       if (free < 0 && this.scheduler.hasPendingCompaction(victim) && this.scheduler.compactNow(victim)) this.closeAfterCompact.add(victim)
@@ -141,11 +142,11 @@ export class WarmParkManager {
     parked.timer = this.armEviction(sessionId, PARK_LINGER_MS)
   }
 
-  reArmAutoCompact(sessionId: string): void {
+  public reArmAutoCompact(sessionId: string): void {
     if (this.parked.has(sessionId)) this.scheduler.arm(sessionId)
   }
 
-  reArmAllAutoCompact(): void {
+  public reArmAllAutoCompact(): void {
     for (const sessionId of this.parked.keys()) this.scheduler.arm(sessionId)
   }
 
@@ -165,7 +166,7 @@ export class WarmParkManager {
     this.scheduler.notePlanLimit(status, resetsAt)
   }
 
-  tryAdopt(sessionId: string, fingerprint: string, model: string): AgentRun | null {
+  public tryAdopt(sessionId: string, fingerprint: string, model: string): AgentRun | null {
     const parked = this.parked.get(sessionId)
     if (!parked || !this.keepsCache(sessionId)) return null
     if (parked.fingerprint === fingerprint && parked.run.steering) {
@@ -184,7 +185,7 @@ export class WarmParkManager {
     return null
   }
 
-  evict(sessionId: string): void {
+  public evict(sessionId: string): void {
     const parked = this.parked.get(sessionId)
     if (!parked) return
     wlog.debug(`[${sessionId.slice(0, 8)}] EVICT parked warm run`)
@@ -197,38 +198,38 @@ export class WarmParkManager {
     this.host.notifyWarmth()
   }
 
-  forget(sessionId: string): void {
+  public forget(sessionId: string): void {
     this.evict(sessionId)
     this.traces.delete(sessionId)
     this.scheduler.forget(sessionId)
     this.host.clearTurnCtx(sessionId)
   }
 
-  parkedRun(sessionId: string): AgentRun | undefined {
+  public parkedRun(sessionId: string): AgentRun | undefined {
     return this.parked.get(sessionId)?.run
   }
 
-  parkedRuns(): AgentRun[] {
+  public parkedRuns(): AgentRun[] {
     return [...this.parked.values()].map((p) => p.run)
   }
 
-  parkedSessionIds(): string[] {
+  public parkedSessionIds(): string[] {
     return [...this.parked.keys()]
   }
 
-  recordFingerprint(sessionId: string, fingerprint: string): void {
+  public recordFingerprint(sessionId: string, fingerprint: string): void {
     if (!this.keepsCache(sessionId)) return
     this.trace(sessionId).fingerprint = fingerprint
   }
 
-  clearFingerprint(sessionId: string): void {
+  public clearFingerprint(sessionId: string): void {
     const rec = this.traces.get(sessionId)
     if (!rec) return
     delete rec.fingerprint
     if (!rec.lastWarm) this.traces.delete(sessionId)
   }
 
-  stampWarm(sessionId: string, descriptor: WarmDescriptor): void {
+  public stampWarm(sessionId: string, descriptor: WarmDescriptor): void {
     this.trace(sessionId).lastWarm = descriptor
     const session = this.ports.sessionStore.getSession(sessionId)
     if (session) {
@@ -266,11 +267,11 @@ export class WarmParkManager {
     return true
   }
 
-  consumeAutoInitiator(sessionId: string): 'auto-ttl' | 'auto-fill' | undefined {
+  public consumeAutoInitiator(sessionId: string): 'auto-ttl' | 'auto-fill' | undefined {
     return this.scheduler.consumeAutoInitiator(sessionId)
   }
 
-  dispose(): void {
+  public dispose(): void {
     for (const p of this.parked.values()) {
       clearTimeout(p.timer)
       p.run.kill()

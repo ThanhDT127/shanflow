@@ -7,15 +7,18 @@ import { FindingGlyph } from '../../changes/FindingCount'
 import { stepFinding, type ChangesFinding } from '../../changes/findings'
 import { DoneDisc, focusReader } from './FindingsBar'
 import type { FindingsView } from './useFindingsView'
+import { useT } from '../../../i18n'
+import { Button } from '../../controls'
 
 function DoneCard({ it }: { it: ChangesFinding }) {
+  const t = useT()
   const fixed = it.status === 'fixed'
   return (
     <div className="crc-card done">
       {fixed ? <DoneDisc /> : <FindingMark status={it.status} />}
       <span className="crc-ft">{it.title}</span>
       <span className="crc-sp" />
-      <span>{fixed ? 'Fixed' : 'No change needed'}</span>
+      <span>{fixed ? t('review.finding.done.fixed') : t('review.finding.done.noChange')}</span>
     </div>
   )
 }
@@ -31,6 +34,7 @@ export function FindingCard({
   sessionId: string
   onPick: (id: string) => void
 }) {
+  const t = useT()
   if (it.status === 'fixed' || it.status === 'no_change_needed') return <DoneCard it={it} />
   if (it.status === 'fixing')
     return (
@@ -39,7 +43,7 @@ export function FindingCard({
           <FindingGlyph fixing />
           <span className="crc-ft">{it.title}</span>
         </div>
-        <span className="crc-st">Fixing… the agent is on it in the thread.</span>
+        <span className="crc-st">{t('review.finding.fixingNote')}</span>
       </div>
     )
   const key = v.review.key
@@ -70,15 +74,15 @@ export function FindingCard({
       {meta && <div className="crc-meta">{meta}</div>}
       <div className="crc-acts">
         {v.known && !v.away && (
-          <button type="button" className="dc-btn sm" onClick={fix}>
-            Fix
-          </button>
+          <Button small onClick={fix}>
+            {t('review.finding.fix')}
+          </Button>
         )}
-        <button type="button" className="dc-btn sm" onClick={dismiss}>
-          Dismiss
-        </button>
+        <Button small onClick={dismiss}>
+          {t('review.finding.dismiss')}
+        </Button>
       </div>
-      {v.away && <div className="crc-away">Switch to {v.away} to fix it.</div>}
+      {v.away && <div className="crc-away">{t('review.finding.switchTo', { branch: v.away })}</div>}
     </div>
   )
 }

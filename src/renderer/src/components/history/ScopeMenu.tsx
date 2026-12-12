@@ -4,6 +4,7 @@ import type { Project, Session } from '@shared/protocol'
 import { ChevronDown } from '../icons'
 import { useDisclosure } from './disclosure'
 import { closeToButton, menuButtonKeys } from '../lib/menu-nav'
+import { useT } from '../../i18n'
 
 export function ScopeMenu({
   pool,
@@ -20,6 +21,7 @@ export function ScopeMenu({
   const rootRef = useRef<HTMLDivElement>(null)
   const btnRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  const t = useT()
   const close = (): void => closeToButton(menuRef.current, btnRef.current, () => setOpen(false))
   useDisclosure(rootRef, open, () => setOpen(false))
   useEffect(() => {
@@ -30,7 +32,8 @@ export function ScopeMenu({
   const countByProject = new Map<string, number>()
   pool.forEach((s) => countByProject.set(s.projectId, (countByProject.get(s.projectId) ?? 0) + 1))
 
-  const cur = ticks.length === 0 ? 'All projects' : ticks.length === 1 ? projectName(ticks[0]!) : `${ticks.length} projects`
+  const cur =
+    ticks.length === 0 ? t('chrome.newSession.allProjects') : ticks.length === 1 ? projectName(ticks[0]!) : t('chrome.search.nProjects', { n: ticks.length })
 
   return (
     <div className={`dd scope-dd${open ? ' open' : ''}`} ref={rootRef}>
@@ -39,7 +42,7 @@ export function ScopeMenu({
         className="dd-btn"
         aria-haspopup="menu"
         aria-expanded={open}
-        data-tip="Where to search"
+        data-tip={t('chrome.search.where')}
         onClick={() => setOpen((o) => !o)}
       >
         <span className="dd-cur">{cur}</span>
@@ -50,7 +53,7 @@ export function ScopeMenu({
           ref={menuRef}
           className="dd-menu"
           role="menu"
-          aria-label="Search scope"
+          aria-label={t('chrome.search.scope')}
           onKeyDown={(e) => menuButtonKeys(e, menuRef.current!, close)}
         >
           <button
@@ -61,7 +64,8 @@ export function ScopeMenu({
               close()
             }}
           >
-            All projects<span className="dd-n">{pool.length} sessions</span>
+            {t('chrome.newSession.allProjects')}
+            <span className="dd-n">{t('chrome.search.nSessions', { n: pool.length })}</span>
           </button>
           <div className="dd-sep" />
           {projects.map((p) => (

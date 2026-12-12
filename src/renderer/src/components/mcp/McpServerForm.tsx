@@ -1,13 +1,20 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
 import type { McpConfigScope, McpServerConfig } from '@shared/protocol'
+import { getT, useT } from '../../i18n'
 import { Close, Plus, Warn } from '../icons'
+import { richT } from '../../i18n/rich'
 import { isCmdOrCtrl, isComposing } from '../lib/keyboard'
 import { type FormSeed, type FormValues, type Transport, TRANSPORT_HINT, buildConfig, canSubmit } from './mcp-form-config'
 import { McpFormRemove, McpScopeField } from './McpFormScope'
+import { Button } from '../controls'
 
 const saveError = (e: unknown): string =>
-  `Couldn’t save the server: ${String(e instanceof Error ? e.message : e).replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}`
+  getT()('settings.mcp.form.saveFailed', {
+    error: String(e instanceof Error ? e.message : e).replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
+  })
+
+const TOOL_NAME = 'mcp__<name>__<tool>'
 
 export interface McpServerFormHandle {
   handleEscape(): boolean
@@ -33,6 +40,7 @@ export const McpServerForm = forwardRef<
   const [url, setUrl] = useState(initial.url)
   const [description, setDescription] = useState(initial.description)
   const [envRows, setEnvRows] = useState(initial.envRows)
+  const t = useT()
 
   const values: FormValues = { transport, command, args, url, description, envRows }
   const canSave = canSubmit(name, values)
@@ -73,14 +81,14 @@ export const McpServerForm = forwardRef<
     >
       <div className="mcp-field">
         <label className="mcp-flabel" htmlFor="mcpName">
-          Server name
+          {t('settings.mcp.form.name')}
         </label>
         <div className="mcp-input mono">
           <input
             id="mcpName"
             autoFocus
             type="text"
-            placeholder="e.g. filesystem"
+            placeholder={t('settings.mcp.form.namePlaceholder')}
             autoComplete="off"
             spellCheck={false}
             value={name}
@@ -88,19 +96,19 @@ export const McpServerForm = forwardRef<
           />
         </div>
         <div className="mcp-fhint">
-          Lowercase identifier. Tools surface as <code>mcp__&lt;name&gt;__&lt;tool&gt;</code>.
+          {richT(t, 'settings.mcp.form.nameHint', { pattern: <code>{TOOL_NAME}</code> })}
         </div>
       </div>
 
       <div className="mcp-field">
         <label className="mcp-flabel" htmlFor="mcpDesc">
-          Description <span className="mcp-foptional">optional</span>
+          {t('settings.mcp.form.description')} <span className="mcp-foptional">{t('settings.mcp.form.optional')}</span>
         </label>
         <div className="mcp-input">
           <textarea
             id="mcpDesc"
             rows={2}
-            placeholder="What this server is for — shown in the list."
+            placeholder={t('settings.mcp.form.descriptionPlaceholder')}
             autoComplete="off"
             spellCheck={false}
             value={description}
@@ -110,16 +118,16 @@ export const McpServerForm = forwardRef<
       </div>
 
       <div className="mcp-field">
-        <label className="mcp-flabel">Transport</label>
-        <div className="seg mcp-seg" role="group" aria-label="Transport">
-          {(['stdio', 'sse', 'http'] as Transport[]).map((t) => (
+        <label className="mcp-flabel">{t('settings.mcp.form.transport')}</label>
+        <div className="seg mcp-seg" role="group" aria-label={t('settings.mcp.form.transport')}>
+          {(['stdio', 'sse', 'http'] as Transport[]).map((tr) => (
             <button
-              key={t}
+              key={tr}
               type="button"
-              className={transport === t ? 'active' : ''}
-              onClick={() => setTransport(t)}
+              className={transport === tr ? 'active' : ''}
+              onClick={() => setTransport(tr)}
             >
-              {t === 'stdio' ? 'stdio' : t.toUpperCase()}
+              {tr === 'stdio' ? 'stdio' : tr.toUpperCase()}
             </button>
           ))}
         </div>
@@ -130,7 +138,7 @@ export const McpServerForm = forwardRef<
         <>
           <div className="mcp-field">
             <label className="mcp-flabel" htmlFor="mcpCmd">
-              Command
+              {t('settings.mcp.form.command')}
             </label>
             <div className="mcp-input mono">
               <input
@@ -146,7 +154,7 @@ export const McpServerForm = forwardRef<
           </div>
           <div className="mcp-field">
             <label className="mcp-flabel" htmlFor="mcpArgs">
-              Arguments
+              {t('settings.mcp.form.args')}
             </label>
             <div className="mcp-input mono">
               <input
@@ -164,7 +172,7 @@ export const McpServerForm = forwardRef<
       ) : (
         <div className="mcp-field">
           <label className="mcp-flabel" htmlFor="mcpUrl">
-            Server URL
+            {t('settings.mcp.form.url')}
           </label>
           <div className="mcp-input mono">
             <input
@@ -182,7 +190,7 @@ export const McpServerForm = forwardRef<
 
       <div className="mcp-field">
         <label className="mcp-flabel">
-          {transport === 'stdio' ? 'Environment variables' : 'HTTP headers'}
+          {t(transport === 'stdio' ? 'settings.mcp.form.env' : 'settings.mcp.form.headers')}
         </label>
         <div className="mcp-env">
           {envRows.map((r, i) => (
@@ -205,7 +213,7 @@ export const McpServerForm = forwardRef<
               <div className="mcp-input mono">
                 <input
                   type="text"
-                  placeholder="value"
+                  placeholder={t('settings.mcp.form.value')}
                   autoComplete="off"
                   spellCheck={false}
                   value={r.value}
@@ -219,8 +227,8 @@ export const McpServerForm = forwardRef<
               <button
                 type="button"
                 className="mcp-icon-btn"
-                aria-label="Remove variable"
-                data-tip="Remove variable"
+                aria-label={t('settings.mcp.form.removeVar')}
+                data-tip={t('settings.mcp.form.removeVar')}
                 onClick={() => setEnvRows((rows) => rows.filter((_, j) => j !== i))}
               >
                 <Close />
@@ -234,7 +242,7 @@ export const McpServerForm = forwardRef<
           onClick={() => setEnvRows((rows) => [...rows, { key: '', value: '' }])}
         >
           <Plus />
-          Add {transport === 'stdio' ? 'variable' : 'header'}
+          {t(transport === 'stdio' ? 'settings.mcp.form.addVar' : 'settings.mcp.form.addHeader')}
         </button>
       </div>
 
@@ -248,16 +256,16 @@ export const McpServerForm = forwardRef<
       )}
 
       <div className="mcp-form-foot">
-        <button type="submit" className="btn primary" disabled={!canSave || saving}>
-          {saving ? 'Saving…' : submitLabel}
-        </button>
-        <button ref={cancelRef} type="button" className="btn" onClick={onCancel}>
-          Cancel
-        </button>
+        <Button variant="primary" submit disabled={!canSave || saving}>
+          {saving ? t('settings.mcp.form.saving') : submitLabel}
+        </Button>
+        <Button ref={cancelRef} onClick={onCancel}>
+          {t('common.cancel')}
+        </Button>
         {onRemove && initial.editing ? (
           <McpFormRemove name={initial.editing} scope={initial.scope} onRemove={onRemove} />
         ) : (
-          <span className="mcp-fhint">You’re adding it, so it’s approved. It starts with the next turn.</span>
+          <span className="mcp-fhint">{t('settings.mcp.form.addingApproved')}</span>
         )}
       </div>
     </form>

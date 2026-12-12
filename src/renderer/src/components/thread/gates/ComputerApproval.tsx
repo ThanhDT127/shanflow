@@ -4,13 +4,13 @@ import { ENGINE_NAME } from '@shared/engines'
 import { useStore, type ThreadItem } from '../../../store'
 import { useThreadEngine } from '../thread-engine'
 import { trace } from '../../lib/trace'
+import { useT } from '../../../i18n'
 import { keyTip } from './approval-copy'
 import {
   APP_WARNING,
   PERMISSIONS,
   PERMISSION_FOR,
   PERMISSION_NAME,
-  REOPEN_LINE,
   computerButtons,
   computerTitle,
   enableLine,
@@ -20,6 +20,8 @@ import {
 import { DcHead, DecisionCard } from './DecisionCard'
 import { cardChoice, cardKeys } from './card-keys'
 import { UnattendedLine } from './UnattendedLine'
+import { TEST_IDS } from '../../../testids'
+import { Button } from '../../controls'
 
 const api = window.api
 const log = trace('thread')
@@ -48,6 +50,7 @@ function PermissionMark({ on }: { on: boolean }) {
 }
 
 function AccessBody({ request }: { request: PermissionRequest }) {
+  const t = useT()
   const missing = request.computer?.missing ?? []
   return (
     <div className="cperm-list">
@@ -57,15 +60,15 @@ function AccessBody({ request }: { request: PermissionRequest }) {
           <div key={p} className={on ? 'cperm-row on' : 'cperm-row'}>
             <PermissionMark on={on} />
             <div>
-              <div className="cperm-name">{PERMISSION_NAME[p]}</div>
-              <div className="cperm-for">{PERMISSION_FOR[p]}</div>
-              {!on && p === 'screen' && <div className="cperm-then">{REOPEN_LINE}</div>}
+              <div className="cperm-name">{t(PERMISSION_NAME[p])}</div>
+              <div className="cperm-for">{t(PERMISSION_FOR[p])}</div>
+              {!on && p === 'screen' && <div className="cperm-then">{t('thread.computer.reopenLine')}</div>}
             </div>
             {on ? (
-              <span className="cperm-on">On</span>
+              <span className="cperm-on">{t('thread.computer.perm.on')}</span>
             ) : (
               <button type="button" className="cperm-open" data-tip={paneTip(p)} onClick={() => void api.openComputerPermission(p)}>
-                Open settings
+                {t('thread.computer.openSettings')}
                 <svg viewBox="0 0 12 12" aria-hidden="true">
                   <path d="M4.5 2.5H9.5V7.5M9.5 2.5L3 9" />
                 </svg>
@@ -79,12 +82,13 @@ function AccessBody({ request }: { request: PermissionRequest }) {
 }
 
 function ComputerBody({ request, engine }: { request: PermissionRequest; engine: string }) {
+  const t = useT()
   switch (request.approvalKind) {
     case 'computerApps':
       return (
         <>
           {(request.computer?.apps ?? []).map(
-            (a) => a.warning && <WarningLine key={a.id} name={a.name} text={APP_WARNING[a.warning]} />
+            (a) => a.warning && <WarningLine key={a.id} name={a.name} text={t(APP_WARNING[a.warning])} />
           )}
         </>
       )
@@ -96,6 +100,7 @@ function ComputerBody({ request, engine }: { request: PermissionRequest; engine:
 }
 
 export function ComputerApproval({ item }: { item: PermItem }) {
+  const t = useT()
   const answerStore = useStore((s) => s.answer)
   const engine = useThreadEngine()
   const { request } = item
@@ -110,22 +115,21 @@ export function ComputerApproval({ item }: { item: PermItem }) {
     } else answer(b.decision)
   }
   return (
-    <DecisionCard className="perm computer" aria-label="Computer use" {...cardKeys()}>
+    <DecisionCard className="perm computer" data-testid={TEST_IDS.computerApprovalCard} aria-label={t('thread.computer.label')} {...cardKeys()}>
       <DcHead kind="shield">{computerTitle(request)}</DcHead>
       <ComputerBody request={request} engine={ENGINE_NAME[engine]} />
-      <UnattendedLine requestId={request.id} safe="Denied" />
+      <UnattendedLine requestId={request.id} safe={t('thread.approval.denied')} />
       <div className="dc-acts perm-act">
         {computerButtons(request).map((b, i) => (
-          <button
+          <Button
             key={b.label}
-            type="button"
-            className={b.primary ? 'dc-btn primary' : 'dc-btn'}
-            {...keyTip(i + 1, b.tip ?? b.label)}
+            variant={b.primary ? 'primary' : 'secondary'}
+            {...keyTip(i + 1, t(b.tip ?? b.label))}
             {...cardChoice(i + 1, b.safe ? 'safe' : undefined)}
             onClick={() => press(b)}
           >
-            {b.label}
-          </button>
+            {t(b.label)}
+          </Button>
         ))}
       </div>
     </DecisionCard>

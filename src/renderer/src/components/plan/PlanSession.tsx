@@ -6,6 +6,7 @@ import { sessionStatus } from '../../store/session-status'
 import { effectiveStatus, rosterGlyph, type RosterGlyph } from '../lib/presence'
 import { StatusGlyph } from '../lib/StatusGlyph'
 import { useThreadSession } from '../thread/thread-engine'
+import { useT } from '../../i18n'
 
 const sameName = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase()
 
@@ -22,8 +23,9 @@ export function PlanSession({ name }: { name: string }) {
   const child = useStore((s) => childNamed(s.sessions, sid, name))
   const glyph = useStore((s) => (child ? sessionGlyph(s, child) : undefined))
   const openSession = useStore((s) => s.openSession)
+  const t = useT()
   if (!child) return <span className="pl-sess">{name}</span>
-  const tip = `Open ${name}`
+  const tip = t('chrome.openWhat', { what: name })
   return (
     <button
       type="button"

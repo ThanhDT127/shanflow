@@ -7,6 +7,7 @@ import { trace } from '../components/lib/trace'
 import { askPush } from '../components/changes/pushAsk'
 import { turnRunning } from '../store/session-status'
 import { withSessionRow } from '../session-nav'
+import { getT } from '../i18n'
 
 const log = trace('app')
 
@@ -32,7 +33,7 @@ const running = (s: AppState): boolean => s.view === 'session' && turnRunning(s,
 export async function askToPush(s: AppState): Promise<void> {
   const id = s.activeId!
   const vcs = await window.api.probeVcsCapabilities(id).catch(() => null)
-  if (!vcs?.remote || vcs.unpushed.length === 0) return s.flashHint('Nothing to push', 2000)
+  if (!vcs?.remote || vcs.unpushed.length === 0) return s.flashHint(getT()('chrome.push.nothing'), 2000)
   log('menu.push', { sid: id, unpushed: vcs.unpushed.length })
   askPush({ sessionId: id, branch: vcs.branch ?? 'HEAD', commits: vcs.unpushed })
   s.showSide()

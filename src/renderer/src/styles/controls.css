@@ -1,0 +1,266 @@
+/* Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--ctl-h);
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: var(--ctl-fill);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-ui);
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.btn:hover {
+  background: var(--ctl-fill-hover);
+}
+.btn.sm {
+  height: var(--control-h);
+  padding: 0 10px;
+}
+.btn.primary {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.btn.primary:hover {
+  background: var(--accent-hover);
+}
+.btn.danger {
+  color: var(--danger-ink);
+}
+.btn.danger:hover {
+  background: var(--danger-soft);
+}
+.btn.ghost {
+  background: transparent;
+}
+.btn.ghost:hover {
+  background: var(--ctl-fill);
+}
+.btn.default {
+  background: var(--ctl-fill-hover);
+}
+.btn.default:hover {
+  background: var(--surface-selected);
+}
+.btn:is(:disabled, [aria-disabled='true']),
+.btn:is(:disabled, [aria-disabled='true']):hover {
+  background: var(--ctl-fill);
+  color: var(--text-3);
+  cursor: default;
+}
+.btn.ghost:is(:disabled, [aria-disabled='true']) {
+  background: transparent;
+}
+.btn .key {
+  display: none;
+}
+.btn svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.btn.icon {
+  width: var(--ctl-h);
+  padding: 0;
+}
+.btn.icon.sm {
+  width: var(--control-h);
+}
+
+.pick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--ctl-h);
+  max-width: 100%;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--ctl-border);
+  border-radius: var(--r-ctl);
+  background: var(--ctl-fill);
+  background-clip: padding-box;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pick:hover,
+.pick[aria-expanded='true'] {
+  background-color: var(--ctl-fill-hover);
+}
+.pick.sm {
+  height: var(--control-h);
+  padding: 0 8px 0 10px;
+}
+.pick .pick-v {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pick .chev {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1.8;
+}
+.pick > svg:not(.chev) {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--text-2);
+}
+.pick.sel {
+  padding: 0;
+}
+.pick.sel select {
+  height: 100%;
+  padding: 0 28px 0 12px;
+  border: 0;
+  background: none;
+  appearance: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.pick.sel .chev {
+  position: absolute;
+  right: 10px;
+  pointer-events: none;
+}
+
+.field {
+  height: var(--ctl-h);
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--r-ctl);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-ui);
+}
+.field::placeholder {
+  color: var(--text-3);
+}
+.field:focus {
+  outline: none;
+  box-shadow: var(--ring-input);
+  border-radius: var(--r-ctl);
+}
+
+.seg {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border-radius: var(--r-ctl);
+  background: var(--ctl-fill);
+}
+.seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: calc(var(--r-ctl) - 2px);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-ui);
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.seg button:hover:not(.on, .active, :disabled) {
+  color: var(--text);
+}
+.seg button:is(.on, .active) {
+  background: var(--card);
+  color: var(--text);
+  box-shadow: var(--shadow-1);
+}
+.seg button:is(.on, .active):focus-visible {
+  box-shadow: var(--shadow-1), var(--ring);
+}
+.seg button:disabled {
+  color: var(--text-3);
+  cursor: default;
+}
+
+.switch {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--switch-off);
+  cursor: pointer;
+}
+.switch i {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--switch-knob);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: left var(--t-fast) var(--ease);
+}
+.switch.on {
+  background: var(--switch-on);
+}
+.switch.on i {
+  left: 16px;
+}
+.switch.mini {
+  width: 26px;
+  height: 16px;
+}
+.switch.mini i {
+  width: 12px;
+  height: 12px;
+}
+.switch.mini.on i {
+  left: 12px;
+}
+.switch.risk.on {
+  background: var(--warn);
+}
+.switch:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
+.chk {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--text);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  cursor: pointer;
+}
+.chk input {
+  flex: none;
+  margin: calc((1lh - 14px) / 2) 0 0;
+  width: 14px;
+  height: 14px;
+  accent-color: var(--text-2);
+  cursor: inherit;
+}
+.chk:has(input:disabled) {
+  color: var(--text-3);
+  cursor: default;
+}

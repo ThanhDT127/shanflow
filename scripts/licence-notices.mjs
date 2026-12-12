@@ -10,7 +10,7 @@ const NOTICES = join(APP, 'build', 'THIRD-PARTY-NOTICES.txt')
 const BEGIN = '=== BEGIN GENERATED DEPENDENCY NOTICES (scripts/licence-notices.mjs) ==='
 const END = '=== END GENERATED DEPENDENCY NOTICES ==='
 
-const BUNDLED_DEV = ['react', 'react-dom', 'zustand', 'react-markdown', 'remark-gfm', 'js-yaml', 'tailwindcss']
+const BUNDLED_DEV = ['react', 'react-dom', 'zustand', 'react-markdown', 'remark-gfm', 'js-yaml']
 
 const PERMISSIVE = new Set([
   'MIT',

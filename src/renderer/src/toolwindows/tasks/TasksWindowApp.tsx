@@ -12,6 +12,7 @@ import { openStack, type TasksWindowAction, type TasksWindowState } from './task
 import { useTasksWindow } from './useTasksWindow'
 import { log, logFailedCall } from './windowLog'
 import { WindowTranscript } from './WindowTranscript'
+import { useT } from '../../i18n'
 
 function windowActs(
   sessionId: string,
@@ -84,11 +85,13 @@ function TasksPanes({ state, dispatch }: { state: TasksWindowState; dispatch: Di
 }
 
 export function TasksWindowApp({ scope }: { scope: ToolScope | null }): React.JSX.Element {
+  const t = useT()
   const [state, dispatch] = useTasksWindow()
   useBringBackKey(state)
   const title = (
     <>
-      Background tasks{state.title && <span className="tw-sub"> — {state.title}</span>}
+      {t('files.tasks.title')}
+      {state.title && <span className="tw-sub"> — {state.title}</span>}
     </>
   )
   return (

@@ -11,11 +11,13 @@ import { TagLabel } from './TagLabel'
 import { useAnnotateGestures } from './useAnnotateGestures'
 import { useAnnotateKeys } from './useAnnotateKeys'
 import { useScrollWatch } from './useScrollWatch'
+import { useT } from '../../../i18n'
 
 const VIEWPORT = { x: 0, y: 0 }
 const TAG_ROOM = 26
 
 export function AnnotateLayer({ page, slot }: { page: BrowserPage; slot: Size | null }): React.JSX.Element | null {
+  const t = useT()
   const annot = useStore((s) => (s.browserAnnot?.pageId === page.id ? s.browserAnnot : null))
   const placed = usePlacedMarks(page, slot)
   const ref = useRef<HTMLDivElement>(null)
@@ -35,7 +37,7 @@ export function AnnotateLayer({ page, slot }: { page: BrowserPage; slot: Size | 
   if (!armed && placed.length === 0) return null
   const mode = armed ? ` on${annot.spacing ? ' spacing' : ''}` : ' kept'
   return (
-    <div className={`an-layer${mode}`} ref={ref} tabIndex={-1} aria-label="Annotate">
+    <div className={`an-layer${mode}`} ref={ref} tabIndex={-1} aria-label={t('files.annotate.button')}>
       {armed && slot && <Armed page={page} slot={slot} placed={placed} />}
       <AnnotateMarks page={page} placed={placed} />
       {slot && <OpenNote placed={placed} slot={slot} />}

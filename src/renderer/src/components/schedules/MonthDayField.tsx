@@ -6,6 +6,7 @@ import { useReturnFocus } from './focus'
 import { ChevMark } from './marks'
 import { stepOption } from './RunsInPicker'
 import { menuUnder } from './ScheduleMenu'
+import { useT } from '../../i18n'
 
 const MONTH_DAYS = 28
 
@@ -21,6 +22,7 @@ interface GridProps extends Props {
 }
 
 function DayGrid({ mday, onDay, pos, trigger, onClose }: GridProps) {
+  const t = useT()
   const ref = useRef<HTMLDivElement>(null)
   useReturnFocus()
   useEffect(() => ref.current?.querySelector<HTMLElement>('.tp-t.on')?.focus(), [])
@@ -39,7 +41,7 @@ function DayGrid({ mday, onDay, pos, trigger, onClose }: GridProps) {
   )
   return (
     <RailMenu pos={pos} onClose={onClose} className="sch-menu mpop" menuRef={ref} alsoInside={[trigger]}>
-      <div className="mp-g" role="listbox" aria-label="Day of the month" onKeyDown={stepOption}>
+      <div className="mp-g" role="listbox" aria-label={t('schedules.when.monthDay')} onKeyDown={stepOption}>
         {Array.from({ length: MONTH_DAYS }, (_, i) => tile(i + 1, String(i + 1)))}
         {tile(LAST_DAY, monthDayWords(LAST_DAY), true)}
       </div>
@@ -48,6 +50,7 @@ function DayGrid({ mday, onDay, pos, trigger, onClose }: GridProps) {
 }
 
 export function MonthDayField({ mday, onDay }: Props) {
+  const t = useT()
   const [pos, setPos] = useState<MenuPos | null>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   return (
@@ -56,7 +59,7 @@ export function MonthDayField({ mday, onDay }: Props) {
         ref={trigger}
         type="button"
         className="pick w-mday"
-        aria-label="Day of the month"
+        aria-label={t('schedules.when.monthDay')}
         aria-haspopup="listbox"
         aria-expanded={!!pos}
         onClick={(e) => setPos(pos ? null : menuUnder(e.currentTarget))}

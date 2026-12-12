@@ -10,7 +10,6 @@ export interface TurnCtx {
   autoContinued: boolean
   predictedReason?: ColdWriteReason | undefined
   adoptPending?: boolean
-  asks?: string[] | undefined
 }
 
 interface SessionRuntime {
@@ -105,6 +104,9 @@ export class RunRegistry {
   }
   public isStopped(sessionId: string): boolean {
     return this.lifecycles.isStopped(sessionId)
+  }
+  public isStopping(sessionId: string): boolean {
+    return this.lifecycles.stateOf(sessionId) === 'stopping'
   }
   public liftStop(sessionId: string): void {
     if (this.lifecycles.stateOf(sessionId) === 'stopped') this.advance(sessionId, 'resume')

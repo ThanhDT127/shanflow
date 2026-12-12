@@ -25,7 +25,10 @@ export interface CodexEngineDeps {
   launch?: LaunchOverrides | undefined
   remoteIntent?: RemoteIntentStore | undefined
   modelsFile?: string | undefined
+  modelWindows?: (() => Map<string, number>) | undefined
   downloads?: CodexDownloads | undefined
+  bundledCodex?: string | undefined
+  releaseKey?: string | undefined
   processTable?: ProcessTable | undefined
   wireTap?: WireTap | undefined
   spawn?: ((spec: CodexLaunchSpec) => SpawnedServer) | undefined

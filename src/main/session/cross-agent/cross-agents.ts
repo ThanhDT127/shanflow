@@ -3,13 +3,13 @@ import { randomUUID } from 'crypto'
 import { ENGINE_NAME, engineModelId, modelEngine, sessionEngine } from '@shared/engines'
 import { UNAVAILABLE_WHY } from '@shared/nesting'
 import { engineDefaults } from '@shared/options'
-import { ownRoot, sessionRoot } from '@shared/protocol'
-import type { AgentEngine, AgentEvent, HistoryItem, ModelId, Session, ThinkingMode, WakeTask } from '@shared/protocol'
+import { sessionRoot } from '@shared/protocol'
+import type { ActionCard, AgentEngine, AgentEvent, HistoryItem, ModelId, Session, ThinkingMode, WakeTask } from '@shared/protocol'
 import type { CrossAgentOutcome, CrossAgentRunner, CrossAgentSpec, Ports } from '../../ports'
 import { buildTaskNotification } from '../../transcript'
 import { logger } from '../../platform/logger'
 import type { EngineGate } from '../lineage/engine-gate'
-import { askRefusal } from './ask-gate'
+import { CallCards } from './call-cards'
 
 const log = logger('cross-agent')
 
@@ -17,18 +17,16 @@ export interface CrossAgentRequest {
   engine: AgentEngine
   description: string
   prompt: string
-  userRequest: string
   model?: string | undefined
   effort?: ThinkingMode | undefined
 }
 
 export interface CrossAgentHost {
   emit(event: AgentEvent): void
-  asks(sessionId: string): readonly string[]
   wake(sessionId: string, prompt: string, wake: WakeTask): void
 }
 
-type CrossAgentPorts = Pick<Ports, 'sessionStore' | 'settings' | 'projectStore' | 'crossAgents' | 'ruleTexts'>
+type CrossAgentPorts = Pick<Ports, 'sessionStore' | 'settings' | 'projectStore' | 'crossAgents'>
 
 interface Live {
   sessionId: string
@@ -52,23 +50,26 @@ export class CrossAgents {
   public constructor(
     private readonly ports: CrossAgentPorts,
     private readonly engines: Pick<EngineGate, 'unavailable'>,
-    private readonly host: CrossAgentHost
+    private readonly host: CrossAgentHost,
+    private readonly calls = new CallCards()
   ) {}
+
+  public noteCard(sessionId: string, card: ActionCard): void {
+    this.calls.note(sessionId, card)
+  }
 
   public async start(sessionId: string, req: CrossAgentRequest): Promise<string> {
     const session = this.ports.sessionStore.getSession(sessionId)
     if (!session) return 'Error: this session is gone.'
+    const cardId = await this.calls.take(sessionId, req)
     const own = sessionEngine(session)
     if (req.engine === own) return `Not started: this session runs on ${ENGINE_NAME[own]}, so use your own sub-agent tool for that.`
-    const rules = (): Promise<readonly string[]> => this.ports.ruleTexts?.read(ownRoot(session)) ?? Promise.resolve([])
-    const refusal = await askRefusal(req.engine, req.userRequest, { turn: this.host.asks(sessionId), rules })
-    if (refusal) return `Not started. ${refusal}`
     const runner = this.ports.crossAgents?.[req.engine]
     const why = runner ? await this.engines.unavailable(req.engine) : 'missing'
     if (!runner || why) {
       return `Not started: ${ENGINE_NAME[req.engine]} isn't available here (${UNAVAILABLE_WHY[why ?? 'missing']}). Tell the user they can set it up in Settings.`
     }
-    const spec = this.spec(session, req)
+    const spec = this.spec(session, req, cardId ?? `xa-${randomUUID()}`)
     this.efforts.set(spec.taskId, EFFORT_LEVEL[spec.effort])
     this.host.emit({
       type: 'task.started',
@@ -79,7 +80,9 @@ export class CrossAgents {
       subagentType: ENGINE_NAME[req.engine],
       taskType: 'local_agent',
       prompt: req.prompt,
-      startedAt: Date.now()
+      startedAt: Date.now(),
+      model: spec.model,
+      engine: req.engine
     })
     this.host.emit({ type: 'task.updated', sessionId, taskId: spec.taskId, patch: { isBackgrounded: true } })
     void this.run(spec, req, runner)
@@ -107,16 +110,16 @@ export class CrossAgents {
 
   public dropSession(sessionId: string): void {
     this.stopAll(sessionId)
+    this.calls.drop(sessionId)
     for (const taskId of Object.keys(this.runsOf(sessionId))) this.efforts.delete(taskId)
     this.runs.delete(sessionId)
   }
 
-  private spec(session: Session, req: CrossAgentRequest): CrossAgentSpec {
+  private spec(session: Session, req: CrossAgentRequest, taskId: string): CrossAgentSpec {
     const app = this.ports.settings.getSettings()
     const project = this.ports.projectStore.getProject(session.projectId)?.settings
     const defaults = engineDefaults(req.engine, project, app)
     const abort = new AbortController()
-    const taskId = `xa-${randomUUID()}`
     this.live.set(taskId, { sessionId: session.id, abort })
     return {
       parentSessionId: session.id,

@@ -8,8 +8,10 @@ import { useDismiss } from '../../lib/overlay/useDismiss'
 import { ladderYield } from '../../lib/overlay/useAppPopover'
 import { useConfirmKeys } from '../../lib/overlay/useConfirmKeys'
 import { RESTORE_REASON, filesLabel, restoreCounts, rewindModelSwitch, type RestoreBlock } from './rewind-facts'
-import { keyText } from '../../lib/chords'
 import { FactDot, Facts } from '../../lib/FactDot'
+import { getT, useT } from '../../../i18n'
+import { richT } from '../../../i18n/rich'
+import { Button } from '../../controls'
 
 export type PopAt = { top: number; right: number }
 type Counts = { reverted: number; removed: number }
@@ -43,7 +45,7 @@ function useModelNote(sid: string, itemId: string): string | undefined {
     const idx = items.findIndex((it) => it.id === itemId)
     const current = s.effectiveOptions(sid).model
     const sw = rewindModelSwitch({ items, idx, turnWork: s.turnWork, current, models: s.supportedModels })
-    return sw && `Ran on ${sw.ran}, not ${sw.now} · next send re-writes the context cold`
+    return sw && getT()('thread.rewind.modelNote', { ran: sw.ran, now: sw.now })
   })
 }
 
@@ -62,6 +64,7 @@ export function RewindConfirm({
   onRewind: (restore?: Counts) => void
   onClose: () => void
 }) {
+  const t = useT()
   const ref = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const choice = useRestoreChoice(sid, item.checkpointUuid!)
@@ -79,7 +82,7 @@ export function RewindConfirm({
   return createPortal(
     <div className="rw-pop confirm" ref={ref} style={at} role="dialog" aria-labelledby={titleId}>
       <b className="rw-t" id={titleId}>
-        Rewind to here?
+        {t('thread.rewind.title')}
       </b>
       {modelNote && (
         <p className="rw-fact">
@@ -88,18 +91,12 @@ export function RewindConfirm({
       )}
       {reason && <p className="rw-fact">{reason}</p>}
       <div className="rw-actions">
-        <button
-          type="button"
-          className="btn primary"
-          autoFocus
-          data-tip="Files stay as they are"
-          onClick={() => onRewind()}
-        >
-          Rewind
-        </button>
-        <button type="button" className="btn" onClick={onClose}>
-          Cancel <span className="key">{keyText({ key: 'Escape' })}</span>
-        </button>
+        <Button variant="primary" autoFocus data-tip={t('thread.rewind.filesStay')} onClick={() => onRewind()}>
+          {t('thread.rewind.rewind')}
+        </Button>
+        <Button keys={{ key: 'Escape' }} onClick={onClose}>
+          {t('common.cancel')}
+        </Button>
         {choice && 'counts' in choice && (
           <RestoreButton counts={choice.counts} onRestore={() => onRewind(choice.counts)} />
         )}
@@ -110,20 +107,16 @@ export function RewindConfirm({
 }
 
 function RestoreButton({ counts, onRestore }: { counts: Counts; onRestore: () => void }) {
+  const t = useT()
   return (
-    <button
-      type="button"
-      className="btn danger rw-restore"
-      data-tip="Also restores changed files"
-      onClick={onRestore}
-    >
-      Rewind &amp; restore <b>{filesLabel(counts.reverted + counts.removed)}</b>
+    <Button variant="danger" className="rw-restore" data-tip={t('thread.rewind.restoreTip')} onClick={onRestore}>
+      {richT(t, 'thread.rewind.restore', { files: <b>{filesLabel(counts.reverted + counts.removed)}</b> })}
       {counts.removed > 0 && (
         <>
           <FactDot />
-          <b>{counts.removed} removed</b>
+          <b>{t('thread.rewind.removed', { count: String(counts.removed) })}</b>
         </>
       )}
-    </button>
+    </Button>
   )
 }

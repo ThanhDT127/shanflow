@@ -26,6 +26,8 @@ import { FacesPair } from './FacesPair'
 import { BranchCompare } from './BranchCompare'
 import { CompareGlyph } from '../components/sidebar/menu-glyphs'
 import { useReaderPrefs } from '../components/review/TimePointReader'
+import { useT } from '../i18n'
+import { richFormat } from '../i18n/rich'
 
 const log = trace('fileviewer')
 
@@ -43,6 +45,7 @@ interface Tab {
 const compareId = (path: string, branch: string): string => `${path}\0vs\0${branch}`
 
 export function FileViewerApp(): React.JSX.Element {
+  const t = useT()
   const [tabs, setTabs] = useState<Tab[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
   const [project, setProject] = useState<ViewerProject | null>(null)
@@ -214,7 +217,7 @@ export function FileViewerApp(): React.JSX.Element {
     <section
       className={['fv-window', isMd && 'is-md', isHtml && 'is-html'].filter(Boolean).join(' ')}
       role="dialog"
-      aria-label="File viewer"
+      aria-label={t('files.viewer.label')}
     >
       <WindowSplit
         project={project}
@@ -225,31 +228,31 @@ export function FileViewerApp(): React.JSX.Element {
         onHistory={(path, commit) => void window.api.toMainWindow({ kind: 'file-commit', path, commit })}
         bar={
           <>
-            <div ref={stripRef} className="fv-tabstrip" role="tablist" aria-label="Open files">
-              {tabs.map((t) => (
+            <div ref={stripRef} className="fv-tabstrip" role="tablist" aria-label={t('files.viewer.tabs')}>
+              {tabs.map((tab) => (
                 <button
-                  key={t.id}
-                  className={t.id === activeId ? 'fv-tab active no-drag' : 'fv-tab no-drag'}
+                  key={tab.id}
+                  className={tab.id === activeId ? 'fv-tab active no-drag' : 'fv-tab no-drag'}
                   role="tab"
-                  aria-selected={t.id === activeId}
-                  data-tip={t.compare != null ? `${t.path} vs ${t.compare}` : t.path}
-                  onClick={() => selectTab(t.id)}
+                  aria-selected={tab.id === activeId}
+                  data-tip={tab.compare != null ? t('files.compare.tip', { path: tab.path, branch: tab.compare }) : tab.path}
+                  onClick={() => selectTab(tab.id)}
                 >
-                  {t.compare != null ? <CompareGlyph className="ficon" /> : <TabIcon kind={t.content?.kind} />}
-                  <span className="fv-tabname">{baseName(t.path)}</span>
-                  {t.compare != null && (
+                  {tab.compare != null ? <CompareGlyph className="ficon" /> : <TabIcon kind={tab.content?.kind} />}
+                  <span className="fv-tabname">{baseName(tab.path)}</span>
+                  {tab.compare != null && (
                     <span className="fv-tab-vs">
-                      vs <code>{t.compare}</code>
+                      {richFormat((m) => t('files.compare.vs', m), { branch: <code>{tab.compare}</code> })}
                     </span>
                   )}
                   <span
                     className="fv-tab-x"
                     role="button"
-                    aria-label="Close tab"
-                    data-tip="Close tab"
+                    aria-label={t('files.viewer.closeTab')}
+                    data-tip={t('files.viewer.closeTab')}
                     onClick={(e) => {
                       e.stopPropagation()
-                      closeTab(t.id)
+                      closeTab(tab.id)
                     }}
                   >
                     <svg fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
@@ -271,8 +274,8 @@ export function FileViewerApp(): React.JSX.Element {
                 {content?.kind === 'text' && (
                   <ViewActionBar
                     va={va}
-                    verbs={[{ verb: 'copy', title: 'Copy', run: copyText }]}
-                    srcTitle="Include source"
+                    verbs={[{ verb: 'copy', title: t('common.copy'), run: copyText }]}
+                    srcTitle={t('files.viewer.includeSource')}
                     iconOnly
                   />
                 )}
@@ -329,21 +332,22 @@ export function FileViewerApp(): React.JSX.Element {
 }
 
 function StatusBar({ tab, content }: { tab: Tab; content: FileContent }): React.JSX.Element | null {
+  const t = useT()
   const isText = content.kind === 'text'
   if (isText && tab.line == null && !content.truncated) return null
   return (
     <div className="fv-status">
-      {isText && tab.line != null && <span className="pos">Ln {tab.line}</span>}
+      {isText && tab.line != null && <span className="pos">{t('files.status.line', { line: String(tab.line) })}</span>}
       {content.kind === 'image' && content.size != null && (
         <span>
-          Image
+          {t('files.status.image')}
           <FactDot />
           {formatBytes(content.size)}
         </span>
       )}
       {content.kind === 'binary' && (
         <span>
-          Binary
+          {t('files.status.binary')}
           {content.size != null && (
             <>
               <FactDot />
@@ -352,8 +356,8 @@ function StatusBar({ tab, content }: { tab: Tab; content: FileContent }): React.
           )}
         </span>
       )}
-      {content.kind === 'missing' && <span>File not found</span>}
-      {isText && content.truncated && <span>truncated</span>}
+      {content.kind === 'missing' && <span>{t('files.status.missing')}</span>}
+      {isText && content.truncated && <span>{t('files.status.truncated')}</span>}
     </div>
   )
 }

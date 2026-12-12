@@ -12,27 +12,30 @@ import { HEAD_MARK, HeadButton, ItemHead } from '../../components/dock/terminal/
 import {
   openRunAddressInWindow,
   restartSmartRunInWindow,
-  RISK_WAITS,
+  riskWaits,
   runSmartRunInWindow,
   stopSmartRunInWindow
 } from './TerminalWindowList'
 import { useTerminalWindow } from './terminalWindowState'
+import { useT } from '../../i18n'
 
 const TermViewport = lazy(() => import('../../components/dock/terminal/TermViewport').then((m) => ({ default: m.TermViewport })))
 
 export function TerminalWindowDetail(): React.JSX.Element {
+  const t = useT()
   const shell = useTerminalWindow((s) => (s.sel?.kind === 'shell' ? s.terminals.find((t) => t.terminalId === s.sel?.id) : undefined))
   const run = useTerminalWindow((s) => (s.sel?.kind === 'run' ? s.runs.find((r) => r.id === s.sel?.id) : undefined))
   if (shell) return <ShellDetail key={shell.terminalId} info={shell} />
   if (run) return <RunDetail run={run} />
   return (
     <div className="tw-detail">
-      <div className="tw-empty">No terminal open — New terminal opens one in the project</div>
+      <div className="tw-empty">{t('files.terminal.noneWindow')}</div>
     </div>
   )
 }
 
 function ShellDetail({ info }: { info: TerminalInfo }): React.JSX.Element {
+  const t = useT()
   const [src, setSrc] = useState(false)
   const toMain = (kind: 'quote' | 'aside') => (text: string) =>
     void window.api.toMainWindow({ kind, sessionId: info.sessionId, text })
@@ -42,7 +45,7 @@ function ShellDetail({ info }: { info: TerminalInfo }): React.JSX.Element {
         buttons={
           info.exit && (
             <HeadButton
-              label="Remove"
+              label={t('common.remove')}
               last
               onClick={() => {
                 disposeHost(info.terminalId)
@@ -78,7 +81,7 @@ function RunDetail({ run }: { run: SmartRunView }): React.JSX.Element {
           <RunHeadButtons
             run={run}
             pending={pending}
-            runWaiting={asksFirst(run) ? RISK_WAITS : undefined}
+            runWaiting={asksFirst(run) ? riskWaits() : undefined}
             handlers={{
               onRun: () => runSmartRunInWindow(run),
               onStop: () => stopSmartRunInWindow(run),

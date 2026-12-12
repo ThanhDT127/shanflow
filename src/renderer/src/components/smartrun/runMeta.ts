@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { SmartRunAsk, SmartRunView } from '@shared/protocol'
 import { relAgo } from '../lib/rel-time'
+import { getT } from '../../i18n'
 
 export function fmtElapsed(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000))
@@ -8,8 +9,8 @@ export function fmtElapsed(ms: number): string {
 }
 
 export function runDisabledReason(run: SmartRunView): string | null {
-  if (run.status === 'analyzing') return 'Analyzing'
-  if (!run.steps.length) return 'No command yet'
+  if (run.status === 'analyzing') return getT()('composer.run.disabled.analyzing')
+  if (!run.steps.length) return getT()('composer.run.disabled.noCommand')
   return null
 }
 
@@ -19,7 +20,7 @@ export const pendingAsks = (run: SmartRunView): SmartRunAsk[] =>
 export const asksFirst = (run: SmartRunView): boolean => pendingAsks(run).length > 0
 
 export function stopRunTip(run: SmartRunView): string | undefined {
-  return run.stop ? 'Runs stop script' : undefined
+  return run.stop ? getT()('composer.run.stopTip') : undefined
 }
 
 export function fmtDuration(ms: number): string {
@@ -32,7 +33,7 @@ export function fmtShort(ms: number): string {
   return s < 3600 ? `${Math.floor(s / 60)}m` : `${Math.floor(s / 3600)}h`
 }
 
-export const runVerb = (run: SmartRunView): 'Run' | 'Start' => (run.type === 'service' ? 'Start' : 'Run')
+export const runVerb = (run: SmartRunView): string => getT()(run.type === 'service' ? 'composer.run.verb.start' : 'composer.run.verb.run')
 
 export function readyAddress(run: SmartRunView): { host: string; url: string } | null {
   if (run.status !== 'running' || run.service?.state !== 'ready') return null
@@ -43,25 +44,21 @@ export function readyAddress(run: SmartRunView): { host: string; url: string } |
 export interface RowEnd {
   text: string
   tip?: string
-  tone: '' | 'ok' | 'bad'
 }
 
 export function settledEnd(run: SmartRunView): RowEnd | null {
-  if (run.status === 'analyzing') return { text: 'analyzing…', tone: '' }
+  const t = getT()
+  if (run.status === 'analyzing') return { text: t('composer.run.end.analyzing') }
   const last = run.lastResult
   if (!last || run.status === 'running' || run.status === 'idle') return null
   const ago = relAgo(last.at)
-  if (run.status === 'stopped') return { text: '■ stopped', tip: `Stopped after ${fmtShort(last.durationMs)} · ${ago}`, tone: 'ok' }
-  const exit = last.exitCode ?? '?'
+  if (run.status === 'stopped') return { text: ago, tip: t('composer.run.end.stoppedTip', { took: fmtShort(last.durationMs), ago }) }
+  const exit = String(last.exitCode ?? '?')
   if (run.type === 'service')
-    return { text: '✗ crashed', tip: `Exited ${exit} after ${fmtShort(last.durationMs)} · ${ago}`, tone: 'bad' }
+    return { text: t('composer.run.end.exit', { exit }), tip: t('composer.run.end.crashedTip', { exit, took: fmtShort(last.durationMs), ago }) }
   if (run.status === 'failed')
-    return {
-      text: `✗ exit ${exit} · ${fmtShort(last.durationMs)}`,
-      tip: `Failed · exit ${exit} · after ${fmtDuration(last.durationMs)} · ${ago}`,
-      tone: 'bad'
-    }
-  return { text: `✓ ${fmtShort(last.durationMs)}`, tip: `Passed in ${fmtDuration(last.durationMs)} · ${ago}`, tone: 'ok' }
+    return { text: t('composer.run.end.exit', { exit }), tip: t('composer.run.end.failedTip', { exit, took: fmtDuration(last.durationMs), ago }) }
+  return { text: ago, tip: t('composer.run.end.passedTip', { took: fmtDuration(last.durationMs), ago }) }
 }
 
-export const UNSEEN_TIP = 'Running · it never showed an address or a port'
+export const unseenTip = (): string => getT()('composer.run.unseenTip')

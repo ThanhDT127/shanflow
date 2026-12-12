@@ -23,37 +23,6 @@
   stroke-linejoin: round;
 }
 
-.sch-view .switch {
-  display: inline-block;
-  width: 34px;
-  height: 20px;
-  border-radius: var(--r-pill);
-  flex: none;
-  padding: 0;
-  background: var(--card-2);
-  border: 1px solid var(--border-strong);
-  position: relative;
-  cursor: pointer;
-}
-.sch-view .switch i {
-  position: absolute;
-  left: 2px;
-  top: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--text-2);
-  transition: left var(--t-fast) var(--ease);
-}
-.sch-view .switch.on {
-  background: var(--text-3);
-  border-color: var(--text-3);
-}
-.sch-view .switch.on i {
-  left: 16px;
-  background: var(--text);
-}
-
 .sch-view .fix,
 .sheet.tf .fix {
   border: 0;
@@ -94,9 +63,6 @@
 }
 .sch-head .btn.primary {
   margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 .sch-head .btn svg {
   width: 12px;
@@ -361,12 +327,6 @@
   color: var(--text-2);
   margin-right: var(--sp-2);
 }
-.tk-head .btn {
-  display: inline-flex;
-  align-items: center;
-  height: var(--control-h);
-  padding-block: 0;
-}
 .tk-head .icob {
   width: var(--control-h);
   padding: 0;
@@ -529,136 +489,151 @@
   width: 16px;
   height: 16px;
 }
-.tf-grid {
+.tf-body {
   padding: var(--sp-4) var(--sp-5) 0;
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  gap: 12px var(--sp-4);
-  align-items: start;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
   font-size: var(--fs-ui);
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
 }
-.tf-grid > .k {
-  color: var(--text-2);
-  font-size: var(--fs-label);
-  padding-top: 7px;
+.tf-proj {
+  display: flex;
+  margin-bottom: calc(-1 * var(--sp-2));
 }
-.tf-grid > .c {
+.tf-proj .fixed {
+  min-height: calc(28px * var(--ui-k, 1));
+  padding-top: 0;
+}
+.tf-proj .ic {
+  width: 13px;
+  height: 13px;
+  stroke: var(--text-2);
+}
+.tf-box {
+  border: 1px solid var(--border);
+  border-radius: var(--r-5);
+  background: var(--composer-fill);
+  box-shadow: var(--shadow-1);
+  padding: var(--sp-3) var(--sp-3) var(--sp-2);
+}
+.tf-box:focus-within {
+  border-color: var(--border-strong);
+}
+.tf-name,
+.tf-prompt {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  border: 0;
+  background: transparent;
+  outline: none;
+  font: inherit;
+  font-size: var(--fs-read);
+  color: var(--text);
+}
+.tf-name {
+  border-bottom: 1px solid var(--border);
+  padding: 0 0 8px;
+  margin-bottom: 8px;
+  font-weight: var(--fw-semibold);
+}
+.sheet.tf .tf-name:focus,
+.sheet.tf .tf-prompt:focus {
+  outline: none;
+  box-shadow: none;
+}
+.tf-name::placeholder,
+.tf-prompt::placeholder {
+  color: var(--text-3);
+  font-weight: var(--fw-regular);
+}
+.tf-prompt {
+  padding: 0;
+  resize: none;
+  line-height: var(--lh-read);
+  field-sizing: content;
+  min-height: calc(var(--lh-read) * 3em);
+  max-height: calc(var(--lh-read) * 10em);
+  overflow-y: auto;
+}
+.tf-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: var(--sp-2) 0 0 -6px;
+}
+.tf-bar .pill,
+.tf-bar .pill:hover {
+  border-color: transparent;
+  padding: 0 7px;
+}
+.tf-bar .pill svg:not(.chev) {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+}
+.tf-bar .pill .chev {
+  width: 8px;
+  height: 8px;
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 1.5;
+}
+.tf-bar .pill.where,
+.tf-bar .fact.where {
+  color: var(--text);
+}
+.tf-bar .pill.warn,
+.tf-bar .pill.warn:hover {
+  color: var(--warn);
+}
+.tf-bar .fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 0 7px;
+  font-size: var(--fs-label);
+  color: var(--text-2);
+}
+.sheet.tf .sheet-head .seg,
+.sheet.tf .sheet-head .tf-kind {
+  margin-left: auto;
+}
+.sheet.tf .sheet-head .tf-kind {
+  font-size: var(--fs-label);
+  color: var(--text-2);
+}
+.tf-when {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-left: 2px;
+}
+.sheet.tf .tf-when > .ck {
+  width: 15px;
+  height: 15px;
+  margin-top: 7px;
+}
+.tf-when .sched {
   min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
 }
-.sheet.tf .fld {
-  width: 100%;
-  box-sizing: border-box;
-  height: calc(30px * var(--ui-k, 1));
-  padding: 0 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-2);
-  background: var(--card);
-  font: inherit;
-  font-size: var(--fs-ui);
-  color: var(--text);
-}
-.sheet.tf textarea.fld {
-  height: auto;
-  padding: 8px 10px;
-  line-height: var(--lh-read);
-  resize: vertical;
-  font-size: var(--fs-read);
-}
-.sheet.tf .fld:focus {
-  outline: none;
-  box-shadow: var(--ring-input);
-}
-.sheet.tf .pick {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: calc(28px * var(--ui-k, 1));
-  padding: 0 9px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-2);
-  background: var(--card);
-  font: inherit;
-  font-size: var(--fs-ui);
-  color: var(--text);
-  cursor: pointer;
-  white-space: nowrap;
-}
-.sheet.tf .pick .chev {
-  width: 9px;
-  height: 9px;
-  flex: none;
-  fill: none;
-  stroke: var(--text-3);
-  stroke-width: 1.5;
-}
-.sheet.tf .pick.sel {
-  padding: 0;
-}
-.sheet.tf .pick.sel select {
-  height: 100%;
-  padding: 0 24px 0 9px;
-  border: 0;
-  background: none;
-  appearance: none;
-  -webkit-appearance: none;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-.sheet.tf .pick.sel .chev {
-  position: absolute;
-  right: 9px;
-  pointer-events: none;
-}
-.sheet.tf .row-inl {
+.tf-sw {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.sheet.tf .seg {
-  display: inline-flex;
-  background: var(--card-2);
-  border: 1px solid var(--border);
-  border-radius: var(--r-2);
-  padding: 2px;
-  gap: 2px;
-}
-.sheet.tf .seg button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font: inherit;
-  font-size: var(--fs-label);
-  font-weight: var(--fw-medium);
-  border: 0;
-  background: transparent;
-  color: var(--text-2);
-  padding: 4px 11px;
-  border-radius: 4px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.sheet.tf .seg button.on {
-  background: var(--card);
+  gap: 10px;
+  align-self: flex-start;
+  padding-left: 27px;
   color: var(--text);
-  box-shadow: var(--shadow-1);
-}
-.sheet.tf .seg button.on:focus-visible {
-  box-shadow: var(--shadow-1), var(--ring);
-}
-.sheet.tf .seg button:disabled {
-  color: var(--text-3);
-  cursor: default;
-  opacity: 0.6;
+  cursor: pointer;
 }
 .sheet.tf .seg button:disabled .em {
   filter: grayscale(1);
@@ -668,25 +643,24 @@
   height: 12px;
   flex: none;
 }
-.tf-grid > .c.sched {
-  gap: 6px;
-}
 .sheet.tf .sf {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px 8px;
   width: 100%;
-  min-height: 28px;
+  min-height: var(--ctl-h);
 }
-.sheet.tf .fld.w-time {
+.sheet.tf .sf-at {
+  color: var(--text-2);
+}
+.sheet.tf .field.w-time {
   flex: none;
   width: 6.5em;
-  height: calc(28px * var(--ui-k, 1));
   font-variant-numeric: tabular-nums;
   cursor: text;
 }
-.sheet.tf .fld.w-time[aria-expanded='true'] {
+.sheet.tf .field.w-time[aria-expanded='true'] {
   box-shadow: var(--ring-input);
 }
 .sheet.tf .days {
@@ -765,29 +739,6 @@
   font-family: var(--font-mono);
   color: var(--text-3);
 }
-.sheet.tf .rin-c {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-}
-.sheet.tf .pick.rin {
-  height: calc(30px * var(--ui-k, 1));
-  padding: 0 10px;
-  gap: 8px;
-}
-.rin-v {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-.rin-v .how {
-  color: var(--text-3);
-}
-.rin-v .how::before {
-  content: '·' / '';
-  margin: 0 9px 0 2px;
-}
 .tf-err {
   padding: var(--sp-3) var(--sp-5) 0;
   font-size: var(--fs-label);
@@ -796,20 +747,11 @@
 .sheet.tf .sheet-actions {
   flex: none;
 }
-.sheet.tf .btn {
-  display: inline-flex;
-  align-items: center;
-}
 .sheet.tf .tf-cancel {
   margin-left: auto;
 }
 .sheet.tf .sheet-actions .btn.danger {
   margin-left: 0;
-}
-.sheet.tf .btn.primary .key {
-  color: inherit;
-  border-color: color-mix(in srgb, currentColor 45%, transparent);
-  opacity: 0.85;
 }
 
 .rail-menu.sch-menu {
@@ -828,6 +770,21 @@
 }
 .rin-find {
   padding: 2px 4px 4px;
+}
+.rin-menu .rin-g {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px 3px;
+  font-size: var(--fs-label);
+  color: var(--text-3);
+}
+.rin-menu .rin-g .em {
+  width: 12px;
+  height: 12px;
+}
+.rin-menu .rin-fix {
+  color: var(--warn);
 }
 .rin-menu .rin-t {
   min-width: 0;

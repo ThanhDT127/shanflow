@@ -39,26 +39,26 @@ import type { ScheduleLauncher } from '../ports'
 export { PREWARM_DEBOUNCE_MS, WARM_FLOOR } from './turn/turn-engine'
 
 export class SessionManager {
-  readonly engine: TurnEngine
+  public readonly engine: TurnEngine
   private readonly statusAuthority: StatusAuthority
   public readonly planUsageReader: PlanUsageReader
   public readonly reads: SessionReads
-  readonly gates: GateRegistry
-  readonly plans: PlanDecisionCoordinator
-  readonly messages: MessageHub
+  public readonly gates: GateRegistry
+  public readonly plans: PlanDecisionCoordinator
+  public readonly messages: MessageHub
   private watcher: SessionWatcher
-  readonly mcp: McpCoordinator
+  public readonly mcp: McpCoordinator
   private config: TurnConfigResolver
-  readonly asides: AsideCoordinator
-  readonly timeline: TimelineCoordinator
+  public readonly asides: AsideCoordinator
+  public readonly timeline: TimelineCoordinator
   private readonly rewindFilesCoordinator: RewindFilesCoordinator
   public readonly worktrees: WorktreeCoordinator
   public readonly remoteSync: RemoteSyncCoordinator
   public readonly remote: RemoteSyncRouter
   private readonly dropForeignTurns: () => void
   private readonly dropAgyForeign: () => void
-  readonly vcs: VcsFacade
-  readonly projectAdmin: ProjectAdmin
+  public readonly vcs: VcsFacade
+  public readonly projectAdmin: ProjectAdmin
   private readonly lifecycle: SessionLifecycle
   private readonly lineage: Lineage
   public readonly composerReads: ComposerReads
@@ -67,7 +67,7 @@ export class SessionManager {
   private readonly sweeps = new SessionSweepRegistry()
   private readonly scheduleCore = new ScheduleCoreRef()
 
-  constructor(
+  public constructor(
     private emit: (event: AgentEvent) => void,
     private ports: Ports,
     private onReviewSignal?: (sessionId: string, phase: 'start' | 'recompute') => void,
@@ -115,12 +115,12 @@ export class SessionManager {
     }
   }
 
-  start(): void {
+  public start(): void {
     this.watcher.start()
     this.projectAdmin.watchExternal()
   }
 
-  quitFacts(): QuitFacts {
+  public quitFacts(): QuitFacts {
     return {
       running: this.engine.runCount(),
       queued: this.messages.pendingCount(),
@@ -148,7 +148,7 @@ export class SessionManager {
     this.scheduleCore.current = core
   }
 
-  dispose(): void {
+  public dispose(): void {
     this.remoteSync.disposeAll()
     this.dropForeignTurns()
     this.dropAgyForeign()
@@ -158,7 +158,7 @@ export class SessionManager {
     this.projectAdmin.unwatchExternal()
   }
 
-  listRunning(): string[] {
+  public listRunning(): string[] {
     const all = this.ports.presence.runningAgentSessionIds()
     if (all.length === 0) return all
     const managed = new Set<string>([...this.engine.runningIds(), ...this.engine.parkedSessionIds()])
@@ -171,33 +171,34 @@ export class SessionManager {
     return mineAgentIds.size === 0 ? all : all.filter((id) => !mineAgentIds.has(id))
   }
 
-  listSessions(): Session[] { return this.lifecycle.listSessions() }
-  createSession(projectId: string, title?: string, isolation?: IsolationSetup, setup?: SessionSetup): Promise<Session> { return this.lifecycle.createSession(projectId, title, isolation, setup) }
-  resumeSession(sessionId: string): Session { return this.lifecycle.resumeSession(sessionId) }
+  public listSessions(): Session[] { return this.lifecycle.listSessions() }
+  public createSession(projectId: string, title?: string, isolation?: IsolationSetup, setup?: SessionSetup): Promise<Session> { return this.lifecycle.createSession(projectId, title, isolation, setup) }
+  public resumeSession(sessionId: string): Session { return this.lifecycle.resumeSession(sessionId) }
   public forkSession(sessionId: string, promptCheckpointUuid?: string, engine?: AgentEngine): Promise<Session> { return this.lifecycle.forkSession(sessionId, promptCheckpointUuid, engine) }
   public rewindSession(sessionId: string, promptCheckpointUuid: string, restoreFiles?: boolean): Promise<RewindResult> { return this.lifecycle.rewindSession(sessionId, promptCheckpointUuid, restoreFiles) }
   public previewRewindFiles(sessionId: string, promptCheckpointUuid: string): Promise<RewindFilesPreview> { return this.lifecycle.previewRewindFiles(sessionId, promptCheckpointUuid) }
-  renameSession(sessionId: string, title: string): void { this.lifecycle.renameSession(sessionId, title) }
-  archiveSession(sessionId: string): Promise<void> { return this.lifecycle.archiveSession(sessionId) }
-  unarchiveSession(sessionId: string): Promise<void> { return this.lifecycle.unarchiveSession(sessionId) }
-  listArchivedSessions(): Session[] { return this.lifecycle.listArchivedSessions() }
-  deleteSession(sessionId: string, worktree?: WorktreeCloseAction): Promise<void> { return this.lifecycle.deleteSession(sessionId, worktree) }
+  public renameSession(sessionId: string, title: string): void { this.lifecycle.renameSession(sessionId, title) }
+  public archiveSession(sessionId: string): Promise<void> { return this.lifecycle.archiveSession(sessionId) }
+  public unarchiveSession(sessionId: string): Promise<void> { return this.lifecycle.unarchiveSession(sessionId) }
+  public listArchivedSessions(): Session[] { return this.lifecycle.listArchivedSessions() }
+  public deleteSession(sessionId: string, worktree?: WorktreeCloseAction): Promise<void> { return this.lifecycle.deleteSession(sessionId, worktree) }
 
   public async removeWorktree(projectId: string, path: string): Promise<void> {
     const inside = this.ports.sessionStore.listAllSessions().filter((s) => s.projectId === projectId && s.worktree?.path === path)
     for (const s of inside) if (this.engine.isRunning(s.id)) await this.engine.interrupt(s.id)
-    for (const s of inside) await this.lifecycle.deleteSession(s.id)
+    const keepFiles = this.worktrees.isOutside(path)
+    for (const s of inside) await this.lifecycle.deleteSession(s.id, undefined, keepFiles)
     await this.worktrees.removeListed(projectId, path)
     this.emit({ type: 'sessions.refreshed' })
   }
   public moveToWorktree(sessionId: string, name: string): Promise<MoveToWorktreeResult> {
     return new WorktreeMove(this.ports, { engine: this.engine, worktrees: this.worktrees }).move(sessionId, name)
   }
-  moveSession(sessionId: string, targetProjectId: string): void { this.lifecycle.moveSession(sessionId, targetProjectId) }
+  public moveSession(sessionId: string, targetProjectId: string): void { this.lifecycle.moveSession(sessionId, targetProjectId) }
   public detachSession(childId: string): void { this.lifecycle.detachSession(childId) }
-  hasActiveTurn(sessionId: string): boolean { return this.engine.isRunning(sessionId) }
+  public hasActiveTurn(sessionId: string): boolean { return this.engine.isRunning(sessionId) }
 
-  hasActiveTurnInProject(projectId: string): boolean {
+  public hasActiveTurnInProject(projectId: string): boolean {
     for (const id of this.engine.runningIds())
       if (this.ports.sessionStore.getSession(id)?.projectId === projectId) return true
     return false
@@ -234,5 +235,5 @@ export class SessionManager {
     return this.config.effectiveOptions(session, perCall)
   }
 
-  get warmPark(): WarmParkManager { return this.engine.warmPark }
+  public get warmPark(): WarmParkManager { return this.engine.warmPark }
 }

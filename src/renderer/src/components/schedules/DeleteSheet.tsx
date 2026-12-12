@@ -1,15 +1,17 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useRef } from 'react'
-import { keyText } from '../lib/chords'
 import { onEscape } from '../lib/overlay/escape'
 import { useConfirmKeys } from '../lib/overlay/useConfirmKeys'
+import { useT } from '../../i18n'
 import { useReturnFocus } from './focus'
+import { Button } from '../controls'
 
 export function DeleteSheet({ name, onDelete, onCancel }: { name: string; onDelete: () => void; onCancel: () => void }) {
+  const t = useT()
   const ref = useRef<HTMLDivElement>(null)
   useReturnFocus()
   useConfirmKeys(ref, true)
-  const title = `Delete “${name}”?`
+  const title = t('schedules.delete.title', { name })
   return (
     <div className="exit-scrim" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
       <div
@@ -25,12 +27,12 @@ export function DeleteSheet({ name, onDelete, onCancel }: { name: string; onDele
           <b>{title}</b>
         </div>
         <div className="sheet-actions">
-          <button type="button" className="btn default" autoFocus onClick={onCancel}>
-            Keep it <span className="key">{keyText({ key: 'Escape' })}</span>
-          </button>
-          <button type="button" className="btn danger" data-tip="Its runs are kept" onClick={onDelete}>
-            Delete
-          </button>
+          <Button variant="default" keys={{ key: 'Escape' }} autoFocus onClick={onCancel}>
+            {t('schedules.delete.keep')}
+          </Button>
+          <Button variant="danger" data-tip={t('schedules.delete.tip')} onClick={onDelete}>
+            {t('common.delete')}
+          </Button>
         </div>
       </div>
     </div>

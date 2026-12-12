@@ -44,6 +44,8 @@ export interface AppToolEndpoint {
 
 export type CallerCheck = (meta: Readonly<Record<string, unknown>> | undefined) => boolean
 
+export type EarlyResult = (server: string, tool: string, args: Readonly<Record<string, unknown>>) => Promise<string | AppToolReply> | undefined
+
 export interface AppToolLease {
   readonly endpoint: AppToolEndpoint
   endpointFor(server: string): AppToolEndpoint | undefined
@@ -51,6 +53,7 @@ export interface AppToolLease {
   detach(runId: string): void
   admit(check: CallerCheck): void
   hide(tools: readonly string[]): void
+  early(take: EarlyResult): void
   revoke(): void
 }
 

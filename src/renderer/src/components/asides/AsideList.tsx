@@ -7,6 +7,7 @@ import { dayLabel, timeLabel } from '../browser/menu/when'
 import { keyText } from '../lib/chords'
 import { StatusGlyph } from '../lib/StatusGlyph'
 import { AsideName } from './AsideName'
+import { useT } from '../../i18n'
 
 function byDay(ordered: Aside[], now: number): { label: string; asides: Aside[] }[] {
   const groups: { label: string; asides: Aside[] }[] = []
@@ -19,15 +20,16 @@ function byDay(ordered: Aside[], now: number): { label: string; asides: Aside[] 
 }
 
 function RowState({ aside }: { aside: Aside }) {
+  const t = useT()
   if (waitingLookup(aside))
     return (
-      <span className="sg" data-tip="Waiting on you">
+      <span className="sg" data-tip={t('thread.band.waitingOnYou')}>
         <StatusGlyph glyph="perm" />
       </span>
     )
   if (inFlight(aside))
     return (
-      <span className="sg" data-tip="Answering">
+      <span className="sg" data-tip={t('thread.aside.answering')}>
         <StatusGlyph glyph="run" />
       </span>
     )
@@ -43,6 +45,7 @@ function focusNeighbour(row: HTMLElement): void {
 function AsideRow({ sessionId, aside, current, menu }: { sessionId: string; aside: Aside; current: boolean; menu: boolean }) {
   const openAside = useStore((s) => s.openAside)
   const deleteAside = useStore((s) => s.deleteAside)
+  const t = useT()
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
     if (e.key === 'Backspace' && e.shiftKey && !menu) {
       e.preventDefault()
@@ -63,8 +66,8 @@ function AsideRow({ sessionId, aside, current, menu }: { sessionId: string; asid
         <button
           type="button"
           className="del"
-          aria-label="Delete side chat"
-          data-tip="Delete side chat"
+          aria-label={t('thread.aside.delete')}
+          data-tip={t('thread.aside.delete')}
           data-key={keyText({ key: 'Backspace', shift: true })}
           onClick={(e) => {
             e.stopPropagation()

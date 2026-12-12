@@ -8,11 +8,12 @@ import { missingEngines, tileEngines } from '../../store/engine-ready'
 import { AddEngine } from './AddEngine'
 import { Check, ENGINE_MARK } from '../icons'
 import { newViewEngine } from '../composer/engine-models'
-import { SIGNED_OUT_SHORT, payLong, payShort } from '../engines/pay-line'
+import { signedOutShort, payLong, payShort } from '../engines/pay-line'
 import { claudeSignedOut } from '../../store/sign-in-state'
 import { claudePlanShort, useClaudeAccount } from '../settings/EngineStatus'
 import { trace } from '../lib/trace'
 import './engine-tiles.css'
+import { useT } from '../../i18n'
 
 const log = trace('app')
 
@@ -24,7 +25,7 @@ type Auths = Partial<Record<ExternalEngine, EngineAuth>>
 
 function PayLine({ engine, auths, claude }: { engine: AgentEngine; auths: Auths; claude: ClaudeAccount | undefined }) {
   const claudeOut = useStore(claudeSignedOut)
-  const pay = isExternalEngine(engine) ? payShort(auths[engine]) : claudeOut ? SIGNED_OUT_SHORT : claudePlanShort(claude)
+  const pay = isExternalEngine(engine) ? payShort(auths[engine]) : claudeOut ? signedOutShort() : claudePlanShort(claude)
   return pay ? <span className="pay">{pay}</span> : null
 }
 
@@ -37,6 +38,7 @@ export function EngineTiles() {
   const shown = useStore(useShallow(tileEngines))
   const missing = useStore(useShallow(missingEngines))
   const engine = useStore(newViewEngine)
+  const tr = useT()
   const auths = useStore((s) => s.engineAuth)
   const claude = useStore((s) => s.account.claude)
   useClaudeAccount(true)
@@ -75,7 +77,7 @@ export function EngineTiles() {
   if (shown.length < 2 && !missing.length) return null
   return (
     <div className="eng-strip">
-      <div className="eng-tiles" role="radiogroup" aria-label="Engine — who runs this session" onKeyDown={onKey}>
+      <div className="eng-tiles" role="radiogroup" aria-label={tr('chrome.tiles.label')} onKeyDown={onKey}>
         {shown.map((t, i) => {
           const on = t === engine
           const Mark = ENGINE_MARK[t]

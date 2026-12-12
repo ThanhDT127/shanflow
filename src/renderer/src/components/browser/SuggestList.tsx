@@ -4,6 +4,7 @@ import { addressText } from './address'
 import { CloseGlyph, GlobeGlyph, SearchGlyph } from './menu/menuIcons'
 import { highlight, looksLikeAddress, type SuggestRow, type VisitedPage } from './suggest'
 import { ownKeyTip } from '../lib/keyHint'
+import { useT } from '../../i18n'
 
 const WIDE = 320
 
@@ -18,6 +19,7 @@ export interface SuggestListProps {
 
 export function SuggestList(props: SuggestListProps): React.JSX.Element {
   const { field, typed, rows, sel, onRemove, onOpen } = props
+  const t = useT()
   const ref = useRef<HTMLDivElement>(null)
   const [place, setPlace] = useState<React.CSSProperties>({ visibility: 'hidden' })
   useLayoutEffect(() => {
@@ -27,7 +29,7 @@ export function SuggestList(props: SuggestListProps): React.JSX.Element {
     setPlace({ top: f.bottom - row.top + 4, left: wide ? f.left - row.left : 8, right: wide ? row.right - f.right : 8 })
   }, [field])
   return (
-    <div ref={ref} className="bw-sug" role="listbox" aria-label="Suggestions" style={place} onMouseDown={(e) => e.preventDefault()}>
+    <div ref={ref} className="bw-sug" role="listbox" aria-label={t('files.browser.suggest.label')} style={place} onMouseDown={(e) => e.preventDefault()}>
       {rows.map((row, k) => (
         <div key={row.kind === 'typed' ? '' : row.page.url} className={`sg${k === sel ? ' sel' : ''}`} role="option" aria-selected={k === sel} onClick={() => onOpen(row)}>
           {row.kind === 'typed' ? <TypedRow typed={typed} /> : <PageRow page={row.page} typed={typed} onRemove={onRemove} />}
@@ -38,18 +40,20 @@ export function SuggestList(props: SuggestListProps): React.JSX.Element {
 }
 
 function TypedRow({ typed }: { typed: string }): React.JSX.Element {
+  const t = useT()
   const address = looksLikeAddress(typed)
   return (
     <>
       <span className="gi">{address ? <GlobeGlyph /> : <SearchGlyph />}</span>
       <span className="t">{typed}</span>
-      <span className="do">{address ? 'Open' : 'Search Google'}</span>
+      <span className="do">{address ? t('common.open') : t('files.browser.suggest.google')}</span>
     </>
   )
 }
 
 function PageRow(props: { page: VisitedPage; typed: string; onRemove: ((page: VisitedPage) => void) | null }): React.JSX.Element {
   const { page, typed, onRemove } = props
+  const t = useT()
   const address = addressText(page.url)
   const title = page.title || address
   return (
@@ -64,9 +68,9 @@ function PageRow(props: { page: VisitedPage; typed: string; onRemove: ((page: Vi
       {onRemove && (
         <button
           className="x"
-          data-tip="Remove"
+          data-tip={t('common.remove')}
           {...ownKeyTip({ key: 'Backspace', shift: true })}
-          aria-label="Remove from History"
+          aria-label={t('files.browser.suggest.removeLabel')}
           onClick={(e) => {
             e.stopPropagation()
             onRemove(page)

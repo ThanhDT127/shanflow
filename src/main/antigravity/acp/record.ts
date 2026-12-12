@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { logger } from '../../platform/logger'
 import type { AcpRecord, AcpStep } from './acp-step'
@@ -17,7 +17,10 @@ export interface AcpConversation {
 }
 
 export class AcpRecordStore {
-  public constructor(private readonly saveDir: () => string) {}
+  public constructor(
+    private readonly saveDir: () => string,
+    private readonly onSession?: ((acpSessionId: string) => void) | undefined
+  ) {}
 
   public step(cid: string, step: AcpStep): void {
     this.append(cid, { k: 'step', step })
@@ -25,6 +28,17 @@ export class AcpRecordStore {
 
   public meta(cid: string, meta: Omit<AcpMeta, 'k'>): void {
     this.append(cid, { k: 'meta', ...meta })
+    if (meta.acpSessionId) this.onSession?.(meta.acpSessionId)
+  }
+
+  public has(cid: string): boolean {
+    return existsSync(acpFile(this.saveDir(), cid))
+  }
+
+  public sessionIds(): string[] {
+    const dir = this.saveDir()
+    const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.acp.jsonl')) : []
+    return files.flatMap((f) => this.lines(f.slice(0, -'.acp.jsonl'.length)).flatMap((r) => (r.k === 'meta' && r.acpSessionId ? [r.acpSessionId] : [])))
   }
 
   public load(cid: string): AcpConversation {

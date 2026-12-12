@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { BrowserWindow, WebContents } from 'electron'
+import type { ToolImages } from '../history/tool-images'
 import type {
   AccountFacts,
   AgentEvent,
@@ -7,6 +8,7 @@ import type {
   ClaudeLogin,
   ClaudeSignIn,
   ClaudeSignInOutcome,
+  UsageDimValue,
   CommandName,
   ContextFilters,
   ContextStats,
@@ -44,6 +46,7 @@ import type { QuitGate } from '../boot/app-lifecycle'
 import type { ScheduleService } from '../schedule/schedule-service'
 import type { ToolWindowRegistry } from '../windows/tool-windows'
 import type { ProviderManager } from '../provider/manager'
+import type { LocaleService } from '../i18n/locale-service'
 
 export interface ScheduleIpc
   extends Pick<ScheduleService, 'list' | 'save' | 'delete' | 'setEnabled' | 'runNow' | 'removeForProjects'> {
@@ -85,9 +88,12 @@ export interface HandlerContext {
   computer?: ComputerDesktop | undefined
   toolWindows: ToolWindowRegistry
   providers: ProviderManager
+  locales: Pick<LocaleService, 'locale' | 'languageSaved'>
+  preWarmEnabled: boolean
   emit(event: AgentEvent): void
   getMainWindow(): BrowserWindow | null
   readImageData(path: string): string | null
+  toolImages: ToolImages
   readReviewFile(sessionId: string, relPath: string): FileContent
   detectAccount(): Promise<AccountFacts>
   reconcileLocalHistory(): void
@@ -108,6 +114,6 @@ export interface ClaudeSignInPort {
   submitCode(code: string): void
   cancel(): void
   terminalCommand(): PtyCommand
-  terminalEnded(end: { code: number | null; closed: boolean }): void
+  terminalEnded(end: { code: number | null; closed: boolean; text?: string }): UsageDimValue<'why'> | null
   claudeCodeFound(): boolean
 }

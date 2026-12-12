@@ -3,14 +3,16 @@ import { useStore } from '../../../store'
 import { SmartRunsGroup } from '../../smartrun/SmartRunsGroup'
 import { TerminalsGroup } from './TerminalsGroup'
 import type { TermListPlacement } from '../../../store/slices/term-layout'
+import { useT } from '../../../i18n'
 
 export function TermListBody(): React.JSX.Element {
+  const t = useT()
   const activeId = useStore((s) => s.activeId)
   const projectId = useStore((s) => (s.activeId ? s.sessions.find((x) => x.id === s.activeId)?.projectId : undefined) ?? null)
   if (!activeId)
     return (
       <div className="pfacet-body">
-        <div className="ov-empty">No active session.</div>
+        <div className="ov-empty">{t('files.noSession')}</div>
       </div>
     )
   return (
@@ -26,9 +28,10 @@ const AWAY = 'M13.5 7.5 11 10l2.5 2.5'
 const BACK = 'M11 7.5l2.5 2.5-2.5 2.5'
 
 export function TermListToggle({ placement }: { placement: TermListPlacement }): React.JSX.Element {
+  const t = useT()
   const off = useStore((s) => !!s.termListOff[placement])
   const toggle = useStore((s) => s.toggleTermList)
-  const says = off ? 'Show list' : 'Hide list'
+  const says = off ? t('files.terminal.showList') : t('files.terminal.hideList')
   return (
     <button className="ih-btn lt-btn" aria-expanded={!off} data-tip={says} aria-label={says} onClick={() => toggle(placement)}>
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">

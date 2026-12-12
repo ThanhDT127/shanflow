@@ -14,6 +14,7 @@ export interface GlanceTarget {
 export interface GlancePic {
   src: string
   label: string
+  full?: string | undefined
 }
 
 export interface FilesFile {

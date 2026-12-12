@@ -41,9 +41,9 @@ export class ContextMeter {
   private curMsgTokens = 0
   private lastTopLevelModel: string | undefined
 
-  constructor(private readonly deps: ContextMeterDeps) {}
+  public constructor(private readonly deps: ContextMeterDeps) {}
 
-  onTopLevelAssistant(au: AssistantUsage, model?: string): void {
+  public onTopLevelAssistant(au: AssistantUsage, model?: string): void {
     this.lastContextTokens =
       (au.input_tokens ?? 0) + (au.cache_read_input_tokens ?? 0) + (au.cache_creation_input_tokens ?? 0)
     if (model && this.lastTopLevelModel && model !== this.lastTopLevelModel) this.lastContextWindow = 0
@@ -74,7 +74,7 @@ export class ContextMeter {
     this.curMsgTokens = 0
   }
 
-  onCompactBoundary(post: number | undefined, pre: number | undefined): void {
+  public onCompactBoundary(post: number | undefined, pre: number | undefined): void {
     if (typeof post === 'number' && post > 0) this.compacted = { post, ...(pre ? { pre } : {}) }
   }
 
@@ -86,7 +86,7 @@ export class ContextMeter {
     return c.size
   }
 
-  resultContext(modelUsage: Record<string, ModelUsageEntry>): ContextFill {
+  public resultContext(modelUsage: Record<string, ModelUsageEntry>): ContextFill {
     const entry =
       (this.lastTopLevelModel ? modelUsage[this.lastTopLevelModel] : undefined) ?? widestEntry(modelUsage)
     const contextWindow = entry?.contextWindow ?? 0
@@ -98,20 +98,20 @@ export class ContextMeter {
     return contextFill(contextTokens, contextWindow)
   }
 
-  commitMessage(newOutputTokens: number): void {
+  public commitMessage(newOutputTokens: number): void {
     this.committedTokens += this.curMsgTokens
     this.curMsgTokens = newOutputTokens
   }
 
-  setCurMsgTokens(n: number): void {
+  public setCurMsgTokens(n: number): void {
     this.curMsgTokens = n
   }
 
-  outputTokens(): number {
+  public outputTokens(): number {
     return this.committedTokens + this.curMsgTokens
   }
 
-  ranModel(): string | undefined {
+  public ranModel(): string | undefined {
     return this.lastTopLevelModel
   }
 
@@ -125,7 +125,7 @@ export class ContextMeter {
     } catch {   }
   }
 
-  async emitContextUsage(): Promise<number | undefined> {
+  public async emitContextUsage(): Promise<number | undefined> {
     const u = await this.deps.getContextUsage().catch(() => undefined)
     if (this.deps.isStale?.()) return undefined
     const read = u && typeof u.totalTokens === 'number' ? u.totalTokens : undefined

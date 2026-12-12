@@ -195,7 +195,7 @@ export class SessionLifecycle {
     return this.ports.sessionStore.listAllSessions().filter((s) => s.archived && knownEngine(s))
   }
 
-  public async deleteSession(sessionId: string, worktree?: WorktreeCloseAction): Promise<void> {
+  public async deleteSession(sessionId: string, worktree?: WorktreeCloseAction, keepFiles = false): Promise<void> {
     slog.info(`[${sessionId.slice(0, 8)}] deleteSession${worktree ? ` (worktree: ${worktree})` : ''}`)
     if (this.isRunningExternal(sessionId)) await this.host.engine.interrupt(sessionId)
     const closing = this.ports.sessionStore.getSession(sessionId)
@@ -204,7 +204,7 @@ export class SessionLifecycle {
     this.ports.chatStore.deleteConversations(sessionId)
     this.ports.nestRecords?.delete(sessionId)
     this.ports.asideRecords?.delete(sessionId)
-    const transcriptDeleted = closing?.agentSessionId
+    const transcriptDeleted = closing?.agentSessionId && !keepFiles
       ? this.dropAgentArtifacts(closing, closing.agentSessionId)
       : false
     const handedOver = closing ? this.nest.releaseBeforeDelete(closing) : false

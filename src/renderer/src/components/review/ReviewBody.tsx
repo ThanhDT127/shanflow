@@ -14,6 +14,8 @@ import { fileSteps } from '../../review/reader/fileSteps'
 import { type ReviewVM } from './reviewVm'
 import { useTextAtRef } from '../../review/useTextAtRef'
 import { offBranch, supportsChangePick, type CommitReceipt } from './reviewLogic'
+import { useT, type T } from '../../i18n'
+import { richT } from '../../i18n/rich'
 
 export function ReviewBody({
   rx,
@@ -41,7 +43,6 @@ export function ReviewBody({
     included,
     leftOutChanges,
     toggleChange,
-    activeSummary,
     mdView,
     ignore,
     readerOpts,
@@ -52,6 +53,7 @@ export function ReviewBody({
     notice
   } = rx
 
+  const t = useT()
   const source = useReaderSource(rx)
   const steps = fileSteps(files, selected, selectFile)
   const commitActive = !branchScoped && !!vcs?.git && dockOpen
@@ -86,7 +88,6 @@ export function ReviewBody({
             sessionId={source.sessionId}
             fullText={source.fullText}
             selected={selected}
-            summary={activeSummary}
             layout={layout}
             mdView={mdView}
             ignore={ignore}
@@ -99,7 +100,7 @@ export function ReviewBody({
             fileNav={steps.nav}
             files={steps.step}
             startAt={rx.startAt}
-            titles={sideTitles(rx)}
+            titles={sideTitles(rx, t)}
             openFile={rx.openFile}
             srcCommit={vcs?.head}
             ownHead={!dock}
@@ -181,6 +182,7 @@ function commitPick(rx: ReviewVM): CommitPick | null {
   return {
     included: rx.included,
     onToggle: rx.toggleInclude,
+    exclude: rx.excludeFiles,
     partial: (p) => (rx.leftOutChanges[p]?.length ?? 0) > 0,
     setAll: rx.setAllIncluded,
     onTrack: (p) => rx.trackFiles([p])
@@ -195,11 +197,11 @@ function useReaderSource(rx: ReviewVM): { sessionId: string | null; fullText: st
   return away ? { sessionId: null, fullText: text ?? null } : { sessionId: rx.activeId, fullText: undefined }
 }
 
-function sideTitles(rx: ReviewVM): SideTitle {
+function sideTitles(rx: ReviewVM, t: T): SideTitle {
   const away = offBranch(rx.revScope)
   const ref = rx.branchScoped ? rx.branchChanges?.mergeBase?.slice(0, 7) : rx.vcs?.head
-  const named = rx.branchChanges?.base ?? 'base'
-  const base = away ? named : rx.branchScoped ? `${named} · merge base` : 'HEAD'
+  const named = rx.branchChanges?.base ?? t('review.side.base')
+  const base = away ? named : rx.branchScoped ? t('review.side.mergeBase', { base: named }) : 'HEAD'
   return {
     base: (
       <>
@@ -207,20 +209,17 @@ function sideTitles(rx: ReviewVM): SideTitle {
         {ref && <span className="ref">{ref}</span>}
       </>
     ),
-    current: <span className="now">{away ?? 'Current'}</span>
+    current: <span className="now">{away ?? t('review.side.current')}</span>
   }
 }
 
 function CommitDone({ receipt }: { receipt: CommitReceipt }): React.JSX.Element {
+  const t = useT()
   return (
     <div className="commit-done">
       <div className="box">
-        <b>Nothing to commit</b>
-        {receipt.sha && (
-          <span>
-            Your work is saved in <code>{receipt.sha}</code>
-          </span>
-        )}
+        <b>{t('review.commitDock.nothing')}</b>
+        {receipt.sha && <span>{richT(t, 'review.done.savedIn', { sha: <code>{receipt.sha}</code> })}</span>}
       </div>
     </div>
   )

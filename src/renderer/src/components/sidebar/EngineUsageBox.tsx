@@ -7,6 +7,7 @@ import { trace } from '../lib/trace'
 import { tightest, type LimitRow } from './limit-rows'
 import { useUsageEngines, type UsageEngine } from './usage-engines'
 import { EngineLine, LimitLine, LimitMeter } from './usage-meters'
+import { useT, getT } from '../../i18n'
 
 const log = trace('app')
 
@@ -29,13 +30,17 @@ const hotNames = (engines: UsageEngine[], multi: boolean, except?: LimitRow): st
   engines.flatMap((e) =>
     e.rows
       .filter((r) => r.hot && r !== except)
-      .map((r) => `${multi ? `${ENGINE_NAME[e.engine]} · ` : ''}${r.label} at ${r.pct}%`)
+      .map((r) => {
+        const hot = getT()('chrome.usage.hotAt', { label: r.label, pct: r.pct })
+        return multi ? `${ENGINE_NAME[e.engine]} · ${hot}` : hot
+      })
   )
 
 export function EngineUsageBox(): React.JSX.Element | null {
   const [view, setView] = useState<View>(loadView)
   const [swap, setSwap] = useState<Swap | null>(null)
   const { engines, selected, multi } = useUsageEngines(view === 'full')
+  const t = useT()
   const show = (next: View): void => {
     log('plan-usage', { view: next })
     localStorage.setItem(VIEW_KEY, next)
@@ -56,7 +61,7 @@ export function EngineUsageBox(): React.JSX.Element | null {
   const swapped = view === 'full' && swap?.from === selected ? engines.find((e) => e.engine === swap.to) : undefined
   const shown = swapped ?? engines.find((e) => e.engine === selected)
   if (!shown) return null
-  const caption = multi ? `${ENGINE_NAME[shown.engine]} usage` : 'Plan usage'
+  const caption = multi ? t('chrome.usage.engineUsage', { engine: ENGINE_NAME[shown.engine] }) : t('chrome.usage.planUsage')
 
   if (view === 'hidden') {
     return <UsagePull caption={caption} why={shown.note ?? hotNames(engines, multi)[0]} onShow={() => show('line')} />
@@ -64,8 +69,8 @@ export function EngineUsageBox(): React.JSX.Element | null {
 
   const line = shown.rows[0]!
   const onAreaClick = (e: React.MouseEvent): void => {
-    const t = e.target as Element
-    if (t.closest('.limits-x') || !t.closest('.limits-head, .limits-line')) return
+    const target = e.target as Element
+    if (target.closest('.limits-x') || !target.closest('.limits-head, .limits-line')) return
     show(view === 'full' ? 'line' : 'full')
   }
   return (
@@ -84,7 +89,7 @@ export function EngineUsageBox(): React.JSX.Element | null {
           onOpen={(to) => setSwap({ from: selected, to })}
         />
       ) : (
-        <LimitLine row={line} note={shown.note} engine={shown.engine} named={multi} />
+        <LimitLine row={line} note={shown.note} engine={shown.engine} named={multi} age={shown.age} />
       )}
     </section>
   )
@@ -100,7 +105,8 @@ interface HeadProps {
 
 function UsageHead({ engine, caption, full, folded, onHide }: HeadProps): React.JSX.Element {
   const Mark = engine && ENGINE_MARK[engine]
-  const expTitle = full ? 'Show less' : folded ? `Show all limits — ${folded}` : 'Show all limits'
+  const t = useT()
+  const expTitle = full ? t('common.showLess') : folded ? t('chrome.usage.showAllWhy', { why: folded }) : t('chrome.usage.showAll')
   return (
     <div className="limits-head">
       {Mark && <Mark className="em" aria-hidden="true" />}
@@ -114,7 +120,7 @@ function UsageHead({ engine, caption, full, folded, onHide }: HeadProps): React.
       >
         <ChevronUp />
       </button>
-      <button className="limits-btn limits-x" data-tip="Hide plan usage" aria-label="Hide plan usage" onClick={onHide}>
+      <button className="limits-btn limits-x" data-tip={t('chrome.usage.hide')} aria-label={t('chrome.usage.hide')} onClick={onHide}>
         <Close aria-hidden="true" />
       </button>
     </div>
@@ -128,7 +134,8 @@ interface PullProps {
 }
 
 function UsagePull({ caption, why, onShow }: PullProps): React.JSX.Element {
-  const title = why ? `Show plan usage — ${why}` : 'Show plan usage'
+  const t = useT()
+  const title = why ? t('chrome.usage.showWhy', { why }) : t('chrome.usage.show')
   return (
     <section className="limits" data-state="hidden" aria-label={caption}>
       <button className={`limits-pull${why ? ' warn' : ''}`} data-tip={title} aria-label={title} onClick={onShow}>
@@ -153,6 +160,7 @@ function UsageFull({ shown, others, onOpen }: FullProps): React.JSX.Element {
         {shown.rows.map((r) => (
           <LimitMeter key={r.label} row={r} />
         ))}
+        {shown.age && <span className="limits-age">{shown.age}</span>}
       </div>
       {others.length > 0 && (
         <div className="eng-list">

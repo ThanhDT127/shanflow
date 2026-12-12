@@ -24,4 +24,5 @@ export interface TurnConfig {
   fastMode?: boolean | undefined
   extraDirs?: string[] | undefined
   expectedMcpServers?: string[]
+  compactAt?: number | undefined
 }

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { startTransition, useLayoutEffect, useRef, type RefObject } from 'react'
 import { prefersReducedMotion } from '../../lib/reducedMotion'
 import { trace } from '../../lib/trace'
 import type { Follow } from './useFollow'
@@ -8,6 +8,8 @@ import { WINDOW, type ThreadBlocks } from './useThreadBlocks'
 const log = trace('window')
 
 const FLASH_MS = 1600
+const PREFETCH_STEP = 10
+const PREFETCH_SCREENS = 3
 
 export interface RevealHow {
   smooth?: boolean
@@ -16,18 +18,23 @@ export interface RevealHow {
 
 const itemSelector = (id: string): string => `[data-turn-id="${CSS.escape(id)}"], [data-item-ids~="${CSS.escape(id)}"]`
 
+const contentY = (scroller: HTMLElement, el: HTMLElement): number =>
+  el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
+
 export function useThreadWindow(scrollRef: RefObject<HTMLDivElement | null>, follow: Follow, view: ThreadBlocks) {
   const { limit, setLimit } = view
-  const anchor = useRef<{ height: number; top: number } | null>(null)
+  const anchor = useRef<{ turn: HTMLElement | null; y: number; height: number; top: number } | null>(null)
   const seeking = useRef<({ id: string } & RevealHow) | null>(null)
   const whole = useRef(false)
 
   const grow = (reason: string, to: number): void => {
     follow.release(reason)
     const el = scrollRef.current!
-    anchor.current = { height: el.scrollHeight, top: el.scrollTop }
+    const turn = el.querySelector<HTMLElement>('.turn')
+    anchor.current = { turn, y: turn ? contentY(el, turn) : 0, height: el.scrollHeight, top: el.scrollTop }
     log(reason, { from: limit, to })
-    setLimit(to)
+    if (reason === 'prefetch') startTransition(() => setLimit(to))
+    else setLimit(to)
   }
 
   const seek = (): void => {
@@ -45,8 +52,9 @@ export function useThreadWindow(scrollRef: RefObject<HTMLDivElement | null>, fol
 
   useLayoutEffect(() => {
     const el = scrollRef.current!
-    if (anchor.current) {
-      el.scrollTop = el.scrollHeight - anchor.current.height + anchor.current.top
+    const at = anchor.current
+    if (at) {
+      el.scrollTop = at.turn?.isConnected ? el.scrollTop + contentY(el, at.turn) - at.y : el.scrollHeight - at.height + at.top
       log('anchor-restore', { limit, top: el.scrollTop })
       anchor.current = null
     }
@@ -63,7 +71,8 @@ export function useThreadWindow(scrollRef: RefObject<HTMLDivElement | null>, fol
   }
 
   const scrolledTo = (top: number, up: boolean): void => {
-    if (up && top < 600 && view.start > 0 && !anchor.current) grow('prefetch', limit + WINDOW)
+    const near = scrollRef.current!.clientHeight * PREFETCH_SCREENS
+    if (up && top < near && view.start > 0 && !anchor.current) grow('prefetch', limit + PREFETCH_STEP)
     else if (!up && limit > WINDOW && follow.following() && !whole.current) setLimit(WINDOW)
   }
 

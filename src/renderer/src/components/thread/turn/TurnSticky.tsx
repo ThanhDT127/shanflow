@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { ArrowUp, Chat, ChevronDown, Image } from '../../icons'
-import { chordAria, chordLabel } from '../../lib/chords'
+import { keyTip } from '../../lib/chords'
 import type { Sticky } from '../hooks/useStickyTurn'
+import { useT } from '../../../i18n'
 
 export function TurnSticky({
   sticky,
@@ -12,6 +13,7 @@ export function TurnSticky({
   show: boolean
   onJump: () => void
 }) {
+  const t = useT()
   const { stickyLabel: label, stickyFull: fullText, stickyExpanded: expanded, toggleExpand: onToggleExpand } = sticky
   const noExpand = fullText === ''
   return (
@@ -25,10 +27,8 @@ export function TurnSticky({
         className="ts-bar"
         onClick={noExpand ? onJump : onToggleExpand}
         tabIndex={show ? 0 : -1}
-        data-tip={noExpand ? 'Jump to message' : 'Show full question'}
-        aria-label={
-          noExpand ? `Jump to message: ${label.text}` : `Show full question: ${label.text}`
-        }
+        data-tip={t(noExpand ? 'thread.sticky.jump' : 'thread.sticky.showFull')}
+        aria-label={t(noExpand ? 'thread.sticky.jumpLabel' : 'thread.sticky.showFullLabel', { text: label.text })}
         aria-expanded={noExpand ? undefined : expanded}
         aria-controls={noExpand ? undefined : 'turn-sticky-full'}
       >
@@ -44,8 +44,8 @@ export function TurnSticky({
       </button>
       <div className="ts-full" id="turn-sticky-full">
         <div className="ts-full-text">{fullText}</div>
-        <button className="ts-jump" aria-keyshortcuts={chordAria('jumpPrompt')} onClick={onJump}>
-          <ArrowUp /> Jump to message <kbd className="ts-kbd">{chordLabel('jumpPrompt')}</kbd>
+        <button className="ts-jump" data-tip={t('thread.sticky.jump')} {...keyTip('jumpPrompt')} onClick={onJump}>
+          <ArrowUp /> {t('thread.sticky.jump')}
         </button>
       </div>
     </div>

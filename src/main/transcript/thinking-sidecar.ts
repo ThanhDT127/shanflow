@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { app } from 'electron'
 import { join } from 'path'
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'fs'
+import { closeSync, existsSync, mkdirSync, openSync, readSync, rmSync, statSync } from 'fs'
 import { appendFile } from 'fs/promises'
 import type { FrameContentBlock } from '../history/transcript-frame'
 
@@ -54,24 +54,42 @@ export function recordThinking(sessionId: string, rec: ThinkingRecord): void {
   }
 }
 
-let last: { sessionId: string; size: number; mtimeMs: number; map: ThinkingSidecar } | undefined
+const MAX_LOADED = 4
+const loaded = new Map<string, { size: number; map: ThinkingSidecar }>()
 
 export function loadThinkingSidecar(sessionId: string): ThinkingSidecar {
   try {
     const f = file(sessionId)
     const st = statSync(f, { throwIfNoEntry: false })
     if (!st) return new Map()
-    if (last?.sessionId === sessionId && last.size === st.size && last.mtimeMs === st.mtimeMs) return last.map
-    last = { sessionId, size: st.size, mtimeMs: st.mtimeMs, map: parseSidecar(readFileSync(f, 'utf8')) }
-    return last.map
+    let entry = loaded.get(sessionId)
+    loaded.delete(sessionId)
+    if (!entry || st.size < entry.size) entry = { size: 0, map: new Map() }
+    if (st.size > entry.size) entry.size += parseInto(entry.map, readFrom(f, entry.size, st.size))
+    loaded.set(sessionId, entry)
+    for (const k of loaded.keys()) {
+      if (loaded.size <= MAX_LOADED) break
+      loaded.delete(k)
+    }
+    return entry.map
   } catch {
     return new Map()
   }
 }
 
-function parseSidecar(raw: string): ThinkingSidecar {
-  const map: ThinkingSidecar = new Map()
-  for (const line of raw.split('\n')) {
+function readFrom(f: string, from: number, to: number): Buffer {
+  const buf = Buffer.allocUnsafe(to - from)
+  const fd = openSync(f, 'r')
+  try {
+    return buf.subarray(0, readSync(fd, buf, 0, buf.length, from))
+  } finally {
+    closeSync(fd)
+  }
+}
+
+function parseInto(map: ThinkingSidecar, chunk: Buffer): number {
+  const end = chunk.lastIndexOf(0x0a) + 1
+  for (const line of chunk.toString('utf8', 0, end).split('\n')) {
     if (!line.trim()) continue
     try {
       const r = JSON.parse(line) as ThinkingRecord
@@ -80,7 +98,7 @@ function parseSidecar(raw: string): ThinkingSidecar {
     } catch {
     }
   }
-  return map
+  return end
 }
 
 export function hydrateThinking(
@@ -96,7 +114,7 @@ export function hydrateThinking(
 }
 
 export function discardThinkingSidecar(sessionId: string): void {
-  if (last?.sessionId === sessionId) last = undefined
+  loaded.delete(sessionId)
   try {
     const f = file(sessionId)
     if (existsSync(f)) rmSync(f)

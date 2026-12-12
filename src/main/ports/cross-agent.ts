@@ -27,6 +27,3 @@ export interface CrossAgentRunner {
   runCrossAgent(spec: CrossAgentSpec, sink: CrossAgentSink): Promise<CrossAgentOutcome>
 }
 
-export interface RuleTexts {
-  read(cwd: string): Promise<string[]>
-}

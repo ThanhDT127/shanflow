@@ -51,9 +51,9 @@ export class FenceGate {
   private sent = 0
   private closed = false
 
-  constructor(private readonly onDelta: (text: string) => void) {}
+  public constructor(private readonly onDelta: (text: string) => void) {}
 
-  push(text: string): void {
+  public push(text: string): void {
     if (this.closed) return
     this.full += text
     const fence = this.full.indexOf(JSON_FENCE, this.sent)

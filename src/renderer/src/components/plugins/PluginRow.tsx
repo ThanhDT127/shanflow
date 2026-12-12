@@ -1,8 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { PluginPart, PluginView } from '@shared/protocol'
+import { useT } from '../../i18n'
 import { Trash } from '../icons'
 import { FactDot, Facts } from '../lib/FactDot'
-import { ALSO, CHANGED_TIP, DETAIL_LABEL, bringsLine, countsOf, heldHooksNote, plural } from './plugin-copy'
+import { ALSO, DETAIL_LABEL, bringsLine, countsOf, heldHooksNote, plural } from './plugin-copy'
+import { Button, Switch } from '../controls'
 
 export interface PluginRowActions {
   setEnabled(enabled: boolean): void
@@ -26,21 +28,22 @@ const named = (p: PluginView, kind: PluginPart['kind']): PluginPart[] => p.parts
 
 function Notes({ p, error, acts }: Pick<RowProps, 'p' | 'error' | 'acts'>) {
   const signIns = named(p, 'apps').filter((a) => a.signInUrl)
+  const t = useT()
   return (
     <>
       {held(p) && acts.trust && (
         <div className="plg-x">
           <span>{heldHooksNote(p.hooks === 'changed')}</span>
-          <button type="button" className="btn" onClick={acts.trust}>
-            Trust
-          </button>
+          <Button small onClick={acts.trust}>
+            {t('settings.plugins.trust.go')}
+          </Button>
         </div>
       )}
       {signIns.map((app) => (
         <div className="plg-x" key={app.name}>
-          <span>{app.name} needs a sign-in.</span>
-          <a className="btn" href={app.signInUrl} target="_blank" rel="noreferrer" data-tip="Opens browser">
-            Connect ↗
+          <span>{t('settings.plugins.appSignIn', { name: app.name })}</span>
+          <a className="btn" href={app.signInUrl} target="_blank" rel="noreferrer" data-tip={t('settings.opensBrowser')}>
+            {t('settings.connectOut')}
           </a>
         </div>
       ))}
@@ -59,11 +62,12 @@ function DetailRow({ label, children }: { label: string; children: React.ReactNo
 }
 
 function Detail({ p, acts }: Pick<RowProps, 'p' | 'acts'>) {
+  const t = useT()
   if (p.failure)
     return (
       <div className="plg-det">
         <div className="plg-err">
-          Couldn’t read {p.name}.<code>{p.failure}</code>
+          {t('settings.plugins.readFailed', { name: p.name })}<code>{p.failure}</code>
         </div>
       </div>
     )
@@ -80,7 +84,7 @@ function Detail({ p, acts }: Pick<RowProps, 'p' | 'acts'>) {
       {list('skills', (x) => <span key={x.name}>{x.name}</span>)}
       {list('mcpServers', (x) =>
         acts.openServer ? (
-          <button type="button" className="lnk" key={x.name} data-tip="Open in MCP servers" onClick={() => acts.openServer?.(x.name)}>
+          <button type="button" className="lnk" key={x.name} data-tip={t('settings.plugins.openInMcp')} onClick={() => acts.openServer?.(x.name)}>
             {x.name}
           </button>
         ) : (
@@ -90,7 +94,7 @@ function Detail({ p, acts }: Pick<RowProps, 'p' | 'acts'>) {
       {list(
         'hooks',
         (x, i) => <code key={i}>{x.detail ? `${x.name} · ${x.detail}` : x.name}</code>,
-        held(p) && <span className="q">not running</span>
+        held(p) && <span className="q">{t('settings.plugins.notRunning')}</span>
       )}
       {list('apps', (x) => (
         <span key={x.name}>
@@ -98,14 +102,14 @@ function Detail({ p, acts }: Pick<RowProps, 'p' | 'acts'>) {
           {x.signInUrl && (
             <span className="q">
               <FactDot />
-              needs a sign-in
+              {t('settings.plugins.needsSignIn')}
             </span>
           )}
         </span>
       ))}
       {list('agents', (x) => <span key={x.name}>{x.name}</span>)}
       {also.length > 0 && (
-        <DetailRow label="Also">
+        <DetailRow label={t('settings.plugins.also')}>
           {also.map((c) => (
             <span className="ro" key={c.kind}>
               {plural(c.n, c.kind)}
@@ -119,6 +123,7 @@ function Detail({ p, acts }: Pick<RowProps, 'p' | 'acts'>) {
 
 export function PluginRow({ p, opened, onOpen, changed, marked, error, acts }: RowProps) {
   const name = p.name
+  const t = useT()
   return (
     <div className={`plg${opened ? ' plg-ex' : ''}${p.enabled ? '' : ' plg-dim'}${marked ? ' plg-landed' : ''}`} data-id={p.id}>
       <button type="button" className="plg-open" aria-expanded={opened} onClick={onOpen}>
@@ -127,10 +132,10 @@ export function PluginRow({ p, opened, onOpen, changed, marked, error, acts }: R
         </svg>
         <span className="plg-l1">
           <span className="plg-nm">{name}</span>
-          {!p.enabled && <span className="plg-st">Off</span>}
+          {!p.enabled && <span className="plg-st">{t('settings.off')}</span>}
           {changed && (
-            <span className="plg-tag" data-tip={CHANGED_TIP}>
-              new sessions
+            <span className="plg-tag" data-tip={t('settings.plugins.changedTip')}>
+              {t('settings.plugins.newSessions')}
             </span>
           )}
         </span>
@@ -139,17 +144,18 @@ export function PluginRow({ p, opened, onOpen, changed, marked, error, acts }: R
         </span>
       </button>
       <span className="plg-acts">
+        <Switch
+          on={p.enabled}
+          ariaLabel={t(p.enabled ? 'settings.plugins.switchOn' : 'settings.plugins.switchOff', { name })}
+          onChange={acts.setEnabled}
+        />
         <button
           type="button"
-          role="switch"
-          aria-checked={p.enabled}
-          aria-label={`${name} ${p.enabled ? 'on' : 'off'}. A change reaches new sessions.`}
-          className={`setting-toggle${p.enabled ? ' on' : ''}`}
-          onClick={() => acts.setEnabled(!p.enabled)}
+          className="mcp-icon-btn"
+          data-tip={t('settings.plugins.uninstall.go')}
+          aria-label={t('settings.plugins.uninstallAria', { name })}
+          onClick={acts.uninstall}
         >
-          <i />
-        </button>
-        <button type="button" className="mcp-icon-btn" data-tip="Uninstall" aria-label={`Uninstall ${name}`} onClick={acts.uninstall}>
           <Trash />
         </button>
       </span>

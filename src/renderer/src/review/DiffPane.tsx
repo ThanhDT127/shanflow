@@ -23,6 +23,7 @@ import { trace } from '../components/lib/trace'
 import { useFullText } from './useFullText'
 import { findingReveal, readerFindings, type ReaderFindings } from './readerFindings'
 import type { ReaderOpts } from './ReaderSettingsMenu'
+import { useT } from '../i18n'
 
 const log = trace('review')
 
@@ -45,7 +46,6 @@ export interface ReaderPrefs {
 export function DiffPane({
   sessionId,
   selected,
-  summary,
   layout,
   mdView,
   ignore = 'none',
@@ -70,7 +70,6 @@ export function DiffPane({
 }: ReaderPrefs & {
   sessionId: string | null
   selected: FileChange | undefined
-  summary: unknown
   ignore?: DiffIgnore
   onIgnore?: ((i: DiffIgnore) => void) | undefined
   picking?: ChangePicking | undefined
@@ -87,7 +86,8 @@ export function DiffPane({
   fullText?: string | null | undefined
   findings?: ReaderFindings | undefined
 }): React.JSX.Element {
-  const full = useFullText(sessionId, selected, summary, fullText)
+  const t = useT()
+  const full = useFullText(sessionId, selected, fullText)
   const [opened, setOpened] = useState<Opened>(new Map())
   const [query, setQuery] = useState('')
   const navRef = useRef<ViewNav | null>(null)
@@ -225,7 +225,7 @@ export function DiffPane({
         {find.open && (
           <div className="dfind" ref={findBarRef}>
             <FileFindBar
-              label="Find in this diff"
+              label={t('review.diff.find')}
               query={find.query}
               count={find.count}
               onQuery={find.setQuery}
@@ -239,12 +239,12 @@ export function DiffPane({
       {head}
       {!selected.binary && !preview && <SideTitles t={titles} split={split} one={one} />}
       {selected.binary ? (
-        <div className="dbody-note">Binary file — not shown. {formatSizeDelta(selected.sizeDelta)}.</div>
+        <div className="dbody-note">{t('review.diff.binary', { size: formatSizeDelta(selected.sizeDelta) })}</div>
       ) : preview ? (
         <MdBody file={selected} full={opts.collapse ? null : full} split={split} one={one} />
       ) : count === 0 && model!.segs.length === 0 ? (
         <div className="dbody-note">
-          {ignore !== 'none' ? 'No changes once whitespace is ignored.' : 'No line changes to show.'}
+          {ignore !== 'none' ? t('review.diff.noChangesIgnored') : t('review.diff.noLineChanges')}
         </div>
       ) : split ? (
         <SideBySide {...viewProps} sync={opts.syncScroll} />
@@ -257,14 +257,15 @@ export function DiffPane({
 }
 
 function MdToggle({ preview, onMdView }: { preview: boolean; onMdView: (v: MdView) => void }): React.JSX.Element {
+  const t = useT()
   return (
     <button
       type="button"
       className="icon-btn rd-btn md-toggle"
       aria-pressed={preview}
       onClick={() => onMdView(preview ? 'code' : 'preview')}
-      data-tip={preview ? 'Show source' : 'Preview'}
-      aria-label="Toggle rendered markdown preview"
+      data-tip={preview ? t('review.md.showSource') : t('review.md.preview')}
+      aria-label={t('review.md.toggle')}
     >
       {preview ? <Code /> : <Image />}
     </button>

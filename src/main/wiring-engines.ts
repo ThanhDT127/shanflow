@@ -13,6 +13,7 @@ import {
   type PlanUsageMemory
 } from './agent-adapter'
 import {
+  cachedModelWindows,
   codexClientName,
   CodexDownloads,
   CodexEngine,
@@ -70,7 +71,10 @@ export function wireEngines(deps: EngineWiringDeps): { turns: AgentTurns; ports:
     binarySetting: () => stores.settings.getSettings().codexBinaryPath,
     loginStamp: codexLoginStamp,
     downloads: new CodexDownloads({ root: join(app.getPath('userData'), 'codex-engine'), fetch: (url, init) => net.fetch(url, init) }),
+    bundledCodex: join(process.resourcesPath, 'codex'),
+    releaseKey: __UPDATE_PUBLIC_KEY__,
     modelsFile: join(app.getPath('userData'), 'codex-engine', 'models.json'),
+    modelWindows: cachedModelWindows,
     turnWork: codexTurnWorkStore,
     limitHistory: stores.engineLimitHistory,
     appTools,

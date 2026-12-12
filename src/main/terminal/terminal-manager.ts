@@ -97,7 +97,7 @@ export class TerminalManager {
     proc.onExit((code) => {
       const closed = this.terminals.get(terminalId) !== entry
       this.exited(terminalId, entry, code)
-      onEnd?.({ code, closed })
+      onEnd?.({ code, closed, text: excerptTerminal(entry.out.snapshot()).text })
     })
     this.startPolling()
     this.host.roster?.(projectId)
@@ -243,7 +243,7 @@ export class TerminalManager {
       entry.keyedAt = Date.now()
       entry.pty.write(msg.data)
     } else if (msg.kind === 'resize') {
-      entry.pty.resize(msg.cols, msg.rows)
+      try { entry.pty.resize(msg.cols, msg.rows) } catch (e) { tlog.debug(`resize ignored: ${e instanceof Error ? e.message : e}`) }
       entry.screen.resize(msg.cols, msg.rows)
     } else entry.out.ack(msg.chars)
   }

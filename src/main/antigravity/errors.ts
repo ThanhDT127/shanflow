@@ -10,6 +10,7 @@ export interface FailureCopy {
   message: string
   planLimit?: true | undefined
   effect?: FailureEffect | undefined
+  passing?: true | undefined
 }
 
 export type AgyTurnEnd = { end: 'completed' } | { end: 'interrupted' } | { end: 'failed' | 'planLimit'; copy: FailureCopy }
@@ -20,8 +21,9 @@ const other = (message: string, effect?: FailureEffect): FailureCopy => ({ failu
 
 const RULES: readonly (readonly [RegExp, FailureCopy])[] = [
   [/Error 429\b|RESOURCE_EXHAUSTED/, { failure: 'other', message: 'Gemini’s rate limit or quota was reached.', planLimit: true }],
-  [/Error 50[03]\b|Status: (?:INTERNAL|UNAVAILABLE)/, { failure: 'overload', message: 'Gemini is having trouble. Try again.' }],
-  [/network issue|error sending request|connection refused|ECONNREFUSED|ENOTFOUND/i, other('Couldn’t reach Gemini.')],
+  [/Error 50[03]\b|Status: (?:INTERNAL|UNAVAILABLE)/, { failure: 'overload', message: 'Gemini is having trouble. Try again.', passing: true }],
+  [/Error 404\b|Status: NOT_FOUND/, { failure: 'overload', message: 'Gemini dropped the request. Try again.', passing: true }],
+  [/network issue|error sending request|connection refused|ECONNREFUSED|ENOTFOUND/i, { ...other('Couldn’t reach Gemini.'), passing: true }],
   [/agent max token limit/i, { failure: 'context', message: 'The conversation is too long for this model.' }],
   [/model output error/i, other('Gemini stopped without finishing (length or safety limit).')]
 ]

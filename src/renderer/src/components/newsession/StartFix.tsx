@@ -6,10 +6,12 @@ import { ENGINE_NAME } from '@shared/engines'
 import { CODEX_SIGN_IN_TITLE } from '@shared/sign-in-title'
 import { engineNeed } from '../../store/engine-ready'
 import { newEngineView, newViewEngine, startBlocked } from '../composer/engine-models'
-import { BUTTON, USE_ANOTHER_KEY, checkKindFor } from '../engines/engine-copy'
+import { BUTTON, checkKindFor } from '../engines/engine-copy'
 import { engineReason } from '../engines/engine-words'
 import { keyTip } from '../lib/chords'
 import { trace } from '../lib/trace'
+import type { MessageKey } from '@shared/i18n'
+import { getT } from '../../i18n'
 
 const log = trace('app')
 
@@ -30,11 +32,16 @@ function parse(kind: StartFixKind): [ExternalEngine, Fix] {
   return [kind.slice(0, at) as ExternalEngine, kind.slice(at + 1) as Fix]
 }
 
-const LABEL: Record<Fix, string> = { 'sign-in': 'Sign in', key: USE_ANOTHER_KEY, settings: BUTTON.settings, check: BUTTON.check }
+const LABEL: Record<Fix, MessageKey> = {
+  'sign-in': 'chrome.startFix.signIn',
+  key: 'chrome.engine.useAnotherKey',
+  settings: 'chrome.engine.button.settings',
+  check: 'chrome.engine.button.check'
+}
 
 function tipFor(kind: StartFixKind, s: State): string {
   const [engine, fix] = parse(kind)
-  if (fix === 'sign-in') return `${ENGINE_NAME[engine]} isn’t signed in.`
+  if (fix === 'sign-in') return getT()('chrome.startFix.notSignedIn', { engine: ENGINE_NAME[engine] })
   if (fix === 'key') return `${CODEX_SIGN_IN_TITLE.key}.`
   return (engineReason(s.engineAuth[engine]!) ?? '').replace(/`/g, '')
 }
@@ -64,7 +71,7 @@ export function StartFixSeat({ kind }: { kind: StartFixKind }) {
       disabled={checking}
       onClick={() => runStartFix(kind)}
     >
-      {checking ? BUTTON.checking : LABEL[parse(kind)[1]]}
+      {checking ? BUTTON.checking : getT()(LABEL[parse(kind)[1]])}
     </button>
   )
 }

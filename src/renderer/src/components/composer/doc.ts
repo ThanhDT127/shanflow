@@ -66,8 +66,17 @@ export function caretToEnd(el: HTMLElement): void {
   sel.addRange(range)
 }
 
-export function insertWord(el: HTMLElement, kept: Range | null, word: HTMLElement): void {
+function textOf(r: Range): string {
+  const f = r.cloneContents()
+  f.querySelectorAll('br').forEach((b) => b.replaceWith('\n'))
+  return f.textContent ?? ''
+}
+
+export function insertLine(el: HTMLElement, kept: Range | null, token: HTMLElement): void {
   el.focus()
+  let tail = el.lastChild
+  while (tail instanceof Text && !tail.data) tail = tail.previousSibling
+  if (tail?.nodeName === 'BR') tail.remove()
   const at = document.createRange()
   at.selectNodeContents(el)
   if (kept && el.contains(kept.endContainer)) at.setEnd(kept.endContainer, kept.endOffset)
@@ -77,17 +86,19 @@ export function insertWord(el: HTMLElement, kept: Range | null, word: HTMLElemen
     r.selectNodeContents(el)
     if (after) r.setStart(at.startContainer, at.startOffset)
     else r.setEnd(at.startContainer, at.startOffset)
-    return r.toString()
+    return textOf(r)
   }
   const [before, after] = [side(false), side(true)]
-  const gap = document.createTextNode('\u00a0')
+  const nl = document.createTextNode('\n')
   const frag = document.createDocumentFragment()
-  if (before && !/\s$/.test(before)) frag.append(' ')
-  frag.append(word, gap)
-  if (after && !/^\s/.test(after)) frag.append(' ')
+  if (before && !before.endsWith('\n')) frag.append('\n')
+  frag.append(token, nl)
+  if (!after) frag.append(document.createElement('br'))
   at.insertNode(frag)
+  const rest = nl.nextSibling
+  if (rest instanceof Text && rest.data.startsWith(' ')) rest.data = rest.data.slice(1)
   const caret = document.createRange()
-  caret.setStartAfter(gap)
+  caret.setStartAfter(nl)
   caret.collapse(true)
   window.getSelection()?.removeAllRanges()
   window.getSelection()?.addRange(caret)

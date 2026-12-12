@@ -8,7 +8,6 @@ import {
 } from '@shared/protocol'
 import { presetCron } from '@shared/schedule-time'
 import { appendItem, filterThread, mapThread, nextId } from '../helpers'
-import { taskOfRun } from '../schedule-selectors'
 import type { ThreadItem } from '../thread-types'
 import type { State } from '../types'
 import type { EventHandlers, Slice, StoreSet } from './kit'
@@ -29,11 +28,9 @@ export interface SchedulesSlice {
   scheduleForm: ScheduleFormState | null
   gateDeadlines: Record<string, number>
   schedulePopFor: string | null
-  scheduleRunPopFor: string | null
   loadSchedules(): Promise<void>
   openSchedules(taskId?: string | null): void
   openSchedulePopover(sessionId: string): void
-  openScheduleRun(taskId: string): void
   openScheduleForm(draft?: Partial<ScheduleDraft>, editId?: string): void
   closeScheduleForm(): void
   saveSchedule(draft: ScheduleDraft): Promise<ScheduleView>
@@ -104,19 +101,12 @@ function markGate(set: StoreSet, sessionId: string, requestId: string, status: S
   )
 }
 
-function openScheduleRun(set: StoreSet, s: State, taskId: string): void {
-  const active = s.sessions.find((x) => x.id === s.activeId)
-  if (s.view === 'session' && taskOfRun(s.schedules, active)?.id === taskId) set({ scheduleRunPopFor: taskId })
-  else s.openSchedules(taskId)
-}
-
 export const createSchedulesSlice: Slice<SchedulesSlice> = (set, get) => ({
   schedules: [],
   scheduleTaskId: null,
   scheduleForm: null,
   gateDeadlines: {},
   schedulePopFor: null,
-  scheduleRunPopFor: null,
 
   loadSchedules: async () => {
     try {
@@ -143,7 +133,6 @@ export const createSchedulesSlice: Slice<SchedulesSlice> = (set, get) => ({
     void get().openSession(sessionId)
   },
 
-  openScheduleRun: (taskId) => openScheduleRun(set, get(), taskId),
 
   openScheduleForm: (partial, editId) => {
     const id = editId ?? partial?.id

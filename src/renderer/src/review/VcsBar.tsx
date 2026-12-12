@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { VcsState } from '@shared/protocol'
+import { useT } from '../i18n'
 
 const BranchIcon = (): React.JSX.Element => (
   <svg fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
@@ -11,14 +12,15 @@ const BranchIcon = (): React.JSX.Element => (
 )
 
 export function VcsBar({ vcs }: { vcs: VcsState }): React.JSX.Element {
+  const t = useT()
   const n = vcs.unpushed.length
   return (
     <span className="rw-git">
-      <span className="git-branch" data-tip="Current branch">
+      <span className="git-branch" data-tip={t('review.vcs.currentBranch')}>
         <BranchIcon />
-        {vcs.branch ?? 'detached'}
+        {vcs.branch ?? t('review.vcs.detached')}
         {n > 0 && (
-          <span className="ahead" data-tip={`${n} unpushed`}>
+          <span className="ahead" data-tip={t('review.vcs.unpushed', { n })}>
             ↑{n}
           </span>
         )}

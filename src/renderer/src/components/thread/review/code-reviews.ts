@@ -7,6 +7,8 @@ import { isCodeReview } from '@shared/tool-kind'
 import { useStore, type ThreadItem } from '../../../store'
 import { turnRunning } from '../../../store/session-status'
 import { trace } from '../../lib/trace'
+import type { MessageKey } from '@shared/i18n'
+import { getT } from '../../../i18n'
 
 const log = trace('thread')
 
@@ -56,19 +58,17 @@ export function sendCodeReview(sessionId: string, key: string, text: string, wha
   void useStore.getState().sendComposed({ sessionId, text })
 }
 
-export const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
-
 export function tally(items: CodeReviewItem[], dismissed: number): string {
   const count = (st: CodeReviewItem['status']): number => items.filter((it) => it.status === st).length
-  const parts: [number, string][] = [
-    [count('fixed'), 'fixed'],
-    [count('no_change_needed'), 'no change needed'],
-    [items.length - count('fixed') - count('no_change_needed'), 'open'],
-    [dismissed, 'dismissed']
+  const parts: [number, MessageKey][] = [
+    [count('fixed'), 'thread.review.n.fixed'],
+    [count('no_change_needed'), 'thread.review.n.noChange'],
+    [items.length - count('fixed') - count('no_change_needed'), 'thread.review.n.open'],
+    [dismissed, 'thread.review.n.dismissed']
   ]
   return parts
     .filter(([n]) => n > 0)
-    .map(([n, w]) => `${n} ${w}`)
+    .map(([n, key]) => getT()(key, { count: n }))
     .join(', ')
 }
 

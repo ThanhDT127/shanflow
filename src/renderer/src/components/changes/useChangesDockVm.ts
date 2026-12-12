@@ -13,7 +13,6 @@ import { usePushFlow, type PushFlow } from './push/usePushFlow'
 
 export interface ChangesDockVM extends DockHeadVM {
   branchScoped: boolean
-  turnRunning: boolean
   vcs: VcsState | null
   openReview: (intent?: ReviewOpenIntent) => void
   openReviewWindow: () => void
@@ -83,7 +82,6 @@ export function useChangesDockVm(activeId: string | null): ChangesDockVM {
     toggleTm: enterTm,
     branchScoped,
     readOnly,
-    turnRunning,
     vcs,
     openReview,
     openReviewWindow,

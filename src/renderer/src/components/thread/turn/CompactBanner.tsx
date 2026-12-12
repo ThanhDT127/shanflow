@@ -4,11 +4,13 @@ import { turnRunning } from '../../../store/session-status'
 import { sessionEngineOf } from '../../../store/context-window'
 import { DEFAULT_CONTEXT_WINDOW, LARGE_CONTEXT_WINDOW } from '@shared/protocol'
 import { ComposeBanner } from '../banners/ComposeBanner'
+import { useT } from '../../../i18n'
 
 const fmt = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n))
 const NEAR = 0.9
 
 export function CompactBanner({ sessionId }: { sessionId: string }) {
+  const t = useT()
   const usage = useStore((s) => s.usage[sessionId])
   const compacting = useStore((s) => s.runPhase[sessionId]?.compacting)
   const running = useStore((s) => turnRunning(s, sessionId))
@@ -26,11 +28,12 @@ export function CompactBanner({ sessionId }: { sessionId: string }) {
   return (
     <ComposeBanner
       tone={over ? 'danger' : 'warn'}
-      word={over ? 'Context window full' : 'Context almost full'}
-      message={`— ${fmt(tokens)} / ${fmt(windowSize)} tokens. ${
-        over ? 'Sends will fail until you compact.' : 'Compact to keep room.'
-      }`}
-      action={{ label: 'Compact now', onClick: () => compact(sessionId) }}
+      word={t(over ? 'thread.compact.banner.full' : 'thread.compact.banner.almost')}
+      message={t(over ? 'thread.compact.banner.fullMsg' : 'thread.compact.banner.almostMsg', {
+        used: fmt(tokens),
+        size: fmt(windowSize)
+      })}
+      action={{ label: t('thread.compact.banner.now'), onClick: () => compact(sessionId) }}
     />
   )
 }

@@ -68,7 +68,7 @@ export class McpCoordinator {
   private readonly auth: McpProjectAuth
   private readonly probes = new Map<string, Promise<McpServerStatus[]>>()
 
-  constructor(
+  public constructor(
     private ports: McpCoordinatorPorts,
     private host: McpHost,
     private overrides: McpSessionOverrides,
@@ -108,15 +108,15 @@ export class McpCoordinator {
     return this.withApproval(path, this.ports.projectConfig.listMcpServers(path))
   }
 
-  disabledFor(sessionId: string): string[] {
+  public disabledFor(sessionId: string): string[] {
     return this.overrides.disabledFor(sessionId)
   }
 
-  dropSession(sessionId: string): void {
+  public dropSession(sessionId: string): void {
     this.overrides.drop(sessionId)
   }
 
-  setSessionMcpDisabled(sessionId: string, disabled: string[]): void {
+  public setSessionMcpDisabled(sessionId: string, disabled: string[]): void {
     if (!this.ownRoster(sessionId)) this.overrides.set(sessionId, disabled)
   }
 
@@ -218,7 +218,7 @@ export class McpCoordinator {
     for (const id of ids) this.host.discardWarmNew(id)
   }
 
-  async mcpStatus(sessionId: string): Promise<McpServerStatus[] | null> {
+  public async mcpStatus(sessionId: string): Promise<McpServerStatus[] | null> {
     const live = this.host.activeRun(sessionId)
     const run = live ?? this.host.parkedRun(sessionId)
     if (!run?.mcpServerStatus) return null
@@ -230,7 +230,7 @@ export class McpCoordinator {
     }
   }
 
-  async reconnectMcpServer(sessionId: string, name: string): Promise<McpServerStatus | null> {
+  public async reconnectMcpServer(sessionId: string, name: string): Promise<McpServerStatus | null> {
     const run = this.host.activeRun(sessionId) ?? this.host.parkedRun(sessionId)
     if (!run?.reconnectMcpServer || !run.mcpServerStatus) return null
     try {
@@ -242,14 +242,14 @@ export class McpCoordinator {
     }
   }
 
-  async testMcpServer(projectId: string, scope: McpConfigScope, name: string): Promise<McpServerStatus> {
+  public async testMcpServer(projectId: string, scope: McpConfigScope, name: string): Promise<McpServerStatus> {
     const path = this.host.projectPath(projectId)
     const found = (await this.listMcpServerConfigs(projectId)).find((s) => s.name === name && s.scope === scope)
     if (!found || !mayRun(found)) return { name, status: 'failed' }
     return this.ports.agent.testMcpServer(name, found.config, path)
   }
 
-  mcpProbe(projectId: string): Promise<McpServerStatus[]> {
+  public mcpProbe(projectId: string): Promise<McpServerStatus[]> {
     const inFlight = this.probes.get(projectId)
     if (inFlight) return inFlight
     const probe = this.runProbe(projectId).finally(() => this.probes.delete(projectId))

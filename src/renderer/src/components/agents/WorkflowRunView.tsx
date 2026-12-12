@@ -14,7 +14,9 @@ import { RunMark, runReading } from './WorkflowRunState'
 import { PhaseAgents } from './PhaseAgents'
 import { PhaseTimeline } from './PhaseTimeline'
 import { loosePhaseAgents, phaseReading, phaseSpineFills, workflowModelReading } from '../../tasks/workflow-progress'
-import { keyText } from '../lib/chords'
+import { useT } from '../../i18n'
+import { NODE, withNodes } from '../../i18n/rich'
+import { Button } from '../controls'
 
 function Vitals({
   task,
@@ -27,6 +29,7 @@ function Vitals({
   waiting: boolean
   launchFailed: boolean
 }) {
+  const t = useT()
   const supportedModels = useStore((s) => s.supportedModels)
   const now = useNow(live)
   const elapsed = task ? formatStopwatch(taskElapsedMs(task, now)) : undefined
@@ -50,14 +53,14 @@ function Vitals({
         </div>
         {model && (
           <div className="metric">
-            <span className="cap">Model</span>
+            <span className="cap">{t('schedules.form.model')}</span>
             <span className="v">
               <Facts text={model} />
             </span>
           </div>
         )}
         <div className="metric">
-          <span className="cap">Tokens</span>
+          <span className="cap">{t('schedules.insights.tokens')}</span>
           <span className="v">{tokens}</span>
         </div>
       </section>
@@ -79,9 +82,7 @@ function Vitals({
               <Facts text={model} />
             </span>
           )}
-          <span className="sd-v">
-            <b>{tokens}</b> tokens
-          </span>
+          <span className="sd-v">{withNodes(t('schedules.bg.tokens', { n: NODE[0] }), <b>{tokens}</b>)}</span>
         </div>
       </section>
     </>
@@ -89,29 +90,29 @@ function Vitals({
 }
 
 function NeedsYouBanner({ gate, onReview }: { gate: OpenGate; onReview: () => void }) {
+  const t = useT()
   return (
     <div className="needs-you" role="alert">
       <span className="glyph" aria-hidden="true" />
       <div className="ny-body">
-        {gate.agentName ? <b>{gate.agentName}</b> : 'An agent'} is waiting on you — it needs your
-        go-ahead to keep going. The rest of the run continues; this one&rsquo;s paused, waiting for
-        your call.
+        {gate.agentName ? withNodes(t('schedules.wf.waitingNamed', { agent: NODE[0] }), <b>{gate.agentName}</b>) : t('schedules.wf.waitingAnon')}
       </div>
       <button className="ny-act" onClick={onReview}>
-        Review request
+        {t('schedules.wf.review')}
       </button>
     </div>
   )
 }
 
 function PlanProgress({ task, phases }: { task: SessionTask | undefined; phases: readonly string[] }) {
+  const t = useT()
   const reading = phaseReading(task, phases)
   if (!reading) return null
   const fills = phaseSpineFills(task, phases)
   return (
     <div className="plan">
       <span className="pl">
-        <span className="cap">Plan</span> <b>{reading}</b>
+        <span className="cap">{t('schedules.wf.plan')}</span> <b>{reading}</b>
       </span>
       {fills.length > 0 && (
         <span className="segbar" aria-hidden="true">
@@ -127,6 +128,7 @@ function PlanProgress({ task, phases }: { task: SessionTask | undefined; phases:
 const stopYield = (): boolean => overlayAbove(useStore.getState(), 'agent')
 
 function StopFoot({ name, onStop }: { name: string; onStop: () => void }) {
+  const t = useT()
   const [confirming, setConfirming] = useState(false)
   const footRef = useRef<HTMLDivElement>(null)
   const stopRef = useRef<HTMLButtonElement>(null)
@@ -136,19 +138,19 @@ function StopFoot({ name, onStop }: { name: string; onStop: () => void }) {
   }
   useDismiss(confirming, footRef, back, { yieldWhen: stopYield })
   useConfirmKeys(footRef, false)
-  const question = `Stop ${name}?`
+  const question = t('schedules.wf.stopQuestion', { name })
   return (
     <div className={confirming ? 'foot confirming' : 'foot'} ref={footRef}>
       <button
         ref={stopRef}
         className="btn-stop"
-        aria-label="Stop the workflow"
+        aria-label={t('schedules.wf.stopLabel')}
         aria-haspopup="dialog"
         aria-expanded={confirming}
         onClick={() => setConfirming((v) => !v)}
       >
         <span className="sq" aria-hidden="true" />
-        Stop
+        {t('common.stop')}
       </button>
       {confirming && (
         <div className="stop-pop confirm" role="alertdialog" aria-label={question}>
@@ -156,19 +158,20 @@ function StopFoot({ name, onStop }: { name: string; onStop: () => void }) {
             <b>{question}</b>
           </div>
           <div className="sc-acts">
-            <button className="btn default sc-cancel" autoFocus onClick={back}>
-              Cancel <span className="key">{keyText({ key: 'Escape' })}</span>
-            </button>
-            <button
-              className="btn danger sc-go"
-              data-tip="Ends the run and its agents"
+            <Button variant="default" className="sc-cancel" keys={{ key: 'Escape' }} autoFocus onClick={back}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="danger"
+              className="sc-go"
+              data-tip={t('schedules.wf.stopTip')}
               onClick={() => {
                 setConfirming(false)
                 onStop()
               }}
             >
-              Stop
-            </button>
+              {t('common.stop')}
+            </Button>
           </div>
         </div>
       )}
@@ -191,6 +194,7 @@ export function WorkflowRunView({
   onClose: () => void
   onOpenAgent: (index: number) => void
 }) {
+  const t = useT()
   const activeId = useStore((s) => s.activeId)
   const tasks = useStore((s) => (activeId ? s.tasks[activeId] : undefined))
   const items = useStore((s) => (activeId ? s.threads[activeId] : undefined))
@@ -216,7 +220,7 @@ export function WorkflowRunView({
 
       {launchError && (
         <div className="task">
-          <div className="cap">Didn’t start</div>
+          <div className="cap">{t('schedules.run.didntStart')}</div>
           <p>{launchError}</p>
         </div>
       )}
@@ -225,7 +229,7 @@ export function WorkflowRunView({
 
       {brief && (
         <div className="task">
-          <div className="cap">Task from main agent</div>
+          <div className="cap">{t('schedules.wf.taskFromMain')}</div>
           <p>{brief}</p>
         </div>
       )}

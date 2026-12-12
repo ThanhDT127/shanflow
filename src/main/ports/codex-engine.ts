@@ -19,6 +19,7 @@ import type { EngineAsideSource, ExternalEnginePort } from './external-engine'
 export interface CodexEnginePort extends ExternalEnginePort, EngineLimitFeed, CrossAgentRunner {
   readonly engine: 'codex'
   binaryChanged(): Promise<EngineAuth>
+  releaseManifest?(manifest: unknown): void
   limitHistory(): PlanUsageSample[]
   approveDeniedAction(reviewId: string, rootThreadId: string): Promise<AutoDenialApproval>
   askAside(sessionId: string, source: CodexAsideSource, ask: AsideQuestion, stream: AsideStream): Promise<AsideAnswer | null>

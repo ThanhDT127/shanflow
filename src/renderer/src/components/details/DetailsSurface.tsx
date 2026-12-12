@@ -4,6 +4,7 @@ import { overlayAbove } from '../../store/surface-ladder'
 import { PlacementShell } from '../lib/placement/PlacementShell'
 import type { InWindowPlacement, PlacementMode } from '../lib/placement/mode'
 import { DetailsPanel } from './DetailsPanel'
+import { useT } from '../../i18n'
 
 const MODES: PlacementMode[] = ['popover', 'float', 'dock', 'full']
 
@@ -13,6 +14,7 @@ export function DetailsSurface({ placement }: { placement: InWindowPlacement }):
   const sessionId = useStore((s) => s.activeId)
   const setPlacement = useStore((s) => s.setDetailsPlacement)
   const close = useStore((s) => (placement === 'dock' ? s.toggleDockCollapsed : s.closeDetails))
+  const t = useT()
   return (
     <PlacementShell
       className="dtl-surface"
@@ -23,18 +25,18 @@ export function DetailsSurface({ placement }: { placement: InWindowPlacement }):
       draggable
       resizable
       floatOpening="360px"
-      label="Details"
-      title={<span className="nm">Details</span>}
+      label={t('chrome.palette.details')}
+      title={<span className="nm">{t('chrome.palette.details')}</span>}
       closeInDock
       onClose={close}
-      closeTitle="Close"
+      closeTitle={t('common.close')}
       overlayAbove={aboveDetails}
     >
       {sessionId ? (
         <DetailsPanel sessionId={sessionId} />
       ) : (
         <div className="pfacet-body">
-          <div className="ov-empty">No active session.</div>
+          <div className="ov-empty">{t('chrome.details.noSession')}</div>
         </div>
       )}
     </PlacementShell>

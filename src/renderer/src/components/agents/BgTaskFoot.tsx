@@ -3,22 +3,24 @@ import type { SessionTask } from '../../store/types'
 import { isTaskLive } from '../../tasks/task-status'
 import { StopAllControl, StopTaskButton } from './StopAllControl'
 import { trace } from '../lib/trace'
+import { useT } from '../../i18n'
 
 const log = trace('tasks')
 
 function RedirectButton({ onClick }: { onClick: () => void }) {
+  const t = useT()
   return (
     <button
       className="redirect"
       onClick={onClick}
-      aria-label="Redirect via the main agent"
-      data-tip="Redirect"
+      aria-label={t('schedules.bg.redirect.label')}
+      data-tip={t('schedules.bg.redirect.tip')}
     >
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
         <path d="M3 8h8M8 4l4 4-4 4" />
         <path d="M13 3v2" />
       </svg>
-      <span className="rd-word">Redirect…</span>
+      <span className="rd-word">{t('schedules.bg.redirect.word')}</span>
     </button>
   )
 }

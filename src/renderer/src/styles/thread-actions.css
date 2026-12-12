@@ -393,6 +393,24 @@ html[data-theme='light'] .tool-ic.web {
   height: 12px;
   fill: var(--text-3);
 }
+.act.wake .act-target:has(+ .sa-eng) {
+  flex: 0 1 auto;
+}
+.act.wake .sa-eng {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-left: -2px;
+}
+.act.wake .sa-eng + .act-status {
+  margin-left: auto;
+}
+.bgtask .hdr b .sa-eng {
+  width: 12px;
+  height: 12px;
+  margin-left: 5px;
+  vertical-align: -1px;
+}
 .act-body {
   margin: 3px 0 9px;
   padding-left: 14px;

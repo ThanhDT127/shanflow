@@ -5,6 +5,7 @@ import { useDismiss } from '../components/lib/overlay/useDismiss'
 import { PushConfirm } from '../components/changes/PushConfirm'
 import { PushFailure } from '../components/changes/push/PushFailure'
 import type { PushFlow } from '../components/changes/push/usePushFlow'
+import { useT } from '../i18n'
 
 export function PushControl({
   unpushed,
@@ -25,6 +26,7 @@ export function PushControl({
   setPushOpen: (open: boolean) => void
   push: PushFlow
 }): React.JSX.Element {
+  const t = useT()
   const disabled = reason != null || push.busy
 
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -34,12 +36,12 @@ export function PushControl({
     void push.push().finally(() => setPushOpen(false))
   }
 
-  if (reason === 'No remote' && gh)
+  if (reason === t('review.reason.noRemote') && gh)
     return (
       <>
         <div className="push-wrap">
-          <button className="cmt-btn" disabled={push.busy} data-tip="Create a GitHub repo and push" onClick={() => void push.push()}>
-            Publish to GitHub…
+          <button className="cmt-btn" disabled={push.busy} data-tip={t('review.push.publish.tip')} onClick={() => void push.push()}>
+            {t('review.push.publish')}
           </button>
         </div>
         <PushFailure flow={push} />
@@ -54,10 +56,10 @@ export function PushControl({
           disabled={disabled}
           aria-disabled={disabled}
           aria-expanded={pushOpen}
-          data-tip={reason ?? `Push to origin/${branch ?? 'HEAD'}`}
+          data-tip={reason ?? t('review.push.tip', { branch: branch ?? 'HEAD' })}
           onClick={() => setPushOpen(!pushOpen)}
         >
-          Push{unpushedCount > 0 && <span className="ahead"> ↑{unpushedCount}</span>}
+          {t('review.push.button')}{unpushedCount > 0 && <span className="ahead"> ↑{unpushedCount}</span>}
         </button>
         {pushOpen && (
           <PushConfirm

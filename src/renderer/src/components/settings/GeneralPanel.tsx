@@ -5,13 +5,18 @@ import { FS_STEPS, fsPctForStep, fsStepForPct } from '../../fontScale'
 import { MC_DEFAULT_PCT, MC_MAX_PCT, MC_SLIDER_STEP_PCT } from '../../mutedContrast'
 import { isMacPlatform } from '../lib/keyboard'
 import { chordLabel } from '../lib/chords'
+import { useT } from '../../i18n'
 import { trace } from '../lib/trace'
 import { THEMES } from './options'
-import { CascadeNote, ContrastSlider, PxField, Seg, SettingRow, Switch, TsizeSlider } from './controls'
+import { LanguageRow } from './LanguageRow'
+import { richT } from '../../i18n/rich'
+import { CascadeNote, ContrastSlider, PxField, SettingRow, TsizeSlider } from './controls'
+import { Segmented, Switch } from '../controls'
 
 const log = trace('settings')
 
 export function GeneralPanel() {
+  const t = useT()
   const themePref = useStore((s) => s.themePref)
   const setThemePref = useStore((s) => s.setThemePref)
   const density = useStore((s) => s.density)
@@ -38,6 +43,8 @@ export function GeneralPanel() {
   const setSessionEngineIcons = useStore((s) => s.setSessionEngineIcons)
   const revealOpenedSession = useStore((s) => s.revealOpenedSession)
   const setRevealOpenedSession = useStore((s) => s.setRevealOpenedSession)
+  const showOutsideWorktrees = useStore((s) => s.showOutsideWorktrees)
+  const setShowOutsideWorktrees = useStore((s) => s.setShowOutsideWorktrees)
   const suggestNextSteps = useStore((s) => s.suggestNextSteps)
   const setSuggestNextSteps = useStore((s) => s.setSuggestNextSteps)
 
@@ -48,36 +55,32 @@ export function GeneralPanel() {
 
   return (
     <>
-      <SettingRow
-        label="Theme"
-        teach="Ink is the canonical face; Drafting paper is the daylight (light) face. System follows the OS."
-      >
-        <Seg
-          ariaLabel="Theme"
+      <LanguageRow />
+
+      <SettingRow label={t('settings.general.theme.label')} teach={t('settings.general.theme.teach')}>
+        <Segmented
+          ariaLabel={t('settings.general.theme.label')}
           options={THEMES}
           value={themePref}
           onChange={(v) => write('themePref', v, setThemePref)}
         />
       </SettingRow>
 
-      <SettingRow
-        label="Density"
-        teach="Compact tightens rows and controls for smaller screens; Comfortable is the roomier default."
-      >
-        <Seg
-          ariaLabel="Density"
+      <SettingRow label={t('settings.general.density.label')} teach={t('settings.general.density.teach')}>
+        <Segmented
+          ariaLabel={t('settings.general.density.label')}
           options={[
-            { value: 'comfortable' as const, label: 'Comfortable' },
-            { value: 'compact' as const, label: 'Compact' }
+            { value: 'comfortable' as const, label: t('settings.general.density.comfortable') },
+            { value: 'compact' as const, label: t('settings.general.density.compact') }
           ]}
           value={density}
           onChange={(v) => write('density', v, setDensity)}
         />
       </SettingRow>
 
-      <SettingRow label="Zoom" consq="Scales the whole app">
+      <SettingRow label={t('settings.general.zoom.label')} consq={t('settings.general.zoom.consq')}>
         <TsizeSlider
-          ariaLabel="Zoom"
+          ariaLabel={t('settings.general.zoom.label')}
           step={fsStepForPct(appFontScale)}
           minStep={1}
           maxStep={FS_STEPS.length}
@@ -86,39 +89,36 @@ export function GeneralPanel() {
         />
       </SettingRow>
 
-      <SettingRow label="UI font size" consq="Base size for the app">
+      <SettingRow label={t('settings.general.uiFont.label')} consq={t('settings.general.uiFont.consq')}>
         <PxField
-          ariaLabel="UI font size"
+          ariaLabel={t('settings.general.uiFont.label')}
           value={uiFontSize}
           {...FONT_SIZE_RANGE.uiFontSize}
           onPx={(px) => write('uiFontSize', px, (v) => setFontSize('uiFontSize', v))}
         />
       </SettingRow>
 
-      <SettingRow label="Content font size" consq="Messages and documents">
+      <SettingRow label={t('settings.general.contentFont.label')} consq={t('settings.general.contentFont.consq')}>
         <PxField
-          ariaLabel="Content font size"
+          ariaLabel={t('settings.general.contentFont.label')}
           value={contentFontSize}
           {...FONT_SIZE_RANGE.contentFontSize}
           onPx={(px) => write('contentFontSize', px, (v) => setFontSize('contentFontSize', v))}
         />
       </SettingRow>
 
-      <SettingRow label="Code font size" consq="Code, diffs and the terminal">
+      <SettingRow label={t('settings.general.codeFont.label')} consq={t('settings.general.codeFont.consq')}>
         <PxField
-          ariaLabel="Code font size"
+          ariaLabel={t('settings.general.codeFont.label')}
           value={codeFontSize}
           {...FONT_SIZE_RANGE.codeFontSize}
           onPx={(px) => write('codeFontSize', px, (v) => setFontSize('codeFontSize', v))}
         />
       </SettingRow>
 
-      <SettingRow
-        label="Muted text contrast"
-        teach="Lifts secondary and tertiary text toward the primary ink so it stays readable in dim rooms and at low screen brightness. Applies to every window, in both themes."
-      >
+      <SettingRow label={t('settings.general.contrast.label')} teach={t('settings.general.contrast.teach')}>
         <ContrastSlider
-          ariaLabel="Muted text contrast"
+          ariaLabel={t('settings.general.contrast.label')}
           pct={mutedTextContrast}
           minPct={MC_DEFAULT_PCT}
           maxPct={MC_MAX_PCT}
@@ -127,15 +127,12 @@ export function GeneralPanel() {
         />
       </SettingRow>
 
-      <SettingRow
-        label="Status line mark"
-        teach="Animated shows moving dots while the agent works and the app icon while it prints its result or waits on background. Still shows the app icon the whole time."
-      >
-        <Seg
-          ariaLabel="Status line mark"
+      <SettingRow label={t('settings.general.statusMark.label')} teach={t('settings.general.statusMark.teach')}>
+        <Segmented
+          ariaLabel={t('settings.general.statusMark.label')}
           options={[
-            { value: 'animated' as const, label: 'Animated' },
-            { value: 'still' as const, label: 'Still' }
+            { value: 'animated' as const, label: t('settings.general.statusMark.animated') },
+            { value: 'still' as const, label: t('settings.general.statusMark.still') }
           ]}
           value={statusMark}
           onChange={(v) => write('statusMark', v, setStatusMark)}
@@ -143,95 +140,90 @@ export function GeneralPanel() {
       </SettingRow>
 
       <SettingRow
-        label="Session engine icons"
-        teach={`Shown when more than one engine is signed in. On hover: on the session you point at, or on all of them while you hold ${isMacPlatform() ? '⌥' : 'Alt'}.`}
+        label={t('settings.general.engineIcons.label')}
+        teach={t('settings.general.engineIcons.teach', { key: isMacPlatform() ? '⌥' : 'Alt' })}
       >
-        <Seg
-          ariaLabel="Session engine icons"
+        <Segmented
+          ariaLabel={t('settings.general.engineIcons.label')}
           options={[
-            { value: 'hover' as const, label: 'On hover' },
-            { value: 'always' as const, label: 'Always' }
+            { value: 'hover' as const, label: t('settings.general.engineIcons.hover') },
+            { value: 'always' as const, label: t('settings.general.engineIcons.always') }
           ]}
           value={sessionEngineIcons}
           onChange={(v) => write('sessionEngineIcons', v, setSessionEngineIcons)}
         />
       </SettingRow>
 
-      <SettingRow label="Reveal opened session in the sidebar" teach={`When you open a session from Recent or ${chordLabel('palette')}`}>
+      <SettingRow
+        label={t('settings.general.reveal.label')}
+        teach={t('settings.general.reveal.teach', { chord: chordLabel('palette') })}
+      >
         <Switch
-          ariaLabel="Reveal opened session in the sidebar"
+          ariaLabel={t('settings.general.reveal.label')}
           on={revealOpenedSession}
           onChange={(v) => write('revealOpenedSession', v, setRevealOpenedSession)}
         />
       </SettingRow>
 
-      <SettingRow
-        label="Thinking lines"
-        teach="How the agent’s reasoning shows in the thread. Hidden keeps only the live line while it thinks — no records stay, though leaving Hidden brings them back (display, not deletion). Lines you open by hand stay open, whatever this is set to. The quick control lives on the thread: hover any thinking line."
-      >
-        <Seg
-          ariaLabel="Thinking lines"
+      <SettingRow label={t('settings.general.outsideWorktrees.label')} teach={t('settings.general.outsideWorktrees.teach')}>
+        <Switch
+          ariaLabel={t('settings.general.outsideWorktrees.label')}
+          on={showOutsideWorktrees}
+          onChange={(v) => write('showOutsideWorktrees', v, setShowOutsideWorktrees)}
+        />
+      </SettingRow>
+
+      <SettingRow label={t('settings.general.thinking.label')} teach={t('settings.general.thinking.teach')}>
+        <Segmented
+          ariaLabel={t('settings.general.thinking.label')}
           options={[
-            { value: 'hidden' as const, label: 'Hidden' },
-            { value: 'collapsed' as const, label: 'Collapsed' },
-            { value: 'expanded' as const, label: 'Expanded' }
+            { value: 'hidden' as const, label: t('settings.general.thinking.hidden') },
+            { value: 'collapsed' as const, label: t('settings.general.collapsed') },
+            { value: 'expanded' as const, label: t('settings.general.expanded') }
           ]}
           value={thinkingDisplay}
           onChange={(v) => write('thinkingDisplay', v, setThinkingDisplay)}
         />
       </SettingRow>
 
-      <SettingRow
-        label="Worked sections"
-        teach="Once a turn has answered, its work folds under “Worked for…” or stays open. Every session starts this way. Opening or closing one “Worked for…” carries on through that session."
-      >
-        <Seg
-          ariaLabel="Worked sections"
+      <SettingRow label={t('settings.general.worked.label')} teach={t('settings.general.worked.teach')}>
+        <Segmented
+          ariaLabel={t('settings.general.worked.label')}
           options={[
-            { value: 'collapsed' as const, label: 'Collapsed' },
-            { value: 'expanded' as const, label: 'Expanded' }
+            { value: 'collapsed' as const, label: t('settings.general.collapsed') },
+            { value: 'expanded' as const, label: t('settings.general.expanded') }
           ]}
           value={workedSections}
           onChange={(v) => write('workedSections', v, setWorkedSections)}
         />
       </SettingRow>
 
-      <SettingRow
-        label="Suggest next steps"
-        teach="When a turn finishes, the agent can suggest what to do next, with a button or two. “Hide next steps” on a suggestion turns this off."
-      >
+      <SettingRow label={t('settings.general.suggest.label')} teach={t('settings.general.suggest.teach')}>
         <Switch
-          ariaLabel="Suggest next steps"
+          ariaLabel={t('settings.general.suggest.label')}
           on={suggestNextSteps}
           onChange={(v) => write('suggestNextSteps', v, setSuggestNextSteps)}
         />
       </SettingRow>
 
-      <SettingRow
-        label="Notify when the agent needs you"
-        teach="A system notification when the app is not in front of you and needs you: a run paused on a permission or question, or a plan limit almost used up. With it off, neither one notifies. The quiet badge in the rail stays on either way."
-      >
+      <SettingRow label={t('settings.general.notifyNeeds.label')} teach={t('settings.general.notifyNeeds.teach')}>
         <Switch
-          ariaLabel="Notify when the agent needs you"
+          ariaLabel={t('settings.general.notifyNeeds.label')}
           on={notifyOnNeedsYou}
           onChange={(v) => write('notifyOnNeedsYou', v, setNotifyOnNeedsYou)}
         />
       </SettingRow>
 
-      <SettingRow
-        label="Notify when a session finishes"
-        teach="When another session finishes or fails its turn: a notice in the app while it's in front, a system notification when it isn't."
-      >
+      <SettingRow label={t('settings.general.notifyEnd.label')} teach={t('settings.general.notifyEnd.teach')}>
         <Switch
-          ariaLabel="Notify when a session finishes"
+          ariaLabel={t('settings.general.notifyEnd.label')}
           on={notifyOnTurnEnd}
           onChange={(v) => write('notifyOnTurnEnd', v, setNotifyOnTurnEnd)}
         />
       </SettingRow>
 
       <CascadeNote>
-        <b>How settings cascade:</b> app defaults → project overrides → session overrides. The nearest
-        value wins; everything else says “Inherit” and shows what it inherits.
+        {richT(t, 'settings.general.cascade.body', { head: <b>{t('settings.general.cascade.head')}</b> })}
       </CascadeNote>
     </>
   )

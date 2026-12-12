@@ -1,17 +1,48 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomUUID } from 'crypto'
-import { asAgentSessionId, asSessionId, SCHEMA_VERSION, type Project } from '@shared/protocol'
+import { asAgentSessionId, asSessionId, SCHEMA_VERSION, type Project, type Session, type SessionWorktree } from '@shared/protocol'
 import type { DiscoveredSession, ExternalSession, Ports } from '../ports'
+import { samePath } from '../platform/path-key'
+import { listedWorktree } from '../store/worktrees-meta'
 
-type ImportPorts = Pick<Ports, 'sessionStore' | 'transcripts' | 'usage'>
+type ImportPorts = Pick<Ports, 'sessionStore' | 'transcripts' | 'usage'> & Partial<Pick<Ports, 'worktreeMetaStore'>>
+
+interface ImportRoot {
+  path: string
+  worktree?: SessionWorktree
+}
+
+export function importRoots(ports: ImportPorts, project: Project): ImportRoot[] {
+  const listed = (ports.worktreeMetaStore?.listWorktreeMeta(project.id) ?? []).filter(listedWorktree)
+  return [
+    { path: project.path },
+    ...listed.map(({ path, name, branch, base, createdBranch }) => ({ path, worktree: { path, name, branch, base, createdBranch } }))
+  ]
+}
 
 const BACKGROUND_GAP_MS = 2 * 60_000
 const BACKGROUND_EVERY_MS = 10 * 60_000
 const RELIST_MS = [2_000, 5_000, 10_000, 20_000, 30_000]
 const RELIST_FOR_MS = 10 * 60_000
 
+export function transcriptRoots(ports: ImportPorts & Pick<Ports, 'projectStore'>): Array<{ id: string; path: string }> {
+  return ports.projectStore.listProjects().flatMap((p) => importRoots(ports, p).map((r) => ({ id: p.id, path: r.path })))
+}
+
 function batched<T>(ports: ImportPorts, fn: () => T): T {
   return ports.sessionStore.withBatch ? ports.sessionStore.withBatch(fn) : fn()
+}
+
+interface ImportTarget {
+  project: Project
+  known: Map<string, Session>
+  worktree?: SessionWorktree | undefined
+}
+
+function sessionsByAgentId(ports: ImportPorts): Map<string, Session> {
+  const known = new Map<string, Session>()
+  for (const s of ports.sessionStore.listAllSessions()) if (s.agentSessionId && !known.has(s.agentSessionId)) known.set(s.agentSessionId, s)
+  return known
 }
 
 export function importProjectSessions(ports: ImportPorts, project: Project): boolean {
@@ -19,20 +50,30 @@ export function importProjectSessions(ports: ImportPorts, project: Project): boo
     const subAgents = ports.sessionStore.listSessions().filter((x) => x.projectId === project.id && x.agentSessionId?.startsWith('agent-'))
     for (const s of subAgents) ports.sessionStore.deleteSession(s.id)
     let changed = subAgents.length > 0
-    for (const found of ports.transcripts.discoverSessions(project.path)) changed = upsertDiscovered(ports, project, found) || changed
+    const known = sessionsByAgentId(ports)
+    for (const { path, worktree } of importRoots(ports, project))
+      for (const found of ports.transcripts.discoverSessions(path)) changed = upsertDiscovered(ports, found, { project, known, worktree }) || changed
     return changed
   })
 }
 
 export async function importExternalSessions(ports: ImportPorts, project: Project, opts: { mayStart: boolean }): Promise<boolean> {
-  const found = await ports.transcripts.discoverExternal?.(project.path, opts)
-  if (!found) return false
-  return batched(ports, () => found.map((d) => upsertDiscovered(ports, project, d)).includes(true))
+  let changed = false
+  for (const { path, worktree } of importRoots(ports, project)) {
+    const found = await ports.transcripts.discoverExternal?.(path, opts)
+    if (found) {
+      changed = batched(ports, () => {
+        const to = { project, known: sessionsByAgentId(ports), worktree }
+        return found.map((d) => upsertDiscovered(ports, d, to)).includes(true)
+      }) || changed
+    }
+  }
+  return changed
 }
 
-function upsertDiscovered(ports: ImportPorts, project: Project, found: DiscoveredSession | ExternalSession): boolean {
+function upsertDiscovered(ports: ImportPorts, found: DiscoveredSession | ExternalSession, { project, known, worktree }: ImportTarget): boolean {
   if (ports.sessionStore.isHidden(found.agentSessionId)) return false
-  const existing = ports.sessionStore.findByAgentSessionId(found.agentSessionId)
+  const existing = known.get(found.agentSessionId)
   if (existing) {
     const nextTitle = found.renamed || !existing.customTitle ? found.title : existing.title
     const lastActiveAt = Math.max(existing.lastActiveAt, found.lastActiveAt)
@@ -43,7 +84,7 @@ function upsertDiscovered(ports: ImportPorts, project: Project, found: Discovere
     return true
   }
   const external: Partial<ExternalSession> = found
-  ports.sessionStore.upsertSession({
+  const session: Session = {
     id: asSessionId(randomUUID()),
     projectId: project.id,
     projectPath: project.path,
@@ -54,10 +95,13 @@ function upsertDiscovered(ports: ImportPorts, project: Project, found: Discovere
     createdAt: found.createdAt,
     lastActiveAt: found.lastActiveAt,
     archived: false,
+    ...(worktree && { worktree }),
     ...(external.model !== undefined && { options: { model: external.model } }),
     schemaVersion: SCHEMA_VERSION
-  })
-  ports.usage?.count('session.imported', { source: external.engine === 'codex' ? 'codex' : 'terminal' })
+  }
+  ports.sessionStore.upsertSession(session)
+  known.set(found.agentSessionId, session)
+  ports.usage?.count('session.imported', { source: external.engine === undefined || external.engine === 'claude' ? 'terminal' : external.engine })
   return true
 }
 
@@ -70,7 +114,8 @@ export class ExternalSessionImport {
   public constructor(
     private readonly ports: ImportPorts & Pick<Ports, 'projectStore'>,
     private readonly refreshed: () => void,
-    private readonly now = Date.now
+    private readonly now = Date.now,
+    private readonly unknownFolder?: (cwd: string) => void
   ) {}
 
   public async project(project: Project, mayStart: boolean): Promise<void> {
@@ -89,8 +134,9 @@ export class ExternalSessionImport {
 
   public written(agentSessionId: string, cwd: string): void {
     if (this.listed(agentSessionId) || this.following.has(agentSessionId)) return
-    const project = this.ports.projectStore.listProjects().find((p) => p.path === cwd)
+    const project = this.ports.projectStore.listProjects().find((p) => importRoots(this.ports, p).some((r) => samePath(r.path, cwd)))
     if (project) this.follow(agentSessionId, project, this.now(), 0)
+    else this.unknownFolder?.(cwd)
   }
 
   private follow(agentSessionId: string, project: Project, since: number, attempt: number): void {

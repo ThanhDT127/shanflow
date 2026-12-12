@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import type { ThinkingDisplay } from '@shared/protocol'
 import type { ThreadItem } from '../../../store'
 import { withoutHiddenThinking } from '../blocks'
+import { subAgentParentId } from '../units'
 
 export const THINK_ERASE_MS = 800
 export const THINK_CLOSE_MS = 300
@@ -35,16 +36,18 @@ export const clearSwept = (id: string): void => {
   swept.delete(id)
 }
 
+const topLevelOf = (items: ThreadItem[]): ThreadItem[] => items.filter((it) => !subAgentParentId(it))
+
 function classify(
-  items: ThreadItem[],
+  top: ThreadItem[],
   id: string,
   claims: Record<string, boolean>,
   streaming: boolean
 ): Departure {
   if (claims[id] === false) return 'flow'
-  const i = items.findIndex((it) => it.id === id)
-  if (i === items.length - 1) return 'park'
-  return streaming && i === items.length - 2 ? 'swap' : 'flow'
+  const i = top.findIndex((it) => it.id === id)
+  if (i === top.length - 1) return 'park'
+  return streaming && i === top.length - 2 ? 'swap' : 'flow'
 }
 
 function trackDepartures(
@@ -86,9 +89,9 @@ export function useHiddenThinking(
   let next = held
   if (nowKey !== seen.key) {
     setSeen({ key: nowKey, ids: nowIds })
-    next = trackDepartures(held, seen.ids, nowIds, (id) => classify(items, id, claims, streaming))
+    next = trackDepartures(held, seen.ids, nowIds, (id) => classify(topLevelOf(items), id, claims, streaming))
   }
-  next = repark(next, items[items.length - 1]?.id, streaming)
+  next = repark(next, items.findLast((it) => !subAgentParentId(it))?.id, streaming)
   if (next !== held) setHeld(next)
 
   const timersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>())
@@ -122,9 +125,10 @@ export function useHiddenThinking(
     return () => timers.forEach(clearTimeout)
   }, [])
 
-  const coveredKey = Object.entries(next)
-    .filter(([, mode]) => mode === 'swap')
-    .map(([id]) => items[items.findIndex((it) => it.id === id) + 1])
+  const swaps = Object.keys(next).filter((id) => next[id] === 'swap')
+  const top = swaps.length ? topLevelOf(items) : []
+  const coveredKey = swaps
+    .map((id) => top[top.findIndex((it) => it.id === id) + 1])
     .filter((it) => it?.role === 'assistant')
     .map((it) => it!.id)
     .join('\n')

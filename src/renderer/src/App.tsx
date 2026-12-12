@@ -18,6 +18,7 @@ import { SelectionToolbar } from './components/SelectionToolbar'
 import { CommandPalette } from './components/CommandPalette'
 import { Glance } from './components/Glance'
 import { ExitSheet } from './components/ExitSheet'
+import { UpdateSheet } from './components/titlebar/UpdateSheet'
 import { SignInSheet } from './components/signin/SignInSheet'
 import { NearLimitSheet } from './components/near-limit/NearLimitSheet'
 import { useGlobalShortcuts } from './keymap'
@@ -141,6 +142,7 @@ export default function App() {
         <AntigravitySetUpSheet />
         <SignOutSheet />
       </Suspense>
+      <UpdateSheet />
       <ExitSheet />
       <HintToast />
       <HouseTooltip />

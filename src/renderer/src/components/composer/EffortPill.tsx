@@ -13,6 +13,7 @@ import { isComposing, pickDigit } from '../lib/keyboard'
 import { claim } from '../lib/menu-nav'
 import { listedModel, modelShortLabel } from '../lib/model-label'
 import { newEngineView, optionPatch, pillEngine, pillModel } from './engine-models'
+import { useT } from '../../i18n'
 import { availableRungs, effortPillLabel, isWorkflowTier, rungGated, rungGateReason, rungsFor, shownRungIdx, tierCopy } from './effort-rungs'
 
 export { availableRungs, effortPillLabel, isWorkflowTier, RUNGS, rungGated, rungGateReason, shownRungIdx, type EffortRung } from './effort-rungs'
@@ -44,6 +45,7 @@ export function EffortPill({
   pillMenu: PillMenu
   setPillMenu: (fn: (m: PillMenu) => PillMenu) => void
 }) {
+  const t = useT()
   const supportedModels = useStore((s) => s.supportedModels)
   const model = listedModel(useStore(pillModel), supportedModels)
   const engine = useStore(pillEngine)
@@ -95,14 +97,12 @@ export function EffortPill({
   const rungLabel = shown.label
   const pct = (rungIdx / Math.max(1, rungs.length - 1)) * 100
   const sliderTitle = [
-    'Effort',
+    t('composer.effort.title'),
     ...rungsFor(engine)
       .filter((r) => rungGated(r.value, activeLevels, engine))
       .map((r) => rungGateReason(r.value, engine))
   ].join('\n')
-  const pillTitle = noEffort
-    ? `No effort for ${modelShortLabel(model, supportedModels)}`
-    : 'Effort'
+  const pillTitle = noEffort ? t('composer.effort.none', { model: modelShortLabel(model, supportedModels) }) : t('composer.effort.title')
 
   return (
     <div className="pill-wrapper">
@@ -121,10 +121,10 @@ export function EffortPill({
       {open &&
         style &&
         createPortal(
-          <div className="pill-dropdown effort-dropdown" role="dialog" aria-label="Effort" style={style}>
+          <div className="pill-dropdown effort-dropdown" role="dialog" aria-label={t('composer.effort.title')} style={style}>
             <div className="model-effort">
               <div className="effort-header">
-                <span className="effort-title">Effort</span>
+                <span className="effort-title">{t('composer.effort.title')}</span>
                 <b className="effort-level">{rungLabel}</b>
                 {workflows && tier.mark && (
                   <span className="effort-wf-on">
@@ -139,7 +139,7 @@ export function EffortPill({
                 className={`effort-slider${workflows ? ' wf-tier' : ''}`}
                 role="slider"
                 tabIndex={0}
-                aria-label="Effort"
+                aria-label={t('composer.effort.title')}
                 aria-valuemin={1}
                 aria-valuemax={rungs.length}
                 aria-valuenow={rungIdx + 1}

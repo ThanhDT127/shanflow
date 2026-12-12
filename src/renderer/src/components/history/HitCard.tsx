@@ -5,13 +5,14 @@ import { sessionEngine } from '@shared/codex'
 import { relTime } from '../../store'
 import { EngineMark } from '../engines/EngineMark'
 import { dotClass } from '../lib/presence'
+import { getT, useT } from '../../i18n'
 
 export type NavRow = { sessionId: string; anchor?: number; ordinal?: number }
 
 const PASSAGES_FOLDED = 2
 
 export const sessionFact = (project: string | undefined, s: Session): string =>
-  [project, s.archived && 'archived', relTime(s.lastActiveAt)].filter(Boolean).join(' · ')
+  [project, s.archived && getT()('chrome.search.archived'), relTime(s.lastActiveAt)].filter(Boolean).join(' · ')
 
 export const visiblePassages = (hit: SearchHit, isOpen: boolean) =>
   isOpen ? hit.passages : hit.passages.slice(0, PASSAGES_FOLDED)
@@ -60,6 +61,7 @@ export function HitCard({
 }) {
   const visible = visiblePassages(hit, isOpen)
   const folded = hit.matches - PASSAGES_FOLDED
+  const t = useT()
   return (
     <div className={`hit${session.archived ? ' archived' : ''}`}>
       <button className="hit-top" onClick={onOpenFirst}>
@@ -74,17 +76,17 @@ export function HitCard({
           className={`passage${selKey === `${session.id}:${p.anchor}` ? ' sel' : ''}`}
           onClick={() => onOpen({ sessionId: session.id, anchor: p.anchor, ordinal: i })}
         >
-          <span className="who">{p.who === 'you' ? 'You' : 'Agent'}</span>
+          <span className="who">{t(p.who === 'you' ? 'chrome.search.you' : 'chrome.search.agent')}</span>
           {highlight(p.snippet, q)}
         </button>
       ))}
       {!isOpen && folded > 0 && (
         <button className="more" onClick={onExpand}>
-          {folded} more match{folded === 1 ? '' : 'es'}
+          {t('chrome.search.moreMatches', { count: folded })}
         </button>
       )}
       {isOpen && hit.matches > hit.passages.length && (
-        <div className="more-note">…{hit.matches - hit.passages.length} more in the thread</div>
+        <div className="more-note">{t('chrome.search.moreInThread', { n: hit.matches - hit.passages.length })}</div>
       )}
     </div>
   )

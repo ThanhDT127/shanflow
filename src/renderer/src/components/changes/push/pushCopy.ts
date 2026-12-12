@@ -1,17 +1,19 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { PushFailure, PushFix } from '@shared/protocol'
+import type { MessageKey } from '@shared/i18n'
+import { getT, type T } from '../../../i18n'
 
-export const FIX_LABEL: Record<PushFix, string> = {
-  retry: 'Retry',
-  'use-https': 'Use HTTPS sign-in',
-  'add-ssh-key': 'Add key to GitHub',
-  'pull-and-push': 'Pull and push',
-  'paste-token': 'Paste a token',
-  'enter-passphrase': 'Enter passphrase',
-  'trust-host': 'Trust and push',
-  'github-sign-in': 'Sign in with GitHub',
-  'publish-github': 'Publish to GitHub',
-  'create-branch': 'Create branch'
+export const FIX_LABEL: Record<PushFix, MessageKey> = {
+  retry: 'common.retry',
+  'use-https': 'review.fix.useHttps',
+  'add-ssh-key': 'review.fix.addSshKey',
+  'pull-and-push': 'review.fix.pullAndPush',
+  'paste-token': 'review.fix.pasteToken',
+  'enter-passphrase': 'review.fix.enterPassphrase',
+  'trust-host': 'review.fix.trustHost',
+  'github-sign-in': 'review.fix.githubSignIn',
+  'publish-github': 'review.integrate.publish',
+  'create-branch': 'review.fix.createBranch'
 }
 
 export function hostOf(url: string | undefined): string | null {
@@ -26,9 +28,9 @@ const NAMED: [RegExp, string][] = [
   [/(^|\.)bitbucket\.org$/i, 'Bitbucket']
 ]
 
-export function pushHost(url: string | undefined): string {
+export function pushHost(url: string | undefined, t: T = getT()): string {
   const host = hostOf(url)
-  if (!host) return 'the remote'
+  if (!host) return t('review.pushErr.theRemote')
   return NAMED.find(([re]) => re.test(host))?.[1] ?? host
 }
 
@@ -38,69 +40,69 @@ export interface FailureCopy {
   tone: 'neutral' | 'error'
 }
 
-function sshRefusedBody(f: PushFailure, h: string): string {
-  if (f.fixes.includes('use-https')) return `You're signed in to ${h} over HTTPS. Push that way instead?`
-  if (f.fixes.includes('github-sign-in')) return `Sign in with ${h} to push over HTTPS, or add an SSH key.`
-  if (f.keyPath) return `Add this computer's key (${f.keyPath}) to your ${h} account, then retry.`
-  return `Add an SSH key to your ${h} account, then retry.`
+function sshRefusedBody(f: PushFailure, host: string, t: T): string {
+  if (f.fixes.includes('use-https')) return t('review.pushErr.sshRefused.useHttps', { host })
+  if (f.fixes.includes('github-sign-in')) return t('review.pushErr.sshRefused.signIn', { host })
+  if (f.keyPath) return t('review.pushErr.sshRefused.addThisKey', { host, path: f.keyPath })
+  return t('review.pushErr.sshRefused.addKey', { host })
 }
 
-function passphraseBody(f: PushFailure): string {
-  if (!f.fixes.includes('enter-passphrase')) return 'Unlock it with ssh-add in a terminal, then retry.'
-  if (f.retried) return "That passphrase didn't work."
-  return `Enter the passphrase for ${f.keyPath ?? 'your key'}. It's used for this push only.`
+function passphraseBody(f: PushFailure, t: T): string {
+  if (!f.fixes.includes('enter-passphrase')) return t('review.pushErr.passphrase.unlock')
+  if (f.retried) return t('review.pushErr.passphrase.wrong')
+  return f.keyPath ? t('review.pushErr.passphrase.enterFor', { path: f.keyPath }) : t('review.pushErr.passphrase.enter')
 }
 
-function httpsAuthBody(f: PushFailure, h: string): string {
-  if (f.retried) return `${h} didn't accept that token.`
-  if (f.fixes.includes('github-sign-in')) return `Sign in with ${h}, or push with an access token.`
-  if (f.fixes.includes('paste-token')) return `Push with an access token from your ${h} account.`
-  return `Sign in to ${h} from a terminal, then retry.`
+function httpsAuthBody(f: PushFailure, host: string, t: T): string {
+  if (f.retried) return t('review.pushErr.https.rejected', { host })
+  if (f.fixes.includes('github-sign-in')) return t('review.pushErr.https.signIn', { host })
+  if (f.fixes.includes('paste-token')) return t('review.pushErr.https.token', { host })
+  return t('review.pushErr.https.terminal', { host })
 }
 
-function noRemoteBody(f: PushFailure): string {
-  if (f.fixes.includes('publish-github')) return 'Publish it to GitHub to push.'
-  if (f.fixes.includes('github-sign-in')) return 'Sign in with GitHub to publish it there.'
-  return 'Add a remote to push.'
+function noRemoteBody(f: PushFailure, t: T): string {
+  if (f.fixes.includes('publish-github')) return t('review.pushErr.noRemote.publish')
+  if (f.fixes.includes('github-sign-in')) return t('review.pushErr.noRemote.signIn')
+  return t('review.pushErr.noRemote.add')
 }
 
-function hostKeyCopy(f: PushFailure): [string, string] {
-  if (f.hostKey) return [`First time connecting to ${f.hostKey.host}`, 'Check the fingerprint before you trust it.']
-  return [`First time connecting to ${hostOf(f.url) ?? f.remote}`, 'Connect once from a terminal to trust it, then retry.']
+function hostKeyCopy(f: PushFailure, t: T): [string, string] {
+  if (f.hostKey) return [t('review.pushErr.hostKey.title', { host: f.hostKey.host }), t('review.pushErr.hostKey.check')]
+  return [t('review.pushErr.hostKey.title', { host: hostOf(f.url) ?? f.remote }), t('review.pushErr.hostKey.terminal')]
 }
 
-export function failureCopy(f: PushFailure): FailureCopy {
-  const h = pushHost(f.url)
+export function failureCopy(f: PushFailure, t: T = getT()): FailureCopy {
+  const h = pushHost(f.url, t)
   const r = f.remote
   const error = (title: string, body: string | null = null): FailureCopy => ({ title, body, tone: 'error' })
   switch (f.reason) {
     case 'ssh-key-refused':
-      return error(`${h} didn't accept your SSH key`, sshRefusedBody(f, h))
+      return error(t('review.pushErr.sshRefused.title', { host: h }), sshRefusedBody(f, h, t))
     case 'ssh-passphrase':
-      return error('Your SSH key is locked', passphraseBody(f))
+      return error(t('review.pushErr.passphrase.title'), passphraseBody(f, t))
     case 'host-key-unknown':
-      return error(...hostKeyCopy(f))
+      return error(...hostKeyCopy(f, t))
     case 'https-auth':
-      return error(`Sign-in needed for ${h}`, httpsAuthBody(f, h))
+      return error(t('review.pushErr.https.title', { host: h }), httpsAuthBody(f, h, t))
     case 'no-access':
-      return error("Your account can't push to this repo")
+      return error(t('review.pushErr.noAccess'))
     case 'behind':
-      return error(`${r} has commits you don't have`, 'Pull them in, then push. Your uncommitted changes are kept.')
+      return error(t('review.pushErr.behind.title', { remote: r }), t('review.pushErr.behind.body'))
     case 'pull-conflict':
-      return error('Pull hit conflicts', 'Nothing changed. Merge in a terminal or ask the agent.')
+      return error(t('review.pushErr.conflict.title'), t('review.pushErr.conflict.body'))
     case 'hook-rejected':
-      return error(`${r} rejected the push`)
+      return error(t('review.pushErr.hookRejected', { remote: r }))
     case 'no-remote':
-      return error('This repo has no remote', noRemoteBody(f))
+      return error(t('review.pushErr.noRemote.title'), noRemoteBody(f, t))
     case 'detached':
-      return error("You're not on a branch", 'Create a branch for these commits, then push.')
+      return error(t('review.pushErr.detached.title'), t('review.pushErr.detached.body'))
     case 'offline':
       return {
-        title: `Can't reach ${r}`,
-        body: "You're offline. Your commits are safe locally; push when you're back.",
+        title: t('review.pushErr.offline.title', { remote: r }),
+        body: t('review.pushErr.offline.body'),
         tone: 'neutral'
       }
     case 'other':
-      return error('Push failed')
+      return error(t('review.pushErr.other'))
   }
 }

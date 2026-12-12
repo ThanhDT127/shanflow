@@ -5,6 +5,7 @@ import { homedir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { logger } from '../platform/logger'
 import { CodexUnavailableError } from './errors'
+import { oursOrTheirs, type OwnCodexPaths } from './own-binary'
 import type { CodexLaunchSpec } from './server/supervisor'
 import {
   CODEX_TESTED_MAX,
@@ -17,7 +18,7 @@ import {
   type VersionPolicy
 } from './version'
 
-export type BinarySource = 'env' | 'setting' | 'codex-app' | 'path' | 'override' | 'managed'
+export type BinarySource = 'env' | 'setting' | 'codex-app' | 'path' | 'override' | 'managed' | 'bundled' | 'updated'
 
 export interface CodexBinary {
   path: string
@@ -44,6 +45,7 @@ export interface LaunchOverrides {
   binary?: string | undefined
   settingBinary?: string | undefined
   managedBinaries?: readonly string[] | undefined
+  bundledBinary?: string | undefined
   extraArgs?: string[] | undefined
   baseEnv?: NodeJS.ProcessEnv | undefined
   env?: Record<string, string> | undefined
@@ -83,14 +85,16 @@ export async function resolveCodexBinary(
   deps: Partial<ResolveDeps> = {},
   policyOverride?: VersionPolicy,
   settingBinary?: string,
-  managed: readonly string[] = []
+  own: OwnCodexPaths = {}
 ): Promise<CodexBinary> {
   const resolved: ResolveDeps = { ...defaultResolveDeps(), ...deps }
   const policy = policyOverride ?? versionPolicyFromEnv(resolved.env)
   const explicit = resolved.env.CCUI_CODEX_BIN
   if (explicit) return explicitBinary(explicit, 'env', policy, resolved)
   if (settingBinary) return explicitBinary(settingBinary, 'setting', policy, resolved)
-  return discoverBinary(policy, resolved, managed)
+  const chosen = own.bundled ? await oursOrTheirs(own, discoveryCandidates(resolved), policy, resolved) : undefined
+  if (chosen) return { ...chosen, pathDir: layoutPathDir(chosen.path, resolved) }
+  return discoverBinary(policy, resolved, own.copies ?? [])
 }
 
 export async function resolveLaunchSpec(overrides: LaunchOverrides = {}): Promise<CodexLaunchSpec> {
@@ -98,7 +102,7 @@ export async function resolveLaunchSpec(overrides: LaunchOverrides = {}): Promis
   const deps = launchResolveDeps(overrides)
   const binary = overrides.binary
     ? await explicitBinary(overrides.binary, 'override', policy, deps)
-    : await resolveCodexBinary(deps, policy, overrides.settingBinary, overrides.managedBinaries)
+    : await resolveCodexBinary(deps, policy, overrides.settingBinary, { bundled: overrides.bundledBinary, copies: overrides.managedBinaries })
   return buildLaunchSpec(binary, overrides)
 }
 

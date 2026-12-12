@@ -4,6 +4,7 @@ import { useStore } from '../store'
 import { asideOpen } from '../store/aside-selectors'
 import { docZoom, layoutRect } from '../fontScale'
 import { AsidesPanel } from './asides/AsidesPanel'
+import { useT } from '../i18n'
 
 function useComposerCorner(on: boolean): void {
   useLayoutEffect(() => {
@@ -39,6 +40,7 @@ export function AsidesView() {
 
 export function AsidesDock() {
   const activeId = useStore((s) => s.activeId)
-  if (!activeId) return <div className="ov-empty">No active session.</div>
+  const t = useT()
+  if (!activeId) return <div className="ov-empty">{t('chrome.details.noSession')}</div>
   return <AsidesPanel key={activeId} sessionId={activeId} placement="dock" />
 }

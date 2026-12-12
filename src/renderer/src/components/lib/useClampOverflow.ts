@@ -12,7 +12,7 @@ export function useClampOverflow(ref: RefObject<HTMLDivElement | null>, body: st
       if (open) el.classList.remove('clamped')
       setOverflows(over)
     }
-    measure()
+    if (el.checkVisibility?.({ contentVisibilityAuto: true }) ?? true) measure()
     const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()

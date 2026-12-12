@@ -6,6 +6,8 @@ import { rowAriaLabel, type RosterRow } from '../../tasks/roster-view'
 import { DoneTick, EqBars, SpeciesMark } from './bgGlyphs'
 import { trace } from '../lib/trace'
 import { FactDot, Facts } from '../lib/FactDot'
+import { useT } from '../../i18n'
+import { AgentEngineMark } from '../engines/AgentEngineMark'
 
 const log = trace('tasks')
 
@@ -15,6 +17,7 @@ function liveElapsed(row: RosterRow, now: number): string | undefined {
 }
 
 function StateToken({ row, now }: { row: RosterRow; now: number }) {
+  const t = useT()
   const live = row.info.live
   switch (row.token) {
     case 'live':
@@ -28,13 +31,13 @@ function StateToken({ row, now }: { row: RosterRow; now: number }) {
       return (
         <span className="bt-el watch">
           <span className="pulse" aria-hidden="true" />
-          watching
+          {t('schedules.bg.row.watching')}
         </span>
       )
     case 'fail':
-      return <span className="bt-el fail">failed</span>
+      return <span className="bt-el fail">{t('schedules.bg.row.failed')}</span>
     case 'stopped':
-      return <span className="bt-el stopped">stopped</span>
+      return <span className="bt-el stopped">{t('schedules.bg.row.stopped')}</span>
     case 'done': {
       const took = live ? formatDuration(taskElapsedMs(live, now)) : undefined
       return (
@@ -48,11 +51,12 @@ function StateToken({ row, now }: { row: RosterRow; now: number }) {
 }
 
 function RowPredicate({ row }: { row: RosterRow }) {
+  const t = useT()
   const parts: ReactNode[] = []
   if (row.askedInThread)
     parts.push(
       <span className="ask-stamp">
-        asked in thread
+        {t('schedules.bg.row.asked')}
       </span>
     )
   if (row.predicate)
@@ -109,7 +113,14 @@ export function RosterRowView({
         <SpeciesMark kind={row.kind} />
       </span>
       <span className="bt-what">
-        <b className={row.mono === 'subject' ? 'mono' : undefined}>{row.subject}</b>
+        {row.engine ? (
+          <b>
+            <span className="sa-nm">{row.subject}</span>
+            <AgentEngineMark engine={row.engine} />
+          </b>
+        ) : (
+          <b className={row.mono === 'subject' ? 'mono' : undefined}>{row.subject}</b>
+        )}
         <RowPredicate row={row} />
       </span>
       <StateToken row={row} now={now} />

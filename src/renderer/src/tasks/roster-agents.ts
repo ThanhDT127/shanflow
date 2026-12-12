@@ -5,6 +5,7 @@ import { taskKind } from './task-kind'
 import { isRunCard } from './task-transcript'
 import { isTaskLive, taskEndState } from './task-status'
 import { isUserTurnStart } from './task-fold'
+import { getT } from '../i18n'
 
 export type AgentStatus = 'ok' | 'run' | 'fail'
 
@@ -38,7 +39,7 @@ export function buildInfo(card: ActionCard, run: ThreadItem[] | undefined, turn 
     taskId: card.id,
     type: card.agentType,
     tool: card.tool,
-    task: card.subtitle || 'Sub-agent',
+    task: card.subtitle || getT()('files.task.kind.subagent'),
     status: agentStatusOfCard(card),
     toolCount,
     steps: run?.length ?? 0,
@@ -63,7 +64,7 @@ export function taskInfo(t: SessionTask, turn = 0): SubAgentInfo {
   return {
     taskId: t.taskId,
     type: t.subagentType,
-    task: t.description || 'Sub-agent',
+    task: t.description || getT()('files.task.kind.subagent'),
     status: taskDotStatus(t),
     toolCount: t.usage?.toolUses ?? 0,
     steps: 0,

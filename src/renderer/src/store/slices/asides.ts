@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AsideLookupAnswer, AsideMessageRef, PromptImage } from '@shared/protocol'
 import type { AsidePage, AsideQuote, AsideReveal, AsideState } from '../types'
-import { nextId } from '../helpers'
 import { bestEffort } from '../best-effort'
 import { showAsides } from './aside-placement'
 import {
@@ -116,14 +115,14 @@ export const createAsidesSlice: Slice<AsidesSlice> = (set, get) => {
 
     startAside: (sessionId, question, quote, images) => {
       const at = turns(sessionId)
-      const aside = createAside(nextId(), scopeFor(at, quote), Date.now(), get().asideSimple)
+      const aside = createAside(crypto.randomUUID(), scopeFor(at, quote), Date.now(), get().asideSimple)
       const o = showAsides(get)
       patchPanel(set, sessionId, (st) => ({ ...o, list: [...st.list, aside], page: { at: 'aside', id: aside.id }, ...NO_DRAFT }))
       return runAsk(ctx(sessionId), aside.id, { question, images, quote: quote?.text, turnsAtAsk: at })
     },
 
     explainSimply: (sessionId, { id, text }) => {
-      const aside = createAside(nextId(), { kind: 'explain', message: messageRef(id, text) }, Date.now(), get().asideSimple)
+      const aside = createAside(crypto.randomUUID(), { kind: 'explain', message: messageRef(id, text) }, Date.now(), get().asideSimple)
       const o = showAsides(get)
       patchPanel(set, sessionId, (st) => ({ ...o, list: [...st.list, aside], page: { at: 'aside', id: aside.id }, ...NO_DRAFT }))
       void runAsk(ctx(sessionId), aside.id, { question: EXPLAIN_SIMPLY_PROMPT, turnsAtAsk: turns(sessionId) })

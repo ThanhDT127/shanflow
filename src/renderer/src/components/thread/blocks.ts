@@ -94,7 +94,10 @@ export function windowBlocks(
 
 export function assistantText(items: ThreadItem[]): string {
   const out: string[] = []
-  for (const it of items) if (it.role === 'assistant' && it.text.trim()) out.push(it.text.trim())
+  for (const it of items) {
+    if (it.role !== 'assistant' || it.compact !== undefined || subAgentParentId(it)) continue
+    if (it.text.trim()) out.push(it.text.trim())
+  }
   return out.join('\n\n')
 }
 
@@ -106,10 +109,10 @@ export function settleStaleThinking(items: ThreadItem[]): ThreadItem[] {
       break
     }
   }
-  const stale = (it: ThreadItem, i: number): boolean =>
+  const stale = (it: ThreadItem, i: number): it is Extract<ThreadItem, { role: 'thinking' }> =>
     it.role === 'thinking' && !subAgentParentId(it) && it.streaming === true && i < lastTop
   if (!items.some(stale)) return items
-  return items.map((it, i) => (stale(it, i) ? { ...it, streaming: undefined } : it))
+  return items.flatMap((it, i): ThreadItem[] => (!stale(it, i) ? [it] : it.text ? [{ ...it, streaming: undefined }] : []))
 }
 
 export function withoutHiddenThinking(items: ThreadItem[], claims: Record<string, boolean>): ThreadItem[] {

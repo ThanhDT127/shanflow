@@ -9,6 +9,7 @@ import { collectFiles } from '../composer/collectFiles'
 import { readImage } from '../composer/image'
 import { ENTER, ownKeyTip } from '../lib/keyHint'
 import { trace } from '../lib/trace'
+import { useT } from '../../i18n'
 
 const log = trace('app')
 const FRESH = /^\s*\/(?:side|btw)\b\s*/
@@ -28,12 +29,13 @@ function useAddImages(): (files: File[]) => boolean {
 }
 
 function Thumbs({ images }: { images: PromptImage[] }) {
+  const t = useT()
   const remove = useStore((s) => s.removeAsideImage)
   return (
     <div className="attachments">
       {images.map((im, i) => (
         <div className="thumb" key={i} style={{ backgroundImage: `url(${imageUrl(im)})` }}>
-          <button type="button" className="rm" data-tip="Remove" aria-label="Remove image" onClick={() => remove(i)}>
+          <button type="button" className="rm" data-tip={t('common.remove')} aria-label={t('thread.aside.removeImage')} onClick={() => remove(i)}>
             ×
           </button>
         </div>
@@ -45,14 +47,15 @@ function Thumbs({ images }: { images: PromptImage[] }) {
 function SendButton({ sessionId, aside, ready }: { sessionId: string; aside: Aside | undefined; ready: boolean }) {
   const submitAside = useStore((s) => s.submitAside)
   const stopAside = useStore((s) => s.stopAside)
+  const t = useT()
   if (aside && inFlight(aside))
     return (
-      <button className="send-btn stop" onClick={() => stopAside(sessionId, aside.id)} aria-label="Stop" data-tip="Stop">
+      <button className="send-btn stop" onClick={() => stopAside(sessionId, aside.id)} aria-label={t('common.stop')} data-tip={t('common.stop')}>
         <i className="sq" />
       </button>
     )
   return (
-    <button className="send-btn" onClick={() => submitAside(sessionId)} aria-label="Ask" data-tip="Ask" {...ownKeyTip(ENTER)} disabled={!ready}>
+    <button className="send-btn" onClick={() => submitAside(sessionId)} aria-label={t('thread.aside.ask')} data-tip={t('thread.aside.ask')} {...ownKeyTip(ENTER)} disabled={!ready}>
       <svg viewBox="0 0 16 16" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
         <path d="M8 13V4M4.5 7.5L8 4l3.5 3.5" />
       </svg>
@@ -63,28 +66,30 @@ function SendButton({ sessionId, aside, ready }: { sessionId: string; aside: Asi
 function SimpleToggle({ sessionId, aside }: { sessionId: string; aside: Aside | undefined }) {
   const last = useStore((s) => s.asideSimple)
   const toggle = useStore((s) => s.toggleAsideSimple)
+  const t = useT()
   const on = aside ? !!aside.simple : last
   return (
     <button
       className="simple"
       aria-pressed={on}
-      aria-label="Simple answers"
-      data-tip="Short, plain answers"
+      aria-label={t('thread.aside.simpleLabel')}
+      data-tip={t('thread.aside.simpleTip')}
       onClick={() => toggle(sessionId)}
     >
-      Simple
+      {t('thread.aside.simple')}
     </button>
   )
 }
 
 function Attach({ quote }: { quote: AsideQuote }) {
   const clearAsideAttach = useStore((s) => s.clearAsideAttach)
+  const t = useT()
   return (
     <div className="attach">
       <span className="a-body">
         <span className="a-text">{quote.text}</span>
       </span>
-      <button className="a-x" onClick={clearAsideAttach} aria-label="Remove" data-tip="Remove">
+      <button className="a-x" onClick={clearAsideAttach} aria-label={t('common.remove')} data-tip={t('common.remove')}>
         ✕
       </button>
     </div>
@@ -100,6 +105,7 @@ export function AsideFoot({ sessionId, aside, quote }: { sessionId: string; asid
   const openNewAside = useStore((s) => s.openNewAside)
   const answer = useStore((s) => s.answerAsideLookup)
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  const t = useT()
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -141,8 +147,8 @@ export function AsideFoot({ sessionId, aside, quote }: { sessionId: string; asid
           ref={inputRef}
           rows={1}
           value={draft}
-          placeholder={aside ? 'Follow up' : quote ? 'Ask about this' : 'Ask about this session'}
-          aria-label="Ask a side question"
+          placeholder={t(aside ? 'thread.aside.followUp' : quote ? 'thread.aside.askAboutThis' : 'thread.aside.askAboutSession')}
+          aria-label={t('thread.aside.askLabel')}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKey}
           onPaste={onPaste}

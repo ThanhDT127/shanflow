@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useState } from 'react'
-import type { PermissionMode, PermissionRequest, PlanRecord } from '@shared/protocol'
+import type { PermissionRequest, PlanRecord } from '@shared/protocol'
 import { useStore, type ThreadItem } from '../../../store'
 import { MarkdownText } from '../MarkdownText'
 import { planCount } from '../../plan/PlanRows'
@@ -10,73 +10,64 @@ import { cardChoice, cardKeys } from './card-keys'
 import { DcHead, DcIcon, DecisionCard } from './DecisionCard'
 import { UnattendedLine } from './UnattendedLine'
 import { useThreadSession } from '../thread-engine'
+import { useT } from '../../../i18n'
+import { TEST_IDS } from '../../../testids'
+import { Button } from '../../controls'
 
 type PlanRecordItem = Extract<ThreadItem, { role: 'planRecord' }>
 
 export function PlanFork({ request }: { request: PermissionRequest }) {
+  const t = useT()
   const sid = useThreadSession()
   const answerPlanDecision = useStore((s) => s.answerPlanDecision)
   return (
-    <DecisionCard className="plan-card" aria-label="Approve this plan?" {...cardKeys()}>
-      <DcHead kind="plan">Approve this plan?</DcHead>
+    <DecisionCard className="plan-card" data-testid={TEST_IDS.planApprovalCard} aria-label={t('thread.plan.approveTitle')} {...cardKeys()}>
+      <DcHead kind="plan">{t('thread.plan.approveTitle')}</DcHead>
       <div className="dc-doc plan-doc">
         <MarkdownText text={request.detail} />
       </div>
-      <UnattendedLine requestId={request.id} safe="Not approved" />
+      <UnattendedLine requestId={request.id} safe={t('thread.plan.notApproved')} />
       <div className="dc-acts">
-        <button
-          className="dc-btn primary"
-          {...keyTip(1, 'Approve, auto-accept edits')}
+        <Button
+          variant="primary"
+          {...keyTip(1, t('thread.plan.approveAcceptEdits'))}
           {...cardChoice(1, 'lasting')}
           onClick={() => answerPlanDecision(sid, request.id, { kind: 'approve', mode: 'acceptEdits' })}
         >
-          Approve, auto-accept edits
-        </button>
-        <button
-          className="dc-btn"
-          {...keyTip(2, 'Approve, ask before each edit')}
+          {t('thread.plan.approveAcceptEdits')}
+        </Button>
+        <Button
+          {...keyTip(2, t('thread.plan.approveAsk'))}
           {...cardChoice(2)}
           onClick={() => answerPlanDecision(sid, request.id, { kind: 'approve', mode: 'default' })}
         >
-          Approve, ask before each edit
-        </button>
-        <button
-          className="dc-btn"
-          {...keyTip(3, 'Keep planning')}
+          {t('thread.plan.approveAsk')}
+        </Button>
+        <Button
+          {...keyTip(3, t('thread.plan.keepPlanning'))}
           {...cardChoice(3, 'safe')}
           onClick={() => answerPlanDecision(sid, request.id, { kind: 'keep-planning' })}
         >
-          Keep planning
-        </button>
+          {t('thread.plan.keepPlanning')}
+        </Button>
       </div>
     </DecisionCard>
   )
 }
 
-function postureLabel(mode: PermissionMode): string {
-  return mode === 'acceptEdits' ? 'auto-accepting edits' : 'asking before each edit'
-}
-
-function autoModeLabel(mode: PermissionMode): string {
-  if (mode === 'bypass') return 'bypass'
-  if (mode === 'auto') return 'Auto'
-  if (mode === 'acceptEdits') return 'auto-accept edits'
-  return mode
-}
-
 function AutoPlanCard({ record }: { record: PlanRecord }) {
-  const tip = 'Set by the session mode'
+  const t = useT()
   return (
-    <DecisionCard className="plan-card resolved" aria-label="Plan, approved automatically">
+    <DecisionCard className="plan-card resolved" aria-label={t('thread.plan.autoLabel')}>
       <DcHead
         kind="plan"
         after={
-          <span className="aside plan-posture" data-tip={tip}>
-            under {autoModeLabel(record.mode)}
+          <span className="aside plan-posture" data-tip={t('thread.plan.modeTip')}>
+            {t('thread.plan.under', { mode: record.mode })}
           </span>
         }
       >
-        Plan approved automatically
+        {t('thread.plan.approvedAuto')}
       </DcHead>
       <div className="dc-doc plan-doc">
         <MarkdownText text={record.plan} />
@@ -86,6 +77,7 @@ function AutoPlanCard({ record }: { record: PlanRecord }) {
 }
 
 function ApprovedPlanRecord({ record }: { record: PlanRecord }) {
+  const t = useT()
   const sid = useThreadSession()
   const steps = useStore((s) => s.plans[sid])
   const [open, setOpen] = useState(false)
@@ -96,12 +88,12 @@ function ApprovedPlanRecord({ record }: { record: PlanRecord }) {
         <button className="perm-note approved pr-summary" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
           <DcIcon kind="plan" />
           <span className="pn-t">
-            Plan approved
+            {t('thread.plan.approved')}
             <FactDot />
-            <b>{postureLabel(record.mode)}</b>
+            <b>{t(record.mode === 'acceptEdits' ? 'thread.plan.postureAccept' : 'thread.plan.postureAsk')}</b>
           </span>
           <span className="pr-view">
-            View plan
+            {t('thread.plan.view')}
             <svg
               className="pr-caret"
               viewBox="0 0 10 10"
@@ -134,12 +126,12 @@ function ApprovedPlanRecord({ record }: { record: PlanRecord }) {
             <path d="M2.6 3.4l.8.8 1.4-1.6M2.6 7.9l.8.8 1.4-1.6" />
           </svg>
           <span className="pn-t">
-            Working the plan
+            {t('thread.plan.working')}
             <FactDot />
             <span className="live">
-              live task list
+              {t('thread.plan.liveList')}
               <FactDot />
-              {count.done} of {count.total} done
+              {t('thread.plan.doneOf', { done: count.done, total: count.total })}
             </span>
           </span>
         </div>

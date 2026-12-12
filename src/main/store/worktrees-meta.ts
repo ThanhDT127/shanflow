@@ -11,31 +11,35 @@ export interface PersistedWorktree {
   createdAt?: number
   keptAt?: number
   agentEntered?: true
+  outside?: true
+  dismissed?: true
 }
 
+export const listedWorktree = (meta: PersistedWorktree): boolean => !meta.agentEntered && !meta.dismissed
+
 export class WorktreesMetaStore {
-  constructor(private readonly persist: Persistence) {}
+  public constructor(private readonly persist: Persistence) {}
 
   private get data(): Persistence['data'] {
     return this.persist.data
   }
 
-  listWorktreeMeta(projectId: string): PersistedWorktree[] {
+  public listWorktreeMeta(projectId: string): PersistedWorktree[] {
     return this.data.worktrees.filter((w) => w.projectId === projectId)
   }
 
-  getWorktreeMeta(path: string): PersistedWorktree | undefined {
+  public getWorktreeMeta(path: string): PersistedWorktree | undefined {
     return this.data.worktrees.find((w) => w.path === path)
   }
 
-  upsertWorktreeMeta(meta: PersistedWorktree): void {
+  public upsertWorktreeMeta(meta: PersistedWorktree): void {
     const i = this.data.worktrees.findIndex((w) => w.path === meta.path)
     if (i >= 0) this.data.worktrees[i] = meta
     else this.data.worktrees.push(meta)
     this.persist.flush()
   }
 
-  deleteWorktreeMeta(path: string): void {
+  public deleteWorktreeMeta(path: string): void {
     this.data.worktrees = this.data.worktrees.filter((w) => w.path !== path)
     this.persist.flush()
   }

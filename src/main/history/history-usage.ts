@@ -4,12 +4,13 @@ import type { UsageSnapshot } from '@shared/protocol'
 import { extractText } from '../tool-format'
 import { pruneDeadBranches, readTrailing, restoredSpend, transcriptFrames } from '../transcript'
 import { loadRewindRoots } from '../transcript/rewind-sidecar'
+import { collectSteps, runYielding, yieldToEventLoop } from '../transcript/stream'
 import type { FrameUsage, TranscriptFrame } from './transcript-frame'
 import { readTranscript, transcriptPath } from './transcript-read'
 
 const USAGE_TAIL_BYTES = 256 * 1024
 
-export function latestUsage(projectPath: string, agentSessionId: string): UsageSnapshot | null {
+export async function latestUsage(projectPath: string, agentSessionId: string): Promise<UsageSnapshot | null> {
   const file = transcriptPath(projectPath, agentSessionId)
   if (!existsSync(file)) return null
   try {
@@ -17,7 +18,8 @@ export function latestUsage(projectPath: string, agentSessionId: string): UsageS
     const fromTail = deadRoots.length ? null : tailUsage(file, agentSessionId)
     if (fromTail) return fromTail
     const raw = readTranscript(file)
-    const usage = parseLatestUsage(raw, deadRoots)
+    await yieldToEventLoop()
+    const usage = usageOf(pruneDeadBranches(await runYielding(collectSteps(transcriptFrames(raw))), deadRoots))
     return usage && { ...usage, ...restoredSpend(raw, agentSessionId) }
   } catch {
     return null
@@ -35,8 +37,11 @@ function tailUsage(file: string, agentSessionId: string): UsageSnapshot | null {
 }
 
 export function parseLatestUsage(raw: string, deadRoots: string[] = []): UsageSnapshot | null {
-  let frames: Iterable<TranscriptFrame> = transcriptFrames(raw)
-  if (deadRoots.length) frames = pruneDeadBranches([...frames], deadRoots)
+  const frames = transcriptFrames(raw)
+  return usageOf(deadRoots.length ? pruneDeadBranches([...frames], deadRoots) : frames)
+}
+
+function usageOf(frames: Iterable<TranscriptFrame>): UsageSnapshot | null {
   let usage: FrameUsage | undefined
   let usageIdx = -1
   let boundaryIdx = -1

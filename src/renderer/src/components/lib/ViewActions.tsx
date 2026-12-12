@@ -1,13 +1,15 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useState, type RefObject } from 'react'
 import { Copy, Quote, AskAside } from '../icons'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../../i18n'
 
 export type VaVerb = 'copy' | 'quote' | 'aside'
 
-const VERB_FACE: Record<VaVerb, { Icon: typeof Copy; label: string }> = {
-  copy: { Icon: Copy, label: 'Copy' },
-  quote: { Icon: Quote, label: 'Quote' },
-  aside: { Icon: AskAside, label: 'Ask in side chat' }
+const VERB_FACE: Record<VaVerb, { Icon: typeof Copy; label: MessageKey }> = {
+  copy: { Icon: Copy, label: 'common.copy' },
+  quote: { Icon: Quote, label: 'chrome.va.quote' },
+  aside: { Icon: AskAside, label: 'chrome.va.aside' }
 }
 
 function loadVaSrc(surface: string): boolean {
@@ -86,6 +88,7 @@ export function ViewActionBar({
   srcTitle: string
   iconOnly?: boolean
 }) {
+  const t = useT()
   return (
     <div
       className="va"
@@ -111,12 +114,12 @@ export function ViewActionBar({
             }}
           >
             <Icon />
-            {!iconOnly && <span className="va-lbl">{label}</span>}
+            {!iconOnly && <span className="va-lbl">{t(label)}</span>}
           </button>
         )
       })}
       <button className="va-src" data-va-src aria-pressed={va.src} data-tip={srcTitle} onClick={va.toggleSrc}>
-        Source
+        {t('chrome.va.source')}
       </button>
     </div>
   )

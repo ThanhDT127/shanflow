@@ -12,6 +12,7 @@ import {
   type TasksWindowState
 } from './tasksWindowState'
 import { logFailedCall } from './windowLog'
+import { getT } from '../../i18n'
 
 const READ_SOON_MS = 300
 const STEPS_EVERY_MS = 2000
@@ -84,7 +85,7 @@ export function useTasksWindow(): [TasksWindowState, Dispatch<TasksWindowAction>
   })
 
   useEffect(() => {
-    document.title = state.title ? `Background tasks — ${state.title}` : 'Background tasks'
+    document.title = state.title ? getT()('files.tasks.windowTitle', { title: state.title }) : getT()('files.tasks.title')
   }, [state.title])
 
   return [state, dispatch]

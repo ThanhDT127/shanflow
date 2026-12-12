@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { SessionTask } from '@shared/protocol'
 import { assertNever } from '../components/lib/assertNever'
+import { getT } from '../i18n'
 
 export type TaskKind = 'subagent' | 'command' | 'monitor' | 'workflow' | 'remote'
 
@@ -25,15 +26,15 @@ export function taskKind(task?: SessionTask, spawningTool?: string): TaskKind {
 export function taskKindLabel(kind: TaskKind): string {
   switch (kind) {
     case 'subagent':
-      return 'Sub-agent'
+      return getT()('files.task.kind.subagent')
     case 'command':
-      return 'Background command'
+      return getT()('files.task.kind.command')
     case 'monitor':
-      return 'Monitor'
+      return getT()('files.task.kind.monitor')
     case 'workflow':
-      return 'Workflow'
+      return getT()('files.task.kind.workflow')
     case 'remote':
-      return 'Remote agent'
+      return getT()('files.task.kind.remote')
     default:
       return assertNever(kind)
   }

@@ -7,3 +7,7 @@ export function openOutside(url: string): void {
   if (path) browserHost().openPath?.(path)
   else if (url) window.open(url)
 }
+
+export function opensOutside(url: string): boolean {
+  return /^(https?|mailto):/i.test(url)
+}

@@ -31,6 +31,9 @@ function windowsCommand(claudeCode: string | undefined): { file: string; args: s
 
 export function signInEndLine(end: { code: number | null; closed: boolean }, installing: boolean, installed: boolean): string | undefined {
   if (!end.closed && end.code === 0) return undefined
-  const step = end.code === INSTALL_FAILED || (installing && !installed) ? 'install' : 'sign-in'
+  const step = endStep(end, installing, installed)
   return end.closed ? `sign-in terminal closed during the ${step} step` : `sign-in terminal ended in the ${step} step, exit ${end.code}`
 }
+
+export const endStep = (end: { code: number | null }, installing: boolean, installed: boolean): 'install' | 'sign-in' =>
+  end.code === INSTALL_FAILED || (installing && !installed) ? 'install' : 'sign-in'

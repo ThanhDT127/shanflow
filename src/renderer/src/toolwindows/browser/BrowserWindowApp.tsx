@@ -2,12 +2,14 @@
 import type { ToolScope } from '@shared/protocol'
 import { ToolWindowFrame } from '../ToolWindowFrame'
 import { BrowserWindowView } from './BrowserWindowView'
+import { useT } from '../../i18n'
 
 export function BrowserWindowApp({ scope }: { scope: ToolScope | null }): React.JSX.Element {
+  const t = useT()
   if (!scope) {
     return (
       <ToolWindowFrame tool="browser" scope={null} offered={['dock', 'full']}>
-        <div className="tw-empty">Browser</div>
+        <div className="tw-empty">{t('files.browser.title')}</div>
       </ToolWindowFrame>
     )
   }

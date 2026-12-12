@@ -15,6 +15,7 @@ import type {
   ThinkingMode
 } from '@shared/protocol'
 import { capsOf, enginesWith, isExternalEngine, modelEngine, planAllowed } from '@shared/engines'
+import { getT } from '../../../i18n'
 
 const ENGINES: readonly AgentEngine[] = enginesWith((c) => c.nests)
 
@@ -68,14 +69,15 @@ export function engineBlock(
 }
 
 export function targetWord(target: ReviewTarget | undefined): string {
-  if (target?.kind === 'base-branch') return `commits since ${target.branch}`
-  if (target?.kind === 'commit') return `commit ${target.sha}`
-  return 'uncommitted changes'
+  const t = getT()
+  if (target?.kind === 'base-branch') return t('thread.start.target.since', { branch: target.branch })
+  if (target?.kind === 'commit') return t('thread.start.target.commit', { sha: target.sha })
+  return t('thread.start.target.uncommitted')
 }
 
 export function worktreeAside(writers: number): string {
   if (writers === 0) return ''
-  return writers === 1 ? '1 in a new worktree' : `${writers} in new worktrees`
+  return getT()('thread.start.worktreeAside', { count: writers })
 }
 
 interface UsageWindow {

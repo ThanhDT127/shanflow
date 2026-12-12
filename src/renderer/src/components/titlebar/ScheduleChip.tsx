@@ -7,19 +7,14 @@ import { ScheduleClock } from '../icons'
 import { useAppPopover } from '../lib/overlay/useAppPopover'
 import { draftOf } from '../schedules/schedule-actions'
 import { dateWords } from '../schedules/when-words'
+import { whenPhrase } from '../schedules/when-phrase'
 import { nextInLine, repeatChipTip, repeatWords } from '../sidebar/schedule-words'
 import { trace } from '../lib/trace'
 import { FactDot } from '../lib/FactDot'
+import { useT } from '../../i18n'
+import { Button, Switch } from '../controls'
 
 const log = trace('app')
-
-function Switch({ on, label, onFlip }: { on: boolean; label: string; onFlip: () => void }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} className={`switch${on ? ' on' : ''}`} onClick={onFlip}>
-      <i />
-    </button>
-  )
-}
 
 function scheduleActs(t: ScheduleView, close: () => void) {
   const s = useStore.getState()
@@ -48,27 +43,32 @@ function scheduleActs(t: ScheduleView, close: () => void) {
 
 export function TaskSection({ task, close }: { task: ScheduleView; close: () => void }) {
   const acts = scheduleActs(task, close)
+  const t = useT()
   return (
     <div className="sp-sec">
       <div className="sp-head">
         <b>{task.name}</b>
-        <Switch on={task.enabled} label={`${task.name} is ${task.enabled ? 'on' : 'paused'}`} onFlip={acts.flip} />
+        <Switch
+          on={task.enabled}
+          ariaLabel={t(task.enabled ? 'chrome.schedule.taskOn' : 'chrome.schedule.taskPaused', { name: task.name })}
+          onChange={acts.flip}
+        />
       </div>
       <div className="sp-line">
-        {task.frequency.summary}
+        {whenPhrase(task.when)}
         {task.enabled && task.nextFireAt !== null && (
           <span className="x">
             <FactDot />
-            next {nextInLine(task.nextFireAt)}
+            {t('chrome.schedule.next', { when: nextInLine(task.nextFireAt) })}
           </span>
         )}
       </div>
       <div className="sp-acts">
-        <button type="button" className="btn" onClick={acts.edit}>
-          Edit…
-        </button>
+        <Button small onClick={acts.edit}>
+          {t('chrome.schedule.edit')}
+        </Button>
         <button type="button" className="sp-link" onClick={acts.allRuns}>
-          All runs ↦
+          {t('chrome.schedule.allRuns')}
         </button>
       </div>
     </div>
@@ -77,12 +77,17 @@ export function TaskSection({ task, close }: { task: ScheduleView; close: () => 
 
 export function RepeatSection({ repeat, close }: { repeat: ScheduleView; close: () => void }) {
   const acts = scheduleActs(repeat, close)
-  const next = repeat.enabled && repeat.nextFireAt !== null ? `Next ${nextInLine(repeat.nextFireAt)}` : ''
+  const t = useT()
+  const next = repeat.enabled && repeat.nextFireAt !== null ? t('chrome.schedule.nextCap', { when: nextInLine(repeat.nextFireAt) }) : ''
   return (
     <div className="sp-sec">
       <div className="sp-head">
-        <b>{repeat.frequency.summary}</b>
-        <Switch on={repeat.enabled} label={`Repeat is ${repeat.enabled ? 'on' : 'paused'}`} onFlip={acts.flip} />
+        <b>{whenPhrase(repeat.when)}</b>
+        <Switch
+          on={repeat.enabled}
+          ariaLabel={t(repeat.enabled ? 'chrome.schedule.repeatOn' : 'chrome.schedule.repeatPaused')}
+          onChange={acts.flip}
+        />
       </div>
       <div className="sp-q">{repeat.prompt}</div>
       <div className="sp-line">
@@ -92,59 +97,43 @@ export function RepeatSection({ repeat, close }: { repeat: ScheduleView; close: 
             {next ? (
               <>
                 <FactDot />
-                ends{' '}
+                {t('chrome.schedule.ends', { date: dateWords(repeat.expiresAt) })}
               </>
             ) : (
-              'Ends '
+              t('chrome.schedule.endsCap', { date: dateWords(repeat.expiresAt) })
             )}
-            {dateWords(repeat.expiresAt)}
           </span>
         )}
       </div>
       <div className="sp-acts">
-        <button type="button" className="btn" onClick={acts.edit}>
-          Edit…
-        </button>
-        <button type="button" className="btn danger" onClick={acts.stop}>
-          Stop
-        </button>
+        <Button small onClick={acts.edit}>
+          {t('chrome.schedule.edit')}
+        </Button>
+        <Button small variant="danger" onClick={acts.stop}>
+          {t('common.stop')}
+        </Button>
       </div>
     </div>
   )
 }
 
 export function RunChip() {
-  const pop = useAppPopover<HTMLSpanElement>()
   const task = useStore((s) =>
     s.view === 'session' ? taskOfRun(s.schedules, s.sessions.find((x) => x.id === s.activeId)) : undefined
   )
-  const asked = useStore((s) => task !== undefined && s.scheduleRunPopFor === task.id)
-  const setOpen = pop.setOpen
-  useEffect(() => {
-    if (!asked) return
-    setOpen(true)
-    useStore.setState({ scheduleRunPopFor: null })
-  }, [asked, setOpen])
+  const t = useT()
   if (!task) return null
+  const open = (): void => {
+    log('schedule-chip-open', { taskId: task.id })
+    useStore.getState().openSchedules(task.id)
+  }
   return (
     <>
-      <span className="sched-wrap lead no-drag" ref={pop.ref}>
-        <button
-          type="button"
-          className="sched-chip"
-          aria-haspopup="dialog"
-          aria-expanded={pop.open}
-          data-tip={`Scheduled task “${task.name}”`}
-          onClick={pop.toggle}
-        >
+      <span className="sched-wrap lead no-drag">
+        <button type="button" className="sched-chip" data-tip={t('chrome.schedule.taskTip', { name: task.name })} onClick={open}>
           <ScheduleClock className="ck" />
           <span className="sc-t">{task.name}</span>
         </button>
-        {pop.open && (
-          <div className="sched-pop" role="dialog" aria-label="This run’s schedule">
-            <TaskSection task={task} close={pop.close} />
-          </div>
-        )}
       </span>
       <span className="tb-sep" aria-hidden="true">
         /
@@ -166,6 +155,7 @@ export function RepeatChip() {
   const first = repeats[0]
   const asked = useStore((s) => s.schedulePopFor !== null && s.schedulePopFor === sessionId)
   const setOpen = pop.setOpen
+  const t = useT()
   useEffect(() => {
     if (!asked || !first) return
     setOpen(true)
@@ -186,7 +176,7 @@ export function RepeatChip() {
         <span className="sc-t">{repeatWords(first)}</span>
       </button>
       {pop.open && (
-        <div className="sched-pop" role="dialog" aria-label="This session’s repeat">
+        <div className="sched-pop" role="dialog" aria-label={t('chrome.schedule.repeatPop')}>
           {repeats.map((r) => (
             <RepeatSection key={r.id} repeat={r} close={pop.close} />
           ))}

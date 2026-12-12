@@ -3,19 +3,21 @@ import { useEffect, useState } from 'react'
 import { useStore, isDockShownView } from './store'
 import { chordAria } from './components/lib/chords'
 import { inFolder, runWorktreeOf } from './components/smartrun/runFolder'
+import { getT } from './i18n'
+import { textRecord } from './i18n/lazy'
 
 export type RailTool = 'details' | 'browser' | 'files' | 'changes' | 'terminal'
 export type RailTarget = 'tasks' | RailTool
 
 export const RAIL_ORDER: readonly RailTool[] = ['details', 'browser', 'files', 'changes', 'terminal']
 
-export const RAIL_LABEL: Record<RailTool, string> = {
-  details: 'Details',
-  browser: 'Browser',
-  files: 'Files',
-  changes: 'Changes',
-  terminal: 'Terminal',
-}
+export const RAIL_LABEL: Readonly<Record<RailTool, string>> = textRecord({
+  details: 'chrome.palette.details',
+  browser: 'chrome.palette.browser',
+  files: 'chrome.palette.scope.files',
+  changes: 'chrome.details.changes',
+  terminal: 'chrome.palette.terminal'
+})
 
 type AppState = ReturnType<typeof useStore.getState>
 
@@ -46,7 +48,7 @@ export function activateRail(s: AppState, id: RailTarget): void {
 
 export function railName(id: RailTool, count?: number, failed?: boolean): string {
   const name = count ? `${RAIL_LABEL[id]} ${count}` : RAIL_LABEL[id]
-  return failed ? `${name} · run failed` : name
+  return failed ? getT()('chrome.rail.runFailed', { name }) : name
 }
 
 const slotId = (id: RailTool): string => `rail.slot${RAIL_ORDER.indexOf(id) + 1}`

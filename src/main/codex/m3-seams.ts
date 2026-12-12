@@ -71,6 +71,7 @@ export interface RateLimitFeed extends EngineFeed {
   onChange(listener: (limits: EngineLimits) => void): () => void
   onWall(listener: (windows: EngineLimitWindow[]) => void): () => void
   accountChanged(auth: EngineAuth): void
+  forget(): void
   history(): PlanUsageSample[]
 }
 

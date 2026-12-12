@@ -29,7 +29,6 @@ export interface TurnRequest {
   perCall: OptionOverrides
   images?: PromptImage[] | undefined
   continuation?: { autoContinued: boolean; carry: PushPromptParams[] } | undefined
-  asks?: string[] | undefined
   clientMsgId?: string | undefined
   wake?: WakeTask[] | undefined
 }
@@ -80,7 +79,7 @@ export class TurnRunner {
     this.parts.spawner.dropWarmNewAgentId(sessionId)
     if (isUntitled(session.title)) session.title = placeholderTitle(prompt)
     const autoContinued = req.continuation?.autoContinued ?? false
-    this.beginTurn(session, { prompt, perCall, images, autoContinued, predictedReason, asks: req.asks }, config.model, fingerprint)
+    this.beginTurn(session, { prompt, perCall, images, autoContinued, predictedReason }, config.model, fingerprint)
     this.warmPark.recordFingerprint(sessionId, fingerprint)
     rlog.info(
       `[${sessionId.slice(0, 8)}] runTurn → FRESH spawn, model=${config.model} resume=${session.agentSessionId ? 'yes' : 'fresh'}`
@@ -173,7 +172,9 @@ export class TurnRunner {
   }
 
   private settleOrphanedTurn(sessionId: string): void {
-    if (this.registry.liveRun(sessionId) || !this.seams.status.isRunning(sessionId)) return
+    if (this.registry.liveRun(sessionId)) return
+    if (this.registry.isStopping(sessionId)) this.registry.advance(sessionId, 'settle')
+    if (!this.seams.status.isRunning(sessionId)) return
     rlog.info(`[${sessionId.slice(0, 8)}] a parked run ended mid-turn → status settles stopped`)
     this.seams.status.turnSettled(sessionId, 'stopped')
   }
@@ -185,7 +186,7 @@ export class TurnRunner {
       this.warmPark.clearFingerprint(sessionId)
     }
     const continuation = { autoContinued: !corpse || ctx.autoContinued, carry }
-    this.runTurn({ sessionId, prompt: ctx.prompt, perCall: ctx.perCall, images: ctx.images, continuation, asks: ctx.asks })
+    this.runTurn({ sessionId, prompt: ctx.prompt, perCall: ctx.perCall, images: ctx.images, continuation })
   }
 
   private adoptRun(run: AgentRun, fingerprint: string, req: TurnRequest, predictedReason?: ColdWriteReason): void {
@@ -202,7 +203,7 @@ export class TurnRunner {
     const autoContinued = req.continuation?.autoContinued ?? false
     this.beginTurn(
       session,
-      { prompt, perCall, images, autoContinued, predictedReason, adoptPending: true, asks: req.asks },
+      { prompt, perCall, images, autoContinued, predictedReason, adoptPending: true },
       opts.model,
       fingerprint
     )

@@ -107,6 +107,12 @@ export class PlanUsageMemory {
   private verifiedExtraUsage: { enabled: boolean; at: number } | undefined
   private readonly readers = new Set<FreshReader>()
 
+  public forget(): void {
+    this.known = []
+    this.answered = false
+    this.verifiedExtraUsage = undefined
+  }
+
   public recall(saved: PlanUsageModelBucket[]): void {
     if (!this.answered) this.known = saved
   }

@@ -43,7 +43,8 @@ export function buildRunParts(deps: CodexRunDeps, params: StartTurnParams, core:
       return stopper.stopSubtree(threads, turns)
     })
   )
-  const meter = new TurnUsageMeter({ sessionId, turnId }, { sentModel: () => opener.sentModel(), work: deps.turnWork, totals: deps.usageTotals })
+  const learnWindow = (slug: string, window: number): void => deps.catalog.learnWindow(slug, window)
+  const meter = new TurnUsageMeter({ sessionId, turnId }, { sentModel: () => opener.sentModel(), work: deps.turnWork, totals: deps.usageTotals, learnWindow })
   const outputs = new CommandOutputs(sessionId)
   const initiator = runStartKind(params.prompt) === 'compact' ? ('manual' as const) : undefined
   const ownMessage = (): void => params.onOwnMessage?.()

@@ -19,6 +19,7 @@ export interface PlanUsage {
   sevenDayOpus: PlanUsageBucket | null
   sevenDaySonnet: PlanUsageBucket | null
   modelScoped?: PlanUsageModelBucket[]
+  readAt?: number
 }
 
 export interface PlanUsageModelBucket extends PlanUsageBucket {

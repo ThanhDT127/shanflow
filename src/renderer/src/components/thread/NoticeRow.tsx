@@ -9,6 +9,7 @@ import { useThreadEngine, useThreadSession } from './thread-engine'
 import { PlanLimitNotice } from './PlanLimitNotice'
 import { BillingCard, SignInCard } from './SignInCard'
 import { EngineFailureCard, ModelSwitchCard } from './FailureCards'
+import { getT, useT } from '../../i18n'
 
 function ContextNotice({ title, detail }: { title: string; detail?: string | undefined }) {
   const [open, setOpen] = useState(false)
@@ -25,6 +26,7 @@ function ContextNotice({ title, detail }: { title: string; detail?: string | und
 }
 
 function InterruptNotice() {
+  const t = useT()
   const sessionId = useThreadSession()
   const [arriving] = useState(() => !!useStore.getState().freshStop[sessionId])
   useEffect(() => {
@@ -39,7 +41,7 @@ function InterruptNotice() {
       <svg className="halt" viewBox="0 0 10 10" aria-hidden="true">
         <rect x=".5" y=".5" width="9" height="9" rx="1.2" />
       </svg>
-      <span className="to-word">Stopped</span>
+      <span className="to-word">{t('thread.notice.stopped')}</span>
     </div>
   )
 }
@@ -50,9 +52,6 @@ interface NoticeHead {
 }
 
 const ERROR_TITLE_MAX = 120
-
-const SKIP_DETAIL =
-  'compacting now would re-write the whole context cold (there is no warm cache to read). Send your next prompt first, then compact.'
 
 export function splitErrorLine(message: string): NoticeHead {
   const body = message.replace(/^API Error:\s*/, '').trim()
@@ -68,8 +67,8 @@ function failureHead(failure: FailureKind, message: string, engine: AgentEngine)
       return { title: OVERLOAD_TITLE[engine], detail: message }
     case 'context':
       return engine === 'claude'
-        ? { title: 'Context window was full' }
-        : { title: 'Context window was full', detail: message }
+        ? { title: getT()('thread.compact.windowFull') }
+        : { title: getT()('thread.compact.windowFull'), detail: message }
     case 'auth':
     case 'billing':
     case 'refusal':
@@ -86,6 +85,7 @@ function AuthNotice({ id, message, engine }: { id: string; message: string; engi
 }
 
 export function NoticeRow({ id, notice }: { id: string; notice: ThreadNotice }) {
+  const t = useT()
   const engine = useThreadEngine()
   switch (notice.kind) {
     case 'stopped':
@@ -102,9 +102,9 @@ export function NoticeRow({ id, notice }: { id: string; notice: ThreadNotice }) 
     case 'send-failed':
       return <ContextNotice {...splitErrorLine(notice.message)} />
     case 'compact-failed':
-      return <ContextNotice title="Compaction failed" detail={notice.error} />
+      return <ContextNotice title={t('thread.notice.compactFailed')} detail={notice.error} />
     case 'compact-skipped':
-      return <ContextNotice title="Compaction skipped" detail={SKIP_DETAIL} />
+      return <ContextNotice title={t('thread.notice.compactSkipped')} detail={t('thread.notice.skipDetail')} />
   }
 }
 

@@ -4,6 +4,7 @@ import { DEFAULT_MODEL, modelLabelFromRaw } from '@shared/protocol'
 import { codexWireModel, isCodexModel } from '@shared/codex'
 import { agyWireModel, isAgyModel } from '@shared/antigravity'
 import { ENGINES, EXTERNAL_ENGINES, modelEngine } from '@shared/engines'
+import { getT } from '../../i18n'
 
 function versionFromDescription(description: string): string | null {
   const sep = description.indexOf('·')
@@ -46,10 +47,10 @@ export function modelName(v: ModelId, models: SupportedModel[]): string {
 }
 
 function unlistedLabel(v: ModelId): string {
-  if (isCodexModel(v)) return codexWireModel(v) ?? 'Default'
+  if (isCodexModel(v)) return codexWireModel(v) ?? getT()('chrome.setting.default')
   if (isAgyModel(v)) {
     const wire = agyWireModel(v)
-    return wire ? titleCased(wire) : 'Default'
+    return wire ? titleCased(wire) : getT()('chrome.setting.default')
   }
   return modelLabelFromRaw(v)
 }
@@ -60,7 +61,7 @@ export function modelShortLabel(v: ModelId, models: SupportedModel[]): string {
   if (!m) return unlistedLabel(v)
   if (listed === DEFAULT_MODEL || /default/i.test(m.displayName)) {
     const version = versionFromDescription(m.description)
-    return looksLikeVersion(version) ? `Default (${version})` : m.displayName
+    return looksLikeVersion(version) ? getT()('chrome.model.defaultVersion', { version }) : m.displayName
   }
   return versionFromDescription(m.description) ?? m.displayName
 }

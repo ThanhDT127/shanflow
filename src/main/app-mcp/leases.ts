@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomBytes } from 'node:crypto'
-import type { AppToolEndpoint, AppToolLease, CallerCheck } from '../ports/app-tool-host'
+import type { AppToolEndpoint, AppToolLease, AppToolReply, CallerCheck, EarlyResult } from '../ports/app-tool-host'
 import { sameToken, tokenTag } from './guard'
 
 export interface LeaseSession {
@@ -20,6 +20,7 @@ export class Lease<S extends LeaseSession> implements AppToolLease {
   private runId: string | undefined
   private check: CallerCheck | undefined
   private hidden: ReadonlySet<string> = new Set()
+  private taken: EarlyResult = () => undefined
 
   public constructor(
     public readonly sessionId: string,
@@ -68,6 +69,14 @@ export class Lease<S extends LeaseSession> implements AppToolLease {
 
   public hides(tool: string): boolean {
     return this.hidden.has(tool)
+  }
+
+  public early(take: EarlyResult): void {
+    this.taken = take
+  }
+
+  public earlyResult(server: string, tool: string, args: Readonly<Record<string, unknown>>): Promise<string | AppToolReply> | undefined {
+    return this.taken(server, tool, args)
   }
 
   public revoke(): void {

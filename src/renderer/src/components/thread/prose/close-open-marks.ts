@@ -70,3 +70,14 @@ export function closeOpenMarks(src: string): string {
   }
   return out + tail
 }
+
+const OPEN_ADDRESS = /(^|[\s(<*_~])(?:https?:\/\/|www\.)\S*$/i
+
+export function holdOpenAddress(src: string): string {
+  const m = OPEN_ADDRESS.exec(src)
+  if (!m || inFence(src)) return src
+  const at = m.index + m[1]!.length
+  const line = src.slice(src.lastIndexOf('\n', at) + 1, at)
+  if (line.endsWith('](') || (line.match(/`/g)?.length ?? 0) % 2 === 1) return src
+  return src.slice(0, at)
+}

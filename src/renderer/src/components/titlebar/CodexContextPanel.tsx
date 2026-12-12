@@ -1,12 +1,13 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ExternalEngine } from '@shared/protocol'
-import { relTime, useStore, type CompactMeta } from '../../store'
+import { relAgo, useStore, type CompactMeta } from '../../store'
 import type { SessionUsage } from '../../store/usage-types'
 import { planShort } from '../engines/pay-line'
 import { fmtCount, type ContextReadout } from './context-readout'
 import { FactDot } from '../lib/FactDot'
-
-const BAR_TRACK = { '--at': '100%' } as React.CSSProperties
+import { EngineCompactControl } from './EngineCompactControl'
+import { useT } from '../../i18n'
+import { NODE, withNodes } from '../../i18n/rich'
 
 const compactionTitle = (c: CompactMeta): string =>
   [
@@ -29,47 +30,52 @@ export function CodexContextPanel({
 }): React.JSX.Element {
   const lastCompaction = useStore((s) => s.lastCompaction[sessionId])
   const pay = useStore((s) => planShort(s.engineAuth[engine]))
-  const { window, pct, known } = readout
+  const { window, pct, known, compactAt, remaining } = readout
   const tokens = fmtCount(usage.contextTokens)
+  const own = compactAt >= window
+  const t = useT()
 
   return (
     <>
       {known ? (
         <div className="ctxp-line">
           <span className="ctxp-pct num">{pct}%</span>
-          <span className="ctxp-bar fixed" style={BAR_TRACK} aria-hidden="true">
-            <i style={{ width: `${pct}%` }} />
-          </span>
+          <EngineCompactControl sessionId={sessionId} engine={engine} window={window} pct={pct} at={compactAt} />
           <span className="ctxp-win num">{fmtCount(window)}</span>
         </div>
       ) : (
         <div className="ctxp-line">
           <span className="ctxp-pct num">
-            {tokens} in context
+            {t('chrome.ctx.inContext', { tokens })}
             <FactDot />
-            window not reported yet
+            {t('chrome.ctx.windowUnknown')}
           </span>
         </div>
       )}
       <div className="ctxp-body">
-        <div className="ctxp-row">
-          <span className="k">Compacts automatically near the limit</span>
-        </div>
+        {own || !known ? (
+          <div className="ctxp-row">
+            <span className="k">{t('chrome.ctx.compactsNearLimit')}</span>
+          </div>
+        ) : (
+          <div className="ctxp-row">
+            <span className="k">{withNodes(t('chrome.ctx.autoCompactsAt', { at: NODE[0] }), <b className="cur num">{fmtCount(compactAt)}</b>)}</span>
+            <span className="v num">{remaining > 0 ? t('chrome.ctx.left', { n: fmtCount(remaining) }) : t('chrome.ctx.onNextSend')}</span>
+          </div>
+        )}
         {lastCompaction && (
           <div className="ctxp-row" data-tip={compactionTitle(lastCompaction)}>
-            <span className="k">Last compaction</span>
-            <span className="v">
-              {relTime(lastCompaction.at) === 'now' ? 'just now' : `${relTime(lastCompaction.at)} ago`}
-            </span>
+            <span className="k">{t('chrome.ctx.lastCompaction')}</span>
+            <span className="v">{relAgo(lastCompaction.at)}</span>
           </div>
         )}
       </div>
       {usage.tokens > 0 && (
         <div className="ctxp-foot">
           <div className="ctxp-row">
-            <span className="k">Session total</span>
-            <span className="v num" data-tip="Input + output">
-              {fmtCount(usage.tokens)} tokens
+            <span className="k">{t('chrome.ctx.sessionTotal')}</span>
+            <span className="v num" data-tip={t('chrome.ctx.inputOutput')}>
+              {t('chrome.ctx.tokens', { n: fmtCount(usage.tokens) })}
               {pay && (
                 <>
                   <FactDot />

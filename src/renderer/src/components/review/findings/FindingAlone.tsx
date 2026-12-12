@@ -5,6 +5,8 @@ import { openAtRef } from '../../lib/openFile'
 import type { ChangesFinding } from '../../changes/findings'
 import { FindingCard } from './FindingCard'
 import type { FindingsView } from './useFindingsView'
+import { useT } from '../../../i18n'
+import { richT } from '../../../i18n/rich'
 
 const baseName = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
 
@@ -14,10 +16,11 @@ export function openFinding(sessionId: string, it: ChangesFinding, away: string 
 }
 
 export function UnlistedIdent({ path }: { path: string }) {
+  const t = useT()
   return (
     <span className="fname" data-tip={path}>
       <span className="b">{baseName(path)}</span>
-      <span className="kind">not changed</span>
+      <span className="kind">{t('review.file.notChanged')}</span>
     </span>
   )
 }
@@ -37,6 +40,12 @@ export function FindingAlone({
   foot: ReactNode
   ownHead: boolean
 }) {
+  const t = useT()
+  const link = (
+    <button type="button" className="crc-lnk" onClick={() => openFinding(sessionId, it, v.away)}>
+      {t('review.finding.openAt', { file: baseName(it.path), line: String(it.line) })}
+    </button>
+  )
   return (
     <div className="review-diff reader crc-alone">
       {ownHead && (
@@ -49,10 +58,9 @@ export function FindingAlone({
       <div className="crc-nid">
         {!v.hidden && <FindingCard it={it} v={v} sessionId={sessionId} onPick={onPick} />}
         <span>
-          <button type="button" className="crc-lnk" onClick={() => openFinding(sessionId, it, v.away)}>
-            Open {baseName(it.path)} at line {it.line}
-          </button>{' '}
-          {v.away ? `to read it as it is on ${v.away}.` : 'to read it in Files.'}
+          {v.away
+            ? richT(t, 'review.finding.readOn', { link }, { branch: v.away })
+            : richT(t, 'review.finding.readInFiles', { link })}
         </span>
       </div>
       {foot}

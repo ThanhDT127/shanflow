@@ -9,36 +9,50 @@ import { DcHead, DecisionCard } from './DecisionCard'
 import { NextTimes, ScheduleCardFacts, modePicked } from './ScheduleCardFacts'
 import { UnattendedLine } from './UnattendedLine'
 import { useThreadSession } from '../thread-engine'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../../../i18n'
+import { Button } from '../../controls'
 
 const log = trace('thread')
 
 type ScheduleGateItem = Extract<ThreadItem, { role: 'scheduleGate' }>
 
 interface CardCopy {
-  label: string
-  title: (p: ScheduleProposal) => string
-  go: string
-  safe: string
+  label: MessageKey
+  title: MessageKey
+  go: MessageKey
+  safe: MessageKey
 }
 
 const COPY: Record<ScheduleAction, CardCopy> = {
   create: {
-    label: 'Schedule a task',
-    title: (p) => `Schedule “${p.after.name}”?`,
-    go: 'Schedule',
-    safe: 'Not scheduled'
+    label: 'thread.scheduleCard.create.label',
+    title: 'thread.scheduleCard.create.title',
+    go: 'thread.scheduleCard.create.go',
+    safe: 'thread.scheduleCard.notScheduled'
   },
   update: {
-    label: 'Change a scheduled task',
-    title: (p) => `Change “${(p.before ?? p.after).name}”?`,
-    go: 'Save the change',
-    safe: 'Not changed'
+    label: 'thread.scheduleCard.update.label',
+    title: 'thread.scheduleCard.update.title',
+    go: 'thread.scheduleCard.update.go',
+    safe: 'thread.scheduleCard.notChanged'
   },
-  delete: { label: 'Delete a scheduled task', title: (p) => `Delete “${p.after.name}”?`, go: 'Delete', safe: 'Kept' },
-  repeat: { label: 'Repeat a prompt', title: () => 'Repeat this here?', go: 'Repeat', safe: 'Not repeated' }
+  delete: {
+    label: 'thread.scheduleCard.delete.label',
+    title: 'thread.scheduleCard.delete.title',
+    go: 'common.delete',
+    safe: 'thread.scheduleCard.kept'
+  },
+  repeat: {
+    label: 'thread.scheduleCard.repeat.label',
+    title: 'thread.scheduleCard.repeat.title',
+    go: 'thread.scheduleCard.repeat.go',
+    safe: 'thread.scheduleCard.notRepeated'
+  }
 }
 
 export function ScheduleGateCard({ item }: { item: ScheduleGateItem }) {
+  const t = useT()
   const { proposal, requestId } = item
   const { action } = proposal
   const sessionId = useThreadSession()
@@ -56,66 +70,48 @@ export function ScheduleGateCard({ item }: { item: ScheduleGateItem }) {
   const reject = (): void => answer({ answer: 'reject' })
   const edit = (): void => answer({ answer: 'edit' })
   return (
-    <DecisionCard className="sched-card" aria-label={copy.label} {...(pending ? cardKeys() : {})}>
-      <PromptHead proposal={proposal} title={copy.title(proposal)} />
+    <DecisionCard className="sched-card" aria-label={t(copy.label)} {...(pending ? cardKeys() : {})}>
+      <PromptHead proposal={proposal} title={t(copy.title, { name: (action === 'update' ? (proposal.before ?? proposal.after) : proposal.after).name })} />
       <ScheduleCardFacts proposal={proposal} mode={mode} onMode={setMode} />
       <NextTimes proposal={proposal} />
-      <UnattendedLine requestId={requestId} safe={copy.safe} />
+      <UnattendedLine requestId={requestId} safe={t(copy.safe)} />
       {action === 'delete' ? (
         <div className="dc-acts">
-          <button
-            type="button"
-            className="dc-btn default"
+          <Button
+            variant="default"
             disabled={!pending}
-            {...keyTip(1, 'Keep it')}
+            {...keyTip(1, t('thread.scheduleCard.keepIt'))}
             {...cardChoice(1, 'safe')}
             onClick={reject}
           >
-            Keep it
-          </button>
-          <button
-            type="button"
-            className="dc-btn danger"
+            {t('thread.scheduleCard.keepIt')}
+          </Button>
+          <Button
+            variant="danger"
             disabled={!pending}
-            {...keyTip(2, 'Its runs are kept')}
+            {...keyTip(2, t('thread.scheduleCard.runsKept'))}
             {...cardChoice(2, 'lasting')}
             onClick={approve}
           >
-            Delete
-          </button>
+            {t('common.delete')}
+          </Button>
         </div>
       ) : (
         <div className="dc-acts">
-          <button
-            type="button"
-            className="dc-btn primary"
+          <Button variant="primary" disabled={!pending} {...keyTip(1, t(copy.go))} {...cardChoice(1)} onClick={approve}>
+            {t(copy.go)}
+          </Button>
+          <Button
             disabled={!pending}
-            {...keyTip(1, copy.go)}
-            {...cardChoice(1)}
-            onClick={approve}
-          >
-            {copy.go}
-          </button>
-          <button
-            type="button"
-            className="dc-btn"
-            disabled={!pending}
-            {...keyTip(2, 'Edit first')}
+            {...keyTip(2, t('thread.scheduleCard.editFirstTip'))}
             {...cardChoice(2)}
             onClick={edit}
           >
-            Edit first…
-          </button>
-          <button
-            type="button"
-            className="dc-btn"
-            disabled={!pending}
-            {...keyTip(3, 'Cancel')}
-            {...cardChoice(3, 'safe')}
-            onClick={reject}
-          >
-            Cancel
-          </button>
+            {t('thread.scheduleCard.editFirst')}
+          </Button>
+          <Button disabled={!pending} {...keyTip(3, t('common.cancel'))} {...cardChoice(3, 'safe')} onClick={reject}>
+            {t('common.cancel')}
+          </Button>
         </div>
       )}
     </DecisionCard>
@@ -123,6 +119,7 @@ export function ScheduleGateCard({ item }: { item: ScheduleGateItem }) {
 }
 
 function PromptHead({ proposal, title }: { proposal: ScheduleProposal; title: string }) {
+  const t = useT()
   const [showOld, setShowOld] = useState(false)
   const old = proposal.action === 'update' ? proposal.before?.prompt : undefined
   const changed = old !== undefined && old !== proposal.after.prompt
@@ -131,10 +128,10 @@ function PromptHead({ proposal, title }: { proposal: ScheduleProposal; title: st
       type="button"
       className="sc-chg"
       aria-pressed={showOld}
-      data-tip={showOld ? 'Show new prompt' : 'Show old prompt'}
+      data-tip={t(showOld ? 'thread.scheduleCard.showNew' : 'thread.scheduleCard.showOld')}
       onClick={() => setShowOld(!showOld)}
     >
-      {showOld ? 'was' : 'changed'}
+      {t(showOld ? 'thread.scheduleCard.was' : 'thread.scheduleCard.changed')}
     </button>
   )
   return (

@@ -8,6 +8,7 @@ import { floatWidth } from './widths'
 import { useFloatClickAway } from './floatClickAway'
 import { usePopoverMotion, type PopoverMotion } from './popoverMotion'
 import { isComposing } from '../keyboard'
+import { useT } from '../../../i18n'
 
 export interface PlacementHeadProps {
   title: ReactNode
@@ -175,6 +176,7 @@ function DockedShell({
   back: SurfaceHeadBack | undefined
 }): React.JSX.Element {
   const { label, title, meta, actions, focusHint, dockFocusRing, onClose, closeTitle, closeInDock = false } = p
+  const t = useT()
   const full = p.placement === 'full'
   const bottom = p.placement === 'bottom'
   const aside = full || bottom ? p.aside : undefined
@@ -200,7 +202,7 @@ function DockedShell({
       className={`ladder-dock${full ? ' full' : ''}${bottom ? ' bottom' : ''}${aside ? ' has-aside' : ''}${dockFocusRing ? ' has-focus-ring' : ''}${p.className ? ` ${p.className}` : ''}`}
       data-region="panel"
       tabIndex={-1}
-      aria-label={`${label} — ${full ? 'full' : bottom ? 'at the bottom' : 'docked'}`}
+      aria-label={t('chrome.placement.docked', { label, where: full ? 'full' : bottom ? 'bottom' : 'dock' })}
     >
       {aside ? (
         <>

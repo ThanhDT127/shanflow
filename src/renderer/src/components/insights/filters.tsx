@@ -1,13 +1,22 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useState } from 'react'
 import type { UsageFilters } from '@shared/protocol'
+import type { MessageKey } from '@shared/i18n'
+import { getT } from '../../i18n'
 
-export const WINDOW_LABEL: Record<NonNullable<UsageFilters['window']>, string> = {
-  all: 'All time',
-  '30d': 'Last 30 days',
-  '7d': 'Last 7 days',
-  '1d': 'Today'
+type Window = NonNullable<UsageFilters['window']>
+
+const WINDOW_KEY: Record<Window, MessageKey> = {
+  all: 'schedules.insights.window.all',
+  '30d': 'schedules.insights.window.last30',
+  '7d': 'schedules.insights.window.last7',
+  '1d': 'schedules.when.today'
 }
+
+export const WINDOW_LABEL: Readonly<Record<Window, string>> = Object.defineProperties(
+  {} as Record<Window, string>,
+  Object.fromEntries(Object.entries(WINDOW_KEY).map(([w, key]) => [w, { get: () => getT()(key), enumerable: true }]))
+)
 
 export function FilterMenu(props: {
   icon: React.JSX.Element

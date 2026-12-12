@@ -2,10 +2,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AgentEngine, RunWhy, ScheduleView } from '@shared/protocol'
 import { ENGINE_NAME } from '@shared/codex'
-import { formatClock, UNATTENDED_WAIT_MS } from '@shared/schedule-time'
+import { UNATTENDED_WAIT_MS } from '@shared/schedule-time'
 import { useStore } from '../../store'
 import { ENGINE_MARK } from '../icons'
-import { Switch } from '../settings/controls'
 import { isComposing } from '../lib/keyboard'
 import { pressed } from '../../toolwindows/toolKeys'
 import { modelShortLabel } from '../lib/model-label'
@@ -18,8 +17,10 @@ import { RunsTable } from './RunsTable'
 import { ScheduleMenu, menuUnder } from './ScheduleMenu'
 import { focusLost, focusRowOnMount } from './focus'
 import { isRepeat, scheduleName, targetSession, useClock, useRunFacts, useScheduleActions, whenSummary } from './schedule-actions'
-import { nextRunWords } from './when-words'
+import { clock, nextRunWords } from './when-words'
 import { FactDot } from '../lib/FactDot'
+import { getT, useT } from '../../i18n'
+import { Button, Switch } from '../controls'
 
 const OVERLAY = '.exit-scrim, .modal-overlay, [aria-modal="true"], .rail-menu'
 
@@ -43,6 +44,7 @@ function useBackKeys(back: () => void): void {
 }
 
 function Facts({ task, now }: { task: ScheduleView; now: number }) {
+  const t = useT()
   const project = useStore((s) => s.projects.find((p) => p.id === task.projectId)?.name)
   const models = useStore((s) => s.supportedModels)
   const sid = targetSession(task.target)
@@ -50,7 +52,8 @@ function Facts({ task, now }: { task: ScheduleView; now: number }) {
   const engine: AgentEngine = task.engine ?? 'claude'
   const Mark = ENGINE_MARK[engine]
   const mode = modesFor(engine).find((m) => m.value === task.permissionMode)?.short
-  const parts = [whenSummary(task, now), isRepeat(task) ? `in ${session?.title ?? 'a session'}` : project]
+  const where = session ? t('schedules.task.inSession', { session: session.title }) : t('schedules.task.inASession')
+  const parts = [whenSummary(task, now), isRepeat(task) ? where : project]
   return (
     <div className="tk-meta">
       {parts.filter(Boolean).map((p, i) => (
@@ -71,7 +74,7 @@ function Facts({ task, now }: { task: ScheduleView; now: number }) {
 
 function heldWords(held: RunWhy | undefined): string | undefined {
   if (held?.kind !== 'usage-limit') return undefined
-  return held.resetsAt ? `waits for the reset at ${formatClock(held.resetsAt)}` : 'waits for the usage reset'
+  return held.resetsAt ? getT()('schedules.task.waitsReset', { time: clock(held.resetsAt) }) : getT()('schedules.task.waitsUsageReset')
 }
 
 interface NowState {
@@ -83,21 +86,23 @@ interface NowState {
 }
 
 function nowState(task: ScheduleView, facts: ReturnType<typeof useRunFacts>): NowState | null {
+  const t = getT()
   const run = task.running ? task.runs.find((r) => r.outcome === 'running') : undefined
   const waits = facts.status === 'awaiting-permission' || facts.status === 'awaiting-input'
   if (run && waits) {
-    const since = facts.needAt === undefined ? '' : ` since ${formatClock(facts.needAt - UNATTENDED_WAIT_MS)}`
-    return { glyph: facts.status === 'awaiting-permission' ? 'perm' : 'ask', text: `Needs you${since}`, need: true, title: facts.needTitle }
+    const text = facts.needAt === undefined ? t('schedules.run.needsYou') : t('schedules.task.needsYouSince', { time: clock(facts.needAt - UNATTENDED_WAIT_MS) })
+    return { glyph: facts.status === 'awaiting-permission' ? 'perm' : 'ask', text, need: true, title: facts.needTitle }
   }
-  if (run) return { glyph: 'run', text: `Running since ${formatClock(run.firedAt)}` }
-  if (task.held?.kind === 'signed-out') return { glyph: 'x', text: 'Signed out', fix: 'sign-in', title: `${ENGINE_NAME[task.held.engine]} is signed out` }
+  if (run) return { glyph: 'run', text: t('schedules.task.runningSince', { time: clock(run.firedAt) }) }
+  if (task.held?.kind === 'signed-out') return { glyph: 'x', text: t('schedules.run.signedOut'), fix: 'sign-in', title: t('schedules.run.engineSignedOut', { engine: ENGINE_NAME[task.held.engine] }) }
   return null
 }
 
 function NowLine({ task, now, facts }: { task: ScheduleView; now: number; facts: ReturnType<typeof useRunFacts> }) {
+  const t = useT()
   const state = nowState(task, facts)
   const held = heldWords(task.held)
-  const next = task.nextFireAt === null ? undefined : `${state ? 'next' : 'Next'} run ${nextRunWords(task.nextFireAt, now)}`
+  const next = task.nextFireAt === null ? undefined : t(state ? 'schedules.task.nextRunInline' : 'schedules.task.nextRun', { when: nextRunWords(task.nextFireAt, now) })
   if (!state && !next) return null
   return (
     <div className="tk-next">
@@ -116,7 +121,7 @@ function NowLine({ task, now, facts }: { task: ScheduleView; now: number; facts:
         </span>
       )}
       {state && next && <FactDot />}
-      {next && <span data-tip={held ? 'Runs wait until then' : undefined}>{next}</span>}
+      {next && <span data-tip={held ? t('schedules.task.runsWait') : undefined}>{next}</span>}
       {held && (
         <>
           <FactDot />
@@ -128,6 +133,7 @@ function NowLine({ task, now, facts }: { task: ScheduleView; now: number; facts:
 }
 
 export function TaskPage({ task, onDelete }: { task: ScheduleView; onDelete: (view: ScheduleView) => void }) {
+  const t = useT()
   const openSchedules = useStore((s) => s.openSchedules)
   const setEnabled = useStore((s) => s.setScheduleEnabled)
   const act = useScheduleActions()
@@ -153,37 +159,37 @@ export function TaskPage({ task, onDelete }: { task: ScheduleView; onDelete: (vi
         </h1>
         <span className="sp" />
         <span className="on-lbl">
-          {task.enabled ? 'On' : 'Paused'}
-          <Switch on={task.enabled} onChange={(on) => void setEnabled(task.id, on)} ariaLabel={`${name} is ${task.enabled ? 'on' : 'paused'}`} />
+          {t(task.enabled ? 'schedules.task.on' : 'schedules.view.paused')}
+          <Switch on={task.enabled} onChange={(on) => void setEnabled(task.id, on)} ariaLabel={t(task.enabled ? 'schedules.task.isOn' : 'schedules.task.isPaused', { name })} />
         </span>
         {!isRepeat(task) && (
-          <button type="button" className="btn" onClick={() => act.runNow(task)}>
-            {task.running ? 'Open run' : 'Run now'}
-          </button>
+          <Button small onClick={() => act.runNow(task)}>
+            {t(task.running ? 'schedules.menu.openRun' : 'schedules.menu.runNow')}
+          </Button>
         )}
-        <button type="button" className="btn" onClick={() => act.edit(task)}>
-          Edit
-        </button>
-        <button
+        <Button small onClick={() => act.edit(task)}>
+          {t('common.edit')}
+        </Button>
+        <Button
+          small
+          className="icob"
           ref={more}
-          type="button"
-          className="btn icob"
-          aria-label="More"
-          data-tip="More"
+          aria-label={t('common.more')}
+          data-tip={t('common.more')}
           aria-haspopup="menu"
           aria-expanded={!!menu}
           onClick={(e) => setMenu(menu ? null : menuUnder(e.currentTarget))}
         >
           <KebabMark />
-        </button>
+        </Button>
       </div>
       <Facts task={task} now={now} />
       <NowLine task={task} now={now} facts={facts} />
-      <div className="tk-lbl">Prompt</div>
+      <div className="tk-lbl">{t('schedules.task.prompt')}</div>
       <div className="tk-prompt">{task.prompt}</div>
       {task.runs.length > 0 && (
         <>
-          <div className="tk-lbl">Runs</div>
+          <div className="tk-lbl">{t('schedules.task.runs')}</div>
           <RunsTable task={task} now={now} needTitle={facts.needTitle} />
         </>
       )}

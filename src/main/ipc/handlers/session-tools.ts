@@ -6,6 +6,7 @@ import { ENGINE_NAME, sessionEngine } from '@shared/codex'
 import { historyMarkdown } from '../../history/history-markdown'
 import { resolveDirInput, withDir, withoutDir } from '../../session/session-dirs'
 import type { HandlerContext, HandlersFor } from '../handler-context'
+import { mainT } from '../../i18n/main-translator'
 
 const safeName = (title: string): string => title.replace(/[\\/:*?"<>|]/g, '-').trim() || 'session'
 
@@ -18,7 +19,7 @@ export function sessionToolHandlers(
     return dirs
   }
   const pickDir = async (): Promise<string | null> => {
-    const r = await dialog.showOpenDialog(ctx.getMainWindow()!, { properties: ['openDirectory'], title: 'Add a folder' })
+    const r = await dialog.showOpenDialog(ctx.getMainWindow()!, { properties: ['openDirectory'], title: mainT().t('main.dialog.addFolder.title') })
     return r.canceled || !r.filePaths[0] ? null : resolveDirInput(r.filePaths[0])
   }
   return {

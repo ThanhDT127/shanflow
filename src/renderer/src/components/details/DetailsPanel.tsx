@@ -20,6 +20,8 @@ import { FoldersPanel } from '../composer/FoldersPanel'
 import { useFolders } from '../composer/folders'
 import { CardPop, ConnectorsSection, McpPop, SchedulePop, SchedulesSection, type OpenCtl } from './DetailsLists'
 import { keyTip } from '../lib/chords'
+import { useT } from '../../i18n'
+import { Button } from '../controls'
 
 const G = ({ children }: { children: React.ReactNode }) => (
   <svg className="g" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
@@ -60,11 +62,12 @@ function WhereRows({ session, ctl }: { session: Session; ctl: OpenCtl }) {
   const branch = useStore((s) => iso?.branch ?? session.worktree?.branch ?? s.branches[session.id])
   const remote = useStore((s) => remoteOffered(s, session))
   const { copied, copy } = useCopyFeedback(() => root)
+  const t = useT()
   return (
     <section className="dtl-sec">
-      <button type="button" className={`dtl-row${copied ? ' copied' : ''}`} data-tip={`Copy ${root}`} onClick={copy}>
+      <button type="button" className={`dtl-row${copied ? ' copied' : ''}`} data-tip={t('chrome.details.copyRoot', { path: root })} onClick={copy}>
         {copied ? <Check className="g" /> : own ? <IsoMark className="g" /> : <FolderGlyph />}
-        <span className="t">{own ? 'Own worktree' : 'Project folder'}</span>
+        <span className="t">{t(own ? 'chrome.details.ownWorktree' : 'chrome.details.projectFolder')}</span>
         <span className="end">
           <span className="t">{leaf(root)}</span>
         </span>
@@ -91,6 +94,7 @@ function useSessionTotal(sessionId: string): { tokens: number; usd: number } | n
 
 function CostRow({ sessionId, ctl }: { sessionId: string; ctl: OpenCtl }) {
   const total = useSessionTotal(sessionId)
+  const t = useT()
   if (!total) return null
   return (
     <section className="dtl-sec">
@@ -99,10 +103,10 @@ function CostRow({ sessionId, ctl }: { sessionId: string; ctl: OpenCtl }) {
         className="dtl-row"
         aria-haspopup="dialog"
         aria-expanded={ctl.isOpen('cost')}
-        data-tip={`${fmtCount(total.tokens)} tokens (estimate)`}
+        data-tip={t('chrome.details.tokensEstimate', { n: fmtCount(total.tokens) })}
         onClick={(e) => ctl.toggle('cost', e.currentTarget)}
       >
-        <span className="t">Cost</span>
+        <span className="t">{t('chrome.details.cost')}</span>
         <Chev />
         <span className="end">${total.usd.toFixed(2)}</span>
       </button>
@@ -113,16 +117,18 @@ function CostRow({ sessionId, ctl }: { sessionId: string; ctl: OpenCtl }) {
 function CostPop({ sessionId, close }: { sessionId: string; close: () => void }) {
   const usage = useStore((s) => s.usage[sessionId])
   const ceiling = useStore((s) => s.effectiveOptions(sessionId).autoCompactCeiling)
+  const compactAt = useStore((s) => s.effectiveOptions(sessionId).compactAt)
   const model = useStore((s) => s.effectiveOptions(sessionId).model)
   const lastBurn = useStore((s) => s.sessions.find((x) => x.id === sessionId)?.lastBurn)
   const engine = useStore((s) => sessionEngineOf(s, sessionId))
+  const t = useT()
   if (!usage) return null
   return (
-    <div className="context-panel" role="dialog" aria-label="Context and usage">
+    <div className="context-panel" role="dialog" aria-label={t('chrome.ctx.panelLabel')}>
       <ContextPanel
         sessionId={sessionId}
         usage={usage}
-        readout={contextReadout(usage, ceiling, engine)}
+        readout={contextReadout(usage, ceiling, engine, compactAt)}
         burn={lastBurnOf({ lastBurn }, usage, model ?? undefined)}
         onLeave={close}
       />
@@ -139,6 +145,7 @@ function ChangesSection({ session }: { session: Session }) {
   const probe = useStore((s) => s.probeReviewVcs)
   const revealFacet = useStore((s) => s.revealFacet)
   const openReview = useStore((s) => s.openReview)
+  const t = useT()
   useEffect(() => {
     watch(sid)
     void probe(sid)
@@ -147,41 +154,40 @@ function ChangesSection({ session }: { session: Session }) {
   if (!ch?.isGit) return null
   const own = !!isolatedIn(session)
   const files = ch.files.length
-  const why = !vcs ? null : !vcs.remote ? 'No remote configured' : !vcs.gh ? 'Needs the GitHub CLI (gh)' : null
+  const why = !vcs ? null : !vcs.remote ? t('chrome.details.noRemote') : !vcs.gh ? t('chrome.details.needsGh') : null
   return (
     <section className="dtl-sec">
-      <div className="dtl-sh" data-tip={own ? undefined : 'Includes other sessions’ edits'}>
-        {own ? 'Changes' : 'Changes in the project folder'}
+      <div className="dtl-sh" data-tip={own ? undefined : t('chrome.details.othersEdits')}>
+        {t(own ? 'chrome.details.changes' : 'chrome.details.changesInFolder')}
       </div>
       <div className="dtl-ch">
         {files > 0 ? (
-          <button type="button" className="dtl-row" data-tip="Open Changes" {...keyTip('rail.changes')} onClick={() => revealFacet('changes')}>
+          <button type="button" className="dtl-row" data-tip={t('chrome.details.openChanges')} {...keyTip('rail.changes')} onClick={() => revealFacet('changes')}>
             <DiffGlyph />
             <span className="t">
               <span className="add">+{ch.additions}</span> <span className="del">−{ch.deletions}</span>
             </span>
             <span className="end">
-              {files} file{files === 1 ? '' : 's'}
+              {t('common.fileCount', { count: files })}
             </span>
           </button>
         ) : (
           <div className="dtl-row">
             <DiffGlyph />
-            <span className="t q">No changes</span>
+            <span className="t q">{t('chrome.details.noChanges')}</span>
           </div>
         )}
         {files > 0 && (
-          <button
-            type="button"
-            className="btn"
+          <Button
+            small
             aria-disabled={!!why}
             data-tip={why ?? undefined}
             onClick={() => {
               if (!why) void openReview('commit')
             }}
           >
-            Draft PR…
-          </button>
+            {t('chrome.details.draftPr')}
+          </Button>
         )}
       </div>
     </section>

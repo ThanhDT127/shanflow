@@ -1,4 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { MessageKey } from '@shared/i18n'
+import { getT } from '../../../i18n'
 import { ownKeyTip } from '../../lib/keyHint'
 import { siteParts } from './site-copy'
 import { appNames, computerNote, isComputerCard } from './computer-copy'
@@ -13,43 +15,33 @@ import type {
 
 export type ApprovalStatus = 'pending' | 'allowed' | 'denied' | 'cancelled'
 
-export const STDIN_NOTE = 'Sends input to a command that is already running.'
-export const NETWORK_ANY_HOST = 'any host'
-export const NETWORK_NOT_GRANTED = 'not granted'
 export const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 
-export const APPROVE_ANYWAY = 'Approve anyway'
-export const APPROVE_ANYWAY_TITLE = 'Reviewer still checks the retry'
-export const APPROVAL_NOTE: Record<'sending' | AutoDenialApproval, string> = {
-  sending: 'Sending…',
-  recorded:
-    'Approval sent — Codex’s reviewer still checks the retry. If the turn has ended, send a message to continue.',
-  unavailable: 'Can’t approve — Codex no longer has this denial.'
+export const APPROVAL_NOTE: Record<'sending' | AutoDenialApproval, MessageKey> = {
+  sending: 'thread.approval.note.sending',
+  recorded: 'thread.approval.note.recorded',
+  unavailable: 'thread.approval.note.unavailable'
 }
 
 export const keyTip = (n: number, tip: string) => ({ 'data-tip': tip, ...ownKeyTip({ key: String(n) }) })
 
 export const commandText = (detail: string): string => detail.replace(/^\$ /, '')
 
-const DANGERS: Record<DangerKind, { words: string; phrase: string; undone?: false }> = {
-  egress: { words: 'leaves your machine', phrase: '', undone: false },
-  'overwrites-disk': { words: 'overwrites a disk', phrase: 'erase' },
-  'runs-downloaded-code': { words: 'runs code downloaded from the internet', phrase: 'run' },
-  'deletes-files': { words: 'deletes files', phrase: 'delete' },
-  'discards-work': { words: 'discards uncommitted work', phrase: 'discard' },
-  'rewrites-history': { words: 'rewrites published history', phrase: 'force push' },
-  'publishes-package': { words: 'publishes the package', phrase: 'publish' },
-  'changes-server-data': { words: 'changes data on a server', phrase: 'send', undone: false },
-  'stops-processes': { words: 'stops running processes', phrase: 'kill' },
-  'changes-permissions': {
-    words: 'changes permissions on every file below',
-    phrase: 'change permissions',
-    undone: false
-  },
-  'runs-as-root': { words: 'runs as root', phrase: 'run as root', undone: false },
-  'runs-remote-trigger': { words: 'runs a remote trigger', phrase: 'run', undone: false },
-  'changes-design-project': { words: 'changes the design project', phrase: 'sync', undone: false },
-  'writes-outside-project': { words: 'writes outside this project', phrase: 'allow access' }
+const DANGERS: Record<DangerKind, { text: MessageKey; phrase: string }> = {
+  egress: { text: 'thread.danger.egress', phrase: '' },
+  'overwrites-disk': { text: 'thread.danger.overwritesDisk', phrase: 'erase' },
+  'runs-downloaded-code': { text: 'thread.danger.runsDownloadedCode', phrase: 'run' },
+  'deletes-files': { text: 'thread.danger.deletesFiles', phrase: 'delete' },
+  'discards-work': { text: 'thread.danger.discardsWork', phrase: 'discard' },
+  'rewrites-history': { text: 'thread.danger.rewritesHistory', phrase: 'force push' },
+  'publishes-package': { text: 'thread.danger.publishesPackage', phrase: 'publish' },
+  'changes-server-data': { text: 'thread.danger.changesServerData', phrase: 'send' },
+  'stops-processes': { text: 'thread.danger.stopsProcesses', phrase: 'kill' },
+  'changes-permissions': { text: 'thread.danger.changesPermissions', phrase: 'change permissions' },
+  'runs-as-root': { text: 'thread.danger.runsAsRoot', phrase: 'run as root' },
+  'runs-remote-trigger': { text: 'thread.danger.runsRemoteTrigger', phrase: 'run' },
+  'changes-design-project': { text: 'thread.danger.changesDesignProject', phrase: 'sync' },
+  'writes-outside-project': { text: 'thread.danger.writesOutsideProject', phrase: 'allow access' }
 }
 
 export const dangerToConfirm = (request: PermissionRequest): DangerKind | undefined =>
@@ -57,10 +49,7 @@ export const dangerToConfirm = (request: PermissionRequest): DangerKind | undefi
 
 export const confirmPhrase = (danger: DangerKind): string => DANGERS[danger].phrase
 
-export function dangerText(danger: DangerKind): string {
-  const { words, undone } = DANGERS[danger]
-  return undone === false ? `${words[0]!.toUpperCase()}${words.slice(1)}.` : `Can’t be undone: ${words}.`
-}
+export const dangerText = (danger: DangerKind): string => getT()(DANGERS[danger].text)
 
 export function grantsNetwork(request: PermissionRequest): boolean {
   const access = request.access ?? {}
@@ -72,40 +61,44 @@ export function fileCount(request: PermissionRequest): number {
   return stated ? Number(stated[0]) : (request.files?.length ?? 0)
 }
 
-const ONE_FILE_ACTION: Partial<Record<ChangeType, string>> = { D: 'delete this file', R: 'move this file' }
+type Action = { key: MessageKey; params?: Record<string, string | number> }
 
-function fileAction(request: PermissionRequest): string {
+function fileAction(request: PermissionRequest): Action {
   const n = fileCount(request)
-  if (n === 1) return ONE_FILE_ACTION[request.files?.[0]?.changeType ?? 'M'] ?? 'edit this file'
-  return n ? `edit ${n} files` : 'edit these files'
+  const type = request.files?.[0]?.changeType
+  if (n === 1 && type === 'D') return { key: 'thread.approval.title.deleteFile' }
+  if (n === 1 && type === 'R') return { key: 'thread.approval.title.moveFile' }
+  if (n === 1) return { key: 'thread.approval.title.editFile' }
+  return n ? { key: 'thread.approval.title.editFiles', params: { count: n } } : { key: 'thread.approval.title.editTheseFiles' }
 }
 
 export function approvalTitle(request: PermissionRequest, engine: string): string {
-  return `Allow ${engine} to ${approvalAction(request)}?`
+  const { key, params } = approvalAction(request)
+  return getT()(key, { engine, ...params })
 }
 
-function approvalAction(request: PermissionRequest): string {
+function approvalAction(request: PermissionRequest): Action {
   switch (request.approvalKind) {
     case 'network':
-      return 'reach this host'
+      return { key: 'thread.approval.title.reachHost' }
     case 'fileChange':
       return fileAction(request)
     case 'permissions':
-      return grantsNetwork(request) ? 'use the network' : 'access more files'
+      return { key: grantsNetwork(request) ? 'thread.approval.title.useNetwork' : 'thread.approval.title.accessFiles' }
     case 'mcpTool':
       return mcpAction(request)
     case 'browserSite':
-      return 'use this website'
+      return { key: 'thread.approval.title.useWebsite' }
     case 'browserScript':
-      return 'run a script in this page'
+      return { key: 'thread.approval.title.runScript' }
     case 'browserUpload':
-      return `upload to ${request.summary}`
+      return { key: 'thread.approval.title.upload', params: { target: request.summary } }
     case 'terminal':
       return terminalAction(request)
     case undefined:
       return claudeAction(request.toolName)
     default:
-      return request.stdin ? 'send input to this running command' : 'run this command'
+      return { key: request.stdin ? 'thread.approval.title.sendInput' : 'thread.approval.title.runCommand' }
   }
 }
 
@@ -116,64 +109,66 @@ function mcpName(toolName: string): string | undefined {
 
 export const toolLabel = (toolName: string): string => mcpName(toolName) ?? toolName
 
-function claudeAction(toolName: string): string {
+function claudeAction(toolName: string): Action {
   switch (toolName) {
     case 'Bash':
-      return 'run this command'
+      return { key: 'thread.approval.title.runCommand' }
     case 'Write':
-      return 'write this file'
+      return { key: 'thread.approval.title.writeFile' }
     case 'Edit':
     case 'MultiEdit':
     case 'NotebookEdit':
-      return 'edit this file'
+      return { key: 'thread.approval.title.editFile' }
     case 'WebFetch':
-      return 'fetch this page'
+      return { key: 'thread.approval.title.fetchPage' }
     case 'WebSearch':
-      return 'search the web'
+      return { key: 'thread.approval.title.searchWeb' }
     case 'SandboxNetworkAccess':
-      return 'reach this host'
+      return { key: 'thread.approval.title.reachHost' }
     default:
-      return `use ${toolLabel(toolName)}`
+      return { key: 'thread.approval.title.useTool', params: { tool: toolLabel(toolName) } }
   }
 }
 
 const terminalTool = (request: PermissionRequest): string =>
   request.toolName.slice(request.toolName.lastIndexOf('__') + 2)
 
-function terminalAction(request: PermissionRequest): string {
+function terminalAction(request: PermissionRequest): Action {
   switch (terminalTool(request)) {
     case 'open_terminal':
-      return 'open a terminal'
+      return { key: 'thread.approval.title.openTerminal' }
     case 'send_keys':
-      return `send keys to “${request.summary}”`
+      return { key: 'thread.approval.title.sendKeys', params: { name: request.summary } }
     default:
-      return `run this in “${request.summary}”`
+      return { key: 'thread.approval.title.runIn', params: { name: request.summary } }
   }
 }
 
-function mcpAction(request: PermissionRequest): string {
+function mcpAction(request: PermissionRequest): Action {
   const server = request.mcp?.server ?? 'MCP'
   const tool = request.mcp?.tool
-  return tool ? `use ${server} · ${tool}` : `use a ${server} tool`
+  return tool
+    ? { key: 'thread.approval.title.useTool', params: { tool: `${server} · ${tool}` } }
+    : { key: 'thread.approval.title.useServerTool', params: { server } }
 }
 
 export function cwdMeta(cwd: string): string {
-  return cwd === '.' ? 'in the session folder' : `in ${cwd}`
+  return cwd === '.' ? getT()('thread.approval.cwd.session') : getT()('thread.approval.cwd.in', { cwd })
 }
 
 export const isClaudeEdit = (request: PermissionRequest): boolean =>
   request.approvalKind === undefined && EDIT_TOOLS.has(request.toolName)
 
-const ALLOWED: Record<Exclude<PermissionDecision, 'deny' | 'turn-off'>, string> = {
-  'allow-once': 'Allowed once',
-  'allow-turn': 'Allowed for this turn',
-  'allow-session': 'Allowed for this session',
-  'allow-all-commands': 'Allowed all commands for this session'
+const ALLOWED: Record<Exclude<PermissionDecision, 'deny' | 'turn-off'>, MessageKey> = {
+  'allow-once': 'thread.approval.allowed.once',
+  'allow-turn': 'thread.approval.allowed.turn',
+  'allow-session': 'thread.approval.allowed.session',
+  'allow-all-commands': 'thread.approval.allowed.allCommands'
 }
 
 function allowedNote(request: PermissionRequest, decision: PermissionDecision | undefined): string {
-  if (decision === 'allow-session' && isClaudeEdit(request)) return 'Switched to Accept edits'
-  return ALLOWED[decision === undefined || decision === 'deny' || decision === 'turn-off' ? 'allow-once' : decision]
+  if (decision === 'allow-session' && isClaudeEdit(request)) return getT()('thread.approval.allowed.acceptEdits')
+  return getT()(ALLOWED[decision === undefined || decision === 'deny' || decision === 'turn-off' ? 'allow-once' : decision])
 }
 
 const firstLine = (text: string): string => {
@@ -194,7 +189,7 @@ export function noteDetail(request: PermissionRequest): string {
 }
 
 export const cancelledNote = (reason: GateCancelReason | undefined): string =>
-  reason === 'resolved' ? 'Closed by Codex' : 'Cancelled — turn ended'
+  getT()(reason === 'resolved' ? 'thread.approval.closedByCodex' : 'thread.approval.cancelledTurnEnded')
 
 export function noteFor(
   request: PermissionRequest,
@@ -204,6 +199,6 @@ export function noteFor(
 ): string {
   if (status !== 'cancelled' && isComputerCard(request)) return computerNote(request, status, decision)
   if (status === 'allowed') return allowedNote(request, decision)
-  if (status === 'denied') return 'Denied'
+  if (status === 'denied') return getT()('thread.approval.denied')
   return cancelledNote(cancelReason)
 }

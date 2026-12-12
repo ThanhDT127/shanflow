@@ -14,7 +14,7 @@ export type EngineRecheck = 'read' | 'restart'
 
 export type EngineAccountKind = 'chatgpt' | 'apiKey' | 'bedrock' | 'provider' | 'google'
 
-export type EngineBinarySource = 'env' | 'setting' | 'codex-app' | 'path' | 'managed'
+export type EngineBinarySource = 'env' | 'setting' | 'codex-app' | 'path' | 'managed' | 'bundled' | 'updated'
 
 export interface EngineBinaryInfo {
   path: string
@@ -54,6 +54,7 @@ export interface EngineCapabilities {
   schedules: boolean
   nests: boolean
   subAgents: boolean
+  unsend: boolean
   idleCompact: boolean
   remote: 'claude-bridge' | 'codex-env' | 'session-command' | false
 }

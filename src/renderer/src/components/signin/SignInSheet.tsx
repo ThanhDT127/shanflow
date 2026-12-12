@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { lazy, Suspense, useState } from 'react'
+import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import { useCopyFeedback } from '../lib/clipboard'
 import { isMacPlatform } from '../lib/keyboard'
@@ -8,6 +9,8 @@ import { Cmd } from './Cmd'
 import { CloseButton, SheetFrame } from './SheetFrame'
 import { useConsoleSignIn, type ConsoleFailure, type ConsoleSignIn } from './useConsoleSignIn'
 import { usePlanTerminal, type PlanTerminal } from './usePlanTerminal'
+import { textRecord } from '../../i18n/lazy'
+import { Button } from '../controls'
 
 const INSTALL_GUIDE = 'https://code.claude.com/docs/en/setup'
 const installCmd = (): string => (isMacPlatform() ? 'curl -fsSL https://claude.ai/install.sh | bash' : 'irm https://claude.ai/install.ps1 | iex')
@@ -30,8 +33,9 @@ function Sheet() {
   const inTerminal = way === 'plan' && plan.step.at !== 'before'
   const running = plan.step.at === 'starting' || plan.step.at === 'installing' || plan.step.at === 'signing-in'
   const waiting = way === 'console' && flow.step.at !== 'before'
+  const t = useT()
   return (
-    <SheetFrame title={installed ? 'Sign in to Claude' : 'Set up Claude'} wide={inTerminal} onClose={running ? () => {} : flow.cancel}>
+    <SheetFrame title={t(installed ? 'settings.signIn.claude.title' : 'settings.signIn.claude.setUpTitle')} wide={inTerminal} onClose={running ? () => {} : flow.cancel}>
       <div className="si-body">
         {!waiting && !inTerminal && <WaySeg way={way} setWay={setWay} />}
         {way === 'plan' ? <PlanBody plan={plan} /> : <ConsoleBody flow={flow} />}
@@ -42,44 +46,49 @@ function Sheet() {
 }
 
 function WaySeg({ way, setWay }: { way: Way; setWay: (w: Way) => void }) {
+  const t = useT()
   const tab = (w: Way, label: string) => (
     <button type="button" role="tab" aria-selected={way === w} className={way === w ? 'on' : ''} onClick={() => setWay(w)}>
       {label}
     </button>
   )
   return (
-    <div className="seg" role="tablist" aria-label="Sign in with">
-      {tab('plan', 'Claude plan')}
+    <div className="seg" role="tablist" aria-label={t('settings.signIn.claude.with')}>
+      {tab('plan', t('settings.signIn.claude.plan'))}
       {tab('console', 'API')}
     </div>
   )
 }
 
-const OtherWays = () => (
-  <a href={INSTALL_GUIDE} target="_blank" rel="noreferrer" data-tip="Opens the Claude Code install guide in your browser">
-    Other ways ↗
-  </a>
-)
+function OtherWays() {
+  const t = useT()
+  return (
+    <a href={INSTALL_GUIDE} target="_blank" rel="noreferrer" data-tip={t('settings.signIn.claude.otherWaysTip')}>
+      {t('settings.signIn.claude.otherWays')}
+    </a>
+  )
+}
 
 function PlanBody({ plan }: { plan: PlanTerminal }) {
   const { step } = plan
   const installed = useStore((s) => s.claudeCodeInstalled)
   const link = useTerminalLink(step.at === 'signing-in' ? step.terminalId : null)
+  const t = useT()
   if (step.at === 'before') return <PlanLead open={plan.manual} toggle={plan.toggleManual} />
   const ended = step.at === 'ended' || step.at === 'install-failed'
   const installing = step.at === 'installing' || (step.at === 'starting' && !installed)
   return (
     <>
-      {step.at === 'ended' && <p className="si-fail">Still signed out.</p>}
+      {step.at === 'ended' && <p className="si-fail">{t('settings.signIn.stillSignedOut')}</p>}
       {step.at === 'install-failed' && (
         <p className="si-fail">
-          Couldn’t install Claude Code. <OtherWays />
+          {t('settings.signIn.claude.installFailed')} <OtherWays />
         </p>
       )}
       {!ended && (
         <p className="si-wait" role="status">
           <span className="si-spin" aria-hidden="true" />
-          {installing ? 'Installing Claude Code…' : 'Finish signing in below.'}
+          {installing ? t('settings.signIn.claude.installing') : t('settings.signIn.finishBelow')}
         </p>
       )}
       {link && <BrowserLink link={link} />}
@@ -94,26 +103,27 @@ function PlanBody({ plan }: { plan: PlanTerminal }) {
 
 function PlanLead({ open, toggle }: { open: boolean; toggle: () => void }) {
   const installed = useStore((s) => s.claudeCodeInstalled)
+  const t = useT()
   return (
     <>
-      <p>Sign in through Claude Code. ShanFlow uses the same login.</p>
+      <p>{t('settings.signIn.claude.lead')}</p>
       <button type="button" className="si-link si-more" aria-expanded={open} onClick={toggle}>
-        {open ? 'Hide steps' : 'Manual steps'}
+        {open ? t('settings.signIn.hideSteps') : t('settings.signIn.manualSteps')}
       </button>
       {open && (
         <ol className="si-steps">
           {!installed && (
             <li className="si-step-cmd">
-              <span>Install Claude Code</span>
+              <span>{t('settings.signIn.claude.stepInstall')}</span>
               <Cmd text={installCmd()} />
             </li>
           )}
           <li>
-            <span>Run it in a terminal</span>
+            <span>{t('settings.signIn.claude.stepRun')}</span>
             <Cmd text="claude" />
           </li>
           <li>
-            <span>Sign in with your Claude account</span>
+            <span>{t('settings.signIn.claude.stepSignIn')}</span>
           </li>
         </ol>
       )}
@@ -124,45 +134,45 @@ function PlanLead({ open, toggle }: { open: boolean; toggle: () => void }) {
 function PlanActions({ plan, close }: { plan: PlanTerminal; close: () => void }) {
   const { step } = plan
   const installed = useStore((s) => s.claudeCodeInstalled)
+  const t = useT()
   if (step.at === 'starting' || step.at === 'installing' || step.at === 'signing-in') {
     return (
       <div className="sheet-actions">
-        <button type="button" className="btn" onClick={plan.cancel}>
-          Cancel
-        </button>
+        <Button onClick={plan.cancel}>{t('common.cancel')}</Button>
       </div>
     )
   }
   const [label, tip] =
     step.at === 'before'
       ? installed
-        ? ['Sign in', 'Signs in with Claude Code, here']
-        : ['Start setup', 'Installs Claude Code, then signs in, here']
-      : [step.at === 'ended' ? 'Start again' : 'Try again', undefined]
+        ? [t('settings.signIn.signIn'), t('settings.signIn.claude.signInTip')]
+        : [t('settings.signIn.claude.startSetup'), t('settings.signIn.claude.startSetupTip')]
+      : [step.at === 'ended' ? t('settings.signIn.startAgain') : t('settings.tryAgain'), undefined]
   return (
     <div className="sheet-actions">
-      <button type="button" className="btn primary" data-tip={tip} onClick={plan.start}>
+      <Button variant="primary" data-tip={tip} onClick={plan.start}>
         {label}
-      </button>
-      <CloseButton label="Close" onClick={close} />
+      </Button>
+      <CloseButton label={t('common.close')} onClick={close} />
     </div>
   )
 }
 
 function ConsoleBody({ flow }: { flow: ConsoleSignIn }) {
   const { step } = flow
-  if (step.at === 'before') return <p>Billed per use to your Anthropic Console account, separate from any Claude plan.</p>
+  const t = useT()
+  if (step.at === 'before') return <p>{t('settings.signIn.claude.consoleLead')}</p>
   if (step.at === 'failed') return <FailureLine failure={step.failure} />
   return (
     <>
       <p className="si-wait" role="status">
         <span className="si-spin" aria-hidden="true" />
-        Waiting for your browser…
+        {t('settings.signIn.waitingBrowser')}
       </p>
       {step.link === null ? (
         <p className="si-small">
           <button type="button" className="si-link" onClick={flow.showLink}>
-            Browser didn’t open?
+            {t('settings.signIn.browserDidntOpen')}
           </button>
         </p>
       ) : (
@@ -174,6 +184,7 @@ function ConsoleBody({ flow }: { flow: ConsoleSignIn }) {
 
 function PasteCode({ flow, link, badCode }: { flow: ConsoleSignIn; link: string; badCode: boolean }) {
   const { copied, copy } = useCopyFeedback(() => link)
+  const t = useT()
   return (
     <form
       className="si-paste"
@@ -183,27 +194,28 @@ function PasteCode({ flow, link, badCode }: { flow: ConsoleSignIn; link: string;
         flow.submitCode(new FormData(e.currentTarget).get('code')?.toString() ?? '')
       }}
     >
-      <span>Open this link in a browser, then paste the code it shows.</span>
+      <span>{t('settings.signIn.pasteLead')}</span>
       <span>
-        <button type="button" className="btn sm" onClick={copy}>
-          {copied ? 'Copied' : 'Copy link'}
-        </button>
+        <Button small onClick={copy}>
+          {copied ? t('common.copied') : t('settings.signIn.copyLink')}
+        </Button>
       </span>
-      <input name="code" className={`si-field${badCode ? ' bad' : ''}`} aria-label="Code" spellCheck={false} autoComplete="off" />
-      {badCode && <p className="si-err">That’s not the whole code. Copy all of it and paste again.</p>}
+      <input name="code" className={`si-field${badCode ? ' bad' : ''}`} aria-label={t('settings.signIn.code')} spellCheck={false} autoComplete="off" />
+      {badCode && <p className="si-err">{t('settings.signIn.badCode')}</p>}
     </form>
   )
 }
 
-const FAILURE_LINE: Record<ConsoleFailure['reason'], string> = {
-  other: 'Couldn’t sign in.',
-  network: 'Couldn’t reach Anthropic. Check your connection.',
-  exchange: 'Couldn’t finish signing in.',
-  'on-hold': 'This account is on hold.',
-  managed: 'This computer’s settings need a different sign-in. Ask your admin.'
-}
+const FAILURE_LINE: Record<ConsoleFailure['reason'], string> = textRecord({
+  other: 'settings.signIn.fail.other',
+  network: 'settings.signIn.fail.network',
+  exchange: 'settings.signIn.fail.exchange',
+  'on-hold': 'settings.signIn.fail.onHold',
+  managed: 'settings.signIn.fail.managed'
+})
 
 function FailureLine({ failure }: { failure: ConsoleFailure }) {
+  const t = useT()
   return (
     <p className="si-fail" data-tip={failure.message}>
       {FAILURE_LINE[failure.reason]}
@@ -211,7 +223,7 @@ function FailureLine({ failure }: { failure: ConsoleFailure }) {
         <>
           {' '}
           <a href={failure.url} target="_blank" rel="noreferrer">
-            View details ↗
+            {t('settings.signIn.viewDetails')}
           </a>
         </>
       )}
@@ -221,24 +233,25 @@ function FailureLine({ failure }: { failure: ConsoleFailure }) {
 
 function ConsoleActions({ flow }: { flow: ConsoleSignIn }) {
   const { step } = flow
+  const t = useT()
   return (
     <div className="sheet-actions">
       {step.at === 'before' && (
-        <button type="button" className="btn primary" onClick={flow.begin}>
-          Continue in browser
-        </button>
+        <Button variant="primary" onClick={flow.begin}>
+          {t('settings.signIn.continueInBrowser')}
+        </Button>
       )}
       {step.at === 'failed' && (
-        <button type="button" className="btn primary" onClick={flow.begin}>
-          Try again
-        </button>
+        <Button variant="primary" onClick={flow.begin}>
+          {t('settings.tryAgain')}
+        </Button>
       )}
       {step.at === 'waiting' && step.link !== null && (
-        <button type="submit" form="si-paste" className="btn primary">
-          Sign in
-        </button>
+        <Button variant="primary" submit form="si-paste">
+          {t('settings.signIn.signIn')}
+        </Button>
       )}
-      <CloseButton label={step.at === 'before' ? 'Close' : 'Cancel'} onClick={flow.cancel} />
+      <CloseButton label={step.at === 'before' ? t('common.close') : t('common.cancel')} onClick={flow.cancel} />
     </div>
   )
 }

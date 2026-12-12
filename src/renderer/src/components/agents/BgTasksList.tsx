@@ -6,8 +6,11 @@ import { PlacementSwitcher } from '../lib/placement/PlacementSwitcher'
 import { TASKS_MODES } from './tasks-modes'
 import { rosterItems } from '../../tasks/roster-view'
 import { TasksRoster } from './TasksRoster'
+import { useT } from '../../i18n'
+import { useSubAgentRuns } from './useSubAgentRuns'
 
 export function TasksHeadControls() {
+  const t = useT()
   const placement = useStore((s) => s.tasksAt ?? 'dock')
   const place = useStore((s) => s.placeTasks)
   const close = useStore((s) => s.closeTasks)
@@ -17,9 +20,9 @@ export function TasksHeadControls() {
         placement={placement}
         allowedModes={TASKS_MODES}
         onPlacement={place}
-        label="Background tasks placement"
+        label={t('schedules.bg.placement')}
       />
-      <button className="x-btn" onClick={close} aria-label="Close" data-tip="Close">
+      <button className="x-btn" onClick={close} aria-label={t('common.close')} data-tip={t('common.close')}>
         ✕
       </button>
     </>
@@ -27,9 +30,10 @@ export function TasksHeadControls() {
 }
 
 export function BgTasksList() {
+  const t = useT()
   const activeId = useStore((s) => s.activeId)
   const items = useStore(useShallow((s) => rosterItems(s.activeId ? s.threads[s.activeId] : undefined)))
-  const runs = useStore((s) => (activeId ? s.subAgentRuns[activeId] : undefined)) ?? {}
+  const runs = useSubAgentRuns(activeId) ?? {}
   const tasks = useStore((s) => (activeId ? s.tasks[activeId] : undefined))
   const plans = useStore((s) => (activeId ? s.workflowPlans[activeId] : undefined))
   const localRunning = useStore((s) => turnRunning(s, activeId))
@@ -43,7 +47,7 @@ export function BgTasksList() {
       head={
         <div className="bt-list-head">
           <span className="bt-head-txt">
-            <b>Background tasks</b>
+            <b>{t('schedules.bg.title')}</b>
           </span>
           <TasksHeadControls />
         </div>

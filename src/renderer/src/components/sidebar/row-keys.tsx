@@ -2,6 +2,7 @@
 import type { KeyboardEvent } from 'react'
 import { isComposing } from '../lib/keyboard'
 import type { MenuPos } from './RailMenu'
+import { useT } from '../../i18n'
 
 const isMenuKey = (e: KeyboardEvent): boolean => e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)
 
@@ -28,13 +29,14 @@ export function Kebab() {
 }
 
 export function RowMore({ onOpen, className = 'row-more' }: { onOpen: (at: MenuPos) => void; className?: string }) {
+  const t = useT()
   return (
     <button
       type="button"
       className={className}
       tabIndex={-1}
-      data-tip="More actions"
-      aria-label="More actions"
+      data-tip={t('chrome.row.moreActions')}
+      aria-label={t('chrome.row.moreActions')}
       aria-haspopup="menu"
       onClick={(e) => {
         e.stopPropagation()

@@ -24,13 +24,13 @@ type TimelineCoordinatorPorts = Pick<
 export class TimelineCoordinator {
   private readonly inflight = new Map<string, Promise<void>>()
 
-  constructor(
+  public constructor(
     private readonly ports: TimelineCoordinatorPorts,
     private readonly push?: (projectId: string, body: TimelinePushBody) => void,
     private readonly emitGloss?: (sessionId: string, pointId: string, checkpointUuid: string, gloss: TimelineGloss) => void
   ) {}
 
-  onTurnChangePoint(sessionId: string, tp: TurnChangePoint): void {
+  public onTurnChangePoint(sessionId: string, tp: TurnChangePoint): void {
     const session = this.ports.sessionStore.getSession(sessionId)
     if (!session || tp.files.length === 0) return
     const files = tp.files.map(toFileChange).sort((a, b) => Number(!!a.outside) - Number(!!b.outside))
@@ -51,7 +51,7 @@ export class TimelineCoordinator {
     this.push?.(projectId, { kind: 'append', point: this.ports.timeline.toTimelinePoint(projectId, record) })
   }
 
-  onExternalChangePoint(projectId: string, files: FileChange[]): void {
+  public onExternalChangePoint(projectId: string, files: FileChange[]): void {
     if (files.length === 0) return
     const record: TimelinePointRecord = {
       pointId: randomUUID(),
@@ -66,7 +66,7 @@ export class TimelineCoordinator {
     this.push?.(projectId, { kind: 'append', point: this.ports.timeline.toTimelinePoint(projectId, record) })
   }
 
-  snapshot(sessionId: string): { projectId: string; projectName: string; points: TimelinePoint[] } | null {
+  public snapshot(sessionId: string): { projectId: string; projectName: string; points: TimelinePoint[] } | null {
     const session = this.ports.sessionStore.getSession(sessionId)
     if (!session) return null
     const projectId = session.projectId
@@ -78,13 +78,13 @@ export class TimelineCoordinator {
     return { projectId, projectName: this.ports.projectStore.getProject(projectId)?.name ?? '', points }
   }
 
-  pointDiff(sessionId: string, pointId: string): TimelinePointDiff {
+  public pointDiff(sessionId: string, pointId: string): TimelinePointDiff {
     const session = this.ports.sessionStore.getSession(sessionId)
     const record = session && this.ports.timeline.find(session.projectId, pointId)
     return { pointId, files: record ? record.files : [] }
   }
 
-  requestGloss(sessionId: string, pointId: string): { accepted: boolean } {
+  public requestGloss(sessionId: string, pointId: string): { accepted: boolean } {
     const session = this.ports.sessionStore.getSession(sessionId)
     if (!session) return { accepted: false }
     const projectId = session.projectId

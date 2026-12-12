@@ -9,15 +9,17 @@ import { SentTermRef } from './SentTermRef'
 import { ThreadLink } from './ThreadLink'
 import { detectPaths, scanUserText, type Mark } from './userText'
 import { useThreadSession } from '../thread-engine'
+import { useT } from '../../../i18n'
 
 const api = window.api
 
 export function SessionMention({ id, name, className }: { id: string; name: string; className: string }) {
+  const t = useT()
   return (
     <span
       className={className}
       {...activateProps(() => void useStore.getState().openSession(id))}
-      data-tip={`Open ${name}`}
+      data-tip={t('thread.open.what', { what: name })}
     >
       #{name}
     </span>

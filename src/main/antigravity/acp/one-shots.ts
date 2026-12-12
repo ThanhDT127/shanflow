@@ -10,6 +10,7 @@ export interface OneShotDeps {
   table: ProcessTable
   clientInfo: InitializeParams['clientInfo']
   ladder?: LadderTimings | undefined
+  own?: ((agyId: string) => void) | undefined
 }
 
 export interface OneShot {

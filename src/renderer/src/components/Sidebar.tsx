@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { useStore, projectsForWorkspace } from '../store'
 import { Plus, Search, BarChart } from './icons'
 import { AccountFoot } from './sidebar/AccountFoot'
+import { SelectionLayer } from './sidebar/SelectionBar'
 import { EngineUsageBox } from './sidebar/EngineUsageBox'
 import { ProjectRow } from './sidebar/ProjectRow'
 import { focusedProject } from '../store/slices/project-focus'
@@ -13,6 +14,8 @@ import { useAltPeek } from './sidebar/useAltPeek'
 import { useSessionTree } from './sidebar/tree-nav'
 import { trace } from './lib/trace'
 import { chordAria, chordLabel } from './lib/chords'
+import { useT } from '../i18n'
+import { TEST_IDS } from '../testids'
 
 const log = trace('sidebar')
 
@@ -58,29 +61,32 @@ export function Sidebar() {
     openNew()
   }
 
+  const t = useT()
   return (
-    <aside className={`sidebar${engAlways ? ' eng-always' : ''}`} data-region="sidebar" tabIndex={-1} onKeyDown={find.onKeyDown}>
+    <aside className={`sidebar${engAlways ? ' eng-always' : ''}`} data-region="sidebar" data-testid={TEST_IDS.sidebar} tabIndex={-1} onKeyDown={find.onKeyDown}>
       {}
       <div className="side-scroll">
         <nav className="nav">
           <button
             className="no-drag"
+            data-testid={TEST_IDS.sidebarNewSession}
             onClick={newSession}
             disabled={projects.length === 0}
             aria-keyshortcuts={chordAria('newSession')}
           >
             <Plus />
-            New session
+            {t('chrome.palette.newSession')}
             <span className="nav-key">{chordLabel('newSession')}</span>
           </button>
           <a
             className={view === 'history' ? 'active' : ''}
+            data-testid={TEST_IDS.sidebarSearch}
             onClick={openSearch}
-            data-tip="Search all sessions"
+            data-tip={t('chrome.palette.searchAll')}
             aria-keyshortcuts={chordAria('searchAll')}
           >
             <Search />
-            Search
+            {t('common.search')}
             <span className="nav-key">{chordLabel('searchAll')}</span>
           </a>
           <a
@@ -89,7 +95,7 @@ export function Sidebar() {
             aria-keyshortcuts={chordAria('insights')}
           >
             <BarChart />
-            Insights
+            {t('chrome.palette.insights')}
             <span className="nav-key">{chordLabel('insights')}</span>
           </a>
           <ScheduledNavRow />
@@ -103,13 +109,13 @@ export function Sidebar() {
           hidden={firstRun}
           className={`projects${sessionSort === 'none' ? ' manual' : ''}`}
           role="tree"
-          aria-label="Sessions"
+          aria-label={t('chrome.palette.scope.sessions')}
           onKeyDown={tree.onKeyDown}
           onFocus={tree.onFocus}
           onBlur={tree.onBlur}
         >
-          {projects.length === 0 && <p className="side-none">No projects yet.</p>}
-          {q && visibleProjects.length === 0 && <p className="side-none">No sessions match.</p>}
+          {projects.length === 0 && <p className="side-none">{t('chrome.sidebar.noProjects')}</p>}
+          {q && visibleProjects.length === 0 && <p className="side-none">{t('chrome.recent.noMatch')}</p>}
           {visibleProjects.map((p) => (
             <ProjectRow key={p.id} project={p} filter={q} />
           ))}
@@ -118,6 +124,7 @@ export function Sidebar() {
 
       <EngineUsageBox />
       <AccountFoot />
+      <SelectionLayer />
 
       <div className="sidebar-resizer no-drag" onMouseDown={startResize} />
     </aside>

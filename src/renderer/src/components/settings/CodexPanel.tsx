@@ -2,7 +2,7 @@
 import { useEffect } from 'react'
 import type { EngineAuth, EngineState, Project } from '@shared/protocol'
 import { useStore } from '../../store'
-import { NOT_ENDORSED } from '../engines/engine-copy'
+import { CODEX_NOTE } from '../engines/engine-copy'
 import { useEngineRecheck } from '../newsession/EngineNotice'
 import { CascadeNote } from './controls'
 import { EngineHead } from './EngineStatus'
@@ -40,7 +40,7 @@ export function CodexPanel({ project, active }: { project?: Project | undefined;
       {auth && <DownloadRow auth={auth} />}
       {auth && <VersionRow auth={auth} />}
       <CodexDefaults project={project} active={active} />
-      <CascadeNote>{NOT_ENDORSED}</CascadeNote>
+      <CascadeNote>{CODEX_NOTE.notEndorsed}</CascadeNote>
     </>
   )
 }

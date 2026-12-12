@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { SessionStatus } from '@shared/protocol'
 import { SEND_ASK, startAsk } from '@shared/nesting'
+import { getT } from '../../i18n'
 import type { SessionTask, ThreadItem } from '../../store/types'
 
 export { liveVerb } from './actionVerb'
@@ -49,7 +50,7 @@ type StartGate = Extract<ThreadItem, { role: 'startGate' }>
 
 const undecided = (gate: StartGate): number => gate.tasks.filter((t) => gate.decided[t.index] === undefined).length
 
-const SCHEDULE_ASK = 'schedule a task'
+const scheduleAsk = (): string => getT()('chrome.presence.scheduleAsk')
 
 function askOf(it: ThreadItem): string | undefined {
   switch (it.role) {
@@ -59,7 +60,7 @@ function askOf(it: ThreadItem): string | undefined {
     case 'disambiguate':
       return it.status === 'pending' ? SEND_ASK : undefined
     case 'scheduleGate':
-      return it.status === 'pending' ? SCHEDULE_ASK : undefined
+      return it.status === 'pending' ? scheduleAsk() : undefined
     default:
       return undefined
   }
@@ -110,31 +111,32 @@ export function rosterGlyph(status: SessionStatus, unseen: boolean, offline = fa
 }
 
 export function statusVerb(status: SessionStatus, unseen: boolean, offline = false, ask?: string): string | null {
+  const t = getT()
   switch (status) {
     case 'awaiting-permission':
-      return `Needs you — ${ask ?? 'permission'}`
+      return t('chrome.presence.needsYou', { need: ask ?? t('chrome.presence.permission') })
     case 'awaiting-input':
-      return 'Needs you — question'
+      return t('chrome.presence.needsQuestion')
     case 'stopped':
-      return 'Stopped'
+      return t('chrome.presence.stopped')
     case 'error':
-      return 'Error'
+      return t('chrome.presence.error')
     default:
-      if (offline) return 'Offline'
-      return status === 'idle' && unseen ? 'Finished, unseen' : null
+      if (offline) return t('chrome.presence.offline')
+      return status === 'idle' && unseen ? t('chrome.presence.finishedUnseen') : null
   }
 }
 
 export function needLabel(status: SessionStatus | undefined, ask?: string): string | null {
   switch (status) {
     case 'awaiting-permission':
-      return ask ?? 'permission'
+      return ask ?? getT()('chrome.presence.permission')
     case 'awaiting-input':
-      return 'question'
+      return getT()('chrome.presence.question')
     case 'stopped':
-      return 'stopped'
+      return getT()('chrome.presence.stoppedLower')
     case 'error':
-      return 'error'
+      return getT()('chrome.presence.errorLower')
     default:
       return null
   }

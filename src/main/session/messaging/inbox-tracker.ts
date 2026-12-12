@@ -9,9 +9,9 @@ interface InboxRecord {
 export class InboxTracker {
   private readonly inbox = new Map<string, InboxRecord>()
 
-  constructor(private readonly emit: (event: AgentEvent) => void) {}
+  public constructor(private readonly emit: (event: AgentEvent) => void) {}
 
-  bump(id: string, fromId: string): void {
+  public bump(id: string, fromId: string): void {
     let rec = this.inbox.get(id)
     if (!rec) {
       rec = { total: 0, byPeer: new Map() }
@@ -22,7 +22,7 @@ export class InboxTracker {
     this.emitInbox()
   }
 
-  unbump(id: string, fromId: string): void {
+  public unbump(id: string, fromId: string): void {
     const rec = this.inbox.get(id)
     if (rec) {
       rec.total -= 1
@@ -34,7 +34,7 @@ export class InboxTracker {
     this.emitInbox()
   }
 
-  markRead(sessionId: string, peerId?: string): void {
+  public markRead(sessionId: string, peerId?: string): void {
     if (peerId) {
       const rec = this.inbox.get(sessionId)
       if (rec) {
@@ -48,7 +48,7 @@ export class InboxTracker {
     this.emitInbox()
   }
 
-  drop(sessionId: string): void {
+  public drop(sessionId: string): void {
     this.inbox.delete(sessionId)
   }
 

@@ -16,13 +16,13 @@ const UNGROUPED = 'ungrouped'
 const foldName = (name: string): string => name.trim().toLowerCase()
 
 export class GroupsStore {
-  constructor(private readonly persist: Persistence) {}
+  public constructor(private readonly persist: Persistence) {}
 
   private get data(): Persistence['data'] {
     return this.persist.data
   }
 
-  listGroups(): Group[] {
+  public listGroups(): Group[] {
     return [...this.data.groups]
   }
 
@@ -34,7 +34,7 @@ export class GroupsStore {
     )
   }
 
-  createGroup(projectId: string, name: string): GroupResult {
+  public createGroup(projectId: string, name: string): GroupResult {
     const trimmed = name.trim()
     if (!trimmed) return { ok: false, reason: 'empty' }
     if (foldName(trimmed) === UNGROUPED) return { ok: false, reason: 'reserved' }
@@ -51,7 +51,7 @@ export class GroupsStore {
     return { ok: true, group }
   }
 
-  renameGroup(groupId: string, name: string): GroupResult {
+  public renameGroup(groupId: string, name: string): GroupResult {
     const group = this.data.groups.find((g) => g.id === groupId)
     if (!group) return { ok: false, reason: 'missing' }
     const trimmed = name.trim()
@@ -63,7 +63,7 @@ export class GroupsStore {
     return { ok: true, group }
   }
 
-  removeGroup(groupId: string): void {
+  public removeGroup(groupId: string): void {
     this.data.groups = this.data.groups.filter((g) => g.id !== groupId)
     for (const session of this.data.sessions) {
       if (session.groupId === groupId) delete session.groupId
@@ -71,7 +71,7 @@ export class GroupsStore {
     this.persist.flush()
   }
 
-  saveGroupOrder(projectId: string, orderedIds: string[]): Project | undefined {
+  public saveGroupOrder(projectId: string, orderedIds: string[]): Project | undefined {
     const project = this.data.projects.find((p) => p.id === projectId)
     if (!project) return undefined
     project.groupOrder = orderedIds
@@ -79,7 +79,7 @@ export class GroupsStore {
     return project
   }
 
-  assignSessionToGroup(sessionId: string, groupId: string | null): AssignResult {
+  public assignSessionToGroup(sessionId: string, groupId: string | null): AssignResult {
     const session = this.data.sessions.find((s) => s.id === sessionId)
     if (!session) return { ok: false, reason: 'missing' }
     if (groupId === null) {

@@ -6,10 +6,10 @@ import { absoluteTime, useStore, type ThreadItem } from '../../../store'
 import { NestUp } from '../../icons'
 import { FactDot } from '../../lib/FactDot'
 import { ScheduleNoteRow } from './ScheduleNoteRow'
+import { getT, useT } from '../../../i18n'
+import { richT } from '../../../i18n/rich'
 
 type NestRecordItem = Extract<ThreadItem, { role: 'nestRecord' }>
-
-const backgroundTasks = (n: number): string => `${n} background task${n === 1 ? '' : 's'}`
 
 export function NestRecordRow({ item }: { item: NestRecordItem }) {
   const { record } = item
@@ -23,9 +23,10 @@ export function NestRecordRow({ item }: { item: NestRecordItem }) {
 }
 
 function recordLine(record: Exclude<NestRecord, { kind: 'schedule' }>): ReactNode {
+  const t = getT()
   if (record.kind === 'report-waits')
-    return <span className="wait">{`Report waits — ${backgroundTasks(record.count)} still running`}</span>
-  const peer = <PeerName id={record.peerId} title={record.peerTitle} />
+    return <span className="wait">{t('thread.nest.reportWaits', { count: record.count })}</span>
+  const peer = { peer: <PeerName id={record.peerId} title={record.peerTitle} /> }
   const time = (
     <span data-tip={absoluteTime(record.at)}>
       <FactDot />
@@ -34,28 +35,29 @@ function recordLine(record: Exclude<NestRecord, { kind: 'schedule' }>): ReactNod
   )
   switch (record.kind) {
     case 'reported':
-      return <>Reported to {peer}{time}</>
+      return <>{richT(t, 'thread.nest.reported', peer)}{time}</>
     case 'detached-child':
       return (
         <>
-          Detached
+          {t('thread.nest.detached')}
           <FactDot />
-          {peer}
+          {peer.peer}
           <FactDot />
-          it no longer reports here{time}
+          {t('thread.nest.noLongerReports')}{time}
         </>
       )
     case 'detached-from':
-      return <>Detached from {peer}{time}</>
+      return <>{richT(t, 'thread.nest.detachedFrom', peer)}{time}</>
   }
 }
 
 function PeerName({ id, title }: { id: SessionId; title: string }) {
+  const t = useT()
   const live = useStore((s) => s.sessions.find((x) => x.id === id)?.title)
   const openSession = useStore((s) => s.openSession)
   if (live === undefined) return <b>{title}</b>
   return (
-    <button type="button" className="nm" data-tip={`Open “${live}”`} onClick={() => void openSession(id)}>
+    <button type="button" className="nm" data-tip={t('thread.nest.open', { name: live })} onClick={() => void openSession(id)}>
       <b>{live}</b>
     </button>
   )

@@ -7,16 +7,18 @@ import { FileTypeIcon } from '../icons'
 import { gitClass, gitMarkOf } from '../lib/gitStatus'
 import { Facts } from '../lib/FactDot'
 import { FindingCount } from './FindingCount'
+import type { MessageKey } from '@shared/i18n'
+import { useT, type T } from '../../i18n'
 
 const vcsLog = trace('vcs')
 
 const modClass: Record<ChangeType, string> = { M: 'm', A: 'a', D: 'd', N: 'n', R: 'r' }
-const modName: Record<ChangeType, string> = {
-  M: 'Modified',
-  A: 'New · tracked',
-  D: 'Deleted',
-  N: 'New · untracked',
-  R: 'Renamed'
+const modName: Record<ChangeType, MessageKey> = {
+  M: 'review.mod.modified',
+  A: 'review.mod.added',
+  D: 'review.mod.deleted',
+  N: 'review.mod.untracked',
+  R: 'review.mod.renamed'
 }
 
 export function formatSizeDelta(bytes = 0): string {
@@ -29,6 +31,7 @@ export function formatSizeDelta(bytes = 0): string {
 export type CommitPick = {
   included: Set<string>
   onToggle: (path: string) => void
+  exclude: (paths: string[]) => void
   partial?: ((path: string) => boolean) | undefined
   setAll?: ((all: boolean) => void) | undefined
   onTrack?: ((path: string) => void) | undefined
@@ -45,16 +48,17 @@ function useActiveRowRef(active: boolean): RefObject<HTMLDivElement | null> {
 const depthStyle = (depth: number): React.CSSProperties =>
   ({ ['--d' as string]: depth }) as React.CSSProperties
 
-const Mod = ({ f }: { f: FileChange }): React.JSX.Element => {
-  const base = f.conflicted ? 'Conflicted' : modName[f.changeType]
-  return <span className={`mod ${modClass[f.changeType]}`}><Facts text={f.binary ? `${base} · binary` : base} /></span>
+function Mod({ f }: { f: FileChange }): React.JSX.Element {
+  const t = useT()
+  const base = f.conflicted ? t('review.mod.conflicted') : t(modName[f.changeType])
+  return <span className={`mod ${modClass[f.changeType]}`}><Facts text={f.binary ? t('review.mod.binary', { base }) : base} /></span>
 }
 
 const statusClass = (t: ChangeType): string =>
   t === 'A' ? ' a' : t === 'N' ? ' n' : t === 'D' ? ' del' : ''
 
-const rowTitle = (f: FileChange): string =>
-  f.changeType === 'R' && f.oldPath ? `Renamed from ${f.oldPath}` : f.path
+const rowTitle = (f: FileChange, t: T): string =>
+  f.changeType === 'R' && f.oldPath ? t('review.mod.renamedFrom', { path: f.oldPath }) : f.path
 
 const PathLabel = ({ f, flat }: { f: FileChange; flat: boolean }): React.JSX.Element => {
   const mark = gitMarkOf(f)
@@ -67,12 +71,13 @@ const PathLabel = ({ f, flat }: { f: FileChange; flat: boolean }): React.JSX.Ele
 }
 
 function RfileAdd({ path, onTrack }: { path: string; onTrack: (path: string) => void }): React.JSX.Element {
+  const t = useT()
   return (
     <button
       className="rfile-add"
       type="button"
-      data-tip="Track file"
-      aria-label={`Add ${path} to version control`}
+      data-tip={t('review.track.tip')}
+      aria-label={t('review.track.label', { path })}
       onClick={(e) => {
         e.stopPropagation()
         onTrack(path)
@@ -85,9 +90,10 @@ function RfileAdd({ path, onTrack }: { path: string; onTrack: (path: string) => 
   )
 }
 
-const Delta = ({ f }: { f: FileChange }): React.JSX.Element =>
-  f.binary ? (
-    <span className="delta bin" data-tip="Size change">
+function Delta({ f }: { f: FileChange }): React.JSX.Element {
+  const t = useT()
+  return f.binary ? (
+    <span className="delta bin" data-tip={t('review.delta.size')}>
       {formatSizeDelta(f.sizeDelta)}
     </span>
   ) : (
@@ -96,8 +102,10 @@ const Delta = ({ f }: { f: FileChange }): React.JSX.Element =>
       {f.deletions > 0 && <span className="minus">−{f.deletions}</span>}
     </span>
   )
+}
 
 function Keep({ path, commit }: { path: string; commit: CommitPick }): React.JSX.Element {
+  const t = useT()
   const inc = commit.included.has(path)
   const mixed = inc && (commit.partial?.(path) ?? false)
   const on = inc && !mixed
@@ -110,8 +118,8 @@ function Keep({ path, commit }: { path: string; commit: CommitPick }): React.JSX
       className={`keep${on ? ' on' : mixed ? ' mixed' : ''}`}
       role="checkbox"
       aria-checked={mixed ? 'mixed' : on}
-      data-tip="Include in commit"
-      aria-label={`Include ${path} in commit`}
+      data-tip={t('review.tree.include')}
+      aria-label={t('review.keepFile.label', { path })}
       tabIndex={0}
       onClick={(e) => {
         e.stopPropagation()
@@ -141,6 +149,7 @@ function FolderKeep({
   label: string
   commit: CommitPick
 }): React.JSX.Element {
+  const t = useT()
   const included = files.reduce((n, f) => n + (commit.included.has(f.path) ? 1 : 0), 0)
   const state = included === 0 ? 'off' : included === files.length ? 'on' : 'mixed'
   const toggle = (): void => {
@@ -153,8 +162,8 @@ function FolderKeep({
       className={`keep${state === 'on' ? ' on' : state === 'mixed' ? ' mixed' : ''}`}
       role="checkbox"
       aria-checked={state === 'mixed' ? 'mixed' : state === 'on'}
-      data-tip={`Stage all in ${label}`}
-      aria-label={`Stage everything in ${label}`}
+      data-tip={t('review.keepFolder.tip', { folder: label })}
+      aria-label={t('review.keepFolder.label', { folder: label })}
       tabIndex={0}
       onClick={(e) => {
         e.stopPropagation()
@@ -195,6 +204,7 @@ export function FlatRow({
   onOpen: () => void
   commit: CommitPick | null
 }): React.JSX.Element {
+  const t = useT()
   const ref = useActiveRowRef(active)
   const left = commit != null && !commit.included.has(f.path)
   const cls = `rfile flat${active ? ' sel' : ''}${statusClass(f.changeType)}${left ? ' out' : ''}`
@@ -208,7 +218,7 @@ export function FlatRow({
       data-path={f.path}
       onClick={onOpen}
       onKeyDown={(e) => fileRowKey(e, f.path, onOpen, commit)}
-      data-tip={rowTitle(f)}
+      data-tip={rowTitle(f, t)}
     >
       {commit && <Keep path={f.path} commit={commit} />}
       <Mod f={f} />
@@ -233,6 +243,7 @@ function TreeFileRow({
   onOpen: () => void
   commit: CommitPick | null
 }): React.JSX.Element {
+  const t = useT()
   const ref = useActiveRowRef(active)
   const left = commit != null && !commit.included.has(f.path)
   const cls = `rfile${active ? ' sel' : ''}${statusClass(f.changeType)}${left ? ' out' : ''}`
@@ -248,7 +259,7 @@ function TreeFileRow({
       style={depthStyle(depth)}
       onClick={onOpen}
       onKeyDown={(e) => fileRowKey(e, f.path, onOpen, commit)}
-      data-tip={rowTitle(f)}
+      data-tip={rowTitle(f, t)}
     >
       {commit && <Keep path={f.path} commit={commit} />}
       <Mod f={f} />

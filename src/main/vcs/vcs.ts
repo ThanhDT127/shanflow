@@ -6,6 +6,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import type { ChangePick, UnpushedCommit, VcsState } from '@shared/protocol'
 import { isGitRepo, gitBranch } from '../changes/git-exec'
+import { DIFF } from '../changes/diff-parse'
 import { logger } from '../platform/logger'
 import { stagePick } from './partial-commit'
 import { ghInstalled } from './push/gh'
@@ -109,12 +110,11 @@ export async function track(cwd: string, paths: string[]): Promise<void> {
   await git(cwd, ['add', '--', ...paths])
 }
 
-async function headExists(cwd: string): Promise<boolean> {
+async function currentHead(cwd: string): Promise<string | null> {
   try {
-    await git(cwd, ['rev-parse', '--verify', '--quiet', 'HEAD'])
-    return true
+    return (await git(cwd, ['rev-parse', '--verify', '--quiet', 'HEAD'])).trim()
   } catch {
-    return false
+    return null
   }
 }
 
@@ -125,16 +125,14 @@ export async function commitPicks(cwd: string, chosen: ChangePick[], message: st
   }
   const sources = await renameSources(cwd, chosen.map((p) => p.path))
   const picks = [...chosen, ...sources.map((path): ChangePick => ({ path, changes: 'all' }))]
-  const baseRef = (await headExists(cwd)) ? (await git(cwd, ['rev-parse', 'HEAD'])).trim() : null
+  const baseRef = await currentHead(cwd)
   const scratch = mkdtempSync(join(tmpdir(), 'ccc-stage-'))
   const indexFile = join(scratch, 'index')
   try {
     if (baseRef) await gitIndexed(cwd, indexFile, ['read-tree', baseRef])
     for (const pick of picks) await stagePick(cwd, indexFile, baseRef, pick)
-    const tree = (await gitIndexed(cwd, indexFile, ['write-tree'])).trim()
-    const parent = baseRef ? ['-p', baseRef] : []
-    const sha = (await git(cwd, ['commit-tree', tree, ...parent, '-m', message])).trim()
-    await git(cwd, baseRef ? ['update-ref', 'HEAD', sha, baseRef] : ['update-ref', 'HEAD', sha])
+    if ((await currentHead(cwd)) !== baseRef) throw new Error('HEAD moved while committing — try again')
+    await gitIndexed(cwd, indexFile, ['commit', '-q', '-m', message])
     await git(cwd, ['reset', '-q', '--', ...picks.map((p) => p.path)])
   } finally {
     rmSync(scratch, { recursive: true, force: true })
@@ -150,7 +148,7 @@ export async function draftContext(
   let diff = ''
   if (paths.length) {
     try {
-      diff = (await git(cwd, ['diff', 'HEAD', '--', ...paths])).slice(0, MAX_DRAFT_DIFF)
+      diff = (await git(cwd, [...DIFF, 'HEAD', '--', ...paths])).slice(0, MAX_DRAFT_DIFF)
     } catch (e) {
       vlog.debug(`draftContext diff failed: ${e instanceof Error ? e.message : e}`)
     }
@@ -175,7 +173,7 @@ export async function prDraftContext(
   let recentSubjects: string[] = []
   if (ref) {
     try {
-      diff = (await git(cwd, ['diff', `${ref}...HEAD`])).slice(0, MAX_DRAFT_DIFF)
+      diff = (await git(cwd, [...DIFF, `${ref}...HEAD`])).slice(0, MAX_DRAFT_DIFF)
     } catch (e) {
       vlog.debug(`prDraftContext diff failed: ${e instanceof Error ? e.message : e}`)
     }

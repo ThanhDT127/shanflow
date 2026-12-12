@@ -8,6 +8,7 @@ import { SurfaceHead } from '../components/lib/placement/SurfaceHead'
 import { FilesFileReader } from './FilesPane'
 import { FilesPick } from './FilesPick'
 import { FILES_RUNGS, useFilesPlacement } from './filesPlacement'
+import { useT } from '../i18n'
 
 const log = trace('fileviewer')
 
@@ -21,6 +22,7 @@ export function FilesFullReader(): React.JSX.Element {
   const shown = file ?? (inFull ? null : last.current)
   const hideFiles = useStore((s) => s.hideFiles)
   const onPlacement = useFilesPlacement()
+  const t = useT()
   const [maximized, setMaximized] = useState(false)
   useEffect(() => setMaximized(false), [shown?.path])
   useFullEscape(maximized ? () => setMaximized(false) : null)
@@ -35,9 +37,9 @@ export function FilesFullReader(): React.JSX.Element {
         placement="full"
         allowedModes={FILES_RUNGS}
         onPlacement={onPlacement}
-        switcherLabel="Files placement"
+        switcherLabel={t('files.placement')}
         onClose={hideFiles}
-        closeTitle="Close Files"
+        closeTitle={t('files.close')}
       />
       <FilesPick />
     </>

@@ -7,20 +7,24 @@ import { MarkdownText } from '../MarkdownText'
 import { useThreadSession } from '../thread-engine'
 import { CompactChevron } from './CompactionDivider'
 import { Facts } from '../../lib/FactDot'
+import type { MessageKey } from '@shared/i18n'
+import { getT, useT } from '../../../i18n'
 
 type CarriedItem = Extract<ThreadItem, { role: 'carried' }>
 
-const LEFT_OUT: Record<AgentEngine, string> = {
-  claude: 'thinking · images · edits as file names only · long tool output shortened',
-  codex: 'long tool output shortened',
-  antigravity: 'thinking · long tool output shortened'
+const LEFT_OUT: Record<AgentEngine, MessageKey> = {
+  claude: 'thread.carried.leftOut.claude',
+  codex: 'thread.carried.leftOut.codex',
+  antigravity: 'thread.carried.leftOut.antigravity'
 }
 
-const turns = (n: number): string => `${n} ${n === 1 ? 'turn' : 'turns'}`
+const turns = (n: number): string => getT()('thread.carried.turns', { count: n })
 
 export function carriedAmount(entries: CarriedEntry[], facts: CarriedFrom | undefined): string {
+  const t = getT()
   if (!facts) return turns(entries.filter((e) => e.kind === 'prompt').length)
-  return `${facts.summary ? 'summary + ' : ''}${turns(facts.turns)}${facts.omitted ? ` · ${facts.omitted} omitted` : ''}`
+  const amount = facts.summary ? t('thread.carried.summaryPlus', { turns: turns(facts.turns) }) : turns(facts.turns)
+  return facts.omitted ? `${amount} · ${t('thread.carried.omitted', { count: facts.omitted })}` : amount
 }
 
 export function withGap(entries: CarriedEntry[], omitted: number): CarriedEntry[] {
@@ -30,6 +34,7 @@ export function withGap(entries: CarriedEntry[], omitted: number): CarriedEntry[
 }
 
 function Entry({ entry }: { entry: CarriedEntry }) {
+  const t = useT()
   switch (entry.kind) {
     case 'prompt':
       return <div className="u">{entry.text}</div>
@@ -44,20 +49,21 @@ function Entry({ entry }: { entry: CarriedEntry }) {
     case 'summary':
       return (
         <div className="sum">
-          <b>Summary of earlier history</b>
+          <b>{t('thread.carried.summary')}</b>
         </div>
       )
     case 'gap':
-      return <div className="gap">{entry.count} earlier {entry.count === 1 ? 'turn' : 'turns'} omitted</div>
+      return <div className="gap">{t('thread.carried.gap', { count: entry.count })}</div>
   }
 }
 
 function FromRow({ facts }: { facts: CarriedFrom }) {
   const source = useStore((s) => s.sessions.find((x) => x.id === facts.sessionId) ?? s.archivedSessions.find((x) => x.id === facts.sessionId))
   const openSearchHit = useStore((s) => s.openSearchHit)
+  const t = useT()
   return (
     <>
-      <dt>From</dt>
+      <dt>{t('thread.carried.from')}</dt>
       <dd>
         {source ? (
           <button type="button" className="cf-link" onClick={() => void openSearchHit(source.id)}>
@@ -72,6 +78,7 @@ function FromRow({ facts }: { facts: CarriedFrom }) {
 }
 
 export function CarriedLine({ item }: { item: CarriedItem }) {
+  const t = useT()
   const sessionId = useThreadSession()
   const facts = useStore((s) => s.sessions.find((x) => x.id === sessionId)?.carried)
   const [open, setOpen] = useState(false)
@@ -79,7 +86,7 @@ export function CarriedLine({ item }: { item: CarriedItem }) {
     <>
       <button type="button" className={`compact-mark${open ? ' is-open' : ''}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span className="cm-t">
-          <span className="cm-w">Carried from {ENGINE_NAME[item.from]}</span>
+          <span className="cm-w">{t('thread.carried.title', { engine: ENGINE_NAME[item.from] })}</span>
           <span className="cm-sep" />
           <span className="cm-n">
             <span>
@@ -94,9 +101,9 @@ export function CarriedLine({ item }: { item: CarriedItem }) {
           <div className="cs-body">
             <dl className="cf">
               {facts && <FromRow facts={facts} />}
-              <dt>Left out</dt>
+              <dt>{t('thread.carried.leftOut')}</dt>
               <dd>
-                <Facts text={LEFT_OUT[item.from]} />
+                <Facts text={t(LEFT_OUT[item.from])} />
               </dd>
             </dl>
             <div className="ct">

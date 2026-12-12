@@ -11,8 +11,10 @@ import { DragEdge } from '../../components/lib/placement/DragEdge'
 import { TERM_COL_MAX, TERM_COL_MIN, TERM_COL_OPEN } from '../../components/dock/terminal/termCol'
 import { docZoom } from '../../fontScale'
 import './terminal-window.css'
+import { useT } from '../../i18n'
 
 export function TerminalWindowApp({ scope }: { scope: ToolScope | null }): React.JSX.Element {
+  const t = useT()
   useToolPush(applyTerminalPush)
   const projectName = useTerminalWindow((s) => s.projectName)
   const [colW, setColW] = useState(TERM_COL_OPEN)
@@ -35,7 +37,8 @@ export function TerminalWindowApp({ scope }: { scope: ToolScope | null }): React
       offered={['float', 'dock', 'full']}
       title={
         <>
-          Terminal{projectName && <span className="tw-proj"> — {projectName}</span>}
+          {t('files.terminal.title')}
+          {projectName && <span className="tw-proj"> — {projectName}</span>}
         </>
       }
     >
@@ -45,7 +48,7 @@ export function TerminalWindowApp({ scope }: { scope: ToolScope | null }): React
         <DragEdge
           side="right"
           className="tw-col-edge"
-          label="Resize the list"
+          label={t('files.resizeList')}
           min={() => TERM_COL_MIN}
           max={() => TERM_COL_MAX}
           width={() => (split.current?.querySelector('.tw-list')?.getBoundingClientRect().width ?? colW * docZoom()) / docZoom()}

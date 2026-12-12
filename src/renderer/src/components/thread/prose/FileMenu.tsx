@@ -7,6 +7,7 @@ import { revealLabel, type FileMenuProps } from './useFileMenu'
 import { Copy, Eye, FileDoc, Search } from '../../icons'
 import { copyText } from '../../lib/clipboard'
 import { trace } from '../../lib/trace'
+import { useT } from '../../../i18n'
 
 const log = trace('thread')
 
@@ -18,6 +19,7 @@ export function FileMenu({
   children,
   copies
 }: FileMenuProps & { children?: ReactNode; copies?: ReactNode }) {
+  const t = useT()
   const act = (name: string, fn: () => void) => () => {
     log('filemenu', { action: name })
     onClose()
@@ -27,10 +29,10 @@ export function FileMenu({
   return (
     <RailMenu pos={pos} onClose={onClose}>
       <button onClick={act('open', () => useStore.getState().openFile(path, line))}>
-        <FileDoc /> Open File
+        <FileDoc /> {t('thread.file.open')}
       </button>
       <button onClick={act('quick-view', () => useStore.getState().glanceFile(path, line))}>
-        <Eye /> Open in Quick View
+        <Eye /> {t('thread.file.quickView')}
       </button>
       <button onClick={act('reveal', () => void window.api.showInFinder(abs()))}>
         <Search /> {revealLabel()}
@@ -38,7 +40,7 @@ export function FileMenu({
       {children}
       <div className="rail-div" />
       <button onClick={act('copy-path', () => void copyText(abs()))}>
-        <Copy /> Copy Path
+        <Copy /> {t('thread.file.copyPath')}
       </button>
       {copies}
     </RailMenu>

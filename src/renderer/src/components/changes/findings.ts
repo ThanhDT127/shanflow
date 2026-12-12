@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { CodeReviewItem } from '@shared/protocol'
+import { getT, type T } from '../../i18n'
 
 export type ChangesFinding = CodeReviewItem & { path: string }
 
@@ -37,10 +38,10 @@ export function stepFinding(items: readonly CodeReviewItem[], curId: string, dir
 export const findingOrdinal = (items: readonly CodeReviewItem[], id: string): number =>
   items.findIndex((it) => it.id === id) + 1
 
-export function findingSuffix(items: readonly CodeReviewItem[]): string {
+export function findingSuffix(items: readonly CodeReviewItem[], t: T = getT()): string {
   const fixing = items.filter((it) => it.status === 'fixing').length
   const fixed = items.filter((it) => it.status === 'fixed').length
-  return [fixing && `${fixing} fixing`, fixed && `${fixed} fixed`]
+  return [fixing && t('review.finding.fixing', { count: fixing }), fixed && t('review.finding.fixed', { count: fixed })]
     .filter(Boolean)
     .map((p) => ` · ${p}`)
     .join('')

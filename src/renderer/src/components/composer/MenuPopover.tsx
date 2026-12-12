@@ -6,7 +6,9 @@ import { folderName } from './folder-name'
 import { PersonGlyph, CommandGlyph } from '../agents/bgGlyphs'
 import { TerminalMenu } from './TerminalMenu'
 import { Facts } from '../lib/FactDot'
+import type { MessageKey } from '@shared/i18n'
 import type { AppCommand } from './app-commands'
+import { useT } from '../../i18n'
 
 export interface SessionOption {
   id: string
@@ -38,10 +40,13 @@ export function menuLen(menu: Menu): number {
   return menu ? menu.items.length : 0
 }
 
-const AT_GROUPS = [{ kinds: ['file', 'folder'] as AtItem['type'][], label: 'Files & folders', bounded: false }]
+const AT_GROUPS: { kinds: AtItem['type'][]; label: MessageKey; bounded: boolean }[] = [
+  { kinds: ['file', 'folder'], label: 'composer.at.files', bounded: false }
+]
 
-const SCOPE_TAG = { project: 'Project', global: 'Global' } as const
-const SOURCE_TAG = { builtin: 'Built-in', project: 'Project', user: 'User' } as const
+const SCOPE_TAG = { project: 'composer.slash.scope.project', global: 'composer.slash.scope.global' } as const
+const SCOPE_AGENT = { project: 'composer.slash.agent.project', global: 'composer.slash.agent.global' } as const
+const SOURCE_TAG = { builtin: 'composer.slash.source.builtin', project: 'composer.slash.scope.project', user: 'composer.slash.source.user' } as const
 
 const AT_GLYPH: Record<AtItem['type'], { Glyph: typeof AgentDiamond; cls: string }> = {
   agent: { Glyph: AgentDiamond, cls: 'gi-agent' },
@@ -64,14 +69,15 @@ function atDetail(it: Extract<AtItem, { path: string }>): string {
 }
 
 function AtPreview({ item }: { item: AtItem }) {
+  const t = useT()
   if (item.type === 'agent') {
     return (
       <div className="at-preview">
         <div className="ap-title">{item.name}</div>
         <div className="ap-tag lbl">
-          {item.scope ? `${SCOPE_TAG[item.scope]} agent` : item.model ? `Runs ${item.model}` : 'Agent'}
+          {item.scope ? t(SCOPE_AGENT[item.scope]) : item.model ? t('composer.slash.agent.runs', { model: item.model }) : t('composer.slash.agent.any')}
         </div>
-        <div className="ap-desc">{item.description || 'No description.'}</div>
+        <div className="ap-desc">{item.description || t('composer.cap.noDescription')}</div>
       </div>
     )
   }
@@ -81,11 +87,13 @@ function AtPreview({ item }: { item: AtItem }) {
 type CommandRow = Extract<SlashRow, { kind: 'command' }>
 
 function AppMeta({ item }: { item: CommandRow }) {
+  const t = useT()
   return item.app ? <span className="ci-desc">{item.app.description}</span> : null
 }
 
 function SlashPreview({ item }: { item: CommandRow }) {
-  const tag = item.app ? 'ShanFlow' : item.source && SOURCE_TAG[item.source]
+  const t = useT()
+  const tag = item.app ? 'ShanFlow' : item.source && t(SOURCE_TAG[item.source])
   return (
     <div className="at-preview">
       <div className="ap-title">
@@ -93,11 +101,11 @@ function SlashPreview({ item }: { item: CommandRow }) {
         {item.argumentHint && <span className="ap-arg"> {item.argumentHint}</span>}
       </div>
       {tag && <div className="ap-tag lbl">{tag}</div>}
-      <div className="ap-desc">{item.description || 'No description.'}</div>
+      <div className="ap-desc">{item.description || t('composer.cap.noDescription')}</div>
       {item.app?.example && <div className="ap-ex">{item.app.example}</div>}
       {item.aliases && item.aliases.length > 0 && (
         <div className="ap-src">
-          also <Facts text={item.aliases.map((a) => `/${a}`).join(' · ')} />
+          {t('composer.slash.also')} <Facts text={item.aliases.map((a) => `/${a}`).join(' · ')} />
         </div>
       )}
     </div>
@@ -117,6 +125,7 @@ function AtRow({
   setHi: (i: number) => void
   onPick: (i: number) => void
 }) {
+  const t = useT()
   const glyph = AT_GLYPH[item.type]
   const ignored = (item.type === 'file' || item.type === 'folder') && item.ignored
   return (
@@ -135,18 +144,19 @@ function AtRow({
         <glyph.Glyph />
       </span>
       <span className="ot">{atName(item)}</span>
-      {ignored && <span className="gi-tag lbl">Gitignored</span>}
+      {ignored && <span className="gi-tag lbl">{t('composer.at.gitignored')}</span>}
       <AtRowMeta item={item} />
     </div>
   )
 }
 
 function AtRowMeta({ item }: { item: AtItem }) {
+  const t = useT()
   if (item.type === 'agent') {
     if (item.scope) {
       return (
         <span className={`scope scope-${item.scope}`}>
-          {item.scope === 'project' ? 'Project' : 'Global'}
+          {t(SCOPE_TAG[item.scope])}
         </span>
       )
     }
@@ -179,6 +189,7 @@ export function MenuPopover({
   setHi: (i: number) => void
   refreshing?: boolean
 }) {
+  const t = useT()
   useEffect(() => {
     document.getElementById(`mention-opt-${hi}`)?.scrollIntoView({ block: 'nearest' })
   }, [hi])
@@ -209,17 +220,21 @@ export function MenuPopover({
     const agentCount = menu.items.reduce((n, r) => (r.kind === 'agent' ? n + 1 : n), 0)
     return (
       <div className="cmenu has-prev">
-        <div className="pk-scroll" id="composer-menu" role="listbox" aria-label="Slash picker">
-          {menu.items.length === 0 && <div className="cmenu-empty">No matching commands</div>}
+        <div className="pk-scroll" id="composer-menu" role="listbox" aria-label={t('composer.slash.label')}>
+          {menu.items.length === 0 && <div className="cmenu-empty">{t('composer.slash.none')}</div>}
           {menu.items.map((r, i) => {
             const head =
               i === firstCommand ? (
-                <div className="cmenu-head" role="presentation" key="cmd-head">Commands</div>
+                <div className="cmenu-head" role="presentation" key="cmd-head">
+                  {t('composer.slash.commands')}
+                </div>
               ) : i === firstSkill ? (
-                <div className="cmenu-head" role="presentation" key="sk-head">Skills</div>
+                <div className="cmenu-head" role="presentation" key="sk-head">
+                  {t('composer.skills.title')}
+                </div>
               ) : i === firstAgent ? (
                 <div className="cmenu-head" role="presentation" key="sa-head">
-                  Sub-agents <span className="n">{agentCount}</span>
+                  {t('composer.slash.subAgents')} <span className="n">{agentCount}</span>
                 </div>
               ) : null
             const row =
@@ -247,7 +262,7 @@ export function MenuPopover({
                   )
             return head ? [head, row] : row
           })}
-          {refreshing && <div className="cp-refresh lbl">Refreshing…</div>}
+          {refreshing && <div className="cp-refresh lbl">{t('composer.menu.refreshing')}</div>}
         </div>
         {sel && (
           <div className="mp-detach">
@@ -263,11 +278,11 @@ export function MenuPopover({
       <div className="mention-pop hash-pop">
         <div className="mp-h">
           <Mail />
-          <span>Mention a session</span>
+          <span>{t('composer.hash.title')}</span>
           <span className="q">#{menu.query}</span>
         </div>
         {menu.items.length === 0 ? (
-          <div className="mp-empty">No live session matches</div>
+          <div className="mp-empty">{t('composer.hash.none')}</div>
         ) : (
           <div className="cp-list pk-scroll" id="composer-menu" role="listbox">
             {menu.items.map((s, i) => (
@@ -301,7 +316,7 @@ export function MenuPopover({
   return (
     <div className="mention-pop at-pop">
       {menu.items.length === 0 ? (
-        <div className="mp-empty">No matching files</div>
+        <div className="mp-empty">{t('composer.at.none')}</div>
       ) : (
         <div className="cp-list" id="composer-menu" role="listbox">
           {AT_GROUPS.map((g) => {
@@ -313,7 +328,7 @@ export function MenuPopover({
             return (
               <div className="cp-group" key={g.label}>
                 <div className="cp-gh">
-                  {g.label} <span className="n">{count}</span>
+                  {t(g.label)} <span className="n">{count}</span>
                 </div>
                 <div className="cp-rows">
                   {rows.map(({ it, i }) => (
@@ -330,7 +345,7 @@ export function MenuPopover({
               </div>
             )
           })}
-          {refreshing && <div className="cp-refresh lbl">Refreshing…</div>}
+          {refreshing && <div className="cp-refresh lbl">{t('composer.menu.refreshing')}</div>}
         </div>
       )}
       {atHasPrev && (

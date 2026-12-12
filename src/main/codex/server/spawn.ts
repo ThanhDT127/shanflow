@@ -48,7 +48,7 @@ class CodexServerProcess implements SpawnedServer {
         log.error(`codex app-server process error: ${err.message}`)
         if (child.pid === undefined) {
           this.fireClose(err)
-          resolve({ code: null, signal: null })
+          resolve({ code: null, signal: null, error: (err as NodeJS.ErrnoException).code })
         }
       })
     })

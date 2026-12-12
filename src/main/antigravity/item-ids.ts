@@ -3,6 +3,8 @@ import type { StepFinal } from './step-types'
 
 export type LedgerKind = 'prompt' | 'steer' | 'carry'
 
+export const AGY_IMPORTED_TURN = 'agy-import'
+
 export interface LedgerEntry {
   anchor: string
   kind: LedgerKind

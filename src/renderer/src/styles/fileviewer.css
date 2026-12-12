@@ -30,7 +30,7 @@
 }
 .glance-path b {
   color: var(--git, var(--text));
-  font-weight: var(--fw-semibold);
+  font-weight: var(--fw-medium);
 }
 .qv-head {
   display: flex;
@@ -1136,7 +1136,7 @@ mark.fm.cur .sy-punct {
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--text);
-  font-weight: var(--fw-semibold);
+  font-weight: var(--fw-medium);
 }
 .cmp-title .vs {
   flex: 0 1000 auto;

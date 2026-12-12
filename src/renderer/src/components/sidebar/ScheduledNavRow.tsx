@@ -7,6 +7,7 @@ import { needLabel } from '../lib/presence'
 import { ScheduleClock } from '../icons'
 import { scheduledTip } from './schedule-words'
 import { chordAria, chordLabel } from '../lib/chords'
+import { useT } from '../../i18n'
 
 function useWaitingRuns(): Set<string> {
   const sessions = useStore((s) => s.sessions)
@@ -31,6 +32,7 @@ export function ScheduledNavRow() {
   const mark = scheduledMark(schedules, waits)
   const waitingRuns = schedules.filter((t) => t.running && waits(liveRunSession(t) ?? '')).length
 
+  const t = useT()
   return (
     <a
       className={`nav-sched${view === 'schedules' ? ' active' : ''}`}
@@ -41,7 +43,7 @@ export function ScheduledNavRow() {
       aria-keyshortcuts={chordAria('scheduled')}
     >
       <ScheduleClock className="nav-ck" />
-      Scheduled
+      {t('chrome.palette.scheduled')}
       {mark && (
         <span className="marks">
           <span className={`s-dot ${mark === 'needs-you' ? 'wait' : 'error'}`} />

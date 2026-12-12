@@ -5,6 +5,7 @@ import { CommitBlock } from '../../review/history/CommitBlock'
 import { shownDiff, type HistoryVM } from '../../review/history/historyModel'
 import type { TreeMenuTarget } from '../../fileviewer/TreeRowMenu'
 import type { FileMark } from './findings'
+import { useT } from '../../i18n'
 
 export function commitFileOnScreen(history: HistoryVM): string | undefined {
   const h = history.state
@@ -22,6 +23,7 @@ export function CommitScope({
   onRowContext?: ((t: TreeMenuTarget) => void) | undefined
   marks?: ReadonlyMap<string, FileMark> | undefined
 }): React.JSX.Element {
+  const t = useT()
   const diff = shownDiff(history.state)
   const files = diff?.files ?? []
   return (
@@ -36,7 +38,7 @@ export function CommitScope({
           marks={marks}
         />
       ) : (
-        <div className="flist">{diff && <div className="empty">This commit has no file changes to show.</div>}</div>
+        <div className="flist">{diff && <div className="empty">{t('review.history.noFiles')}</div>}</div>
       )}
     </>
   )

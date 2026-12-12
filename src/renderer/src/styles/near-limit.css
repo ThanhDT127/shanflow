@@ -144,10 +144,6 @@
   padding-left: var(--sp-2);
   white-space: nowrap;
 }
-.nl-sess .btn {
-  height: calc(24px * var(--ui-k, 1));
-  padding: 0 10px;
-}
 .nl-sess .res {
   display: inline-flex;
   align-items: center;

@@ -12,6 +12,7 @@ import { tokensShort } from '../lib/format'
 import { useNow } from '../lib/useNow'
 import { Facts } from '../lib/FactDot'
 import { stopBackgroundShown } from '../lib/presence'
+import { useT } from '../../i18n'
 
 interface RowActs {
   onOpen: (taskId: string) => void
@@ -63,15 +64,17 @@ function RosterGroup({
 }
 
 function BackgroundSpend({ rows }: { rows: RosterRow[] }) {
-  const spent = (t: SessionTask | undefined): number => t?.usage?.totalTokens ?? 0
+  const t = useT()
+  const spent = (task: SessionTask | undefined): number => task?.usage?.totalTokens ?? 0
   const tokens = rows.reduce(
-    (n, r) => n + spent(r.info.live) + (r.info.owned ?? []).reduce((m, t) => m + spent(t), 0),
+    (n, r) => n + spent(r.info.live) + (r.info.owned ?? []).reduce((m, task) => m + spent(task), 0),
     0
   )
-  const tokenClause = tokens > 0 ? ` · ${tokensShort(tokens)} tokens` : ''
+  const count = rows.length
+  const text = tokens > 0 ? t('schedules.bg.spendTokens', { count, tokens: tokensShort(tokens) }) : t('schedules.bg.spend', { count })
   return (
     <span className="spend">
-      <Facts text={`${rows.length} task${rows.length === 1 ? '' : 's'}${tokenClause}`} />
+      <Facts text={text} />
     </span>
   )
 }
@@ -93,6 +96,7 @@ export function TasksRoster({
   onStopAll: () => void
   currentId?: string | undefined
 }) {
+  const t = useT()
   const { items, tasks, localRunning } = data
   const [active, setActive] = useState<Set<Species>>(() => new Set())
   const [previousCollapsed, setPreviousCollapsed] = useState(true)
@@ -129,7 +133,7 @@ export function TasksRoster({
       >
         {rows.length === 0 ? (
           <div className="bt-empty">
-            No background tasks — delegated runs appear here live while they work.
+            {t('schedules.bg.empty')}
           </div>
         ) : (
           <>
@@ -142,7 +146,7 @@ export function TasksRoster({
             )}
             {groups.previous.length > 0 && (
               <RosterGroup
-                label="Previous turns"
+                label={t('schedules.bg.previousTurns')}
                 rows={groups.previous}
                 collapsed={folded(previousCollapsed)}
                 onToggle={() => setPreviousCollapsed((v) => !v)}

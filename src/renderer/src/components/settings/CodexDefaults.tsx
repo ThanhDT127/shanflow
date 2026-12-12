@@ -1,13 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ModelId, Project, ThinkingMode } from '@shared/protocol'
+import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import { engineModels } from '../composer/engine-models'
-import {
-  CODEX_PRIVACY_SENT,
-  CODEX_PRIVACY_TEACH,
-  OPENAI_PRIVACY_URL,
-  OPENAI_TERMS_URL
-} from '../engines/engine-copy'
+import { CODEX_NOTE, OPENAI_PRIVACY_URL, OPENAI_TERMS_URL } from '../engines/engine-copy'
 import { listedModel } from '../lib/model-label'
 import { trace } from '../lib/trace'
 import { EFFORT_OPTIONS } from './options'
@@ -15,13 +11,13 @@ import { SetGroup, SettingRow } from './controls'
 import { withCurrent } from './engine-controls'
 import { useCodexRoster } from './useCodexRoster'
 import { PluginsRow } from './PluginsRow'
+import { EngineCompactGroup } from './EngineCompactRow'
 import { FactDot, Facts } from '../lib/FactDot'
+import { Select } from '../controls'
 
 const api = window.api
 const log = trace('settings')
 
-export const CODEX_EFFORT_TEACH =
-  'Codex’s rungs: Low · Medium · High · Extra. Ultra, which lets Codex start its own sub-agents, is picked per run in the composer.'
 
 
 function NewSessionRows() {
@@ -32,63 +28,52 @@ function NewSessionRows() {
   const supportedModels = useStore((s) => s.supportedModels)
   const models = engineModels(supportedModels, 'codex').map((m) => ({ value: m.value, label: m.displayName }))
   const value = listedModel(codexModel, supportedModels)
+  const t = useT()
   return (
-    <SetGroup label="New sessions">
-      <SettingRow
-        label="Model"
-        teach="New Codex sessions start on this, unless a project overrides it. The list is Codex’s own."
-      >
-        <select
+    <SetGroup label={t('settings.newSessions.group')}>
+      <SettingRow label={t('settings.start.model')} teach={t('settings.newSessions.modelTeachOwn', { engine: 'Codex', source: 'Codex' })}>
+        <Select
           className="cascade-pick"
           value={value}
-          aria-label="Codex default model"
-          onChange={(e) => {
-            log('write', { scope: 'app', key: 'codexModel', value: e.target.value })
-            setCodexModel(e.target.value as ModelId)
+          ariaLabel={t('settings.newSessions.engineModelAria', { engine: 'Codex' })}
+          options={withCurrent(models, value)}
+          onChange={(v) => {
+            log('write', { scope: 'app', key: 'codexModel', value: v })
+            setCodexModel(v as ModelId)
           }}
-        >
-          {withCurrent(models, value).map((m) => (
-            <option key={m.value} value={m.value}>
-              {m.label}
-            </option>
-          ))}
-        </select>
+        />
       </SettingRow>
-      <SettingRow label="Effort" teach={CODEX_EFFORT_TEACH}>
-        <select
+      <SettingRow label={t('settings.start.effort')} teach={t('settings.codex.effortTeach')}>
+        <Select
           className="cascade-pick"
           value={codexThinking}
-          aria-label="Codex default effort"
-          onChange={(e) => {
-            log('write', { scope: 'app', key: 'codexThinking', value: e.target.value })
-            setCodexThinking(e.target.value as ThinkingMode)
+          ariaLabel={t('settings.newSessions.engineEffortAria', { engine: 'Codex' })}
+          options={EFFORT_OPTIONS}
+          onChange={(v) => {
+            log('write', { scope: 'app', key: 'codexThinking', value: v })
+            setCodexThinking(v as ThinkingMode)
           }}
-        >
-          {EFFORT_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
+        />
       </SettingRow>
     </SetGroup>
   )
 }
 
-const rosterLine = (names: string[] | null): string => (names ? names.join(' · ') || 'None' : '')
+const rosterLine = (none: string, names: string[] | null): string => (names ? names.join(' · ') || none : '')
 
 function ToolsGroup({ project, active }: { project?: Project | undefined; active: boolean }) {
   const roster = useCodexRoster(project?.id, active)
   const names = roster && roster.filter((s) => s.source !== 'project').map((s) => s.name)
+  const t = useT()
   return (
-    <SetGroup label="Tools">
+    <SetGroup label={t('settings.tab.tools')}>
       <div className="set-row cfg-row">
         <div className="info">
           <span className="lbl-row">
-            <b>MCP servers</b>
+            <b>{t('settings.plugins.detail.mcpServers')}</b>
           </span>
           <span>
-            <Facts text={rosterLine(names)} />
+            <Facts text={rosterLine(t('settings.skills.focus.none'), names)} />
           </span>
         </div>
         <div className="ctl">
@@ -107,15 +92,16 @@ function ToolsGroup({ project, active }: { project?: Project | undefined; active
 }
 
 function PrivacyGroup() {
+  const t = useT()
   return (
-    <SetGroup label="Privacy">
-      <SettingRow label="Sent to OpenAI" teach={CODEX_PRIVACY_TEACH} consq={CODEX_PRIVACY_SENT}>
+    <SetGroup label={t('settings.tab.privacy')}>
+      <SettingRow label={t('settings.codex.privacy.sent')} teach={CODEX_NOTE.privacyTeach} consq={CODEX_NOTE.privacySent}>
         <a className="lnk" href={OPENAI_TERMS_URL} target="_blank" rel="noreferrer">
-          Terms ↗
+          {t('settings.codex.privacy.terms')}
         </a>
         <FactDot />
         <a className="lnk" href={OPENAI_PRIVACY_URL} target="_blank" rel="noreferrer">
-          Privacy ↗
+          {t('settings.codex.privacy.privacy')}
         </a>
       </SettingRow>
     </SetGroup>
@@ -126,6 +112,7 @@ export function CodexDefaults({ project, active }: { project?: Project | undefin
   return (
     <>
       <NewSessionRows />
+      <EngineCompactGroup engine="codex" />
       <ToolsGroup project={project} active={active} />
       <PrivacyGroup />
     </>

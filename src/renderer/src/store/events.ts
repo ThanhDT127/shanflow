@@ -2,6 +2,7 @@
 /// <reference types="vite/client" />
 import type { AgentEvent } from '@shared/protocol'
 import type { EventHandlers, StoreGet, StoreSet } from './slices/kit'
+import type { State } from './types'
 import { trace } from '../components/lib/trace'
 import { workspaceEvents } from './slices/workspace'
 import { sessionsEvents } from './slices/sessions'
@@ -89,5 +90,23 @@ export function createHandleEvent(set: StoreSet, get: StoreGet) {
       console.error(`[agent-event drift] no handler for unknown frame type "${e.type}"`, e)
     }
     handle?.(set, get, e)
+  }
+}
+
+export function createHandleEvents(set: StoreSet, get: StoreGet) {
+  return function handleEvents(events: AgentEvent[]): void {
+    let draft = get()
+    const patch: Partial<State> = {}
+    const draftSet = ((partial: Partial<State> | ((s: State) => Partial<State>)) => {
+      const p = typeof partial === 'function' ? partial(draft) : partial
+      if (p === draft) return
+      draft = { ...draft, ...p }
+      Object.assign(patch, p)
+    }) as StoreSet
+    try {
+      for (const e of events) (handlers[e.type] as ((set: StoreSet, get: StoreGet, e: AgentEvent) => void) | undefined)?.(draftSet, () => draft, e)
+    } finally {
+      if (Object.keys(patch).length) set(patch)
+    }
   }
 }

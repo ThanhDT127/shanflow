@@ -10,13 +10,15 @@ import { FactDot, Facts } from '../../lib/FactDot'
 import { modesFor } from '../../composer/mode-options'
 import { clockRun } from '../schedule-words'
 import { dateWords, weekdayClock } from '../../schedules/when-words'
+import { whenPhrase } from '../../schedules/when-phrase'
 import { useThreadEngine } from '../thread-engine'
 import { Pick, modeWord } from './CardControls'
+import { useT, type T } from '../../../i18n'
+import type { MessageKey } from '@shared/i18n'
+import { richT } from '../../../i18n/rich'
 
 const PICKABLE: readonly PermissionMode[] = ['default', 'acceptEdits', 'plan']
 const rank = (m: PermissionMode): number => (PICKABLE.includes(m) ? PICKABLE.indexOf(m) : PICKABLE.length)
-const CREATE_BYPASS_TIP = 'Agent-made tasks can’t run in Bypass'
-const CHANGE_BYPASS_TIP = 'A change drops Bypass'
 
 interface Words {
   when: string
@@ -27,7 +29,7 @@ interface Words {
 
 function wordsOf(f: ScheduleFacts, models: SupportedModel[]): Words {
   return {
-    when: f.frequency.summary,
+    when: whenPhrase(f.when),
     project: f.projectName,
     model: f.model ? modelShortLabel(f.model, models) : ENGINE_NAME[f.engine],
     mode: modeWord(f.engine, f.permissionMode)
@@ -78,34 +80,35 @@ function ModePick({
   value: PermissionMode
   onPick: (m: PermissionMode) => void
 }) {
+  const t = useT()
   const options = modesFor(engine)
     .filter((m) => m.value !== 'bypass' && (PICKABLE.includes(m.value) || m.value === value))
     .sort((a, b) => rank(a.value) - rank(b.value))
   return (
     <Pick
-      label="Mode"
+      label={t('thread.schedule.mode')}
       value={value}
       options={options.map((m) => ({ value: m.value, label: m.short }))}
-      title="Mode"
+      title={t('thread.schedule.mode')}
       onPick={(v) => onPick(v as PermissionMode)}
     />
   )
 }
 
-const noBypass = (show: boolean | undefined, agent: string, tip: string): ReactNode =>
+const noBypass = (t: T, show: boolean | undefined, agent: string, tip: MessageKey): ReactNode =>
   show && (
-    <span className="why" data-tip={tip}>
-      {`${agent} can’t set Bypass`}
+    <span className="why" data-tip={t(tip)}>
+      {t('thread.schedule.noBypass', { agent })}
     </span>
   )
 
-function repeatEnd(f: ScheduleFacts): ReactNode[] {
+function repeatEnd(t: T, f: ScheduleFacts): ReactNode[] {
   const end = f.endsAt
   if (end === undefined) return []
   const runs = f.frequency.next.filter((t) => t <= end)
   const [only] = runs
   const once = runs.length === 1 && only !== undefined && f.when.kind !== 'once'
-  return [<span>{once ? `runs once: ${weekdayClock(only)}` : `ends ${dateWords(end)}`}</span>]
+  return [<span>{once ? t('thread.schedule.runsOnce', { when: weekdayClock(only) }) : t('thread.schedule.ends', { date: dateWords(end) })}</span>]
 }
 
 interface FactsProps {
@@ -114,7 +117,7 @@ interface FactsProps {
   onMode: (m: PermissionMode) => void
 }
 
-function factParts({ proposal, mode, onMode }: FactsProps, models: SupportedModel[], agent: string): ReactNode[] {
+function factParts(t: T, { proposal, mode, onMode }: FactsProps, models: SupportedModel[], agent: string): ReactNode[] {
   const { after, before } = proposal
   const a = wordsOf(after, models)
   switch (proposal.action) {
@@ -125,7 +128,7 @@ function factParts({ proposal, mode, onMode }: FactsProps, models: SupportedMode
         <ModelFact engine={after.engine} label={a.model} />,
         <>
           <ModePick engine={after.engine} value={mode} onPick={onMode} />
-          {noBypass(proposal.bypassDropped, agent, CREATE_BYPASS_TIP)}
+          {noBypass(t, proposal.bypassDropped, agent, 'thread.schedule.createBypassTip')}
         </>
       ]
     case 'update': {
@@ -143,7 +146,7 @@ function factParts({ proposal, mode, onMode }: FactsProps, models: SupportedMode
           <Changed was={b?.mode} now={picked ? modeWord(after.engine, mode) : a.mode}>
             {picked ? <ModePick engine={after.engine} value={mode} onPick={onMode} /> : undefined}
           </Changed>
-          {noBypass(proposal.bypassDropped, agent, CHANGE_BYPASS_TIP)}
+          {noBypass(t, proposal.bypassDropped, agent, 'thread.schedule.changeBypassTip')}
         </>
       ]
     }
@@ -152,24 +155,26 @@ function factParts({ proposal, mode, onMode }: FactsProps, models: SupportedMode
         <b>{a.when}</b>,
         <span>{a.project}</span>,
         <span>{a.mode}</span>,
-        ...(proposal.paused ? [<span>paused</span>] : [])
+        ...(proposal.paused ? [<span>{t('thread.schedule.paused')}</span>] : [])
       ]
     case 'repeat':
-      return [<b>{a.when}</b>, ...repeatEnd(after), <span>{a.mode}</span>]
+      return [<b>{a.when}</b>, ...repeatEnd(t, after), <span>{a.mode}</span>]
   }
 }
 
 export function ScheduleCardFacts(props: FactsProps) {
+  const t = useT()
   const models = useStore((s) => s.supportedModels)
   const agent = ENGINE_NAME[useThreadEngine()]
   return (
-    <div className="dc-facts" aria-label="What will run">
-      {withDots(factParts(props, models, agent))}
+    <div className="dc-facts" aria-label={t('thread.schedule.whatRuns')}>
+      {withDots(factParts(t, props, models, agent))}
     </div>
   )
 }
 
 export function NextTimes({ proposal }: { proposal: ScheduleProposal }) {
+  const t = useT()
   const { after, before } = proposal
   const changed = proposal.action === 'update' && before && before.frequency.summary !== after.frequency.summary
   const custom = after.when.kind === 'cron' && !presetOf(after.when.expr)
@@ -177,7 +182,7 @@ export function NextTimes({ proposal }: { proposal: ScheduleProposal }) {
   return (
     <div className="dc-facts next">
       <span>
-        Next <Facts text={clockRun(after.frequency.next)} />
+        {richT(t, 'thread.schedule.next', { times: <Facts text={clockRun(after.frequency.next)} /> })}
       </span>
     </div>
   )

@@ -2,7 +2,7 @@
 import type { RemoteSyncStatus } from '@shared/protocol'
 import type { StartTurnParams } from './agent-run'
 
-export type RemoteOpenFacts = Pick<StartTurnParams, 'sessionId' | 'cwd' | 'additionalDirectories' | 'model' | 'thinking' | 'permissionMode' | 'nextStepsOff'> & { resume: string }
+export type RemoteOpenFacts = Pick<StartTurnParams, 'sessionId' | 'cwd' | 'additionalDirectories' | 'model' | 'thinking' | 'permissionMode' | 'nextStepsOff' | 'compactAt'> & { resume: string }
 
 export interface ForeignSessionTurn {
   sessionId: string

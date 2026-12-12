@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { LanguagePref, UiLocale } from '../i18n/locales'
 import type { RecapMode } from './changes'
 import type { AgentEngine } from './domain'
 import { SCHEMA_VERSION } from './domain'
@@ -57,6 +58,8 @@ export interface EngineSettings {
   codexThinking?: ThinkingMode | undefined
   antigravityModel?: ModelId | undefined
   antigravityThinking?: ThinkingMode | undefined
+  codexCompactAt?: number | undefined
+  antigravityCompactAt?: number | undefined
   newSessionEngine?: AgentEngine | undefined
   outputStyle?: string | undefined
 }
@@ -74,6 +77,8 @@ export interface DisplaySettings {
   statusMark?: StatusMark
   sessionEngineIcons?: SessionEngineIcons
   revealOpenedSession?: boolean
+  showOutsideWorktrees?: boolean
+  language?: LanguagePref
 }
 
 export interface AppSettings extends EngineSettings, DisplaySettings {
@@ -107,6 +112,7 @@ export type DiffIgnore = 'none' | 'space' | 'blank' | 'all'
 
 export interface SettingsApi {
   getSettings(): Promise<AppSettings>
+  getLocale(): Promise<UiLocale>
   saveSettings(settings: Partial<AppSettings>): Promise<AppSettings>
   saveProjectSettings(projectId: string, patch: OptionPatch): Promise<void>
   saveSessionOptions(sessionId: string, patch: OptionPatch): Promise<void>
@@ -145,6 +151,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   statusMark: 'animated',
   sessionEngineIcons: 'hover',
   revealOpenedSession: true,
+  showOutsideWorktrees: false,
   sessionSort: 'time',
   helperModel: 'haiku',
   autoCompactIdle: false,

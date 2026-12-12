@@ -50,16 +50,19 @@ export class EngineTranscripts implements TranscriptStore {
   }
 
   public discoverSessions(projectPath: string): DiscoveredSession[] {
-    return this.claude.discoverSessions(projectPath)
+    return [...this.claude.discoverSessions(projectPath), ...(this.stores.antigravity?.discoverLocal?.(projectPath) ?? [])]
   }
 
-  public discoverExternal(projectPath: string, opts: { mayStart: boolean }): Promise<ExternalSession[] | null> {
+  public async discoverExternal(projectPath: string, opts: { mayStart: boolean }): Promise<ExternalSession[] | null> {
     const listing = this.codex.discoverExternal?.(projectPath, opts) ?? Promise.resolve(null)
-    return orFallback('codex', `thread list of ${projectPath}`, listing, null)
+    const codex = await orFallback('codex', `thread list of ${projectPath}`, listing, null)
+    const agy = this.stores.antigravity?.discoverLocal?.(projectPath)
+    return codex === null && agy === undefined ? null : [...(codex ?? []), ...(agy ?? [])]
   }
 
   public watchExternal(onSession: (agentSessionId: string, cwd: string) => void): () => void {
-    return this.codex.watchExternal?.(onSession) ?? (() => {})
+    const unwatch = [this.codex, this.stores.antigravity].map((store) => store?.watchExternal?.(onSession) ?? (() => {}))
+    return () => unwatch.forEach((stop) => stop())
   }
 
   public getHistory(projectPath: string, agentSessionId: string, opts?: HistoryReadOpts): Awaitable<HistoryPage> {

@@ -13,10 +13,12 @@ import { ConcentrateCard } from './ConcentrateCard'
 import { GuardrailsCard } from './GuardrailsCard'
 import { TopSessionsCard, ByProjectCard } from './WhereCards'
 import { RhythmCard } from './RhythmCard'
+import { useT } from '../../i18n'
 
 const nav = trace('nav')
 
 export function InsightsView(): React.JSX.Element {
+  const t = useT()
   const stats = useStore((s) => s.usageStats)
   const loading = useStore((s) => s.usageStatsLoading)
   const filters = useStore((s) => s.usageFilters)
@@ -52,7 +54,7 @@ export function InsightsView(): React.JSX.Element {
           loading ? (
             <LoadingSkeleton />
           ) : (
-            <p className="ins-empty">No data yet.</p>
+            <p className="ins-empty">{t('schedules.insights.noData')}</p>
           )
         ) : early ? (
           <EarlyPanel />

@@ -5,6 +5,7 @@ import { useStore } from './state/bound'
 import { addressText } from './address'
 import { pagesOf, suggest, typedTarget, type SuggestRow, type VisitedPage } from './suggest'
 import { SuggestList } from './SuggestList'
+import { useT } from '../../i18n'
 
 interface Edit {
   typed: string
@@ -18,6 +19,7 @@ const CLOSED: Edit = { typed: '', complete: true, rows: [], sel: 0, open: false 
 
 export function AddressEdit(props: { page: BrowserPage; initial: string; onDone: (to: string | null) => void }): React.JSX.Element {
   const { page, initial, onDone } = props
+  const t = useT()
   const ref = useRef<HTMLInputElement>(null)
   const [field, setField] = useState<HTMLInputElement | null>(null)
   const [ed, setEd] = useState<Edit>(CLOSED)
@@ -96,10 +98,10 @@ export function AddressEdit(props: { page: BrowserPage; initial: string; onDone:
         className="bw-url focus"
         defaultValue={initial}
         spellCheck={false}
-        aria-label="Address"
+        aria-label={t('files.browser.address')}
         aria-autocomplete="both"
         aria-expanded={ed.open}
-        placeholder="An address, or a file in this project"
+        placeholder={t('files.browser.addressPlaceholder')}
         onBlur={() => onDone(null)}
         onKeyDown={onKeyDown}
         onInput={(e) => {

@@ -14,7 +14,7 @@ import type { ThreadConfigLayers } from './mcp/thread-config-layers'
 import { classifyRpcError, ImplicitSteerError, type RpcErrorKind } from './errors'
 import type { LoadedThreads } from './loaded-threads'
 import type { CodexModelCatalog } from './models'
-import { threadConfig, turnStartParams, turnTuple, type WireChoice } from './options'
+import { compactConfig, compactLimitOf, threadConfig, turnStartParams, turnTuple, type WireChoice } from './options'
 import { skillInputs } from './palette/skill-input'
 import type { RunResult } from './run-hosts'
 import type { RpcConnection } from './server/rpc'
@@ -139,12 +139,15 @@ export class ThreadOpener {
 
   private async openOrReuse(handle: CodexServerHandle): Promise<ThreadRef> {
     const threadId = resumeThreadOf(this.params)
-    if (threadId !== undefined && this.deps.loaded.has(threadId, handle.generation)) return { threadId, fresh: false }
-    if (threadId !== undefined && this.deps.loaded.bare(threadId, handle.generation)) await this.unloadBare(handle, threadId)
+    if (threadId === undefined) return this.open(handle, threadId)
+    const { loaded } = this.deps
+    const settled = loaded.has(threadId, handle.generation) && loaded.limitOf(threadId) === this.limit(handle)
+    if (settled) return { threadId, fresh: false }
+    if (loaded.has(threadId, handle.generation) || loaded.bare(threadId, handle.generation)) await this.unload(handle, threadId)
     return this.open(handle, threadId)
   }
 
-  private async unloadBare(handle: CodexServerHandle, threadId: string): Promise<void> {
+  private async unload(handle: CodexServerHandle, threadId: string): Promise<void> {
     this.deps.loaded.unmark(threadId)
     try {
       await handle.rpc.request('thread/unsubscribe', { threadId })
@@ -156,7 +159,7 @@ export class ThreadOpener {
   private async open(handle: CodexServerHandle, resumeThreadId: string | undefined, sessionStartSource?: 'clear'): Promise<OpenedThread> {
     const { cwd, additionalDirectories, sessionId, nextStepsOff } = this.params
     const bus = await this.deps.appTools.open(sessionId, nextStepsOff)
-    const config = { ...threadConfig(cwd, additionalDirectories ?? []), ...bus.config }
+    const config = { ...threadConfig(cwd, additionalDirectories ?? []), ...bus.config, ...compactConfig(this.limit(handle)) }
     const { text: developerInstructions, layers } = await this.deps.instructions.forThread(handle.rpc, cwd, nextStepsOff)
     const request = { resumeThreadId, cwd, model: this.wire(handle).model, tuple: turnTuple(this.params), config, developerInstructions, sessionStartSource }
     const opened = await openThread(handle.rpc, request).catch((err: unknown) => {
@@ -183,6 +186,10 @@ export class ThreadOpener {
     const skills = await skillInputs(handle.rpc, this.params.cwd, this.params.prompt)
     const params = { ...base, input: [...base.input, ...skills], ...(clientId === undefined ? {} : { clientUserMessageId: clientId }) }
     return (await handle.rpc.request('turn/start', params)).turn.id
+  }
+
+  public limit(handle: CodexServerHandle): number | undefined {
+    return compactLimitOf(this.params.compactAt, this.deps.catalog.windowFor(this.wire(handle).model))
   }
 
   private wire(handle: CodexServerHandle): WireChoice {

@@ -4,9 +4,9 @@ import { WINDOW_GLYPH } from '../../lib/placement/icons'
 import { Crest } from '../actions/Crest'
 import { keyTip } from '../../lib/chords'
 import { LineDot } from './Band'
+import { getT, useT } from '../../../i18n'
 
-const countWords = (count: number): string =>
-  count > 1 ? `${count} background tasks` : count === 1 ? 'background task' : 'background tasks'
+const countWords = (count: number): string => getT()('thread.bg.count', { count })
 
 export function BgTasksFact({
   count,
@@ -19,13 +19,14 @@ export function BgTasksFact({
   inWindow: boolean
   live?: boolean
 }) {
+  const t = useT()
   const words = countWords(count)
   return (
     <button
       className={`bg-open${withDot ? ' plan-fact num' : ''}${inWindow ? ' in-window' : ''}`}
-      data-tip={inWindow ? 'Tasks · in a window' : 'Background tasks'}
+      data-tip={t(inWindow ? 'thread.bg.tipWindow' : 'thread.bg.tip')}
       {...keyTip('rail.tasks')}
-      aria-label={inWindow ? `${words}, in a window` : words}
+      aria-label={inWindow ? t('thread.bg.inWindow', { words }) : words}
       onClick={() => useStore.getState().focusBackgroundTasks()}
     >
       {withDot && <LineDot />}

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { PrParticipant } from '@shared/protocol'
 import { useDismiss } from '../components/lib/overlay/useDismiss'
 import { FilterField } from '../components/lib/FilterField'
+import { useT } from '../i18n'
 
 function initials(source: string): string {
   const [first, second] = source.trim().split(/[\s\-_.]+/).filter(Boolean)
@@ -29,11 +30,12 @@ export function PrPeoplePicker({
   onToggle
 }: {
   label: string
-  noun: string
+  noun: 'reviewer' | 'assignee'
   participants: PrParticipant[] | null
   selected: string[]
   onToggle: (login: string) => void
 }): React.JSX.Element {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -64,8 +66,8 @@ export function PrPeoplePicker({
             <button
               type="button"
               className="pf-person-x"
-              data-tip="Remove"
-              aria-label={`Remove ${login}`}
+              data-tip={t('common.remove')}
+              aria-label={t('review.people.remove', { login })}
               onClick={() => onToggle(login)}
             >
               ×
@@ -81,25 +83,25 @@ export function PrPeoplePicker({
             onClick={() => setOpen((v) => !v)}
           >
             <PlusGlyph />
-            Add
+            {t('common.add')}
           </button>
           {open && (
-            <div className="branch-menu pf-people-menu" role="menu" aria-label={`Add ${noun === 'assignee' ? 'an' : 'a'} ${noun}`}>
+            <div className="branch-menu pf-people-menu" role="menu" aria-label={t(noun === 'assignee' ? 'review.pr.addAssignee' : 'review.pr.addReviewer')}>
               <FilterField
                 icon
                 className="branch-search"
                 ref={inputRef}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Find a person…"
-                aria-label="Find a person"
+                placeholder={t('review.people.find.placeholder')}
+                aria-label={t('review.people.find.label')}
               />
               <div className="branch-list">
                 {participants == null ? (
-                  <div className="b-empty">Loading people…</div>
+                  <div className="b-empty">{t('review.people.loading')}</div>
                 ) : hits.length === 0 ? (
                   <div className="b-empty">
-                    {participants.length === 0 ? 'No collaborators found.' : 'No one matches.'}
+                    {participants.length === 0 ? t('review.people.none') : t('review.people.noMatch')}
                   </div>
                 ) : (
                   hits.map((p) => {

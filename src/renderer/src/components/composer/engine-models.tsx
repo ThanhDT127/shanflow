@@ -62,10 +62,11 @@ export function pillEngine(s: PillState): AgentEngine {
 }
 
 export function modelWindowLabel(
-  m: Pick<SupportedModel, 'value' | 'description' | 'resolvedModel'>,
+  m: Pick<SupportedModel, 'value' | 'description' | 'resolvedModel' | 'contextWindow'>,
   liveWindow?: number
 ): string {
   if (liveWindow && liveWindow > 0) return fmtBurn(liveWindow)
+  if (m.contextWindow) return fmtBurn(m.contextWindow)
   if (modelEngine(m.value) !== 'claude' || parseProviderModel(m.value).provider) return '—'
   return fmtBurn(nominalContextWindow(m))
 }

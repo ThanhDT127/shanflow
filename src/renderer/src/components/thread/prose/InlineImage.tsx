@@ -6,7 +6,7 @@ import { imageDoc, imageName } from './inlineDoc'
 import { openTargetProps } from './openTarget'
 import { useLocalImage } from './useLocalImage'
 
-export function InlineImage({ path, src }: { path?: string; src?: string }) {
+export function InlineImage({ path, src, full }: { path?: string; src?: string; full?: string | undefined }) {
   const loaded = useLocalImage(src ? undefined : path)
   const url = src ?? loaded
   const name = (path && leafName(path)) || 'image'
@@ -18,6 +18,7 @@ export function InlineImage({ path, src }: { path?: string; src?: string }) {
     )
   const open = (e: { metaKey: boolean; ctrlKey: boolean }): void => {
     if (path) openFileFromEvent(e, path)
+    else if (full) void window.api.fullImage(full).then((whole) => openInlineFromEvent(e, imageName(whole ?? url), imageDoc(whole ?? url)))
     else openInlineFromEvent(e, imageName(url), imageDoc(url))
   }
   return <img className="msg-img" src={url} alt={name} {...openTargetProps(name, open)} onClick={open} />

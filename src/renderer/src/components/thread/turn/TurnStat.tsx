@@ -4,18 +4,15 @@ import { useStore } from '../../../store'
 import { modelShortLabel } from '../../lib/model-label'
 import { fmtDuration, fmtTokens } from '../../lib/format'
 import { FactDot } from '../../lib/FactDot'
+import { getT, useT } from '../../../i18n'
 
 export const turnElapsed = (ms: number): string => fmtDuration(Math.round(ms / 1000))
 
-const REROUTE_WHY: Record<ModelReroute['reason'], string> = {
-  safety: ' (flagged for safety)',
-  other: ''
-}
-
 const rerouteTitle = (to: string, from: string, reason: ModelReroute['reason']): string =>
-  `Ran on ${to}, not ${from}${REROUTE_WHY[reason]}`
+  getT()(reason === 'safety' ? 'thread.stat.reroutedSafety' : 'thread.stat.rerouted', { to, from })
 
 export function TurnStat({ anchorId }: { anchorId: string }) {
+  const t = useT()
   const work = useStore((s) => s.turnWork[anchorId])
   const model = useStore((s) => {
     const m = s.turnWork[anchorId]?.model
@@ -32,7 +29,7 @@ export function TurnStat({ anchorId }: { anchorId: string }) {
   const title = work.rerouted
     ? rerouteTitle(model, from, work.rerouted.reason)
     : fallback
-      ? 'Selected model unavailable'
+      ? t('thread.stat.fallbackTip')
       : undefined
   return (
     <span className="turn-stat num" data-tip={title}>
@@ -44,19 +41,19 @@ export function TurnStat({ anchorId }: { anchorId: string }) {
       )}
       {fallback && (
         <>
-          <span className="ts-fallback">fallback</span>
+          <span className="ts-fallback">{t('thread.stat.fallback')}</span>
           <FactDot />
         </>
       )}
       {work.rerouted && (
         <>
-          <span className="ts-rerouted">rerouted</span>
+          <span className="ts-rerouted">{t('thread.stat.reroutedWord')}</span>
           <FactDot />
         </>
       )}
-      Worked {dur}
+      {t('thread.stat.worked', { dur })}
       <FactDot />
-      {tok} tokens
+      {t('thread.thinking.tokens', { tokens: tok })}
     </span>
   )
 }

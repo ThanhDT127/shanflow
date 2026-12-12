@@ -6,18 +6,21 @@ import { liveSignInCard } from '../../store/sign-in-state'
 import { DcRecord, DecisionCard } from './gates/DecisionCard'
 import { EngineSaid, useRetry } from './SignInCard'
 import { useThreadEngine, useThreadSession } from './thread-engine'
+import type { MessageKey } from '@shared/i18n'
+import { getT, useT } from '../../i18n'
+import { Button } from '../controls'
 
 type SwitchFailure = 'refusal' | 'model'
 
 export function refusalTitle(message: string): string {
   const named = /^(?:API Error:\s*)?(.{1,40}?)\s+(?:can[’']t|cannot) respond/i.exec(message)?.[1]
-  return `${named ?? 'The model'} declined this request`
+  return named ? getT()('thread.fail.refusalNamed', { model: named }) : getT()('thread.fail.refusal')
 }
 
-const MODEL_GONE: Record<AgentEngine, string> = {
-  claude: 'This model isn’t available in this version of Claude Code',
-  codex: 'This model isn’t available with your ChatGPT account',
-  antigravity: 'This model isn’t available with your Google account'
+const MODEL_GONE: Record<AgentEngine, MessageKey> = {
+  claude: 'thread.fail.modelGone.claude',
+  codex: 'thread.fail.modelGone.codex',
+  antigravity: 'thread.fail.modelGone.antigravity'
 }
 
 export function otherModel(engine: AgentEngine, failure: SwitchFailure, current: ModelId): ModelId {
@@ -27,16 +30,21 @@ export function otherModel(engine: AgentEngine, failure: SwitchFailure, current:
 }
 
 const modelName = (m: ModelId): string =>
-  m === CODEX_DEFAULT_MODEL ? 'the Codex default' : m === DEFAULT_MODEL ? 'the default model' : modelLabelFromRaw(m)
+  m === CODEX_DEFAULT_MODEL
+    ? getT()('thread.fail.codexDefault')
+    : m === DEFAULT_MODEL
+      ? getT()('thread.fail.defaultModel')
+      : modelLabelFromRaw(m)
 
 export function ModelSwitchCard({ id, failure, message }: { id: string; failure: SwitchFailure; message: string }) {
+  const t = useT()
   const sessionId = useThreadSession()
   const engine = useThreadEngine()
   const live = useStore((s) => liveSignInCard(s.threads[sessionId], undefined, failure) === id)
   const current = useStore((s) => s.effectiveOptions(sessionId).model)
   const setSessionOption = useStore((s) => s.setSessionOption)
   const retry = useRetry(sessionId)
-  const title = failure === 'refusal' ? refusalTitle(message) : MODEL_GONE[engine]
+  const title = failure === 'refusal' ? refusalTitle(message) : t(MODEL_GONE[engine])
   if (!live) return <DcRecord kind="stop">{title}</DcRecord>
   const other = otherModel(engine, failure, current)
   const switchTo = other !== current && retry
@@ -47,40 +55,40 @@ export function ModelSwitchCard({ id, failure, message }: { id: string; failure:
       </EngineSaid>
       <div className="dc-acts">
         {switchTo && (
-          <button
-            type="button"
-            className="dc-btn primary"
-            data-tip="Switch this session’s model and send it again"
+          <Button
+            variant="primary"
+            data-tip={t('thread.fail.switchTip')}
             onClick={() => {
               setSessionOption(sessionId, { model: other })
               retry()
             }}
           >
-            Retry with {modelName(other)}
-          </button>
+            {t('thread.fail.retryWith', { model: modelName(other) })}
+          </Button>
         )}
         {retry && (
-          <button type="button" className={`dc-btn${switchTo ? '' : ' primary'}`} data-tip="Send it again" onClick={retry}>
-            Retry
-          </button>
+          <Button variant={switchTo ? 'secondary' : 'primary'} tip={t('thread.fail.sendAgain')} onClick={retry}>
+            {t('common.retry')}
+          </Button>
         )}
       </div>
     </DecisionCard>
   )
 }
 
-const ENGINE_ENDED: Record<AgentEngine, string> = {
-  claude: 'Claude Code stopped before it replied',
-  codex: 'Codex stopped before it replied',
-  antigravity: 'Antigravity stopped before it replied'
+const ENGINE_ENDED: Record<AgentEngine, MessageKey> = {
+  claude: 'thread.fail.ended.claude',
+  codex: 'thread.fail.ended.codex',
+  antigravity: 'thread.fail.ended.antigravity'
 }
 
 export function EngineFailureCard({ id, message }: { id: string; message: string }) {
+  const t = useT()
   const sessionId = useThreadSession()
   const engine = useThreadEngine()
   const live = useStore((s) => liveSignInCard(s.threads[sessionId], undefined, 'engine') === id)
   const retry = useRetry(sessionId)
-  const title = ENGINE_ENDED[engine]
+  const title = t(ENGINE_ENDED[engine])
   if (!live) return <DcRecord kind="closed">{title}</DcRecord>
   return (
     <DecisionCard className="signin-card">
@@ -89,9 +97,9 @@ export function EngineFailureCard({ id, message }: { id: string; message: string
       </EngineSaid>
       {retry && (
         <div className="dc-acts">
-          <button type="button" className="dc-btn primary" data-tip="Send it again" onClick={retry}>
-            Retry
-          </button>
+          <Button variant="primary" data-tip={t('thread.fail.sendAgain')} onClick={retry}>
+            {t('common.retry')}
+          </Button>
         </div>
       )}
     </DecisionCard>

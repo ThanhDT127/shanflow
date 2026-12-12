@@ -122,6 +122,7 @@ export class AgyNormalizer {
       if (!state.card) this.last = state.itemId
       state.card = card
       events.push({ type: 'action.started', sessionId: this.ctx.sessionId, action: card })
+      if (card.kind === 'bash') events.push({ type: 'action.progress', sessionId: this.ctx.sessionId, actionId: state.itemId, elapsedS: 0 })
     }
     if (!outcome || state.settled) return events
     return [...events, ...this.complete(u, state, outcome)]

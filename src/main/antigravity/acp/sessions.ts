@@ -8,6 +8,7 @@ import type { AgyProfile } from './agy-profile'
 import { withCapabilities } from './agy-profile'
 import { acpEnv, AcpProcess, AGY_ACP_ARGV, type LadderTimings, type SpawnAgy } from './process'
 import type { AcpConversation, AcpMeta, AcpRecordStore } from './record'
+import { AGY_COMPACT_ENV } from './compact'
 import { applySettings, openAcpSession, takesDirectories, type OpenRequest } from './session-open'
 import { killPid, STOP_TIMINGS, sweepSurvivors, type KillPid, type StopTimings } from './stop'
 import type { InitializeParams, SessionUpdate } from './wire/types'
@@ -34,10 +35,18 @@ export interface AcpSessionsDeps {
   ladder?: LadderTimings | undefined
   timings?: StopTimings | undefined
   kill?: KillPid | undefined
+  adopt?: ((cid: string) => void) | undefined
+  tier?: ((plan: string) => void) | undefined
 }
 
-export const fingerprintOf = (req: Pick<OpenRequest, 'cwd' | 'dirs' | 'specs'>): string =>
-  createHash('sha256').update(JSON.stringify([req.cwd, req.dirs, req.specs])).digest('hex')
+export const fingerprintOf = (req: Pick<OpenRequest, 'cwd' | 'dirs' | 'specs' | 'compactAt' | 'compactDefault' | 'guidance'>): string =>
+  createHash('sha256').update(JSON.stringify([req.cwd, req.dirs, req.specs, req.compactDefault ? 0 : (req.compactAt ?? 0), req.guidance ?? ''])).digest('hex')
+
+export function sessionEnv(base: NodeJS.ProcessEnv, req: Pick<OpenRequest, 'compactAt'>): NodeJS.ProcessEnv {
+  const env = acpEnv(base)
+  if (req.compactAt) env[AGY_COMPACT_ENV] = String(req.compactAt)
+  return env
+}
 
 export class AcpSessions {
   private readonly live = new Map<string, AcpSession>()
@@ -136,6 +145,7 @@ export class AcpSessions {
   }
 
   private async start(sessionId: string, cid: string, req: OpenRequest, fingerprint: string): Promise<AcpSession> {
+    this.deps.adopt?.(cid)
     const conv = this.deps.record.load(cid)
     let proc = await this.spawn(sessionId, req, [])
     const profile = withCapabilities(this.deps.profile, proc.conn.caps)
@@ -145,6 +155,7 @@ export class AcpSessions {
     }
     try {
       const opened = await openAcpSession(proc.conn, profile, conv.meta, req)
+      if (opened.tier) this.deps.tier?.(opened.tier)
       return this.register(sessionId, { cid, process: proc, profile, fingerprint, steps: conv.steps, record: this.deps.record, ...opened, meta: metaOf(conv, opened.acpSessionId, req) })
     } catch (err) {
       void proc.stop()
@@ -169,7 +180,7 @@ export class AcpSessions {
   private async spawn(sessionId: string, req: OpenRequest, argvDirs: string[]): Promise<AcpProcess> {
     const argv = [...AGY_ACP_ARGV, ...argvDirs.flatMap((d) => ['--add-dir', d])]
     const { table, clientInfo, ladder } = this.deps
-    const proc = await AcpProcess.open(this.deps.spawn, { argv, env: acpEnv(this.deps.env), cwd: req.cwd }, { table, clientInfo, label: sessionId.slice(0, 8), ...(ladder ? { ladder } : {}) })
+    const proc = await AcpProcess.open(this.deps.spawn, { argv, env: sessionEnv(this.deps.env, req), cwd: req.cwd }, { table, clientInfo, label: sessionId.slice(0, 8), ...(ladder ? { ladder } : {}) })
     proc.conn.onUpdate((_, update) => this.deps.observe?.(sessionId, update))
     return proc
   }

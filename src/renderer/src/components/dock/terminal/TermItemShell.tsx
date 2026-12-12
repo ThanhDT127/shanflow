@@ -8,6 +8,7 @@ import { ItemHead } from './ItemHead'
 import { TermListToggle } from './TermListBody'
 import { useTermSwitcher } from './TermSwitcher'
 import { focusComposer, TERMINAL_MODES } from './terminalTool'
+import { getT, useT } from '../../../i18n'
 
 export interface TermItemShellProps {
   placement: InWindowPlacement
@@ -24,6 +25,7 @@ export interface TermItemShellProps {
 
 export function TermItemShell(p: TermItemShellProps): React.JSX.Element {
   const { placement, wide } = p
+  const t = useT()
   const placeTerminal = useStore((s) => s.placeTerminal)
   const backToTermList = useStore((s) => s.backToTermList)
   const closeTerminalTool = useStore((s) => s.closeTerminalTool)
@@ -43,13 +45,13 @@ export function TermItemShell(p: TermItemShellProps): React.JSX.Element {
       widthTool="terminal"
       draggable
       resizable
-      label="Terminal"
+      label={t('files.terminal.title')}
       {...way}
       dockFocusRing
       onDockEscape={focusComposer}
       contentOwnsEscape={!!p.shell}
       onClose={popover ? backToTermList : closeTerminalTool}
-      closeTitle={popover ? 'Back to Terminal' : 'Close'}
+      closeTitle={popover ? t('files.terminal.back') : t('common.close')}
       closeInDock
     >
       {p.children}
@@ -61,7 +63,7 @@ export function TermItemShell(p: TermItemShellProps): React.JSX.Element {
 function narrowHead(p: TermItemShellProps, title: ReactNode, back: () => void) {
   return {
     title,
-    ...(p.placement === 'popover' ? {} : { backTitle: 'Terminal', onBack: back }),
+    ...(p.placement === 'popover' ? {} : { backTitle: getT()('files.terminal.title'), onBack: back }),
     itemHead: (p.state || p.buttons) && <ItemHead buttons={p.buttons}>{p.state}</ItemHead>
   }
 }

@@ -6,6 +6,7 @@ import { Gear } from '../../components/icons'
 import { IgnoreWhitespaceMenu } from '../IgnoreWhitespaceMenu'
 import { ownKeyTip } from '../../components/lib/keyHint'
 import { keyTip } from '../../components/lib/chords'
+import { useT } from '../../i18n'
 
 const Ic = ({ d }: { d: string }): React.JSX.Element => (
   <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round">
@@ -61,18 +62,19 @@ export const dirLabel = (dir: string): string =>
   (dir.startsWith('/') ? '/ ' : '') + dir.replace(/\/$/, '').split('/').filter(Boolean).join(' / ')
 
 export function FileIdent({ file }: { file: FileChange }): React.JSX.Element {
+  const t = useT()
   const kind = file.outside
-    ? 'outside'
+    ? t('review.file.outside')
     : file.changeType === 'A' || file.changeType === 'N'
-      ? 'new'
+      ? t('review.file.new')
       : file.changeType === 'D'
-        ? 'deleted'
+        ? t('review.file.deleted')
         : ''
   return (
     <span className="fname" data-tip={file.path}>
       <span className="b">{file.fileName}</span>
       {kind && (
-        <span className="kind" data-tip={file.outside ? 'Outside the project' : undefined}>
+        <span className="kind" data-tip={file.outside ? t('review.file.outsideTip') : undefined}>
           {kind}
         </span>
       )}
@@ -87,14 +89,15 @@ export interface FileStep {
 }
 
 export function FileActs({ onOpen, files }: { onOpen?: (() => void) | undefined; files?: FileStep | undefined }): React.JSX.Element {
+  const t = useT()
   return (
     <>
-      {onOpen && <IconBtn d={OPEN} label="Open in viewer" tip="openAtChange" onClick={onOpen} />}
+      {onOpen && <IconBtn d={OPEN} label={t('review.reader.openInViewer')} tip="openAtChange" onClick={onOpen} />}
       {files && files.count > 1 && (
         <span className="stepper files">
-          <IconBtn d={PREV_FILE} label="Previous file" disabled={files.at <= 0} onClick={() => files.step(-1)} />
+          <IconBtn d={PREV_FILE} label={t('review.reader.prevFile')} disabled={files.at <= 0} onClick={() => files.step(-1)} />
           <span className="pos">{`${files.at + 1} / ${files.count}`}</span>
-          <IconBtn d={NEXT_FILE} label="Next file" disabled={files.at >= files.count - 1} onClick={() => files.step(1)} />
+          <IconBtn d={NEXT_FILE} label={t('review.reader.nextFile')} disabled={files.at >= files.count - 1} onClick={() => files.step(1)} />
         </span>
       )}
     </>
@@ -120,30 +123,31 @@ export function DiffBar(p: {
   onWrap: () => void
   extra?: React.ReactNode
 }): React.JSX.Element {
+  const t = useT()
   return (
     <div className="row r2">
       <span className="grp g1">
         <span className="stepper">
-          <IconBtn d={PREV_CHG} label="Previous change" keys={{ alt: true, key: 'ArrowUp' }} disabled={!p.canPrev} onClick={() => p.onStep(-1)} />
-          <IconBtn d={NEXT_CHG} label="Next change" keys={{ alt: true, key: 'ArrowDown' }} disabled={!p.canNext} onClick={() => p.onStep(1)} />
+          <IconBtn d={PREV_CHG} label={t('review.reader.prevChange')} keys={{ alt: true, key: 'ArrowUp' }} disabled={!p.canPrev} onClick={() => p.onStep(-1)} />
+          <IconBtn d={NEXT_CHG} label={t('review.reader.nextChange')} keys={{ alt: true, key: 'ArrowDown' }} disabled={!p.canNext} onClick={() => p.onStep(1)} />
         </span>
         {(p.layout || p.onIgnore || p.extra) && <span className="sep" />}
         {p.layout && (
           <VmMenu
             className="lay-dd"
-            tag="Layout:"
+            tag={t('review.layout.tag')}
             current={p.layout}
             rungs={[
               {
                 id: 'split',
-                label: 'Side by side',
+                label: t('review.layout.split'),
                 checked: p.layout === 'split',
-                ...(p.narrow ? { disabled: { note: 'too narrow', tip: 'Needs a wider panel' } } : {})
+                ...(p.narrow ? { disabled: { note: t('review.layout.tooNarrow'), tip: t('review.layout.tooNarrowTip') } } : {})
               },
-              { id: 'unified', label: 'Unified', checked: p.layout === 'unified' }
+              { id: 'unified', label: t('review.layout.unified'), checked: p.layout === 'unified' }
             ]}
-            title="Layout"
-            label="Diff layout"
+            title={t('review.layout.title')}
+            label={t('review.layout.label')}
             onPick={(id) => p.onLayout(id as DiffLayout)}
           />
         )}
@@ -156,29 +160,30 @@ export function DiffBar(p: {
 }
 
 function ViewGroup(p: Parameters<typeof DiffBar>[0]): React.JSX.Element {
+  const t = useT()
   return (
     <span className="grp g2">
       {(p.collapse != null || p.sync != null) && <span className="sep" />}
       {p.collapse != null && (
         <IconBtn
           d={p.collapse ? EXPAND : COLLAPSE}
-          label={p.collapse ? 'Expand unchanged' : 'Collapse unchanged'}
+          label={p.collapse ? t('review.reader.expand') : t('review.reader.collapse')}
           onClick={p.onCollapse}
         />
       )}
-      {p.sync != null && <IconBtn d={SYNC} label="Sync scroll" className="tg" pressed={p.sync} onClick={p.onSync} />}
+      {p.sync != null && <IconBtn d={SYNC} label={t('review.readerSettings.sync')} className="tg" pressed={p.sync} onClick={p.onSync} />}
       <span className="grow" />
       <span className="chg-count">
-        {p.count ? `${Math.min(p.cur, p.count - 1) + 1} / ${p.count} change${p.count === 1 ? '' : 's'}` : 'No changes'}
+        {p.count ? t('review.reader.changeCount', { at: Math.min(p.cur, p.count - 1) + 1, count: p.count }) : t('review.reader.noChanges')}
       </span>
       <VmMenu
         multi
         className="set-dd"
         buttonLabel=""
         buttonIcon={<Gear />}
-        rungs={[{ id: 'wrap', label: 'Wrap long lines', checked: p.wrap }]}
-        title="Settings"
-        label="Reader settings"
+        rungs={[{ id: 'wrap', label: t('review.readerSettings.wrap'), checked: p.wrap }]}
+        title={t('review.reader.settings')}
+        label={t('review.readerSettings.title')}
         onPick={p.onWrap}
       />
     </span>

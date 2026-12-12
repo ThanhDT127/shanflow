@@ -29,7 +29,7 @@ const NOTIFICATION_METHODS = [
   'thread/realtime/started', 'thread/realtime/itemAdded', 'thread/realtime/item/started',
   'thread/realtime/item/transcript/delta', 'thread/realtime/item/completed', 'thread/realtime/transcript/delta',
   'thread/realtime/transcript/done', 'thread/realtime/outputAudio/delta', 'thread/realtime/sdp', 'thread/realtime/error',
-  'thread/realtime/closed', 'windows/worldWritableWarning', 'windowsSandbox/setupCompleted'
+  'thread/realtime/closed', 'thread/sample/textDelta', 'thread/search/partial', 'windows/worldWritableWarning', 'windowsSandbox/setupCompleted'
 ] as const satisfies readonly NotificationMethod[]
 
 const ITEM_TYPES = [

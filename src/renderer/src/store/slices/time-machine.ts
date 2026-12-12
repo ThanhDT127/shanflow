@@ -9,6 +9,7 @@ import {
 } from '../../review/tm/transport'
 import { trace } from '../../components/lib/trace'
 import type { Slice, StoreGet, StoreSet } from './kit'
+import { getT } from '../../i18n'
 
 const api = window.api
 const log = trace('tm')
@@ -82,12 +83,12 @@ function enterTmImpl(set: StoreSet, get: StoreGet): void {
   if (get().tmOn) get().leaveTm()
   get().leaveGitHistory()
   log('enter', { sessionId: id })
-  get().closeReview()
+  if (!get().reviewFull) get().closeReview()
   glossRequested.clear()
   set({
     tmOn: true,
     tmPoints: [],
-    tmScope: { kind: 'session', sessionId: id, name: 'This session' },
+    tmScope: { kind: 'session', sessionId: id, name: getT()('chrome.tm.thisSession') },
     tmTransport: initialTransport(0),
     tmDiffs: {},
     tmSeekUuid: null,
@@ -164,7 +165,7 @@ export const createTimeMachineSlice: Slice<TimeMachineSlice> = (set, get) => ({
     }
     if (!get().tmOn) get().enterTm()
     else if (get().tmScope.kind !== 'session')
-      get().setTmScope({ kind: 'session', sessionId: id, name: 'This session' })
+      get().setTmScope({ kind: 'session', sessionId: id, name: getT()('chrome.tm.thisSession') })
     set({ tmSeekUuid: uuid, tmSeekPath: path ?? null })
     resolveSeek(set, get)
   },

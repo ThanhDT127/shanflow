@@ -6,6 +6,7 @@ import { CHECK_MERMAID_GUIDANCE, DIAGRAM_GUIDANCE } from '../../prompts/diagram-
 import { CLAUDE_NESTED_SESSIONS_GUIDANCE, OTHER_SESSIONS_GUIDANCE } from '../../prompts/nested-sessions-guidance'
 import { CLAUDE_CHROME_GUIDANCE } from '../../prompts/browser-guidance'
 import { CLAUDE_TERMINAL_GUIDANCE } from '../../prompts/terminal-guidance'
+import { CLAUDE_FILE_EDIT_GUIDANCE } from '../../prompts/file-edit-guidance'
 import { NEXT_STEP_GUIDANCE } from '../../prompts/next-step-guidance'
 import { CLAUDE_PLAN_GUIDANCE } from '../../prompts/plan-guidance'
 import { BROWSER_SERVER, COMPUTER_SERVER, DIAGRAM_SERVER, MESSAGE_BUS_SERVER, TERMINAL_SERVER } from '../../app-mcp-names'
@@ -44,6 +45,7 @@ export const APP_PROMPT_APPEND =
   " The app shows MCP server connection and sign-in status in its own UI, so don't mention MCP servers that failed to connect or need authorization unless the user's request needs one of them." +
   ` ${DIAGRAM_GUIDANCE} ${CHECK_MERMAID_GUIDANCE}` +
   `\n\n${CLAUDE_TERMINAL_GUIDANCE}` +
+  `\n\n${CLAUDE_FILE_EDIT_GUIDANCE}` +
   `\n\n${OTHER_SESSIONS_GUIDANCE}\n\n${CLAUDE_NESTED_SESSIONS_GUIDANCE}`
 
 export const ENGINE_SCHEDULER_TOOLS = ['ScheduleWakeup', 'RemoteTrigger']

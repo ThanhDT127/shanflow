@@ -16,11 +16,6 @@ const SHAPE = {
     .describe(
       "The whole task: it starts with none of this conversation. Name the files or area and what to report back, with the file paths and lines you'll need to check it. It reads and searches this folder but can't change files or ask anyone anything."
     ),
-  user_request: z
-    .string()
-    .describe(
-      "The user's words asking for this, copied exactly from their messages this turn or from their rules or memory (CLAUDE.md, AGENTS.md, memory files), with no quote marks added: the sentence that asks, naming the engine or one of its models. Without them nothing starts."
-    ),
   model: z.string().optional().describe("A model id for that engine, only when the user named one. Leave it out for that engine's default."),
   effort: z.enum(['low', 'medium', 'high', 'extra']).optional().describe('Reasoning effort, only when the user named one.')
 }
@@ -29,7 +24,7 @@ export const CROSS_AGENT_TOOLS: readonly AppToolDef[] = [
   {
     name: CROSS_AGENT_TOOL,
     description:
-      'Run a sub-agent on another engine in the background, only when the user asked for that engine. It starts fresh with your prompt, works read-only in this folder, and shows in the user\'s Background tasks list. Its result comes to you as a task notification when it ends, so carry on and don\'t wait for it or poll. This call\'s reply says whether it started, and if not, why.',
+      'Run a sub-agent on another engine in the background, when the user has asked for that engine\'s help. It starts fresh with your prompt, works read-only in this folder, and shows in the user\'s Background tasks list. Its result comes to you as a task notification when it ends, so carry on and don\'t wait for it or poll. This call\'s reply says whether it started, and if not, why.',
     shape: SHAPE,
     annotations: { title: 'Run sub-agent on another engine', openWorldHint: false }
   }
@@ -42,8 +37,8 @@ export function crossAgentToolServer(agents: Pick<CrossAgents, 'start'>): AppToo
     call: async (origin, tool, args) => {
       const a = z.object(SHAPE).safeParse(args)
       if (tool !== CROSS_AGENT_TOOL || !a.success) return `Error: invalid arguments for ${tool}.`
-      const { engine, description, prompt, user_request: userRequest, model, effort } = a.data
-      return agents.start(origin, { engine, description, prompt, userRequest, model, effort })
+      const { engine, description, prompt, model, effort } = a.data
+      return agents.start(origin, { engine, description, prompt, model, effort })
     }
   }
 }

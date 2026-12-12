@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ActionKind, FileChange, TaskEndStatus, WakeKind, WakeTask } from '@shared/protocol'
-import { ENGINE_NAME } from '@shared/codex'
 import { lineDiff, opSides } from '@shared/line-diff'
 import {
   groupSegments,
@@ -13,7 +12,7 @@ import { isBrowserTool, isChromeTool } from '../browser/browserRow'
 import { isComputerTool } from './actions/computerRow'
 import { clip, narrateAction } from '../lib/actionVerb'
 import { fmtTokens } from '../lib/format'
-import { plural } from '../lib/plural'
+import { getT } from '../../i18n'
 
 const STEP_NOUN: Partial<Record<ActionKind, string>> = {
   read: 'read',
@@ -22,20 +21,27 @@ const STEP_NOUN: Partial<Record<ActionKind, string>> = {
   write: 'write',
   bash: 'command'
 }
-const NOUN_ORDER = ['read', 'search', 'edit', 'write', 'command', 'background task']
+const NOUN_ORDER = ['read', 'search', 'edit', 'write', 'command', 'bgTask']
+const MCP = 'mcp:'
 
 function segmentNoun(seg: Exclude<GroupSegment, { kind: 'think' }>): string {
   if (seg.kind === 'rollup')
     return seg.items.some((it) => it.card.kind === 'write') ? 'write' : 'edit'
   const server = mcpServer(seg.item.card)
   if (server) {
-    if (isBrowserTool(seg.item.card.tool)) return 'browser call'
-    if (isComputerTool(seg.item.card.tool)) return 'computer call'
-    return isChromeTool(seg.item.card.tool) ? 'Chrome call' : `${server} call`
+    if (isBrowserTool(seg.item.card.tool)) return 'browserCall'
+    if (isComputerTool(seg.item.card.tool)) return 'computerCall'
+    return isChromeTool(seg.item.card.tool) ? 'chromeCall' : `${MCP}${server}`
   }
-  if (seg.item.card.background) return 'background task'
+  if (seg.item.card.background) return 'bgTask'
   const kind = seg.item.card.kind
   return STEP_NOUN[kind] ?? kind
+}
+
+function nounCount(noun: string, count: number): string {
+  const t = getT()
+  if (noun.startsWith(MCP)) return t('thread.fold.n.mcp', { count, server: noun.slice(MCP.length) })
+  return t('thread.fold.n.step', { count, noun })
 }
 
 export function groupCounts(items: ActionItem[]): string[] {
@@ -50,29 +56,24 @@ export function groupCounts(items: ActionItem[]): string[] {
     const ib = NOUN_ORDER.indexOf(b)
     return (ia === -1 ? NOUN_ORDER.length : ia) - (ib === -1 ? NOUN_ORDER.length : ib)
   })
-  return nouns.map((noun) => plural(byNoun.get(noun)!, noun))
+  return nouns.map((noun) => nounCount(noun, byNoun.get(noun)!))
 }
 
-const WAKE_NOUN: Record<WakeKind, string> = { command: 'background command', agent: 'agent', workflow: 'workflow' }
-const WAKE_EVENT: Record<TaskEndStatus, string> = { completed: 'finished', failed: 'failed', stopped: 'stopped' }
-const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
+export const wakeLabel = (task: WakeTask): string => getT()('thread.wake.label', { kind: task.kind, status: task.status })
 
-const wakeNoun = (t: WakeTask): string => (t.engine ? `${ENGINE_NAME[t.engine]} agent` : capital(WAKE_NOUN[t.kind]))
-
-export const wakeLabel = (t: WakeTask): string => `${wakeNoun(t)} ${WAKE_EVENT[t.status]}`
-
-export function wakeRowLabel(t: WakeTask): string {
-  if (t.kind !== 'workflow') return wakeLabel(t)
-  const ran = t.phases ? plural(t.phases, 'phase') : t.agents ? plural(t.agents, 'agent') : undefined
-  return ran ? `${wakeLabel(t)}, ran ${ran}` : wakeLabel(t)
+export function wakeRowLabel(task: WakeTask): string {
+  const label = wakeLabel(task)
+  if (task.kind !== 'workflow') return label
+  if (task.phases) return getT()('thread.wake.ranPhases', { label, count: task.phases })
+  return task.agents ? getT()('thread.wake.ranAgents', { label, count: task.agents }) : label
 }
 
 export function wakeClause(tasks: WakeTask[]): string {
   if (tasks.length === 1) return wakeLabel(tasks[0]!)
   const kinds = new Set(tasks.map((t) => t.kind))
-  const noun = kinds.size === 1 ? WAKE_NOUN[tasks[0]!.kind] : 'background task'
-  const verb = new Set(tasks.map((t) => t.status)).size > 1 ? 'ended' : WAKE_EVENT[tasks[0]!.status]
-  return `${tasks.length} ${noun}s ${verb}`
+  const kind: WakeKind | 'mixed' = kinds.size === 1 ? tasks[0]!.kind : 'mixed'
+  const status: TaskEndStatus | 'mixed' = new Set(tasks.map((t) => t.status)).size > 1 ? 'mixed' : tasks[0]!.status
+  return getT()('thread.wake.clause', { count: String(tasks.length), kind, status })
 }
 
 export function workingMember(items: GroupMember[]): GroupMember | undefined {
@@ -84,7 +85,10 @@ export function workingMember(items: GroupMember[]): GroupMember | undefined {
 }
 
 export function liveNarration(m: GroupMember): string {
-  if (m.role === 'thinking') return m.tokens ? `Thinking · ${fmtTokens(m.tokens)} tokens` : 'Thinking'
+  if (m.role === 'thinking')
+    return m.tokens
+      ? getT()('thread.fold.thinkingTokens', { tokens: fmtTokens(m.tokens) })
+      : getT()('thread.thinking.thinking')
   const title = m.card.kind === 'bash' ? (m.summaryText ?? m.card.subtitle ?? '').trim() : ''
   return title ? clip(title) : narrateAction(m)
 }
@@ -152,7 +156,15 @@ export function editRollupSummary(items: ActionItem[]): {
   const hasCreate = items.some((it) => it.card.kind === 'write')
   const net = editRollupNetDiff(items)
   return {
-    verb: anyRunning ? (hasCreate ? 'Writing' : 'Editing') : hasCreate ? 'Wrote' : 'Edited',
+    verb: getT()(
+      anyRunning
+        ? hasCreate
+          ? 'thread.fold.verb.writing'
+          : 'thread.fold.verb.editing'
+        : hasCreate
+          ? 'thread.fold.verb.wrote'
+          : 'thread.fold.verb.edited'
+    ),
     countWord: hasCreate ? 'changes' : 'edits',
     count: items.length,
     additions: net?.additions ?? 0,

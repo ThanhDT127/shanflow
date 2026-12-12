@@ -1,30 +1,32 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { MessageKey } from '@shared/i18n'
 import type { EngineAuth, EngineState } from '@shared/protocol'
+import { getT } from '../../i18n'
 
-const STATE_SHORT: Record<EngineState, string | undefined> = {
+const STATE_SHORT: Record<EngineState, MessageKey | undefined> = {
   ready: undefined,
   unknown: undefined,
-  'signed-out': 'not signed in',
-  rejected: 'not signed in',
-  missing: 'not installed',
-  unsupported: 'unsupported',
-  'cant-start': 'can’t start'
+  'signed-out': 'chrome.pay.notSignedIn',
+  rejected: 'chrome.pay.notSignedIn',
+  missing: 'chrome.pay.notInstalled',
+  unsupported: 'chrome.pay.unsupported',
+  'cant-start': 'chrome.pay.cantStart'
 }
 
-export const SIGNED_OUT_SHORT = STATE_SHORT['signed-out']!
+export const signedOutShort = (): string => getT()('chrome.pay.notSignedIn')
 
 export function planShort(auth: EngineAuth | undefined): string | undefined {
   switch (auth?.account) {
     case 'chatgpt':
       return auth.plan ? `ChatGPT ${auth.plan}` : 'ChatGPT'
     case 'apiKey':
-      return 'API key'
+      return getT()('chrome.pay.apiKey')
     case 'bedrock':
       return 'Bedrock'
     case 'provider':
-      return 'Codex config'
+      return getT()('chrome.pay.codexConfig')
     case 'google':
-      return 'Google'
+      return auth.plan ?? 'Google'
     case undefined:
       return undefined
   }
@@ -32,21 +34,23 @@ export function planShort(auth: EngineAuth | undefined): string | undefined {
 
 export function payShort(auth: EngineAuth | undefined): string | undefined {
   if (!auth) return undefined
-  return STATE_SHORT[auth.state] ?? planShort(auth)
+  const key = STATE_SHORT[auth.state]
+  if (key) return getT()(key)
+  return auth.account === 'chatgpt' && auth.plan ? auth.plan : planShort(auth)
 }
 
 export function payLong(auth: EngineAuth | undefined): string | undefined {
   switch (auth?.account) {
     case 'chatgpt':
-      return auth.plan ? `Billed to your ChatGPT ${auth.plan} plan` : 'Billed to your ChatGPT plan'
+      return auth.plan ? getT()('chrome.pay.chatgptPlan', { plan: auth.plan }) : getT()('chrome.pay.chatgpt')
     case 'apiKey':
-      return 'Billed to your OpenAI API key'
+      return getT()('chrome.pay.openaiKey')
     case 'bedrock':
-      return 'Billed to your Amazon Bedrock account'
+      return getT()('chrome.pay.bedrock')
     case 'provider':
-      return 'Billed by the model provider in your Codex config'
+      return getT()('chrome.pay.provider')
     case 'google':
-      return 'Signed in with your Google account'
+      return auth.plan ? getT()('chrome.pay.googlePlan', { plan: auth.plan }) : getT()('chrome.pay.google')
     case undefined:
       return undefined
   }

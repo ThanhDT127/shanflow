@@ -5,12 +5,14 @@ import { useStore } from '../../store'
 import { CodeSourceContext, MarkdownText } from '../thread/MarkdownText'
 import { focusComposer } from '../dock/terminal/terminalTool'
 import { Dot, FactDot, FactGap } from '../lib/FactDot'
+import { getT, useT } from '../../i18n'
 
 function StepLink({ run, step }: { run: SmartRunView; step: number }): React.JSX.Element {
   const jump = useStore((s) => s.jumpToRunStep)
+  const t = useT()
   return (
     <button type="button" className="obj" onClick={() => jump(run.id, step)}>
-      step {step + 1}
+      {t('composer.run.agent.step', { step: step + 1 })}
       <FactDot />
       {run.steps[step]}
     </button>
@@ -22,10 +24,10 @@ function sourceOf(run: SmartRunView): (lang: string) => React.ReactNode {
     const m = /^output-(\d+|all)$/.exec(lang)
     if (!m) return null
     const step = m[1] === 'all' ? null : Number(m[1]) - 1
-    if (step === null || !run.steps[step]) return 'From the run'
+    if (step === null || !run.steps[step]) return getT()('composer.run.agent.fromRun')
     return (
       <>
-        From <StepLink run={run} step={step} />
+        {getT()('composer.run.agent.from')} <StepLink run={run} step={step} />
       </>
     )
   }
@@ -49,11 +51,12 @@ const BOX = ['M2.5 4h11v8h-11z', 'M5 8h6M8 6v4']
 function AgentToolRow({ run, tool }: { run: SmartRunView; tool: SmartRunAgentTool }): React.JSX.Element {
   const openFile = useStore((s) => s.openFile)
   const openSmartRun = useStore((s) => s.openSmartRun)
+  const t = useT()
   if (tool.kind === 'read')
     return (
       <div className="srun-trow">
         <Icon d={FILE} />
-        Read
+        {t('composer.run.agent.read')}
         <button type="button" className="obj" data-tip={tool.path} onClick={() => openFile(tool.path)}>
           {tool.path}
         </button>
@@ -63,7 +66,7 @@ function AgentToolRow({ run, tool }: { run: SmartRunView; tool: SmartRunAgentToo
     return (
       <div className="srun-trow">
         <Icon d={SEARCH} />
-        Searched <code className="pat">{tool.pattern}</code>
+        {t('composer.run.agent.searched')} <code className="pat">{tool.pattern}</code>
       </div>
     )
   if (tool.kind === 'output')
@@ -71,32 +74,32 @@ function AgentToolRow({ run, tool }: { run: SmartRunView; tool: SmartRunAgentToo
       <div className="srun-trow">
         <Icon d={OUTPUT} />
         <span>
-          Read output
+          {t('composer.run.agent.readOutput')}
           <FactGap />
           <Dot />{' '}
         </span>
-        {tool.step !== null && run.steps[tool.step] ? <StepLink run={run} step={tool.step} /> : <span>all steps</span>}
+        {tool.step !== null && run.steps[tool.step] ? <StepLink run={run} step={tool.step} /> : <span>{t('composer.run.agent.allSteps')}</span>}
       </div>
     )
   return (
     <div className="srun-trow">
       <Icon d={BOX} />
       <span>
-        Put in the message box
+        {t('composer.run.agent.putInBox')}
         <FactGap />
         <Dot />{' '}
       </span>
-      <span className="q">{tool.lines === 1 ? '1 line' : `${tool.lines} lines`}</span>
+      <span className="q">{t('composer.run.agent.lines', { count: tool.lines })}</span>
       <button
         type="button"
         className="go"
-        data-tip="Close this and go to the message box"
+        data-tip={t('composer.run.agent.goToBox')}
         onClick={() => {
           openSmartRun(null)
           requestAnimationFrame(focusComposer)
         }}
       >
-        Show
+        {t('composer.run.agent.show')}
       </button>
     </div>
   )
@@ -122,6 +125,7 @@ export function NarrativeBlock({
 }): React.JSX.Element {
   const updateSmartRun = useStore((s) => s.updateSmartRun)
   const answerSmartRun = useStore((s) => s.answerSmartRun)
+  const t = useT()
 
   if (block.who === 'you') return <div className="srun-you">{block.text}</div>
   const parts = block.parts ?? (block.text ? [{ kind: 'text' as const, text: block.text }] : [])
@@ -141,7 +145,7 @@ export function NarrativeBlock({
               key={cmd}
               className="q-opt"
               disabled={run.steps.length > 0}
-              data-tip="Use as start command"
+              data-tip={t('composer.run.agent.useAsStart')}
               onClick={() => updateSmartRun(run.id, { steps: [cmd] })}
             >
               <span className="q-opt-label">
@@ -153,7 +157,7 @@ export function NarrativeBlock({
           <button className="q-opt" disabled={run.steps.length > 0} onClick={onEscape}>
             <span className="q-opt-label">
               <span className="q-opt-key">…</span>
-              <span>Other — type the command in the steer box below</span>
+              <span>{t('composer.run.agent.other')}</span>
             </span>
           </button>
         </div>
@@ -165,7 +169,7 @@ export function NarrativeBlock({
               key={opt.key}
               className="q-opt"
               disabled={!run.awaitingInput}
-              data-tip="Send to run"
+              data-tip={t('composer.run.agent.sendToRun')}
               onClick={() => answerSmartRun(run.id, opt.key)}
             >
               <span className="q-opt-label">
@@ -178,7 +182,7 @@ export function NarrativeBlock({
           <button className="q-opt" disabled={!run.awaitingInput} onClick={onEscape}>
             <span className="q-opt-label">
               <span className="q-opt-key">…</span>
-              <span>Something else — tell me in the steer box below</span>
+              <span>{t('composer.run.agent.somethingElse')}</span>
             </span>
           </button>
         </div>

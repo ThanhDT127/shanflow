@@ -1,19 +1,14 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import {
-  forwardRef,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  type ClipboardEvent,
-  type KeyboardEvent
-} from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { serialize, type RichValue } from './mention'
 import { buildAgentChip, buildFileRef, buildHashChip, buildRef, buildTermRef, hydrateRefs, paintRef, termTagOf } from './tokens'
-import { caretToEnd, fillDoc, insertWord, prependDoc, snapshotDoc, takeBackRestored, unwrapRestored } from './doc'
+import { caretToEnd, fillDoc, insertLine, prependDoc, snapshotDoc, takeBackRestored, unwrapRestored } from './doc'
 import { caretOnEdge, type Edge } from './caret-line'
 import { tokenKey } from './token-keys'
 import { isComposing } from '../lib/keyboard'
+import { useT } from '../../i18n'
 import type { ComposerBlock, DocSeg, TerminalTag } from '../../store/types'
+import { TEST_IDS } from '../../testids'
 
 export interface ChipSpec {
   id?: string
@@ -76,6 +71,7 @@ function insertPlainText(el: HTMLElement | null, text: string) {
 }
 
 export const RichInput = forwardRef<RichInputHandle, RichInputProps>(function RichInput(props, ref) {
+  const t = useT()
   const elRef = useRef<HTMLDivElement>(null)
   const { onUndo } = props
   useEffect(() => {
@@ -175,7 +171,7 @@ export const RichInput = forwardRef<RichInputHandle, RichInputProps>(function Ri
       focus: () => elRef.current?.focus(),
       insertQuote: (block) => {
         if (!elRef.current) return
-        insertWord(elRef.current, savedRange.current, buildRef(block))
+        insertLine(elRef.current, savedRange.current, buildRef(block))
         props.onInput()
       },
       isEmpty: () => {
@@ -251,10 +247,11 @@ export const RichInput = forwardRef<RichInputHandle, RichInputProps>(function Ri
     <div
       ref={elRef}
       className="ctext"
+      data-testid={TEST_IDS.composerInput}
       contentEditable
       suppressContentEditableWarning
       role="combobox"
-      aria-label="Message"
+      aria-label={t('composer.input.label')}
       aria-multiline="true"
       aria-autocomplete="list"
       aria-expanded={props.ariaExpanded}

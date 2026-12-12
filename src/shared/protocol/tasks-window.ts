@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentEvent } from './agent-event'
 import type { TaskStatus, TaskType, TaskUsage, WorkflowAgentProgress } from './history'
+import type { AgentEngine } from './domain'
 import type { ModelId } from './models'
 import type { InAppPlacement } from './tool-windows'
 
@@ -44,6 +45,7 @@ export interface SessionTask extends TaskOrigin {
   status: TaskStatus
   isBackgrounded?: boolean | undefined
   model?: ModelId | undefined
+  engine?: AgentEngine | undefined
   error?: string | undefined
   usage?: TaskUsage | undefined
   startedAt?: number | undefined

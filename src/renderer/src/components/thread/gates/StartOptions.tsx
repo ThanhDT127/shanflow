@@ -12,6 +12,7 @@ import { modesFor, shownMode } from '../../composer/mode-options'
 import { Choice, Pick } from './CardControls'
 import { WHY, useEngineDefaults } from './StartFacts'
 import { engineBlock, startEngines, withEffort, withEngine, withModel } from './start-setup'
+import { useT } from '../../../i18n'
 
 interface RowProps {
   proposal: StartProposal
@@ -20,8 +21,9 @@ interface RowProps {
 }
 
 export function StartOptions({ id, ...row }: RowProps & { id?: string | undefined }) {
+  const t = useT()
   return (
-    <div className="dc-optblock" id={id} role="group" aria-label="Options">
+    <div className="dc-optblock" id={id} role="group" aria-label={t('thread.start.options')}>
       <EngineRow {...row} />
       <ModelRow {...row} />
       <FolderRow {...row} />
@@ -31,6 +33,7 @@ export function StartOptions({ id, ...row }: RowProps & { id?: string | undefine
 }
 
 function EngineRow({ proposal, setup, onChange }: RowProps) {
+  const t = useT()
   const auths = useStore((s) => s.engineAuth)
   const limits = useStore((s) => s.engineLimits)
   const engines = useStore(useShallow((s) => startEngines(s.engineAuth, s.supportedModels)))
@@ -38,8 +41,8 @@ function EngineRow({ proposal, setup, onChange }: RowProps) {
   const blocked = (e: AgentEngine) => (e === setup.engine ? undefined : engineBlock(e, proposal, facts(e)))
   return (
     <>
-      <span className="dc-t">Engine</span>
-      <span className="dc-chs" role="radiogroup" aria-label="Engine">
+      <span className="dc-t">{t('thread.start.engine')}</span>
+      <span className="dc-chs" role="radiogroup" aria-label={t('thread.start.engine')}>
         {engines.map((e) => {
           const Mark = ENGINE_MARK[e]
           const reason = blocked(e)
@@ -48,7 +51,7 @@ function EngineRow({ proposal, setup, onChange }: RowProps) {
               key={e}
               on={e === setup.engine}
               disabled={!!reason}
-              title={reason && `${ENGINE_NAME[e]} ${WHY[reason]}`.replace(/\.$/, '')}
+              title={reason && t(WHY[reason], { engine: ENGINE_NAME[e] }).replace(/\.$/, '')}
               onPick={() => onChange(withEngine(setup, e))}
             >
               <Mark className="em" />
@@ -62,6 +65,7 @@ function EngineRow({ proposal, setup, onChange }: RowProps) {
 }
 
 function ModelRow({ setup, onChange }: RowProps) {
+  const t = useT()
   const models = useStore((s) => s.supportedModels)
   const defaults = useEngineDefaults(setup.engine)
   const modelOptions = engineModels(models, setup.engine).map((m) => ({ value: m.value, label: modelShortLabel(m.value, models) }))
@@ -70,19 +74,19 @@ function ModelRow({ setup, onChange }: RowProps) {
     .map((r) => ({ value: r.value, label: r.label }))
   return (
     <>
-      <span className="dc-t">Model</span>
+      <span className="dc-t">{t('thread.start.model')}</span>
       <span className="dc-facts">
         <Pick
-          label="Model"
+          label={t('thread.start.model')}
           value={setup.model ? listedModel(setup.model, models) : ''}
-          options={[{ value: '', label: `Default (${modelShortLabel(defaults.model, models)})` }, ...modelOptions]}
+          options={[{ value: '', label: t('thread.start.default', { value: modelShortLabel(defaults.model, models) }) }, ...modelOptions]}
           onPick={(v) => onChange(withModel(setup, v))}
         />
         {effortOptions.length > 0 && (
           <Pick
-            label="Effort"
+            label={t('thread.start.effort')}
             value={setup.effort ?? ''}
-            options={[{ value: '', label: `Default (${effortPillLabel(defaults.effort, setup.engine)})` }, ...effortOptions]}
+            options={[{ value: '', label: t('thread.start.default', { value: effortPillLabel(defaults.effort, setup.engine) }) }, ...effortOptions]}
             onPick={(v) => onChange(withEffort(setup, v))}
           />
         )}
@@ -92,21 +96,22 @@ function ModelRow({ setup, onChange }: RowProps) {
 }
 
 function FolderRow({ proposal, setup, onChange }: RowProps) {
+  const t = useT()
   if (proposal.kind === 'review' || !proposal.worktreeBranch)
     return (
-      <Locked label="Folder" value="This folder">
-        {proposal.kind === 'review' && 'A review reads your uncommitted changes here, in place.'}
+      <Locked label={t('thread.start.folder')} value={t('thread.start.thisFolder')}>
+        {proposal.kind === 'review' && t('thread.start.reviewFolderHint')}
       </Locked>
     )
   return (
     <>
-      <span className="dc-t">Folder</span>
-      <span className="dc-chs" role="radiogroup" aria-label="Folder">
+      <span className="dc-t">{t('thread.start.folder')}</span>
+      <span className="dc-chs" role="radiogroup" aria-label={t('thread.start.folder')}>
         <Choice on={setup.folder === 'here'} onPick={() => onChange({ ...setup, folder: 'here' })}>
-          This folder
+          {t('thread.start.thisFolder')}
         </Choice>
         <Choice on={setup.folder === 'worktree'} onPick={() => onChange({ ...setup, folder: 'worktree' })}>
-          New worktree
+          {t('thread.start.newWorktreeChoice')}
         </Choice>
       </span>
     </>
@@ -114,18 +119,19 @@ function FolderRow({ proposal, setup, onChange }: RowProps) {
 }
 
 function AccessRow({ proposal, setup, onChange }: RowProps) {
+  const t = useT()
   if (proposal.kind === 'review')
     return (
-      <Locked label="Access" value="Read-only">
-        A review never edits. Start a task to change files.
+      <Locked label={t('thread.start.access')} value={t('thread.start.readOnly')}>
+        {t('thread.start.reviewAccessHint')}
       </Locked>
     )
   return (
     <>
-      <span className="dc-t">Access</span>
+      <span className="dc-t">{t('thread.start.access')}</span>
       <span className="dc-facts">
         <Pick
-          label="Access"
+          label={t('thread.start.access')}
           value={shownMode(setup.engine, setup.mode)}
           options={modesFor(setup.engine).map((m) => ({ value: m.value, label: m.short }))}
           onPick={(v) => onChange({ ...setup, mode: v as PermissionMode })}

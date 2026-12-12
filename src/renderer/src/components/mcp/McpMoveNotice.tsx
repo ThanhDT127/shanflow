@@ -1,20 +1,23 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useState } from 'react'
+import { useT, type T } from '../../i18n'
+import { richT } from '../../i18n/rich'
+import { Button } from '../controls'
 
 const api = window.api
 
-const list = (names: string[]): string =>
-  names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+const list = (t: T, names: string[]): string =>
+  names.length === 1 ? names[0]! : t('settings.plugins.and', { list: names.slice(0, -1).join(', '), last: names[names.length - 1]! })
 
 export function McpMoveNotice({ projectId }: { projectId: string }) {
   const [names, setNames] = useState<string[]>([])
+  const t = useT()
 
   useEffect(() => {
     api.mcpMoveNotice(projectId).then(setNames)
   }, [projectId])
 
   if (names.length === 0) return null
-  const one = names.length === 1
   const dismiss = (): void => {
     setNames([])
     void api.dismissMcpMoveNotice(projectId)
@@ -25,14 +28,17 @@ export function McpMoveNotice({ projectId }: { projectId: string }) {
         <path d="M2.5 5.5h9M9 2.5l3 3-3 3M13.5 10.5h-9M7 7.5l-3 3 3 3" />
       </svg>
       <div>
-        <b>Your switches for this project moved into Claude Code</b>
-        {list(names)} {one ? 'was' : 'were'} off here in <code>.mcp-overrides.json</code>. {one ? 'It’s' : 'They’re'} now
-        off in Claude Code’s own list for this project, so terminal <code>claude</code> here keeps {one ? 'it' : 'them'} off
-        too. ShanFlow doesn’t read that file any more; delete it when you like.
+        <b>{t('settings.mcp.moved.title')}</b>
+        {richT(
+          t,
+          'settings.mcp.moved.body',
+          { file: <code>.mcp-overrides.json</code>, claude: <code>claude</code> },
+          { count: names.length, names: list(t, names) }
+        )}
       </div>
-      <button type="button" className="btn" onClick={dismiss}>
-        Got it
-      </button>
+      <Button small onClick={dismiss}>
+        {t('settings.mcp.gotIt')}
+      </Button>
     </div>
   )
 }

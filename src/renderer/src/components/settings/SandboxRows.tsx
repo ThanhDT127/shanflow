@@ -1,29 +1,25 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useState } from 'react'
 import type { SandboxEdit, SandboxMode, SandboxState } from '@shared/protocol'
+import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import { trace } from '../lib/trace'
-import { SettingRow, Switch } from './controls'
-import { SANDBOX_UNSAVED } from './options'
+import { SettingRow } from './controls'
+import { Select, Switch } from '../controls'
+import { opt } from '../../i18n/lazy'
 
 const api = window.api
 const log = trace('settings')
 
 const MODES: { value: SandboxMode; label: string }[] = [
-  { value: 'disabled', label: 'Off' },
-  { value: 'regular', label: 'On' },
-  { value: 'auto-allow', label: 'On, commands run unasked' }
+  opt('disabled', 'settings.off'),
+  opt('regular', 'settings.on'),
+  opt('auto-allow', 'settings.sandbox.autoAllow')
 ]
-
-const TEACH =
-  'Claude’s commands run walled off: they write only inside the project, and reaching a new host asks you first. Saved in .claude/settings.local.json, where Claude Code’s own /sandbox saves it.'
-const AUTO = 'A sandboxed command runs without asking, even in Ask mode.'
-const LOCKED = 'Your organization’s settings decide this.'
-const FALLBACK_TEACH = 'A command the sandbox blocks may run again outside it. It asks first.'
-const EXCLUDED_TEACH = 'These always run outside the sandbox. Add one with /sandbox exclude "pattern".'
 
 export function SandboxRows({ projectId }: { projectId: string }) {
   const [box, setBox] = useState<SandboxState | null>(null)
+  const t = useT()
   useEffect(() => {
     let live = true
     void api.getSandboxSettings(projectId).then((s) => live && setBox(s))
@@ -35,34 +31,29 @@ export function SandboxRows({ projectId }: { projectId: string }) {
 
   const edit = (e: SandboxEdit): void => {
     log('write', { scope: 'project', key: 'sandbox', ...e })
-    api.setSandboxSettings(projectId, e).then(setBox, () => useStore.getState().flashHint(SANDBOX_UNSAVED, 4000))
+    api.setSandboxSettings(projectId, e).then(setBox, () => useStore.getState().flashHint(t('settings.sandbox.unsaved'), 4000))
   }
   const on = box.mode !== 'disabled'
-  const note = box.locked ? LOCKED : box.mode === 'auto-allow' ? AUTO : undefined
+  const note = box.locked ? t('settings.sandbox.locked') : box.mode === 'auto-allow' ? t('settings.sandbox.auto') : undefined
   return (
     <>
-      <SettingRow label="Sandbox" teach={TEACH} {...(note ? { consq: note } : {})}>
-        <select
+      <SettingRow label={t('settings.sandbox.label')} teach={t('settings.sandbox.teach')} {...(note ? { consq: note } : {})}>
+        <Select
           className="cascade-pick"
-          aria-label="Sandbox"
+          ariaLabel={t('settings.sandbox.label')}
           value={box.mode}
           disabled={box.locked}
-          onChange={(e) => edit({ mode: e.target.value as SandboxMode })}
-        >
-          {MODES.map((m) => (
-            <option key={m.value} value={m.value}>
-              {m.label}
-            </option>
-          ))}
-        </select>
+          options={MODES}
+          onChange={(v) => edit({ mode: v as SandboxMode })}
+        />
       </SettingRow>
       {on && (
-        <SettingRow label="Fall back outside the sandbox" teach={FALLBACK_TEACH}>
-          <Switch ariaLabel="Fall back outside the sandbox" on={box.fallback} disabled={box.locked} onChange={(v) => edit({ fallback: v })} />
+        <SettingRow label={t('settings.sandbox.fallback')} teach={t('settings.sandbox.fallbackTeach')}>
+          <Switch ariaLabel={t('settings.sandbox.fallback')} on={box.fallback} disabled={box.locked} onChange={(v) => edit({ fallback: v })} />
         </SettingRow>
       )}
       {on && box.excluded.length > 0 && (
-        <SettingRow label="Run outside the sandbox" teach={EXCLUDED_TEACH} consq={box.excluded.join(', ')} />
+        <SettingRow label={t('settings.sandbox.excluded')} teach={t('settings.sandbox.excludedTeach')} consq={box.excluded.join(', ')} />
       )}
     </>
   )

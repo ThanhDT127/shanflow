@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { getT } from '../../i18n'
+
 const WEEK_DAYS = 7
-const DAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const SUNDAY_2000 = 2
 
 export const pad = (n: number): string => String(n).padStart(2, '0')
 export const clockOf = (hour: number, minute: number): string => `${pad(hour)}:${pad(minute)}`
@@ -53,6 +55,6 @@ export interface WeekDay {
 export const weekDays = (start: number): WeekDay[] =>
   Array.from({ length: WEEK_DAYS }, (_, i) => {
     const day = (start + i) % WEEK_DAYS
-    const long = DAY_LONG[day] ?? ''
-    return { day, short: long.charAt(0), long }
+    const at = new Date(2000, 0, SUNDAY_2000 + day)
+    return { day, short: getT().date(at, { weekday: 'narrow' }), long: getT().date(at, { weekday: 'long' }) }
   })

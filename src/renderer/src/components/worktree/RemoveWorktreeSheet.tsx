@@ -8,6 +8,7 @@ import { effectiveStatus } from '../lib/presence'
 import { ConfirmSheet, factsLine, type Fact } from '../sidebar/FamilySheets'
 import { trace } from '../lib/trace'
 import './worktree.css'
+import { getT, useT } from '../../i18n'
 
 const log = trace('sidebar')
 
@@ -21,17 +22,19 @@ const BranchMark = () => (
 )
 
 export function wtFacts(f: WorktreeFacts): Fact[] {
+  const t = getT()
   const facts: Fact[] = []
-  if (f.uncommittedFiles) facts.push([f.uncommittedFiles, 'uncommitted'])
-  if (f.untrackedFiles) facts.push([f.untrackedFiles, 'untracked'])
-  if (f.branchOnlyCommits) facts.push([f.branchOnlyCommits, `commit${f.branchOnlyCommits === 1 ? '' : 's'} only here`])
+  if (f.uncommittedFiles) facts.push([f.uncommittedFiles, t('chrome.wt.uncommitted')])
+  if (f.untrackedFiles) facts.push([f.untrackedFiles, t('chrome.gitMark.untrackedWord')])
+  if (f.branchOnlyCommits) facts.push([f.branchOnlyCommits, t('chrome.wt.commitsOnlyHere', { count: f.branchOnlyCommits })])
   return facts
 }
 
-export function sessionFacts(sessions: number, running: number): Fact[] {
+export function sessionFacts(sessions: number, running: number, outside = false): Fact[] {
   if (!sessions) return []
-  const facts: Fact[] = [[sessions, sessions === 1 ? 'session is deleted' : 'sessions are deleted']]
-  if (running) facts.push([running, running === 1 ? 'stops' : 'stop'])
+  const t = getT()
+  const facts: Fact[] = [[sessions, t(outside ? 'chrome.wt.sessionsLeaveList' : 'chrome.wt.sessionsDeleted', { count: sessions })]]
+  if (running) facts.push([running, t('chrome.wt.stop', { count: running })])
   return facts
 }
 
@@ -58,12 +61,13 @@ export function RemoveWorktreeSheet({
   const flashHint = useStore((s) => s.flashHint)
   const { sessions, running } = useWorktreeSessions(worktree.path)
   const work = wtFacts(facts)
-  const leaving = sessionFacts(sessions, running)
+  const leaving = sessionFacts(sessions, running, worktree.outside)
+  const t = useT()
   return (
     <ConfirmSheet
-      label="Remove worktree"
+      label={t('chrome.wt.removeLabel')}
       className="wt-remove"
-      head={`Remove “${worktree.name}”?`}
+      head={worktree.outside ? t('chrome.wt.removeFromList', { name: worktree.name }) : t('chrome.workspace.removeHead', { name: worktree.name })}
       aside={
         <span className="wt-chip">
           <BranchMark />
@@ -79,8 +83,10 @@ export function RemoveWorktreeSheet({
         ) : undefined
       }
       danger={{
-        label: 'Remove',
-        title: worktree.createdBranch ? 'Deletes the folder, branch and this work' : 'Deletes the folder, keeps the branch',
+        label: t('common.remove'),
+        title: t(
+          worktree.outside ? 'chrome.wt.keepsAll' : worktree.createdBranch ? 'chrome.wt.deletesAll' : 'chrome.wt.keepsBranch'
+        ),
         run: () => {
           log('worktree-remove', { sessions, running })
           removeWorktree(worktree.projectId, worktree.path).catch((e: unknown) =>

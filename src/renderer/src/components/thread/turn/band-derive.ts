@@ -11,6 +11,7 @@ import { latestPlanItem } from '../../../store/thread-reconcile'
 import type { SessionTask, ThreadItem } from '../../../store'
 import type { State } from '../../../store/types'
 import type { BandState } from './Band'
+import { getT } from '../../../i18n'
 
 export function selectLiveBackground(
   tasks: Record<string, SessionTask> | undefined,
@@ -64,10 +65,11 @@ export interface HeldStatement {
 export function pendingGateWhy(items: readonly ThreadItem[] | undefined): string | undefined {
   const gate = items?.find((it) => it.role === 'permission' && it.status === 'pending')
   if (gate?.role !== 'permission') return cardAsk(items)
-  if (gate.request.kind === 'plan') return 'a plan to approve'
-  if (isComputerCard(gate.request)) return 'computer use'
+  const t = getT()
+  if (gate.request.kind === 'plan') return t('thread.band.why.plan')
+  if (isComputerCard(gate.request)) return t('thread.band.why.computer')
   const command = gate.request.detail.split('\n')[0]?.trim()
-  return command ? `permission: ${command}` : undefined
+  return command ? t('thread.band.why.permissionFor', { command }) : undefined
 }
 
 export function printingResult(items: readonly ThreadItem[] | undefined): boolean {
@@ -145,16 +147,19 @@ export const bandTicks = (i: BandInputs): boolean => (i.startedAt !== undefined 
 
 function liveWord(i: BandInputs, stalledFor: string | undefined, bgWait: boolean): string | null {
   if (isAwaiting(i)) return null
-  if (i.retrying) return `Retrying ${i.retrying.attempt}/${i.retrying.max}…`
-  if (stalledFor) return `Waiting on the API — ${stalledFor}…`
+  const t = getT()
+  if (i.retrying) return t('thread.band.retrying', { attempt: String(i.retrying.attempt), max: String(i.retrying.max) })
+  if (stalledFor) return t('thread.band.apiStall', { dur: stalledFor })
   if (!bgWait) return null
-  return i.ownedCount > 1 ? `Waiting on ${i.ownedCount} background tasks…` : 'Waiting on a background task…'
+  return t('thread.band.bgWait', { count: i.ownedCount })
 }
 
 function liveHeld(i: BandInputs): HeldStatement | undefined {
   if (!isAwaiting(i)) return undefined
-  if (i.status !== 'awaiting-permission') return { what: 'Waiting on you', why: 'a question to answer' }
-  return { what: 'Waiting on you', why: i.awaitingWhy ?? 'permission' }
+  const t = getT()
+  const what = t('thread.band.waitingOnYou')
+  if (i.status !== 'awaiting-permission') return { what, why: t('thread.band.why.question') }
+  return { what, why: i.awaitingWhy ?? t('thread.band.why.permission') }
 }
 
 function liveState(i: BandInputs, bgWait: boolean): BandState {
@@ -173,7 +178,10 @@ function liveBand(i: BandInputs, startedAt: number, now: number): BandView {
     state: liveState(i, bgWait),
     word: liveWord(i, stalledFor, bgWait),
     held: liveHeld(i),
-    meta: i.compacting || bgWait || i.tokens <= 0 ? elapsed : `${fmtTokens(i.tokens)} tokens · ${elapsed}`,
+    meta:
+      i.compacting || bgWait || i.tokens <= 0
+        ? elapsed
+        : `${getT()('thread.thinking.tokens', { tokens: fmtTokens(i.tokens) })} · ${elapsed}`,
     live: true,
     bg: i.liveCount > 0 || i.tasksHeld ? { count: i.liveCount, dot: true } : undefined
   }

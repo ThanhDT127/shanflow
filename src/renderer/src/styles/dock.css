@@ -309,32 +309,7 @@
   color: var(--text-3);
 }
 .ka .switch {
-  position: relative;
-  flex: none;
   margin-left: auto;
-  width: 34px;
-  height: 20px;
-  border-radius: var(--r-pill);
-  background: var(--card-2);
-  border: 1px solid var(--border-strong);
-}
-.ka .switch i {
-  position: absolute;
-  left: 2px;
-  top: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--text-2);
-  transition: left var(--t-fast) var(--ease);
-}
-.ka .switch.on {
-  background: var(--text-3);
-  border-color: var(--text-3);
-}
-.ka .switch.on i {
-  left: 16px;
-  background: var(--text);
 }
 .rail-menu.prail-menu {
   z-index: var(--z-popover);
@@ -367,26 +342,6 @@
 }
 .window.rail-col .composer-wrap:not(.in-landing) .composer {
   padding-inline: calc(var(--dock-rail-w) + 16px) 16px;
-}
-.prail-edge-dot {
-  display: none;
-}
-.window.rail-auto .prail:not(.out) .prail-edge-dot {
-  display: block;
-  position: absolute;
-  top: calc(50% - 3px);
-  left: calc(-7px - var(--rail-lead));
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--danger);
-  pointer-events: none;
-  animation: prail-edge-dot var(--t-med) step-end;
-}
-@keyframes prail-edge-dot {
-  from {
-    visibility: hidden;
-  }
 }
 .window.side-hidden .prail.peek {
   visibility: visible;
@@ -421,8 +376,7 @@
     transition: none;
   }
   .prail-btn.prail-flash,
-  .window.side-hidden .prail.peek,
-  .window.rail-auto .prail:not(.out) .prail-edge-dot {
+  .window.side-hidden .prail.peek {
     animation: none;
   }
 }

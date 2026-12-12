@@ -1,4 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { getT } from '../../../i18n'
+
 export type WebName = { named: string } | { whole: string }
 
 const bare = (url: string): string => url.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').replace(/^www\./i, '')
@@ -13,13 +15,13 @@ const decode = (s: string): string => {
 
 const KNOWN: [RegExp, (id: string) => string][] = [
   [/^github\.com\/[^/]+\/[^/]+\/pull\/(\d+)(?:[/?#]|$)/, (n) => `PR #${n}`],
-  [/^github\.com\/[^/]+\/[^/]+\/issues\/(\d+)(?:[/?#]|$)/, (n) => `Issue #${n}`],
-  [/^github\.com\/[^/]+\/[^/]+\/actions\/runs\/(\d+)(?:[/?#]|$)/, (n) => `Actions run ${n}`],
+  [/^github\.com\/[^/]+\/[^/]+\/issues\/(\d+)(?:[/?#]|$)/, (n) => getT()('thread.web.issue', { n })],
+  [/^github\.com\/[^/]+\/[^/]+\/actions\/runs\/(\d+)(?:[/?#]|$)/, (n) => getT()('thread.web.actionsRun', { n })],
   [/^github\.com\/[^/]+\/[^/]+\/commit\/([0-9a-f]{7,40})(?:[/?#]|$)/i, (sha) => `Commit ${sha.slice(0, 7)}`],
-  [/^github\.com\/[^/]+\/[^/]+\/releases\/tag\/([^/?#]+)/, (tag) => `Release ${decode(tag)}`],
+  [/^github\.com\/[^/]+\/[^/]+\/releases\/tag\/([^/?#]+)/, (tag) => getT()('thread.web.release', { tag: decode(tag) })],
   [/^gitlab\.com\/.+?\/-\/merge_requests\/(\d+)(?:[/?#]|$)/, (n) => `MR !${n}`],
-  [/^gitlab\.com\/.+?\/-\/issues\/(\d+)(?:[/?#]|$)/, (n) => `Issue #${n}`],
-  [/^gitlab\.com\/.+?\/-\/pipelines\/(\d+)(?:[/?#]|$)/, (n) => `Pipeline ${n}`],
+  [/^gitlab\.com\/.+?\/-\/issues\/(\d+)(?:[/?#]|$)/, (n) => getT()('thread.web.issue', { n })],
+  [/^gitlab\.com\/.+?\/-\/pipelines\/(\d+)(?:[/?#]|$)/, (n) => getT()('thread.web.pipeline', { n })],
   [/^linear\.app\/[^/]+\/issue\/([a-z][a-z0-9]*-\d+)(?:[/?#]|$)/i, (key) => key.toUpperCase()],
   [/^[^/]+\.atlassian\.net\/browse\/([a-z][a-z0-9]*-\d+)(?:[/?#]|$)/i, (key) => key.toUpperCase()]
 ]

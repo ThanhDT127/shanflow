@@ -7,12 +7,10 @@ import './integrate.css'
 
 export function PushAskConfirm({
   sessionId,
-  turnRunning,
   busy,
   onPush
 }: {
   sessionId: string | null
-  turnRunning: boolean
   busy: boolean
   onPush: () => Promise<void>
 }): React.JSX.Element | null {
@@ -29,8 +27,7 @@ export function PushAskConfirm({
         branch={ask.branch}
         commits={ask.commits}
         busy={busy}
-        disabled={turnRunning || busy}
-        pushTitle={turnRunning ? 'Turn still running' : undefined}
+        disabled={busy}
         onPush={() => void onPush().catch(() => {}).finally(dropPushAsk)}
         onCancel={dropPushAsk}
       />

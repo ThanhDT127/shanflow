@@ -32,15 +32,16 @@ interface LineProps {
   note: string | undefined
   engine?: AgentEngine
   named: boolean
+  age?: string | undefined
 }
 
-export function LimitLine({ row, note, engine, named }: LineProps): React.JSX.Element {
+export function LimitLine({ row, note, engine, named, age }: LineProps): React.JSX.Element {
   const Mark = engine && ENGINE_MARK[engine]
   return (
     <div
       className={`limits-line${row.hot || note ? ' warn' : ''}`}
       role={note ? 'status' : undefined}
-      data-tip={note ? undefined : `${engine && named ? `${ENGINE_NAME[engine]} · ` : ''}${rowTitle(row)}`}
+      data-tip={note ? undefined : `${engine && named ? `${ENGINE_NAME[engine]} · ` : ''}${rowTitle(row)}${age ? ` · ${age}` : ''}`}
     >
       {Mark ? <Mark className="em" aria-hidden="true" /> : <Clock className="limits-ic" />}
       <span className="limits-sum num">

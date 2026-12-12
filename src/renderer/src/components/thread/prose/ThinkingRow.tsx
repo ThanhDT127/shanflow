@@ -6,18 +6,20 @@ import { Facts } from '../../lib/FactDot'
 import { ThinkingEye, useThinkingPosture } from './ThinkingEye'
 import { useRibbonMotion, ribbonClass } from './thinking-motion'
 import { useDeparture } from '../hooks/useThinkingDeparture'
+import { getT, useT } from '../../../i18n'
 
 type ThinkingItem = Extract<ThreadItem, { role: 'thinking' }>
 
 function ribbonLabel(item: ThinkingItem): { verb: string; dur?: string; meta?: string } {
+  const t = getT()
   const parts: string[] = []
-  if (item.tokens) parts.push(`${fmtTokens(item.tokens)} tokens`)
+  if (item.tokens) parts.push(t('thread.thinking.tokens', { tokens: fmtTokens(item.tokens) }))
   if (!item.streaming) {
     if (item.durationMs)
-      return { verb: 'Thought for', dur: fmtDuration(Math.max(1, Math.round(item.durationMs / 1000))) }
-    return parts.length ? { verb: 'Thought', meta: parts.join(' · ') } : { verb: 'Thought' }
+      return { verb: t('thread.thinking.thoughtFor'), dur: fmtDuration(Math.max(1, Math.round(item.durationMs / 1000))) }
+    return parts.length ? { verb: t('thread.thinking.thought'), meta: parts.join(' · ') } : { verb: t('thread.thinking.thought') }
   }
-  return { verb: 'Thinking', ...(parts.length ? { meta: parts.join(' · ') } : {}) }
+  return { verb: t('thread.thinking.thinking'), ...(parts.length ? { meta: parts.join(' · ') } : {}) }
 }
 
 function ThinkingSentence({
@@ -43,6 +45,7 @@ function ThinkingSentence({
 }
 
 export function ThinkingRow({ item, live }: { item: ThinkingItem; live?: boolean | undefined }) {
+  const t = useT()
   const posture = useThinkingPosture()
   const claim = useStore((s) => s.thinkingClaims[item.id])
   const setThinkingClaim = useStore((s) => s.setThinkingClaim)
@@ -63,13 +66,13 @@ export function ThinkingRow({ item, live }: { item: ThinkingItem; live?: boolean
         <ThinkingEye />
         <span className="act-target">
           {!expandable && !item.streaming && (
-            <span className="think-gone">Reasoning not kept after reload</span>
+            <span className="think-gone">{t('thread.thinking.notKept')}</span>
           )}
         </span>
         {expandable && (
           <FoldChevron
             open={open}
-            label={open ? 'Hide reasoning' : 'Show reasoning'}
+            label={t(open ? 'thread.thinking.hide' : 'thread.thinking.show')}
             chevClass="act-chev"
             className="think-chev"
             onToggle={() => setThinkingClaim(item.id, !open)}

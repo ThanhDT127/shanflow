@@ -33,7 +33,7 @@ export interface ProviderManagerDeps {
 export class ProviderManager {
   private proxy: ProviderProxy
 
-  constructor(private deps: ProviderManagerDeps) {
+  public constructor(private deps: ProviderManagerDeps) {
     this.proxy = new ProviderProxy({
       getKey: (p) => this.deps.keys.get(p),
       providerSettings: () => this.deps.getSettings().providers,
@@ -41,7 +41,7 @@ export class ProviderManager {
     })
   }
 
-  status(): ProviderStatus[] {
+  public status(): ProviderStatus[] {
     const settings = this.deps.getSettings().providers
     return PROVIDER_DEFS.map((def) => {
       const baseUrl = effectiveBaseUrl(def, settings[def.id])
@@ -62,14 +62,14 @@ export class ProviderManager {
     })
   }
 
-  supportedModelEntries(): SupportedModel[] {
+  public supportedModelEntries(): SupportedModel[] {
     const settings = this.deps.getSettings().providers
     return this.status()
       .filter((s) => providerUsable(PROVIDERS[s.id], s.enabled, s.hasKey))
       .flatMap((s) => providerModelEntries(PROVIDERS[s.id], settings[s.id]))
   }
 
-  async ensureProxy(): Promise<void> {
+  public async ensureProxy(): Promise<void> {
     const anyUsable = this.status().some((s) => providerUsable(PROVIDERS[s.id], s.enabled, s.hasKey))
     if (!anyUsable) return
     try {
@@ -79,7 +79,7 @@ export class ProviderManager {
     }
   }
 
-  envForSession(sessionId: string, model: ModelId): Record<string, string> {
+  public envForSession(sessionId: string, model: ModelId): Record<string, string> {
     const parsed = parseProviderModel(model)
     if (!parsed.provider) return {}
     const def = PROVIDERS[parsed.provider]
@@ -108,22 +108,22 @@ export class ProviderManager {
     }
   }
 
-  releaseSession(sessionId: string): void {
+  public releaseSession(sessionId: string): void {
     this.proxy.releaseSession(sessionId)
   }
 
-  async setKey(provider: ProviderId, key: string): Promise<ProviderStatus[]> {
+  public async setKey(provider: ProviderId, key: string): Promise<ProviderStatus[]> {
     this.deps.keys.set(provider, key.trim())
     await this.ensureProxy()
     return this.status()
   }
 
-  async clearKey(provider: ProviderId): Promise<ProviderStatus[]> {
+  public async clearKey(provider: ProviderId): Promise<ProviderStatus[]> {
     this.deps.keys.clear(provider)
     return this.status()
   }
 
-  async saveProviderSettings(provider: ProviderId, patch: ProviderSettings): Promise<ProviderStatus[]> {
+  public async saveProviderSettings(provider: ProviderId, patch: ProviderSettings): Promise<ProviderStatus[]> {
     const current = this.deps.getSettings().providers
     this.deps.saveSettings({
       providers: { ...current, [provider]: { ...current[provider], ...patch } }
@@ -132,7 +132,7 @@ export class ProviderManager {
     return this.status()
   }
 
-  shutdown(): void {
+  public shutdown(): void {
     this.proxy.stop()
   }
 }

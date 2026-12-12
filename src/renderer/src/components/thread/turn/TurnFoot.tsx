@@ -9,6 +9,8 @@ import { TurnGloss } from './TurnGloss'
 import { RelShort } from './RelShort'
 import { ForkButton } from './ForkChooser'
 import { trace } from '../../lib/trace'
+import { useT } from '../../../i18n'
+import { richT } from '../../../i18n/rich'
 
 const log = trace('thread')
 
@@ -27,20 +29,21 @@ export function TurnFoot({
   hold?: boolean | undefined
   onExplainSimply?: (() => void) | undefined
 }) {
+  const t = useT()
   const tailActs = (
     <div className="tail-acts">
       <IconCopyButton
         className="tail-act"
-        label="Copy answer"
-        tip="Copy answer"
+        label={t('thread.question.copyAnswer')}
+        tip={t('thread.question.copyAnswer')}
         getText={() => assistantText(items)}
       />
       {forkBefore !== undefined && <ForkButton before={forkBefore} anchorId={anchorId} />}
       {onExplainSimply && (
         <button
           className="tail-act"
-          aria-label="Break down answer"
-          data-tip="Break down answer"
+          aria-label={t('thread.turn.breakDown')}
+          data-tip={t('thread.turn.breakDown')}
           onClick={() => {
             log('explain-simply', { anchorId })
             onExplainSimply()
@@ -61,7 +64,7 @@ export function TurnFoot({
       <div className="tail-meta">
         {!!turnAt && (
           <span className="tail-time num" data-tip={absoluteTime(turnAt)}>
-            <RelShort at={turnAt} /> ago
+            {richT(t, 'thread.turn.ago', { time: <RelShort at={turnAt} /> })}
           </span>
         )}
         <TurnStat anchorId={anchorId} />

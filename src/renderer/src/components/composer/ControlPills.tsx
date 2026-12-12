@@ -6,26 +6,28 @@ import type { PermissionMode } from '@shared/protocol'
 import { Shield, ShieldOff, Check, Lock } from '../icons'
 import { ModelEffortPills } from './ModelEffortPills'
 import { pillEngine } from './engine-models'
-import { NEXT_TURN, REVIEW_LOCK_TEACH, appliesNextTurn, modesFor, shownMode } from './mode-options'
+import { NEXT_TURN, appliesNextTurn, modesFor, reviewLockTeach, shownMode } from './mode-options'
 import { networkTitleSuffix, shownNetwork } from './network-options'
 import { useDropdown } from './useDropdown'
 import { useOptionCascade } from './useOptionCascade'
 import { usePillMenu } from './usePillMenu'
 import type { PillMenu } from './pill-menu'
 import { trace } from '../lib/trace'
+import { useT } from '../../i18n'
 
 const log = trace('composer')
 
 function ReadOnlyPill() {
+  const t = useT()
   return (
     <button
       type="button"
       className="pill locked"
       aria-disabled="true"
-      data-tip={REVIEW_LOCK_TEACH}
+      data-tip={reviewLockTeach()}
     >
       <Lock />
-      Read-only
+      {t('composer.mode.readOnly')}
     </button>
   )
 }
@@ -37,6 +39,7 @@ export function ControlPills({
   pillMenu: PillMenu
   setPillMenu: (fn: (m: PillMenu) => PillMenu) => void
 }) {
+  const t = useT()
   const engine = useStore(pillEngine)
   const storedMode = useStore((s) => s.effectiveOptions(s.activeId).permissionMode)
   const running = useStore((s) => turnRunning(s, s.activeId))
@@ -74,8 +77,8 @@ export function ControlPills({
           ref={permRef}
           type="button"
           className={`pill permission-mode${mode === 'bypass' ? ' bypass' : ''}`}
-          data-tip={`Permission mode${networkTitleSuffix(engine, mode, network)}`}
-          aria-label={`Permission mode: ${current.label}`}
+          data-tip={t('composer.mode.pillTip', { suffix: networkTitleSuffix(engine, mode, network) })}
+          aria-label={t('composer.mode.pillLabel', { mode: current.label })}
           aria-haspopup="menu"
           aria-expanded={pillMenu === 'perm'}
           onClick={(e) => {
@@ -93,7 +96,7 @@ export function ControlPills({
               ref={menuRef}
               className="pill-dropdown perm-dropdown"
               role="menu"
-              aria-label="Permission mode"
+              aria-label={t('composer.mode.title')}
               style={permStyle}
               onKeyDown={onKeyDown}
             >
@@ -126,7 +129,7 @@ export function ControlPills({
               {allNext && (
                 <>
                   <div className="dropdown-sep" />
-                  <div className="dropdown-h dropdown-foot">Applies next turn</div>
+                  <div className="dropdown-h dropdown-foot">{NEXT_TURN.tip}</div>
                 </>
               )}
             </div>,

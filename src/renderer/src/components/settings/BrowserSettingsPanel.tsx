@@ -1,28 +1,25 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useRef, useState } from 'react'
 import type { BrowserSavedSite, ClaudeLogin, Project } from '@shared/protocol'
+import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import { trace } from '../lib/trace'
 import { chromeAbsentWhy } from '../mcp/mcp-list-copy'
-import { ResetLink, SetEmpty, SettingRow, SideLbl, Switch } from './controls'
+import { ResetLink, SetEmpty, SettingRow, SideLbl } from './controls'
+import { Button, Switch } from '../controls'
 import { fmtSavedAt } from './ProjectPermissionsPanel'
 import { FactDot } from '../lib/FactDot'
+import { richT } from '../../i18n/rich'
 
 const api = window.api
 const log = trace('settings')
-
-const CHROME_LABEL = 'Use your Chrome'
-const CHROME_TEACH =
-  "The agent opens, reads and clicks pages in your own Chrome, signed in as you, through the Claude in Chrome extension. The extension's site permissions apply, not this app's. The Browser beside the thread stays."
-const CHROME_CONSQ = 'Claude sessions · from the next turn'
-const CHROME_NEEDS_SIGN_IN = 'Needs a claude.ai sign-in'
-const CHROME_UNREAD = 'Couldn’t read the sign-in'
 
 function ChromeRow({ project }: { project: Project }) {
   const setChrome = useStore((s) => s.setBrowserChrome)
   const [auth, setAuth] = useState<ClaudeLogin>()
   const on = project.browserChrome !== false
   const without = auth && auth !== 'unread' ? auth : undefined
+  const t = useT()
 
   useEffect(() => {
     api.getClaudeAuth().then(setAuth, () => setAuth('unread'))
@@ -30,14 +27,14 @@ function ChromeRow({ project }: { project: Project }) {
 
   return (
     <SettingRow
-      label={CHROME_LABEL}
-      teach={without ? chromeAbsentWhy(without) : CHROME_TEACH}
-      consq={without ? CHROME_NEEDS_SIGN_IN : auth === 'unread' ? CHROME_UNREAD : CHROME_CONSQ}
+      label={t('settings.browser.chrome.label')}
+      teach={without ? chromeAbsentWhy(without) : t('settings.browser.chrome.teach')}
+      consq={t(without ? 'settings.browser.chrome.needsSignIn' : auth === 'unread' ? 'settings.browser.chrome.unread' : 'settings.browser.chrome.consq')}
     >
       <Switch
         on={on}
         disabled={!on && auth !== null}
-        ariaLabel={CHROME_LABEL}
+        ariaLabel={t('settings.browser.chrome.label')}
         onChange={(on) => {
           log('write', { scope: 'project', key: 'browserChrome', value: on })
           setChrome(project.id, on)
@@ -47,13 +44,7 @@ function ChromeRow({ project }: { project: Project }) {
   )
 }
 
-const KEEP_TEACH =
-  "Sign-ins and site data for this project's pages survive a restart. Logins that end when you quit still end. " +
-  'Changing this reloads the open pages; turning it off signs them out.' +
-  (api.platform === 'win32' ? ' A roaming Windows profile copies them to other computers.' : '')
-
-const SITES_TEACH =
-  'Sites saved from an earlier "Always allow". They apply to the whole project, in every session. Remove one and it asks again.'
+const KEEP_TEACH = api.platform === 'win32' ? 'settings.browser.keep.teachWin' : 'settings.browser.keep.teach'
 
 export function BrowserSettingsPanel({ project }: { project: Project }) {
   const setKeepCookies = useStore((s) => s.setBrowserKeepCookies)
@@ -61,6 +52,7 @@ export function BrowserSettingsPanel({ project }: { project: Project }) {
   const [sites, setSites] = useState<BrowserSavedSite[]>([])
   const [armed, setArmed] = useState(false)
   const shownProject = useRef(project.id)
+  const t = useT()
 
   useEffect(() => {
     shownProject.current = project.id
@@ -85,10 +77,10 @@ export function BrowserSettingsPanel({ project }: { project: Project }) {
     <>
       <ChromeRow project={project} />
 
-      <SettingRow label="Keep cookies" teach={KEEP_TEACH} consq="Stored unencrypted on this computer.">
+      <SettingRow label={t('settings.browser.keep.label')} teach={t(KEEP_TEACH)} consq={t('settings.browser.keep.consq')}>
         <Switch
           on={project.browserKeepCookies !== false}
-          ariaLabel="Keep cookies"
+          ariaLabel={t('settings.browser.keep.label')}
           onChange={(on) => {
             log('write', { scope: 'project', key: 'browserKeepCookies', value: on })
             setKeepCookies(project.id, on)
@@ -96,7 +88,7 @@ export function BrowserSettingsPanel({ project }: { project: Project }) {
         />
       </SettingRow>
 
-      <SideLbl title={SITES_TEACH}>Allowed sites</SideLbl>
+      <SideLbl title={t('settings.browser.sites.teach')}>{t('settings.browser.sites.label')}</SideLbl>
 
       {sites.length === 0 && <SetEmpty />}
       {sites.map((s) => (
@@ -106,13 +98,13 @@ export function BrowserSettingsPanel({ project }: { project: Project }) {
             <span>
               {s.savedFrom ? (
                 <>
-                  saved in <i>{s.savedFrom}</i>
+                  {richT(t, 'settings.browser.sites.savedIn', { session: <i>{s.savedFrom}</i> })}
                   <FactDot />
                   {fmtSavedAt(s.savedAt)}
                 </>
               ) : (
                 <>
-                  saved
+                  {t('settings.browser.sites.saved')}
                   <FactDot />
                   {fmtSavedAt(s.savedAt)}
                 </>
@@ -120,21 +112,20 @@ export function BrowserSettingsPanel({ project }: { project: Project }) {
             </span>
           </div>
           <div className="ctl">
-            <ResetLink label="remove" onClick={() => forget(s.host)} />
+            <ResetLink label={t('settings.permissions.rules.remove')} onClick={() => forget(s.host)} />
           </div>
         </div>
       ))}
 
       <div className="set-row danger-row">
         <div className="info">
-          <b>Clear browsing data</b>
-          <span>Allowed sites stay.</span>
+          <b>{t('settings.browser.clear.label')}</b>
+          <span>{t('settings.browser.clear.consq')}</span>
         </div>
         <div className="ctl">
-          <button
-            type="button"
-            className="btn danger"
-            data-tip="Signs out of every site"
+          <Button
+            variant="danger"
+            data-tip={t('settings.browser.clear.tip')}
             onClick={() => {
               if (!armed) {
                 setArmed(true)
@@ -145,8 +136,8 @@ export function BrowserSettingsPanel({ project }: { project: Project }) {
               clearData(project.id)
             }}
           >
-            {armed ? 'Click again to clear' : 'Clear…'}
-          </button>
+            {armed ? t('settings.browser.clear.confirm') : t('settings.browser.clear.button')}
+          </Button>
         </div>
       </div>
     </>

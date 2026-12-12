@@ -3,6 +3,8 @@ import { homedir } from 'os'
 import { shell } from 'electron'
 import { join } from 'path'
 import { underAllowedRoot } from '../../allowed-root'
+import { openUnlessRunnable } from './os'
+import { runsWhenOpened } from '../../platform/runs-when-opened'
 import type { ElicitationAnswer, EngineScope, InstructionFileKey, McpConfigScope, McpRosterRead, SandboxEdit } from '@shared/protocol'
 import { mcpCatalog } from '../../project/mcp-catalog'
 import type { HandlerContext, HandlersFor } from '../handler-context'
@@ -68,12 +70,14 @@ export function projectConfigHandlers(
       const project = ctx.projectStore.getProject(projectId)
       if (!project) return
       if (!underAllowedRoot(path, [project.path, join(homedir(), '.claude'), CODEX_AGENTS_MD])) return
-      await shell.openPath(path)
+      await openUnlessRunnable(path, () => shell.openPath(path))
     },
     createInstructionFile: (projectId: string, file: InstructionFileKey) =>
       ctx.manager.projectAdmin.createInstructionFile(projectId, file),
     openCodexConfig: async () => {
-      if (await shell.openPath(join(CODEX_HOME, 'config.toml'))) await shell.openPath(CODEX_HOME)
+      const config = join(CODEX_HOME, 'config.toml')
+      if (await runsWhenOpened(config)) return shell.showItemInFolder(config)
+      if (await shell.openPath(config)) await shell.openPath(CODEX_HOME)
     },
     codexMcpRoster: (projectId: string) => ctx.manager.mcp.codexRoster(projectId),
     getProjectVcs: (projectId: string) => ctx.manager.projectAdmin.getProjectVcs(projectId),

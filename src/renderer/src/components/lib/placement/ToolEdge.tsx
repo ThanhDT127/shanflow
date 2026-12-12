@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { docZoom } from '../../../fontScale'
 import { DragEdge } from './DragEdge'
-import { FLOAT_STRIP_PX, PANEL_FLOOR_PX, THREAD_MIN_PX } from './mode'
+import { PANEL_FLOOR_PX, THREAD_MIN_PX } from './mode'
 import { setToolWidth, type WidthSlot } from './widths'
+import { useT } from '../../../i18n'
 
 export function paneStop(pane: HTMLElement | null, keep: number): number {
   const main = document.querySelector('.main')
@@ -24,12 +25,13 @@ export function ToolEdge({
   pane: () => HTMLElement | null
   className?: string | undefined
 }): React.JSX.Element {
+  const t = useT()
   return (
     <DragEdge
-      label="Resize the panel"
+      label={t('chrome.placement.resize')}
       className={className}
       width={() => paneWidth(pane())}
-      max={() => paneStop(pane(), slot === 'float' ? FLOAT_STRIP_PX : THREAD_MIN_PX)}
+      max={() => paneStop(pane(), slot === 'float' ? 0 : THREAD_MIN_PX)}
       set={(px) => setToolWidth(tool, slot, px)}
     />
   )

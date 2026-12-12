@@ -2,12 +2,14 @@
 import { useEffect, useState } from 'react'
 import type { EngineAuth } from '@shared/protocol'
 import { AGY_LOGOUT_CMD } from '@shared/antigravity'
+import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import { SheetTermViewport, TermGridProbe } from '../dock/terminal/TermViewport'
 import { onTermExit } from '../dock/terminal/termHosts'
 import { Cmd } from './Cmd'
 import { SheetFrame } from './SheetFrame'
 import { useAgyTerminalRun } from './useAgyTerminalRun'
+import { Button } from '../controls'
 
 export const SIGN_OUT_LATE_MS = 60_000
 
@@ -28,6 +30,7 @@ function SignOutRun({ retry }: { retry: () => void }) {
   const [late, setLate] = useState(false)
   const [ended, setEnded] = useState(false)
   const manual = term === 'manual'
+  const t = useT()
 
   useEffect(() => {
     const timer = setTimeout(() => setLate(true), SIGN_OUT_LATE_MS)
@@ -40,20 +43,20 @@ function SignOutRun({ retry }: { retry: () => void }) {
   }, [terminalId, loadEngineAuth])
 
   return (
-    <SheetFrame title="Sign out of Antigravity" wide onClose={ended || manual ? close : () => {}}>
+    <SheetFrame title={t('settings.signOut.title', { engine: 'Antigravity' })} wide onClose={ended || manual ? close : () => {}}>
       <div className="si-body">
-        <p>Antigravity’s CLI keeps one Google login on this computer, so this signs it out everywhere, your terminal too.</p>
+        <p>{t('settings.signOut.shared.agy')}</p>
         {manual ? (
           <p className="si-fail">
-            Couldn’t open a terminal here. Run this in your own, type {AGY_LOGOUT_CMD}, then Check again:
+            {t('settings.signOut.agy.manual', { cmd: AGY_LOGOUT_CMD })}
             <Cmd text="agy" />
           </p>
         ) : ended ? (
-          <p className="si-fail">Still signed in.</p>
+          <p className="si-fail">{t('settings.signOut.still')}</p>
         ) : (
           <p className="si-wait" role="status">
             <span className="si-spin" aria-hidden="true" />
-            {late ? `Still signed in. Type ${AGY_LOGOUT_CMD} below.` : 'Signing out… If agy asks to trust the folder, answer it below.'}
+            {late ? t('settings.signOut.agy.late', { cmd: AGY_LOGOUT_CMD }) : t('settings.signOut.agy.working')}
           </p>
         )}
         {!manual && (
@@ -62,21 +65,28 @@ function SignOutRun({ retry }: { retry: () => void }) {
           </div>
         )}
       </div>
-      <div className="sheet-actions">
-        {ended && (
-          <button type="button" className="btn primary" onClick={retry}>
-            Try again
-          </button>
-        )}
-        {manual && (
-          <button type="button" className="btn primary" onClick={() => void loadEngineAuth('restart', 'antigravity')}>
-            Check again
-          </button>
-        )}
-        <button type="button" className="btn" onClick={close}>
-          {ended || manual ? 'Close' : 'Cancel'}
-        </button>
-      </div>
+      <SignOutActions ended={ended} manual={manual} late={late} retry={retry} close={close} />
     </SheetFrame>
+  )
+}
+
+function SignOutActions(p: { ended: boolean; manual: boolean; late: boolean; retry: () => void; close: () => void }) {
+  const t = useT()
+  const loadEngineAuth = useStore((s) => s.loadEngineAuth)
+  const canCheck = p.manual || (p.late && !p.ended)
+  return (
+    <div className="sheet-actions">
+      {p.ended && (
+        <Button variant="primary" onClick={p.retry}>
+          {t('settings.tryAgain')}
+        </Button>
+      )}
+      {canCheck && (
+        <Button variant="primary" onClick={() => void loadEngineAuth('restart', 'antigravity')}>
+          {t('settings.signIn.checkAgain')}
+        </Button>
+      )}
+      <Button onClick={p.close}>{p.ended || p.manual ? t('common.close') : t('common.cancel')}</Button>
+    </div>
   )
 }

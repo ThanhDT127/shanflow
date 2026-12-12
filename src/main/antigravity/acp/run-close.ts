@@ -4,7 +4,7 @@ import type { AgyTurnEnd } from '../errors'
 import { terminalEvents, turnRecord, type TerminalCtx } from '../turn-outcomes'
 import { AGY_DEFAULT_MODEL, agyModelId, isAgyVerifyReply } from '@shared/antigravity'
 import type { AgentEvent, ModelId } from '@shared/protocol'
-import { autoCompactAt, type AcpCompaction } from './compact'
+import { agyFireAt, type AcpCompaction } from './compact'
 import type { AcpNormalizer } from './normalize'
 import { usageOf } from './run-end'
 import type { AcpRunDeps } from './run-deps'
@@ -30,10 +30,10 @@ export function closeTurn(f: CloseFacts, end: AgyTurnEnd, result: PromptResult |
   recordTurn(f, end, ctx)
 }
 
-export function recordTurn(f: CloseFacts, end: AgyTurnEnd, ctx = terminalCtx(f, null)): void {
+export function recordTurn(f: CloseFacts, end: AgyTurnEnd, ctx = terminalCtx(f, null), quit = false): void {
   if (f.startedAt === undefined) return
   const rec = turnRecord(end, { ...ctx, at: f.startedAt, fast: f.params.fastMode === true, normalizer: f.normalizer, compactionSummary: f.compaction.summaryText })
-  f.deps.records.append(f.cid, f.compaction.record(rec))
+  f.deps.records.append(f.cid, f.compaction.record(quit ? { ...rec, end: 'quit' } : rec))
 }
 
 function applyEffect(f: CloseFacts, end: Extract<AgyTurnEnd, { copy: unknown }>): void {
@@ -54,7 +54,7 @@ function terminalCtx(f: CloseFacts, usage: TerminalCtx['usage']): TerminalCtx {
     usage,
     contextTokens: normalizer.lastContextTokens ?? usage?.prompt,
     contextWindow: f.window,
-    autoCompactAt: autoCompactAt(f.window, deps.profile.autoCompactRatio),
+    autoCompactAt: agyFireAt(f.window, params.compactAt, deps.profile.autoCompactRatio),
     sessionTokens: deps.spent(params.sessionId, f.cid, usage?.total ?? 0)
   }
 }

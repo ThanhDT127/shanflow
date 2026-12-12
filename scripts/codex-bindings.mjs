@@ -15,7 +15,7 @@ const DRIFT_LIST_MAX = 40
 const check = process.argv.includes('--check')
 const bin = process.env.CODEX_BIN
 if (!bin) {
-  console.error('codex:bindings: set CODEX_BIN to the pinned codex binary (codex-cli 0.167.0)')
+  console.error('codex:bindings: set CODEX_BIN to the pinned codex binary (codex-cli 0.177.3)')
   process.exit(2)
 }
 

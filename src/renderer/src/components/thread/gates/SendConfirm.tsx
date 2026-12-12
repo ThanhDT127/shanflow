@@ -11,10 +11,14 @@ import { DcHead, DcRecord, DecisionCard } from './DecisionCard'
 import { keepOpenOnSend, SentMessage, SentStandIn } from './Messaging'
 import { keyTip } from './approval-copy'
 import { cardChoice, cardKeys } from './card-keys'
+import { getT, useT } from '../../../i18n'
+import { richT } from '../../../i18n/rich'
+import { Button } from '../../controls'
 
 type ConfirmItem = Extract<ThreadItem, { role: 'confirm' }>
 
 export function SendConfirm({ item }: { item: ConfirmItem }) {
+  const t = useT()
   const answer = useStore((s) => s.answerSendConfirm)
   const ownProjectId = useOwnProjectId()
   const [trust, setTrust] = useState(false)
@@ -25,16 +29,16 @@ export function SendConfirm({ item }: { item: ConfirmItem }) {
   if (!pending)
     return (
       <DcRecord kind="send">
-        Not sent
+        {t('thread.sent.notSent')}
         <FactDot />
         <b>{item.targetTitle}</b>
       </DcRecord>
     )
 
-  const where = item.projectId === ownProjectId ? 'this project' : item.projectName
+  const where = item.projectId === ownProjectId ? t('thread.pick.thisProject') : item.projectName
   const sub = `${where}${replySuffix(item.needsResponse)}`.replace(/^ · /, '')
   return (
-    <DecisionCard tone="msg" className="send-confirm" aria-label="Send to another session" {...cardKeys()}>
+    <DecisionCard tone="msg" className="send-confirm" aria-label={t('thread.confirm.label')} {...cardKeys()}>
       <DcHead
         kind="send"
         after={
@@ -45,43 +49,42 @@ export function SendConfirm({ item }: { item: ConfirmItem }) {
           )
         }
       >
-        Send to “{item.targetTitle}”?
+        {t('thread.confirm.title', { name: item.targetTitle })}
       </DcHead>
       <SentMessage title={item.title} body={item.body} open={open} onToggle={() => setOpen(!open)} />
       {!item.checkIn && !item.mentioned && (
         <label
           className="dc-check send-trust"
-          data-tip="This target, this session"
+          data-tip={t('thread.confirm.trustTip')}
         >
           <input type="checkbox" checked={trust} onChange={(e) => setTrust(e.target.checked)} />
-          Don’t ask again this session for {item.targetTitle}
+          {t('thread.confirm.trust', { name: item.targetTitle })}
         </label>
       )}
       {item.mentioned && (
-        <div className="dc-note nonbypass">{`You addressed #${item.mentioned} this turn. The agent is sending to ${item.targetTitle}.`}</div>
+        <div className="dc-note nonbypass">{t('thread.confirm.mentioned', { mention: item.mentioned, name: item.targetTitle })}</div>
       )}
       <ConfirmFoot item={item} />
-      <UnattendedLine requestId={item.requestId} safe="Not sent" />
+      <UnattendedLine requestId={item.requestId} safe={t('thread.sent.notSent')} />
       <div className="dc-acts">
-        <button
-          className="dc-btn primary"
+        <Button
+          variant="primary"
           {...cardChoice(1)}
           onClick={() => {
             if (open) keepOpenOnSend(item.targetTitle, item.title)
             answer(item.requestId, true, trust)
           }}
-          {...keyTip(1, 'Send')}
+          {...keyTip(1, t('common.send'))}
         >
-          Send
-        </button>
-        <button
-          className="dc-btn"
+          {t('common.send')}
+        </Button>
+        <Button
           {...cardChoice(2, 'safe')}
           onClick={() => answer(item.requestId, false)}
-          {...keyTip(2, 'Cancel')}
+          {...keyTip(2, t('common.cancel'))}
         >
-          Cancel
-        </button>
+          {t('common.cancel')}
+        </Button>
       </div>
     </DecisionCard>
   )
@@ -89,16 +92,17 @@ export function SendConfirm({ item }: { item: ConfirmItem }) {
 
 function checkInText(c: SendCheckIn, targetTitle: string): string {
   return c.reason === 'loop'
-    ? `Check-in: ${c.count} messages in a row between sessions without you.`
-    : `Check-in: message ${c.count} to ${targetTitle} in this turn.`
+    ? getT()('thread.confirm.checkInLoop', { count: String(c.count) })
+    : getT()('thread.confirm.checkInTurn', { count: String(c.count), name: targetTitle })
 }
 
 function ConfirmFoot({ item }: { item: ConfirmItem }) {
+  const t = useT()
   if (!item.checkIn) return null
   return (
     <div
       className="dc-note nonbypass"
-      data-tip="Pauses when sessions keep messaging"
+      data-tip={t('thread.confirm.checkInTip')}
     >
       {checkInText(item.checkIn, item.targetTitle)}
     </div>

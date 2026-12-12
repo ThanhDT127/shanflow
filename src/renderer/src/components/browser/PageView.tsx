@@ -11,8 +11,10 @@ import { PageStates } from './PageStates'
 import { registerBrowserSlot } from './browserSlot'
 import { layoutRect } from '../../fontScale'
 import type { Size } from './hostLayout'
+import { useT } from '../../i18n'
 
 export function PageView({ page, sessionId }: { page: BrowserPage | null; sessionId: string }): React.JSX.Element {
+  const t = useT()
   const slotRef = useRef<HTMLDivElement>(null)
   const slot = useSlotSize(slotRef)
   const pageId = page?.id
@@ -21,7 +23,7 @@ export function PageView({ page, sessionId }: { page: BrowserPage | null; sessio
     return registerBrowserSlot(pageId, slotRef.current)
   }, [pageId])
   return (
-    <section className="bw-page" aria-label="Page">
+    <section className="bw-page" aria-label={t('files.browser.page')}>
       {page && <AddressRow page={page} slot={slot} />}
       {page && <ControlRow page={page} />}
       <div className="bw-view" ref={slotRef}>

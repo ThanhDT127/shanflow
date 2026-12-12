@@ -80,11 +80,7 @@
   gap: var(--sp-2);
 }
 .rev-head .btn {
-  white-space: nowrap;
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 .rev-head .btn svg {
   width: 12px;
@@ -231,6 +227,9 @@
   font-weight: var(--fw-semibold);
   white-space: nowrap;
 }
+.chg-wt {
+  font-weight: var(--fw-medium);
+}
 .ladder-float.changes-float {
   background: var(--panel);
 }
@@ -306,7 +305,7 @@
 }
 .dock-head .stats .files {
   font-size: var(--fs-label);
-  font-weight: var(--fw-semibold);
+  font-weight: var(--fw-medium);
   color: var(--text);
   letter-spacing: -0.01em;
 }
@@ -355,81 +354,9 @@
   stroke: currentColor;
   fill: none;
 }
-.dock-head .rev-iso {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-}
-.dock-head .rev-iso .wt {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: calc(20px * var(--ui-k, 1));
-  padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-pill);
-  font-size: var(--fs-label);
-  color: var(--text-2);
-  white-space: nowrap;
-}
-.dock-head .rev-iso .wt svg {
-  width: 11px;
-  height: 11px;
-  color: var(--text-3);
-  flex: none;
-}
-.dock-head .rev-iso .wt .br {
-  max-width: 16ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-@container dock-head (max-width: 400px) {
-  .dock-head .rev-iso .wt {
-    padding: 0 5px;
-  }
-  .dock-head .rev-iso .wt .br {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-  }
-}
-
 .scope {
   position: relative;
   flex: none;
-}
-.scope-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: calc(24px * var(--ui-k, 1));
-  padding: 0 6px 0 9px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-pill);
-  background: var(--card);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-label);
-  font-weight: var(--fw-semibold);
-  letter-spacing: -0.01em;
-  cursor: pointer;
-}
-.scope-btn:hover,
-.scope.open .scope-btn {
-  background: var(--card-2);
-  border-color: var(--border-strong);
-}
-.scope-btn .sc-cv {
-  width: 9px;
-  height: 9px;
-  opacity: 0.55;
-  transition: transform 0.15s ease;
-}
-.scope.open .scope-btn .sc-cv {
-  transform: rotate(180deg);
 }
 .scope-pop {
   position: absolute;
@@ -1142,35 +1069,6 @@
 .panel-recap .recap-text {
   white-space: pre-line;
   min-width: 0;
-}
-.panel-recap .recap-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font: inherit;
-  font-size: var(--fs-label);
-  color: var(--text-2);
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: var(--r-2);
-  height: calc(28px * var(--ui-k, 1));
-  padding: 0 10px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.panel-recap .recap-btn:hover:not(:disabled) {
-  color: var(--text);
-  border-color: var(--border-strong);
-}
-.panel-recap .recap-btn:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-.panel-recap .recap-btn svg {
-  width: 13px;
-  height: 13px;
-  stroke: var(--text-2);
-  flex: none;
 }
 .panel-recap .recap-miss {
   margin: 0 0 6px;

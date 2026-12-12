@@ -1,28 +1,27 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { Fragment, useEffect, useState } from 'react'
 import type { Project, SkillDoctorFacts } from '@shared/protocol'
+import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import type { SkillInfo } from '../../store/types'
 import { trace } from '../lib/trace'
 import { doctorLine, pluginSkills, projectSkillSet, skillUse, skillsOf, skillsPatch, tierState, type SkillTierState } from '../../store/skills'
 import { changedSinceOpen, pluginKey, rosterOf } from '../../store/slices/plugins'
-import { CHANGED_TIP } from '../plugins/plugin-copy'
 import { usePluginRead } from '../plugins/usePluginRoster'
-import { InfoDot, ResetLink, Seg, SideLbl, Switch } from './controls'
+import { InfoDot, ResetLink, SideLbl } from './controls'
+import { Segmented, Switch } from '../controls'
 import { FilterField } from '../lib/FilterField'
 import { onFilterEscape } from '../lib/overlay/escape'
 import { matchingSkills } from './skill-filter'
 import { EngLbl, useShowEngines } from './engine-controls'
 import { Facts } from '../lib/FactDot'
+import { richT } from '../../i18n/rich'
 
 const log = trace('settings')
 
-const TEACH =
-  'Scope this project’s sessions to the skills their work needs — trims skill-listing tokens and ' +
-  'tool-choice noise. A filter, not a sandbox: the skill files stay readable either way. Sessions ' +
-  'can still pick their own set. Changes apply from the next send, which re-writes that turn cold.'
-
 export function ProjectSkillsPanel({ project }: { project: Project }) {
+  const t = useT()
+  const teach = t('settings.skills.focus.teach')
   const onDisk = useStore((s) => s.skills[project.id])
   const loadSkills = useStore((s) => s.loadSkills)
   const setProjectSetting = useStore((s) => s.setProjectSetting)
@@ -53,16 +52,19 @@ export function ProjectSkillsPanel({ project }: { project: Project }) {
   const idOf = (name: string): string => (plugins?.marketplaces ?? []).flatMap((m) => m.plugins).find((p) => p.name === name)?.id ?? name
   const pluginHeading = (name: string): React.ReactNode => (
     <>
-      Plugin —{' '}
-      <button type="button" className="plug-lnk" data-tip="Open in Plugins" onClick={() => openPlugins({ engine: 'claude', focus: idOf(name), back: 'skillsproj' })}>
-        {name} ↗
-      </button>
+      {richT(t, 'settings.skills.pluginGroup', {
+        plugin: (
+          <button type="button" className="plug-lnk" data-tip={t('settings.plugins.openInPlugins')} onClick={() => openPlugins({ engine: 'claude', focus: idOf(name), back: 'skillsproj' })}>
+            {name} ↗
+          </button>
+        )
+      })}
     </>
   )
   const pluginTag = (name: string): React.ReactNode =>
     changedSinceOpen(changes[pluginKey('claude', idOf(name))]) && (
-      <span className="plg-tag" data-tip={CHANGED_TIP}>
-        new sessions
+      <span className="plg-tag" data-tip={t('settings.plugins.changedTip')}>
+        {t('settings.plugins.newSessions')}
       </span>
     )
   const value = skillsOf(project.settings)
@@ -86,8 +88,7 @@ export function ProjectSkillsPanel({ project }: { project: Project }) {
     const shown = matchingSkills(list, heading, query)
     if (shown.length === 0) return null
     const on = list.filter((s) => active.has(s.name)).length
-    const count =
-      state === 'inherit' ? ' · all on' : state === 'none' ? ' · all off' : ` · ${on} of ${list.length} on`
+    const count = ` · ${state === 'inherit' ? t('settings.skills.allOn') : state === 'none' ? t('settings.skills.allOff') : t('settings.skills.someOn', { on, total: list.length })}`
     return (
       <>
         <SideLbl>
@@ -115,7 +116,7 @@ export function ProjectSkillsPanel({ project }: { project: Project }) {
                 {state === 'pick' ? (
                   <Switch ariaLabel={s.name} on={isOn} onChange={() => toggle(s.name)} />
                 ) : (
-                  <span className="sk-state">{isOn ? 'On' : 'Off'}</span>
+                  <span className="sk-state">{isOn ? t('settings.on') : t('settings.off')}</span>
                 )}
               </div>
             </div>
@@ -127,38 +128,38 @@ export function ProjectSkillsPanel({ project }: { project: Project }) {
 
   const list = skills ?? []
   const groups = [
-    ['project', group('Project — .claude/skills', 'Project — .claude/skills', list.filter((s) => s.scope === 'project'))],
-    ['personal', group('Personal — ~/.claude/skills', 'Personal — ~/.claude/skills', list.filter((s) => s.scope === 'user'))],
+    ['project', group(t('settings.skills.group.project'), t('settings.skills.group.project'), list.filter((s) => s.scope === 'project'))],
+    ['personal', group(t('settings.skills.group.personal'), t('settings.skills.group.personal'), list.filter((s) => s.scope === 'user'))],
     ...pluginNames.map((name) => [
       `plugin ${name}`,
-      group(pluginHeading(name), `Plugin — ${name}`, list.filter((s) => s.plugin === name), pluginTag(name))
+      group(pluginHeading(name), t('settings.skills.pluginGroup', { plugin: name }), list.filter((s) => s.plugin === name), pluginTag(name))
     ])
   ].flatMap(([key, el]) => (el ? [<Fragment key={key as string}>{el}</Fragment>] : []))
 
   return (
     <>
-      {showEngines && <EngLbl engine="claude" text="Claude sessions" />}
-      <div className={`set-row sk-focus${state !== 'inherit' ? ' over' : ''}`} data-teach={TEACH}>
+      {showEngines && <EngLbl engine="claude" text={t('settings.skills.engineSessions', { engine: 'Claude' })} />}
+      <div className={`set-row sk-focus${state !== 'inherit' ? ' over' : ''}`} data-teach={teach}>
         <div className="info">
           <span className="lbl-row">
-            <b>Skill focus</b>
-            <InfoDot teach={TEACH} />
+            <b>{t('settings.skills.focus.label')}</b>
+            <InfoDot teach={teach} />
           </span>
-          <span>which skills sessions here start with</span>
+          <span>{t('settings.skills.focus.consq')}</span>
         </div>
         <div className={`ctl${state !== 'inherit' ? ' overridden' : ''}`}>
-          <Seg<SkillTierState>
-            ariaLabel="Skill focus"
+          <Segmented<SkillTierState>
+            ariaLabel={t('settings.skills.focus.label')}
             options={[
-              { value: 'inherit', label: 'Inherit — App (all)' },
-              { value: 'pick', label: 'Pick' },
-              { value: 'none', label: 'None' }
+              { value: 'inherit', label: t('settings.skills.focus.inherit') },
+              { value: 'pick', label: t('settings.skills.focus.pick') },
+              { value: 'none', label: t('settings.skills.focus.none') }
             ]}
             value={state}
             onChange={setTier}
           />
           {state !== 'inherit' && (
-            <ResetLink label="reset to inherit — App (all)" onClick={() => setTier('inherit')} />
+            <ResetLink label={t('settings.skills.focus.reset')} onClick={() => setTier('inherit')} />
           )}
         </div>
       </div>
@@ -166,10 +167,9 @@ export function ProjectSkillsPanel({ project }: { project: Project }) {
       {skills && all.length === 0 ? (
         <div className="set-row cfg-row">
           <div className="info">
-            <b>No skills discovered yet</b>
+            <b>{t('settings.skills.noneFound')}</b>
             <span>
-              project skills live in .claude/skills/&lt;name&gt;/SKILL.md, user skills in
-              ~/.claude/skills
+              {t('settings.skills.whereTheyLive', { project: '.claude/skills/<name>/SKILL.md', user: '~/.claude/skills' })}
             </span>
           </div>
           <div className="ctl" />
@@ -180,14 +180,14 @@ export function ProjectSkillsPanel({ project }: { project: Project }) {
             icon
             className="sk-search"
             onClear={() => setQuery('')}
-            clearTitle="Clear"
-            placeholder="Filter skills"
-            aria-label="Filter skills"
+            clearTitle={t('common.clear')}
+            placeholder={t('settings.skills.filter')}
+            aria-label={t('settings.skills.filter')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onFilterEscape(query, () => setQuery(''))}
           />
-          {groups.length ? groups : query.trim() && <p className="sc-empty">No skills match “{query.trim()}”</p>}
+          {groups.length ? groups : query.trim() && <p className="sc-empty">{t('settings.skills.noMatch', { q: query.trim() })}</p>}
         </>
       )}
     </>

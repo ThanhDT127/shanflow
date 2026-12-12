@@ -81,11 +81,14 @@
   position: relative;
   margin-top: 0;
 }
-.ts-menu :is(.row-trash, .run-act, .rename-edit) {
+.ts-menu :is(.row-trash, .rt, .rename-edit, .grp-new, .grp-empty, .run-act, .run-st) {
   display: none !important;
 }
-.ts-menu .srun-row .el {
-  display: inline !important;
+.ts-menu .srun-lead .t-ic {
+  display: grid !important;
+}
+.ts-menu :is(.term-row, .srun-row) {
+  grid-template-columns: 16px minmax(0, 1fr) !important;
 }
 
 .lt-btn svg {

@@ -7,6 +7,8 @@ import { Tick } from '../sidebar/menu-glyphs'
 import { isComposing } from '../lib/keyboard'
 import { onEscape } from '../lib/overlay/escape'
 import { branchRows, type BranchChoice } from './branch-pick'
+import { useT } from '../../i18n'
+import { NODE, withNodes } from '../../i18n/rich'
 
 export function BranchList({ git, base, name, pick, onPick, onClose }: {
   git: GitInfo | undefined
@@ -19,6 +21,7 @@ export function BranchList({ git, base, name, pick, onPick, onClose }: {
   const [q, setQ] = useState('')
   const [now] = useState(Date.now)
   const [active, setActive] = useState<number | null>(null)
+  const t = useT()
   const { newName, rows } = branchRows(git, q, now)
   const choices: BranchChoice[] = [
     ...(newName === null ? [] : [newName ? { name: newName, existing: false } : null]),
@@ -46,14 +49,14 @@ export function BranchList({ git, base, name, pick, onPick, onClose }: {
   }
 
   return (
-    <div ref={ref} className="rail-menu ctx-menu wt-br-pop" role="menu" aria-label="Branch" onMouseDown={(e) => e.stopPropagation()}>
+    <div ref={ref} className="rail-menu ctx-menu wt-br-pop" role="menu" aria-label={t('chrome.setup.branch')} onMouseDown={(e) => e.stopPropagation()}>
       <div className="wbp-find">
         <input
           className="filter-field"
           autoFocus
           spellCheck={false}
-          placeholder="Find or name a branch"
-          aria-label="Find or name a branch"
+          placeholder={t('chrome.wt.findBranch')}
+          aria-label={t('chrome.wt.findBranch')}
           value={q}
           onChange={(e) => {
             setQ(e.target.value)
@@ -66,9 +69,9 @@ export function BranchList({ git, base, name, pick, onPick, onClose }: {
         <button type="button" role="menuitemradio" aria-checked={ticked === 0} className={at === 0 ? 'kb' : undefined} onClick={() => onPick(choices[0]!)}>
           <Plus />
           <span className="nm">
-            New branch <code>{newName || defaultWorktreeBranch(name)}</code>
+            {withNodes(t('chrome.wt.newBranch', { branch: NODE[0] }), <code>{newName || defaultWorktreeBranch(name)}</code>)}
           </span>
-          {base && <span className="rm-meta">from {base}</span>}
+          {base && <span className="rm-meta">{t('chrome.wt.from', { base })}</span>}
           <Tick on={ticked === 0} held />
         </button>
       )}

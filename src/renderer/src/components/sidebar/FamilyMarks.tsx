@@ -7,6 +7,7 @@ import { shownStatuses } from '../../store/session-status'
 import { familyFold, nestStateWord } from '../../store/nesting'
 import { ChevronRight } from '../icons'
 import { trace } from '../lib/trace'
+import { useT, getT } from '../../i18n'
 
 const log = trace('sidebar')
 
@@ -27,18 +28,19 @@ export function rowTitle(
   verb: string | null
 ): string | undefined {
   if (nest?.role !== 'child') return verb ?? undefined
-  return `${title} — ${nestStateWord(status)}`
+  return getT()('chrome.nest.childTitle', { title, state: nestStateWord(status) })
 }
 
 function NestTwisty({ parentId, folded }: { parentId: string; folded: boolean }) {
   const toggleNestFold = useStore((s) => s.toggleNestFold)
+  const t = useT()
   return (
     <i
       className="twist"
       role="button"
       data-fold
-      aria-label={`${folded ? 'Show' : 'Hide'} the sessions under this one`}
-      data-tip={folded ? 'Expand' : 'Collapse'}
+      aria-label={t(folded ? 'chrome.nest.showKids' : 'chrome.nest.hideKids')}
+      data-tip={t(folded ? 'chrome.nest.expand' : 'chrome.nest.collapse')}
       aria-expanded={!folded}
       onClick={(e) => {
         e.stopPropagation()
@@ -56,10 +58,11 @@ const LOUDEST_FIRST = ['error', 'wait', 'run'] as const
 function FoldedKids({ kids }: { kids: readonly Session[] }) {
   const fold = useStore(useShallow((s) => familyFold(kids, shownStatuses(s), s.tasks)))
   const loud = LOUDEST_FIRST.filter((k) => fold[k] > 0)
+  const t = useT()
   if (loud.length === 0) return null
   const n = fold.total
   return (
-    <i className="kids" data-tip={`${n} session${n === 1 ? '' : 's'} — ${fold.tally}`}>
+    <i className="kids" data-tip={t('chrome.nest.kidsTip', { n, tally: fold.tally })}>
       {loud.map((k) => (
         <Fragment key={k}>
           <span className={`s-dot ${k}`} />

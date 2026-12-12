@@ -7,6 +7,7 @@ import type { HeldFile } from '../../store/types'
 import { type Attachment, readImage, attachmentFromImage } from './image'
 import { collectFiles } from './collectFiles'
 import { trace } from '../lib/trace'
+import { getT } from '../../i18n'
 
 const log = trace('attach')
 
@@ -34,6 +35,7 @@ export function useAttachments(): {
   liveRef: React.RefObject<Attachment[]>
   fileLiveRef: React.RefObject<PromptFile[]>
   addFiles(files: FileList | File[]): Promise<void>
+  staging: boolean
   remove(id: string): void
   removeFile(id: string): void
   load(imgs: Attachment[]): void
@@ -65,6 +67,13 @@ export function useAttachments(): {
   useEffect(() => {
     fileLiveRef.current = files
   }, [files])
+  const [inFlight, setInFlight] = useState(0)
+  const track = (p: Promise<void>): Promise<void> => {
+    setInFlight((n) => n + 1)
+    const done = (): void => setInFlight((n) => n - 1)
+    p.then(done, done)
+    return p
+  }
 
   async function stageFromDisk(sid: string, file: File, path: string): Promise<void> {
     try {
@@ -73,14 +82,14 @@ export function useAttachments(): {
       setFiles((f) => [...f, staged])
     } catch (err) {
       log.error('stage-fail', { sid, size: file.size, byPath: true })
-      flashError(err instanceof Error ? err.message : `Couldn’t attach "${file.name}".`)
+      flashError(err instanceof Error ? err.message : getT()('composer.attach.failed', { name: file.name }))
     }
   }
 
   async function stageFiles(list: File[]): Promise<void> {
     const sid = useStore.getState().activeId
     if (!sid) {
-      flashError('Open or start a session to attach files.')
+      flashError(getT()('composer.attach.noSession'))
       return
     }
     for (const file of list) {
@@ -91,7 +100,7 @@ export function useAttachments(): {
       }
       if (file.size > ATTACHMENT_MAX_BYTES) {
         log.warn('reject-size', { sid, size: file.size, max: ATTACHMENT_MAX_BYTES })
-        flashError(`"${file.name}" is too large — the limit is ${Math.round(ATTACHMENT_MAX_BYTES / MB)} MB.`)
+        flashError(getT()('composer.attach.tooLarge', { name: file.name, mb: String(Math.round(ATTACHMENT_MAX_BYTES / MB)) }))
         continue
       }
       try {
@@ -101,7 +110,7 @@ export function useAttachments(): {
         setFiles((f) => [...f, staged])
       } catch (err) {
         log.error('stage-fail', { sid, size: file.size })
-        flashError(err instanceof Error ? err.message : `Couldn’t attach "${file.name}".`)
+        flashError(err instanceof Error ? err.message : getT()('composer.attach.failed', { name: file.name }))
       }
     }
   }
@@ -122,7 +131,9 @@ export function useAttachments(): {
     }
   }
 
-  async function addFiles(dropped: FileList | File[]): Promise<void> {
+  const addFiles = (dropped: FileList | File[]): Promise<void> => track(addAll(dropped))
+
+  async function addAll(dropped: FileList | File[]): Promise<void> {
     const arr = Array.from(dropped)
     const imgs = arr.filter((f) => f.type.startsWith('image/'))
     const others = arr.filter((f) => !f.type.startsWith('image/'))
@@ -132,7 +143,7 @@ export function useAttachments(): {
       )
       if (read.length < imgs.length) {
         log.warn('reject-image', { got: read.length, tried: imgs.length })
-        flashError('Couldn’t read that image — try a PNG or JPEG.')
+        flashError(getT()('composer.attach.badImage'))
       }
       if (read.length) {
         log('stage-image', { count: read.length })
@@ -188,18 +199,20 @@ export function useAttachments(): {
     const imgs = pasted.filter((f) => f.type.startsWith('image/'))
     const others = pasted.filter((f) => !f.type.startsWith('image/'))
     if (imgs.length) {
-      void Promise.all(
-        imgs.map(async (f) => {
-          const [attachment, copy] = await Promise.all([readImage(f), stageOne(f)])
-          return attachment ? { attachment, ...copy } : null
+      void track(
+        Promise.all(
+          imgs.map(async (f) => {
+            const [attachment, copy] = await Promise.all([readImage(f), stageOne(f)])
+            return attachment ? { attachment, ...copy } : null
+          })
+        ).then((read) => {
+          const ok = read.filter((x): x is PastedImage => x !== null)
+          if (ok.length < imgs.length) flashError(getT()('composer.attach.badImage'))
+          if (ok.length) onImages(ok)
         })
-      ).then((read) => {
-        const ok = read.filter((x): x is PastedImage => x !== null)
-        if (ok.length < imgs.length) flashError('Couldn’t read that image — try a PNG or JPEG.')
-        if (ok.length) onImages(ok)
-      })
+      )
     }
-    if (others.length) void stageFiles(others)
+    if (others.length) void track(stageFiles(others))
     return true
   }
 
@@ -220,6 +233,7 @@ export function useAttachments(): {
     liveRef,
     fileLiveRef,
     addFiles,
+    staging: inFlight > 0,
     remove,
     removeFile,
     load,

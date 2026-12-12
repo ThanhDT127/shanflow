@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { railAway, useStore } from '../../store'
 import { useEscape } from '../lib/overlay/escape'
 import { docZoom, layoutRect } from '../../fontScale'
+import { useT } from '../../i18n'
 
 const SEEN = 'railGuideSeen'
 const SETTLE_MS = 600
@@ -30,6 +31,7 @@ export function useRailGuide(): { up: boolean; close: () => void } {
 const GAP = 10
 
 export function RailGuide({ railRef, onClose }: { railRef: React.RefObject<HTMLElement | null>; onClose: () => void }) {
+  const t = useT()
   const ref = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState<{ right: number; bottom: number; caret: number } | null>(null)
   useEscape(true, onClose)
@@ -68,11 +70,11 @@ export function RailGuide({ railRef, onClose }: { railRef: React.RefObject<HTMLE
       style={at ? { right: at.right, bottom: at.bottom, ['--caret' as string]: `${at.caret}px` } : { visibility: 'hidden' }}
     >
       <div className="rg-title" id="rail-guide-title">
-        Your tools live here
+        {t('files.rail.guide.title')}
       </div>
-      <p className="rg-body">The rail hides until you point at the right edge. Change that here.</p>
+      <p className="rg-body">{t('files.rail.guide.body')}</p>
       <button className="rg-ok" onClick={onClose}>
-        Got it
+        {t('files.rail.guide.ok')}
       </button>
     </div>,
     document.body

@@ -9,6 +9,7 @@ import { effectiveStatus } from '../lib/presence'
 import { removeProjectBody, scheduledTasksIn } from '../titlebar/remove-workspace-copy'
 import { ConfirmSheet, factsLine } from './FamilySheets'
 import { trace } from '../lib/trace'
+import { useT } from '../../i18n'
 
 const log = trace('sidebar')
 
@@ -28,6 +29,7 @@ export function useRemoveProject(project: Project): { remove: () => void; sheet:
 
 export function RemoveProjectSheet({ project, onClose }: { project: Project; onClose: () => void }) {
   const removeProject = useStore((s) => s.removeProject)
+  const t = useT()
   const tasks = useProjectTasks(project.id)
   const { sessions, running } = useStore(
     useShallow((s) => {
@@ -38,11 +40,11 @@ export function RemoveProjectSheet({ project, onClose }: { project: Project; onC
   )
   return (
     <ConfirmSheet
-      label="Remove project"
-      head={`Remove “${project.name}”?`}
+      label={t('chrome.project.removeLabel')}
+      head={t('chrome.workspace.removeHead', { name: project.name })}
       body={factsLine(removeProjectBody(sessions, tasks, running))}
       danger={{
-        label: 'Remove',
+        label: t('common.remove'),
         run: () => {
           log('project-remove', { projectId: project.id, tasks })
           void removeProject(project.id)

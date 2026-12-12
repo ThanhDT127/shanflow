@@ -195,11 +195,6 @@
   color: var(--text-3);
   white-space: nowrap;
 }
-.dc-btn.sm {
-  min-height: 24px;
-  padding: 0 8px;
-  font-size: var(--fs-label);
-}
 .cr-foot {
   margin: 2px 0 0;
   font-size: var(--fs-label);

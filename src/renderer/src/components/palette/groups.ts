@@ -1,4 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { MessageKey } from '@shared/i18n'
+import { getT } from '../../i18n'
 import { fileHit, hit, type Hit } from './match'
 import type { Row } from './commandRows'
 import type { PaletteScope } from '../../store/slices/shell'
@@ -22,14 +24,14 @@ export interface Lists {
   workspaces: Row[]
 }
 
-export const SCOPES: readonly { id: Scope; name: string; placeholder: string; sigil?: string }[] = [
-  { id: 'all', name: '', placeholder: 'Type a command, session, or file…' },
-  { id: 'sessions', name: 'Sessions', placeholder: 'Find a session…', sigil: '#' },
-  { id: 'actions', name: 'Actions', placeholder: 'Find an action…' },
-  { id: 'files', name: 'Files', placeholder: 'Find a file…', sigil: '@' }
+export const SCOPES: readonly { id: Scope; name: MessageKey; placeholder: MessageKey; sigil?: string }[] = [
+  { id: 'all', name: 'chrome.palette.scope.all', placeholder: 'chrome.palette.placeholder.all' },
+  { id: 'sessions', name: 'chrome.palette.scope.sessions', placeholder: 'chrome.palette.placeholder.sessions', sigil: '#' },
+  { id: 'actions', name: 'chrome.palette.scope.actions', placeholder: 'chrome.palette.placeholder.actions' },
+  { id: 'files', name: 'chrome.palette.scope.files', placeholder: 'chrome.palette.placeholder.files', sigil: '@' }
 ]
 
-const SCOPE_LABEL = { actions: 'Actions', sessions: 'Sessions' } as const
+const SCOPE_LABEL = { actions: 'chrome.palette.scope.actions', sessions: 'chrome.palette.scope.sessions' } as const
 
 const plain = (rows: Row[]): Hit<Row>[] => rows.map((row) => ({ row, s: 0 }))
 
@@ -41,31 +43,33 @@ function ranked(rows: Row[], q: string, cap: number, how: (r: Row, q: string) =>
 }
 
 function resting(scope: Scope, l: Lists, actions: Row[], sessions: Row[]): Group[] {
+  const t = getT()
   const groups =
     scope === 'all'
       ? [
-          { label: 'Recent files', hits: plain(l.recentFiles.slice(0, 4)) },
-          { label: 'Actions', hits: plain(l.open) },
-          { label: 'Recent sessions', hits: plain([...l.waiting, ...l.recent.slice(0, 3)]) }
+          { label: t('chrome.palette.group.recentFiles'), hits: plain(l.recentFiles.slice(0, 4)) },
+          { label: t('chrome.palette.scope.actions'), hits: plain(l.open) },
+          { label: t('chrome.palette.group.recentSessions'), hits: plain([...l.waiting, ...l.recent.slice(0, 3)]) }
         ]
       : scope === 'files'
-        ? [{ label: 'Recent files', hits: plain(l.recentFiles.slice(0, 8)) }]
-        : [{ label: SCOPE_LABEL[scope], hits: plain({ actions, sessions }[scope]) }]
+        ? [{ label: t('chrome.palette.group.recentFiles'), hits: plain(l.recentFiles.slice(0, 8)) }]
+        : [{ label: t(SCOPE_LABEL[scope]), hits: plain({ actions, sessions }[scope]) }]
   return groups.filter((g) => g.hits.length)
 }
 
 export function paletteGroups(q: string, scope: Scope, l: Lists): Group[] {
   const all = scope === 'all'
-  if (l.pasted && (all || scope === 'files')) return [{ label: 'Files', hits: plain([l.pasted]) }]
+  const t = getT()
+  if (l.pasted && (all || scope === 'files')) return [{ label: t('chrome.palette.scope.files'), hits: plain([l.pasted]) }]
   const actions = [...l.here, ...l.open, ...l.more]
   const sessions = [...l.waiting, ...l.recent]
   if (!q) return resting(scope, l, actions, sessions)
   const cap = (n: number): number => (all ? n : Infinity)
   const groups: (Group & { scope: Scope })[] = [
-    { label: 'Files', scope: 'files', hits: ranked(all && q.length < 2 ? [] : l.found, q, all ? 5 : FILES_SHOWN, fileHit) },
-    { label: 'Actions', scope: 'actions', hits: ranked(actions, q, cap(8)) },
-    { label: 'Sessions', scope: 'sessions', hits: ranked(sessions, q, cap(8)) },
-    { label: 'Workspaces', scope: 'all', hits: ranked(l.workspaces, q, 8) }
+    { label: t('chrome.palette.scope.files'), scope: 'files', hits: ranked(all && q.length < 2 ? [] : l.found, q, all ? 5 : FILES_SHOWN, fileHit) },
+    { label: t('chrome.palette.scope.actions'), scope: 'actions', hits: ranked(actions, q, cap(8)) },
+    { label: t('chrome.palette.scope.sessions'), scope: 'sessions', hits: ranked(sessions, q, cap(8)) },
+    { label: t('chrome.palette.group.workspaces'), scope: 'all', hits: ranked(l.workspaces, q, 8) }
   ]
   return groups
     .filter((g) => g.hits.length && (all || g.scope === scope))

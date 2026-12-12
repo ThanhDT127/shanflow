@@ -1,10 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { homedir } from 'os'
 import { join } from 'path'
 import { existsSync, readdirSync, readFileSync, statSync } from 'fs'
-import { encodeProjectDir } from './transcript'
+import { claudeConfigDir, encodeProjectDir, projectsRoot } from './transcript'
 
-const sessionsDir = join(homedir(), '.claude', 'sessions')
+const sessionsDir = join(claudeConfigDir(), 'sessions')
 
 const ACTIVE_WINDOW_MS = 90_000
 
@@ -18,7 +17,7 @@ function isAlive(pid: number): boolean {
 }
 
 function transcriptPath(cwd: string, sessionId: string): string {
-  return join(homedir(), '.claude', 'projects', encodeProjectDir(cwd), `${sessionId}.jsonl`)
+  return join(projectsRoot(), encodeProjectDir(cwd), `${sessionId}.jsonl`)
 }
 
 function recentlyActive(transcript: string | undefined): boolean {

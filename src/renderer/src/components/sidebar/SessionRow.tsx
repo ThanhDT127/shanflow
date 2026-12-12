@@ -1,20 +1,24 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useState, useRef } from 'react'
-import { useStore, inListedWorktree } from '../../store'
-import { sessionStatus } from '../../store/session-status'
+import { useStore } from '../../store'
 import { isolatedIn, type AgentEngine, type Session } from '@shared/protocol'
 import { IsoMark } from '../icons'
 import { EngineMark } from '../engines/EngineMark'
-import { effectiveStatus, rosterGlyph, sessionAsk, statusVerb } from '../lib/presence'
+import { rosterGlyph, statusVerb } from '../lib/presence'
 import { StatusGlyph } from '../lib/StatusGlyph'
 import type { MenuPos } from './RailMenu'
 import { RenameInput } from './RenameInput'
 import { SessionMenu } from './SessionMenu'
 import { MAIN_CHECKOUT, startSessionDrag } from './reorder'
 import { FamilyMarks, nestClass, rowTitle, type RowNest } from './FamilyMarks'
-import { RepeatMark, useRunName } from './ScheduleMarks'
+import { RepeatMark } from './ScheduleMarks'
+import { useRowFacts } from './row-facts'
 import { RowMore, rowKeys } from './row-keys'
+import { endSelection, selectClick } from './row-select'
+import { multiSelected } from '../../store/slices/row-select'
 import { trace } from '../lib/trace'
+import { useT } from '../../i18n'
+import { TEST_IDS } from '../../testids'
 
 const log = trace('sidebar')
 
@@ -50,45 +54,48 @@ export function SessionRow({
   engine?: AgentEngine | undefined
   nest?: RowNest | undefined
 }) {
-  const status = useStore((s) => effectiveStatus(sessionStatus(s, session.id) ?? session.status, s.tasks[session.id]))
-  const unseen = useStore((s) => s.unseen[session.id] ?? false)
-  const offline = useStore((s) => s.offline[session.id] ?? false)
-  const ask = useStore((s) => sessionAsk(status, s.threads[session.id]))
+  const { status, unseen, offline, ask, inbox, listed, runName, repeat, picked } = useRowFacts(session)
   const verb = statusVerb(status, unseen, offline, ask)
-  const inbox = useStore((s) => s.inbox[session.id] ?? 0)
-  const listed = useStore((s) => inListedWorktree(s, session))
   const iso = listed ? undefined : isolatedIn(session)
-  const openSession = useStore((s) => s.openSession)
-  const renameSession = useStore((s) => s.renameSession)
-  const runName = useRunName(session)
+  const t = useT()
   const [editing, setEditing] = useState(false)
   const [menu, setMenu] = useState<MenuPos | null>(null)
+  const openMenu = (pos: MenuPos): void => {
+    const s = useStore.getState()
+    if (picked && multiSelected(s)) return s.openSelMenu({ kind: 'verbs', pos })
+    endSelection()
+    setMenu(pos)
+  }
   const grabbedGrip = useRef(false)
 
   return (
     <div
-      className={`s-item${active ? ' active' : ''}${session.archived ? ' archived' : ''}${nestClass(nest)}${reorder.dropClass}`}
+      className={`s-item${active ? ' active' : ''}${picked ? ' ms-sel' : ''}${session.archived ? ' archived' : ''}${nestClass(nest)}${reorder.dropClass}`}
+      data-testid={TEST_IDS.sessionRow}
       data-tip={rowTitle(nest, session.title, status, verb)}
       role="treeitem"
       data-session={session.id}
+      data-project={session.projectId}
       aria-labelledby={`srow-${session.id}`}
       aria-level={level}
       aria-selected={active}
       aria-expanded={nest?.role === 'parent' ? !nest.folded : undefined}
       tabIndex={-1}
-      onKeyDown={rowKeys({ rename: () => setEditing(true), menu: setMenu })}
-      onClick={() => {
-        if (editing) return
+      onKeyDown={rowKeys({ rename: () => setEditing(true), menu: openMenu })}
+      onClick={(e) => {
+        if (editing || selectClick(e, session, nest?.role === 'child')) return
+        endSelection()
         log('session-select', { sessionId: session.id })
-        openSession(session.id)
+        void useStore.getState().openSession(session.id)
       }}
       onContextMenu={(e) => {
         e.preventDefault()
         e.stopPropagation()
-        if (!editing) setMenu({ x: e.clientX, y: e.clientY })
+        if (!editing) openMenu({ x: e.clientX, y: e.clientY })
       }}
       draggable={!editing && nest?.role !== 'child'}
       onMouseDown={(e) => {
+        if (e.shiftKey) e.preventDefault()
         grabbedGrip.current = !!(e.target as HTMLElement).closest('.s-title')
       }}
       onDragStart={(e) => {
@@ -109,7 +116,7 @@ export function SessionRow({
       {editing ? (
         <RenameInput
           value={session.title}
-          onCommit={(v) => { setEditing(false); log('rename-commit', { kind: 'session', sessionId: session.id }); renameSession(session.id, v) }}
+          onCommit={(v) => { setEditing(false); log('rename-commit', { kind: 'session', sessionId: session.id }); useStore.getState().renameSession(session.id, v) }}
           onCancel={() => setEditing(false)}
         />
       ) : (
@@ -127,15 +134,15 @@ export function SessionRow({
           {iso && (
             <span
               className="iso"
-              data-tip={iso.branch ? `Isolated on ${iso.branch}` : 'Isolated worktree'}
+              data-tip={iso.branch ? t('chrome.session.isolatedOn', { branch: iso.branch }) : t('chrome.session.isolated')}
             >
               <IsoMark />
             </span>
           )}
-          <RepeatMark sessionId={session.id} />
+          <RepeatMark repeat={repeat} />
           {}
           {engine && <EngineMark engine={engine} className="s-eng" />}
-          <RowMore onOpen={setMenu} />
+          <RowMore onOpen={openMenu} />
         </>
       )}
       <StatusGlyph glyph={rosterGlyph(status, unseen, offline)} />

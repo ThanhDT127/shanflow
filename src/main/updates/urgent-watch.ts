@@ -12,11 +12,12 @@ export interface UrgentSource {
   manifestUrl: string;
   running: string;
   fetch: UpdateFetch;
+  onManifest?: ((manifest: unknown) => void) | undefined;
 }
 
 export interface UrgentCheck {
   current(): AvailableUpdate | null;
-  checkNow(): Promise<AvailableUpdate | null>;
+  checkNow(by: "auto"): Promise<AvailableUpdate | null>;
 }
 
 export function urgentOf(body: unknown): string | null {
@@ -52,11 +53,13 @@ export class UrgentWatch {
         method: "GET",
         signal: AbortSignal.timeout(UPDATE_POLICY.timeoutMs),
       });
-      const urgent = reply.ok ? urgentOf(await reply.json()) : null;
+      const manifest: unknown = reply.ok ? await reply.json() : null;
+      if (manifest !== null) this.source.onManifest?.(manifest);
+      const urgent = urgentOf(manifest);
       const have = this.check.current()?.version ?? this.source.running;
       if (urgent && isNewer(urgent, have)) {
         log.info(`version ${urgent} is marked urgent: checking now`);
-        await this.check.checkNow();
+        await this.check.checkNow("auto");
       }
     } catch {
     }

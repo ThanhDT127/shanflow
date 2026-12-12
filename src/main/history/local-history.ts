@@ -2,9 +2,9 @@
 import { execFile } from 'child_process'
 import { promisify } from 'util'
 import { basename, dirname, join } from 'path'
-import { copyFile, mkdir, rm, stat, writeFile } from 'fs/promises'
+import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'fs/promises'
 import type { ChangeType, FileChange } from '@shared/protocol'
-import { parseUnifiedDiff } from '../changes/diff-parse'
+import { DIFF, OMITTED, parseUnifiedDiff } from '../changes/diff-parse'
 import type { ChangesWatchers } from '../changes/changes-watcher'
 import { logger } from '../platform/logger'
 import { gitIsStub } from '../vcs/git-available'
@@ -51,9 +51,9 @@ export class LocalHistoryCapture {
   private readonly projects = new Map<string, ProjectState>()
   private seedChain: Promise<void> = Promise.resolve()
 
-  constructor(private readonly deps: LocalHistoryDeps) {}
+  public constructor(private readonly deps: LocalHistoryDeps) {}
 
-  start(projectId: string, cwd: string): void {
+  public start(projectId: string, cwd: string): void {
     if (this.projects.has(projectId)) return
     const absent = new Set<string>()
     const seeded = this.seedChain.then(() =>
@@ -73,23 +73,23 @@ export class LocalHistoryCapture {
     this.projects.set(projectId, state)
   }
 
-  stop(projectId: string): void {
+  public stop(projectId: string): void {
     const state = this.projects.get(projectId)
     if (!state) return
     state.release()
     this.projects.delete(projectId)
   }
 
-  stopAll(): void {
+  public stopAll(): void {
     for (const id of [...this.projects.keys()]) this.stop(id)
   }
 
-  async discard(projectId: string): Promise<void> {
+  public async discard(projectId: string): Promise<void> {
     this.stop(projectId)
     await rm(join(this.deps.shadowRoot, projectId), { recursive: true, force: true })
   }
 
-  async resyncCheckpoint(projectId: string, relPaths: string[]): Promise<void> {
+  public async resyncCheckpoint(projectId: string, relPaths: string[]): Promise<void> {
     const state = this.projects.get(projectId)
     if (!state) return
     state.resyncHolds++
@@ -102,11 +102,11 @@ export class LocalHistoryCapture {
     this.kick(projectId)
   }
 
-  noteTurnSettled(projectId: string): void {
+  public noteTurnSettled(projectId: string): void {
     this.kick(projectId)
   }
 
-  async settle(projectId: string): Promise<void> {
+  public async settle(projectId: string): Promise<void> {
     const state = this.projects.get(projectId)
     if (!state) return
     await state.seeded
@@ -223,6 +223,17 @@ export class LocalHistoryCapture {
       state.absent.add(rel)
       return row(rel, 'D', raw)
     }
+    return this.captureLive(state, rel, { live, shadow, size: liveStat.size, hasBaseline }, budget)
+  }
+
+  private async captureLive(
+    state: ProjectState,
+    rel: string,
+    at: { live: string; shadow: string; size: number; hasBaseline: boolean },
+    budget: { left: number }
+  ): Promise<FileChange | null> {
+    const { live, shadow, hasBaseline } = at
+    if (hasBaseline && (await sameBytes(shadow, live, at.size))) return null
     const raw =
       budget.left-- > 0 ? await this.deps.git.diffPaths(state.cwd, hasBaseline ? shadow : null, live) : null
     if (raw === '') return null
@@ -288,7 +299,7 @@ function isCandidate(rel: string): boolean {
 function row(rel: string, changeType: ChangeType, raw: string | null): FileChange {
   const parsed =
     raw === null
-      ? { hunks: [{ type: 'hunk' as const, text: '@@ … diff omitted — bulk change @@' }], additions: 0, deletions: 0 }
+      ? { hunks: [OMITTED], additions: 0, deletions: 0 }
       : parseUnifiedDiff(raw)
   const dir = dirname(rel)
   return {
@@ -300,6 +311,12 @@ function row(rel: string, changeType: ChangeType, raw: string | null): FileChang
     deletions: parsed.deletions,
     hunks: parsed.hunks
   }
+}
+
+async function sameBytes(shadow: string, live: string, liveSize: number): Promise<boolean> {
+  if ((await stat(shadow)).size !== liveSize) return false
+  const [a, b] = await Promise.all([readFile(shadow), readFile(live)])
+  return a.equals(b)
 }
 
 async function isFile(path: string): Promise<boolean> {
@@ -344,6 +361,7 @@ export function defaultLocalHistoryGit(): LocalHistoryGit {
           { cwd, maxBuffer: MAX_GIT_BUFFER },
           (_err, stdout) => resolve(new Set(stdout.split('\0').filter(Boolean)))
         )
+        child.stdin?.on('error', () => {})
         child.stdin?.end(paths.join('\0'))
       })
     },
@@ -352,7 +370,7 @@ export function defaultLocalHistoryGit(): LocalHistoryGit {
       if (gitIsStub()) return ''
       try {
         return (
-          await exec('git', ['diff', '--no-index', '--', from ?? '/dev/null', to ?? '/dev/null'], {
+          await exec('git', [...DIFF, '--no-index', '--', from ?? '/dev/null', to ?? '/dev/null'], {
             cwd,
             maxBuffer: MAX_GIT_BUFFER
           })

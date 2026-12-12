@@ -19,7 +19,10 @@ export interface ReplayWindowOpts extends ParseHistoryOpts {
   startBytes?: number
   ceilingBytes?: number
   maxItems?: number
+  enough?: (items: HistoryItem[]) => boolean
 }
+
+const holdsPrompt = (items: HistoryItem[]): boolean => items.some((it) => it.kind === 'user')
 
 const parseWindow = async (raw: string, opts: ParseHistoryOpts): Promise<HistoryItem[]> =>
   runYielding(replaySteps(dedupeFrames(await runYielding(collectSteps(transcriptFrames(raw)))), opts))
@@ -30,8 +33,10 @@ export async function readReplayWindow(file: string, opts: ReplayWindowOpts = {}
   let cap = opts.startBytes ?? MAX_READ_BYTES
   let read = readTrailing(file, cap)
   let items = await parseWindow(read.raw, opts)
-  while (items.length < maxItems && read.truncatedBytes > 0 && cap < ceiling) {
-    cap = Math.min(Math.max(cap * 2, Math.ceil((cap * maxItems * 1.25) / Math.max(items.length, 1))), ceiling)
+  const enough = opts.enough ?? ((its: HistoryItem[]) => its.length >= maxItems)
+  while (!enough(items) && read.truncatedBytes > 0 && cap < ceiling) {
+    const dense = Math.ceil((cap * maxItems * 1.25) / Math.max(items.length, 1))
+    cap = Math.min(opts.enough ? cap * 4 : Math.max(cap * 2, dense), ceiling)
     read = readTrailing(file, cap)
     items = await parseWindow(read.raw, opts)
   }
@@ -68,7 +73,7 @@ export async function getHistory(
       planDecisions: loadPlanDecisions(agentSessionId),
       cwd: projectPath,
       ...(opts.all ? { startBytes: Number.POSITIVE_INFINITY, maxItems: Number.POSITIVE_INFINITY } : {}),
-      ...(opts.tail ? { startBytes: TAIL_READ_BYTES, ceilingBytes: TAIL_READ_BYTES } : {})
+      ...(opts.tail ? { startBytes: TAIL_READ_BYTES, ceilingBytes: MAX_READ_BYTES, enough: holdsPrompt } : {})
     })
     if (!opts.tail && (page.truncatedBytes || page.droppedItems)) {
       hlog.info(

@@ -4,6 +4,7 @@ import ReactDOM from 'react-dom/client'
 import { HOSTED_TOOLS, ToolWindowRoot, type HostedTool } from './toolwindows/ToolWindowRoot'
 import { applyToolWindowSettings } from './toolwindows/windowSettings'
 import { trace } from './components/lib/trace'
+import { initI18n } from './i18n'
 import '@fontsource-variable/instrument-sans'
 import '@fontsource-variable/jetbrains-mono'
 import './index.css'
@@ -12,6 +13,7 @@ import './toolwindows/tool-window.css'
 const tool = location.hash.slice(1) as HostedTool
 
 void applyToolWindowSettings()
+await initI18n()
 trace('app')('boot', { window: 'tool', tool })
 
 if (HOSTED_TOOLS.includes(tool))

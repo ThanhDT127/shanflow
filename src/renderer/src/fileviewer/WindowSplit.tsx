@@ -8,6 +8,7 @@ import { FileTreeBrowser } from './FileTreeBrowser'
 import { FILES_TREE } from './filesPlacement'
 import { FilesPick } from './FilesPick'
 import { FilesRootLabel } from './FilesRootLabel'
+import { useT } from '../i18n'
 
 const treeWidth = listWidth('files', FILES_TREE)
 
@@ -30,14 +31,15 @@ export function WindowSplit({
   bar: ReactNode
   children: ReactNode
 }): React.JSX.Element {
+  const t = useT()
   const treeRef = useRef<HTMLElement>(null)
   const root = project ? `${project.path}/` : ''
   return (
     <div className="fv-split-row">
       {project && !maximized && (
-        <aside ref={treeRef} className="fv-tree-col" style={{ width: treeWidth }} aria-label={`Files — ${project.name}`}>
+        <aside ref={treeRef} className="fv-tree-col" style={{ width: treeWidth }} aria-label={t('files.tree.projectLabel', { name: project.name })}>
           <div className="fv-top fv-top-tree drag">
-            <span className="fvr-title">Files</span>
+            <span className="fvr-title">{t('files.title')}</span>
             <FilesRootLabel name={project.name} worktree={project.worktree} />
           </div>
           <div className="fv-rail glx-tree">
@@ -51,7 +53,7 @@ export function WindowSplit({
           </div>
           <DragEdge
             side="right"
-            label="Resize the tree"
+            label={t('files.tree.resize')}
             min={() => FILES_TREE.min}
             max={() => FILES_TREE.max}
             width={() => treeRef.current!.getBoundingClientRect().width / docZoom()}

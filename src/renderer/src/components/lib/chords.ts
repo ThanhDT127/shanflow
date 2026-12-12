@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { ariaChord, formatChord, keyPlatform, type Chord, type KeyPlatform, type LayoutMap } from '@shared/shortcuts/chord'
 import { chordsFor, shortcut } from '@shared/shortcuts/registry'
+import { getT } from '../../i18n'
 
 export function platform(): KeyPlatform {
   return keyPlatform((globalThis as { api?: { platform?: unknown } }).api?.platform as string | undefined)
@@ -41,6 +42,10 @@ export function keyTip(id: string): { 'data-key'?: string; 'aria-keyshortcuts'?:
   return { ...(label ? { 'data-key': label } : {}), ...(aria ? { 'aria-keyshortcuts': aria } : {}) }
 }
 
+export function keyNameTip(name: string, c: Chord): { 'data-tip': string; 'data-key': string } {
+  return { 'data-tip': name, 'data-key': keyText(c) }
+}
+
 export function fullWindowTip(what: string): string {
-  return `Open ${what}`
+  return getT()('chrome.openWhat', { what })
 }

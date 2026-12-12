@@ -72,7 +72,7 @@ export function createNodePtyAdapter({
   return {
     available: loaded !== null,
     spawn(opts): PtyProcess {
-      const env = terminalEnv(process.env, platform)
+      const env = terminalEnv(opts.command?.env ?? process.env, platform)
       const plain = { ...userShell(platform), env }
       const shell = opts.command ? { ...opts.command, env } : (integration?.launch(plain) ?? plain)
       const proc = loaded!.spawn(shell.file, shell.args, {

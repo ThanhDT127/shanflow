@@ -14,6 +14,7 @@ import { openPlanBox } from './EngineUsageBox'
 import { limitRows, planRows } from './limit-rows'
 import { RailMenu, type MenuPos } from './RailMenu'
 import { Facts } from '../lib/FactDot'
+import { useT } from '../../i18n'
 
 interface Profile {
   engine: AgentEngine
@@ -41,12 +42,13 @@ function useProfiles(): Profile[] {
   const setUp = useStore(claudeNeedsSetUp)
   const auths = useStore((s) => s.engineAuth)
   const offered = useStore(useShallow(offeredExternal))
+  const t = useT()
   const list: Profile[] = [
     {
       engine: 'claude',
       email: claude?.email,
       plan: claudePlanShort(claude),
-      out: setUp ? 'Not installed' : signedOut ? 'Signed out' : undefined,
+      out: setUp ? t('chrome.engine.status.missing') : signedOut ? t('chrome.engine.word.signedOut') : undefined,
       warn: signedOut && !setUp,
     },
   ]
@@ -90,9 +92,10 @@ function ProfilePop({ p, at, inside, onClose }: PopProps) {
   const usage = useLineMeta(p.engine)
   const name = ENGINE_NAME[p.engine]
   const sub = p.out ?? (p.email ? [name, p.plan].filter(Boolean).join(' · ') : p.plan)
+  const t = useT()
   return (
     <RailMenu pos={at} up onClose={onClose} className="pf-pop" alsoInside={[inside]}>
-      <div className="pp-head" role="group" aria-label={`${name} account`}>
+      <div className="pp-head" role="group" aria-label={t('chrome.profile.account', { engine: name })}>
         <span className={pfClass(p)} aria-hidden="true">
           <Face p={p} />
         </span>
@@ -112,7 +115,7 @@ function ProfilePop({ p, at, inside, onClose }: PopProps) {
             openSignIn('sidebar', { engine: p.engine as ExternalEngine })
           }}
         >
-          Sign in…
+          {t('chrome.profile.signIn')}
         </button>
       )}
       <div className="rail-div" />
@@ -123,7 +126,7 @@ function ProfilePop({ p, at, inside, onClose }: PopProps) {
             openPlanBox(p.engine)
           }}
         >
-          Usage
+          {t('chrome.profile.usage')}
           <span className="rm-cur">
             <Facts text={usage} />
           </span>
@@ -135,7 +138,7 @@ function ProfilePop({ p, at, inside, onClose }: PopProps) {
           openSettings(p.engine)
         }}
       >
-        {name} settings…
+        {t('chrome.profile.settings', { engine: name })}
       </button>
     </RailMenu>
   )
@@ -146,6 +149,7 @@ export function Profiles() {
   const [open, setOpen] = useState<{ engine: AgentEngine; at: MenuPos } | null>(null)
   const row = useRef<HTMLSpanElement>(null)
   const shown = open && profiles.find((p) => p.engine === open.engine)
+  const t = useT()
   return (
     <span className="profiles" ref={row}>
       {profiles.map((p) => {
@@ -157,7 +161,7 @@ export function Profiles() {
             className={pfClass(p)}
             aria-haspopup="dialog"
             aria-expanded={open?.engine === p.engine}
-            aria-label={`${name} account${more ? `, ${more}` : ''}`}
+            aria-label={more ? t('chrome.profile.accountMore', { engine: name, more }) : t('chrome.profile.account', { engine: name })}
             data-tip={!p.out && p.email ? p.email : `${name}${more ? ` · ${more}` : ''}`}
             onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect()

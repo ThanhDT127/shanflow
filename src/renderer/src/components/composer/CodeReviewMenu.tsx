@@ -7,6 +7,7 @@ import { useStore } from '../../store'
 import { useDropdown } from './useDropdown'
 import { usePillMenu } from './usePillMenu'
 import { COMMITS, ReviewTargetItems, useReviewTargets } from './reviewTargets'
+import { useT } from '../../i18n'
 
 const MORE = 10
 
@@ -19,6 +20,7 @@ export function CodeReviewMenu({
   anchor: RefObject<HTMLButtonElement | null>
   close: () => void
 }) {
+  const t = useT()
   const sessionId = useStore((s) => s.activeId)
   const files = useStore((s) => (sessionId ? (s.changes[sessionId]?.files.length ?? 0) : 0))
   const [targets, setTargets] = useReviewTargets(sessionId, open)
@@ -38,14 +40,14 @@ export function CodeReviewMenu({
     if (want > targets.commits.length && targets.more)
       void window.api
         .gitLog(sessionId, targets.commits.length)
-        .then((page) => setTargets((t) => t && { ...t, commits: [...t.commits, ...page.commits], more: page.more }))
+        .then((page) => setTargets((x) => x && { ...x, commits: [...x.commits, ...page.commits], more: page.more }))
   }
   return createPortal(
     <div
       ref={menuRef}
       className="pill-dropdown model-dropdown cr-menu"
       role="menu"
-      aria-label="Code review"
+      aria-label={t('composer.cmd.review')}
       style={style}
       onKeyDown={onKeyDown}
     >

@@ -10,7 +10,8 @@ import { endRunPatch } from '../run-end'
 import { sessionEngineOf } from '../context-window'
 import { patchPhase } from '../run-phase'
 import { without } from '../session-sweep'
-import { endPlans, workAnchors } from '../thread-reconcile'
+import { noteOwnTurnEnd } from '../history-merge'
+import { endPlans, planWaitsOnTask, workAnchors } from '../thread-reconcile'
 import type { State } from '../types'
 
 const evlog = trace('event')
@@ -46,7 +47,7 @@ function stopPlan(s: State, sid: string): Partial<State> {
 
 function endTurnPlan(s: State, sid: string): Partial<State> {
   const items = s.threads[sid]
-  const ended = items && endPlans(items, false)
+  const ended = items && endPlans(items, planWaitsOnTask(items, s.tasks[sid]))
   return ended === items ? s : { threads: { ...s.threads, [sid]: ended! } }
 }
 
@@ -62,17 +63,19 @@ export const terminalEvents: EventHandlers<
     const sid = e.sessionId
     evlog('turn.interrupted', { sid })
     releaseHolds(sid)
+    noteOwnTurnEnd(sid)
     if (sid === get().activeId) set((s) => ({ freshStop: { ...s.freshStop, [sid]: true } }))
     set((s) => ({ ...endRunPatch(s, sid, 'stopped'), ...dropAbandonedPlan(s, sid) }))
     set((s) => stopPlan(s, sid))
     set((s) => settleSteers(s, sid))
+    if (!get().unsending[sid]) appendItem(set, sid, { id: `${e.turnId}:stopped`, role: 'notice', turnId: e.turnId, notice: { kind: 'stopped' } })
     if (e.checkpointUuid) stampAnchor(set, sid, e.turnId, e.checkpointUuid)
   },
 
   'turn.completed': (set, get, e) => {
     const sid = e.sessionId
     evlog('turn.completed', { sid, turnId: e.turnId, willContinue: !!e.willContinue })
-    set((s) => ({ ...endRunPatch(s, sid, 'completed'), ...keyWorked(s, sid) }))
+    set((s) => ({ ...endRunPatch(s, sid, 'completed'), ...signInWorked(s, sid) }))
     if (e.willContinue) {
       set((s) => ({
         threads: filterThread(s.threads, sid, (it) => !(it.role === 'assistant' && it.turnId === e.turnId))
@@ -81,6 +84,7 @@ export const terminalEvents: EventHandlers<
       return
     }
     set((s) => endTurnPlan(s, sid))
+    noteOwnTurnEnd(sid)
     if (get().activeId !== sid) set((s) => ({ unseen: { ...s.unseen, [sid]: true } }))
     if (get().activeId === sid) get().loadChanges(sid)
     if (get().runPhase[sid]?.awaitingCompact) {
@@ -104,6 +108,7 @@ export const terminalEvents: EventHandlers<
     const sid = e.sessionId
     evlog('turn.error', { sid, turnId: e.turnId, message: e.message })
     releaseHolds(sid)
+    noteOwnTurnEnd(sid)
     set((s) => endRunPatch(s, sid, 'failed'))
     set((s) => stopPlan(s, sid))
     appendItem(set, sid, {
@@ -120,7 +125,10 @@ export const terminalEvents: EventHandlers<
 
 const isCodex = (s: State, sid: string): boolean => s.sessions.some((x) => x.id === sid && isCodexSession(x))
 
-const keyWorked = (s: State, sid: string): Partial<State> => (s.codexKeyRejected && isCodex(s, sid) ? { codexKeyRejected: false } : {})
+function signInWorked(s: State, sid: string): Partial<State> {
+  if (s.codexKeyRejected && isCodex(s, sid)) return { codexKeyRejected: false }
+  return s.authError && sessionEngineOf(s, sid) === 'claude' ? { authError: null } : {}
+}
 
 function signInFailed(s: State, e: Extract<AgentEvent, { type: 'turn.error' }>): Partial<State> {
   const engine = sessionEngineOf(s, e.sessionId)

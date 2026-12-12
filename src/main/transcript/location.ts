@@ -3,7 +3,9 @@ import { existsSync, readdirSync } from 'fs'
 import { homedir } from 'os'
 import { join } from 'path'
 
-const projectsRoot = (): string => join(homedir(), '.claude', 'projects')
+export const claudeConfigDir = (): string => process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude')
+
+export const projectsRoot = (): string => join(claudeConfigDir(), 'projects')
 
 export function encodeProjectDir(projectPath: string): string {
   return projectPath.replace(/[^a-zA-Z0-9]/g, '-')

@@ -9,7 +9,7 @@ export interface SendTrustStore {
 export class SendTrustRegistry {
   private sendTrust = new Map<string, { all: boolean; targets: Set<string> }>()
 
-  constructor(
+  public constructor(
     private emit: (event: AgentEvent) => void,
     private store: SendTrustStore
   ) {
@@ -23,12 +23,12 @@ export class SendTrustRegistry {
     }
   }
 
-  isTrusted(fromSessionId: string, targetId: string, allApplies: boolean): boolean {
+  public isTrusted(fromSessionId: string, targetId: string, allApplies: boolean): boolean {
     const t = this.sendTrust.get(fromSessionId)
     return !!t && ((t.all && allApplies) || t.targets.has(targetId))
   }
 
-  grant(sessionId: string, targetId: string): void {
+  public grant(sessionId: string, targetId: string): void {
     const t = this.sendTrust.get(sessionId) ?? { all: false, targets: new Set<string>() }
     t.targets.add(targetId)
     this.sendTrust.set(sessionId, t)
@@ -36,13 +36,13 @@ export class SendTrustRegistry {
     this.store.saveSendTrust(sessionId, [...t.targets])
   }
 
-  set(sessionId: string, all: boolean, targets: string[]): void {
+  public set(sessionId: string, all: boolean, targets: string[]): void {
     this.sendTrust.set(sessionId, { all, targets: new Set(targets) })
     this.emitChanged(sessionId)
     this.store.saveSendTrust(sessionId, targets)
   }
 
-  clear(sessionId: string): void {
+  public clear(sessionId: string): void {
     this.sendTrust.delete(sessionId)
   }
 

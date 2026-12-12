@@ -2,6 +2,7 @@
 import { useStore } from '../../store'
 import { IsoMark } from '../icons'
 import { TagGlyph } from '../sidebar/menu-glyphs'
+import { useT } from '../../i18n'
 
 export function PlaceLabel({ projectId }: { projectId: string }) {
   const place = useStore((s) => (s.newPlace?.projectId === projectId ? s.newPlace : null))
@@ -9,9 +10,10 @@ export function PlaceLabel({ projectId }: { projectId: string }) {
     place?.kind === 'worktree' ? s.worktrees[projectId]?.find((w) => w.path === place.path) : undefined
   )
   const group = useStore((s) => (place?.kind === 'group' ? s.groups.find((g) => g.id === place.groupId) : undefined))
+  const t = useT()
   if (worktree) {
     return (
-      <span className="ns-place" data-tip={`Branch ${worktree.branch}`}>
+      <span className="ns-place" data-tip={t('chrome.worktree.branchTip', { branch: worktree.branch })}>
         <IsoMark />
         <span className="ns-place-name">{worktree.name}</span>
       </span>

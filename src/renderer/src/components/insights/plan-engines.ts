@@ -7,6 +7,8 @@ import type {
   PlanUsageBucket,
   PlanUsageSample
 } from '@shared/protocol'
+import type { MessageKey } from '@shared/i18n'
+import { getT } from '../../i18n'
 import { windowPoints } from './WeekCurve'
 
 export interface PlanLimit {
@@ -30,42 +32,47 @@ const WEEK_MINS = 10080
 const DAY_MINS = 1440
 const FIVE_HOUR_MINS = 300
 const SEVERITY_RANK: Record<PlanSeverity, number> = { crit: 2, warn: 1, '': 0 }
-const CODEX_NAMES: Readonly<Record<string, string>> = { '5-hour limit': '5-hour window', 'Weekly limit': 'Weekly' }
+const CODEX_NAMES: Readonly<Record<string, MessageKey>> = { '5-hour limit': 'schedules.insights.plan.fiveHour', 'Weekly limit': 'schedules.insights.plan.weekly' }
 
 export function severity(used: number): PlanSeverity {
   return used >= REACHED_PCT ? 'crit' : used >= WARN_PCT ? 'warn' : ''
 }
 
 export function fmtResetAt(resetsAt: string): string {
+  const t = getT()
   const d = new Date(resetsAt)
-  const day = d.toLocaleDateString(undefined, { weekday: 'short' })
-  const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false })
-  return `${day} ${time}`
+  return t('schedules.when.dayClock', { day: t.date(d, { weekday: 'short' }), time: t.time(d, { hour: '2-digit', minute: '2-digit', hour12: false }) })
 }
 
 export function fmtLimitReset(resetsAt: string, windowMins: number | undefined): string {
   if (windowMins === undefined || windowMins >= DAY_MINS) return fmtResetAt(resetsAt)
-  return new Date(resetsAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  return getT().time(new Date(resetsAt), { hour: 'numeric', minute: '2-digit' })
 }
 
 const fromBucket = (name: string, b: PlanUsageBucket | null, windowMins?: number): PlanLimit | null =>
   b && { name, used: b.utilization, resetsAt: b.resetsAt, ...(windowMins !== undefined && { windowMins }) }
 
 export function claudePlan(plan: PlanUsage): EnginePlan {
+  const t = getT()
   const subs = [
-    fromBucket('Weekly · Opus', plan.sevenDayOpus),
-    fromBucket('Weekly · Sonnet', plan.sevenDaySonnet),
-    fromBucket('5-hour window', plan.fiveHour, FIVE_HOUR_MINS)
+    fromBucket(t('schedules.insights.plan.weeklyModel', { model: 'Opus' }), plan.sevenDayOpus),
+    fromBucket(t('schedules.insights.plan.weeklyModel', { model: 'Sonnet' }), plan.sevenDaySonnet),
+    fromBucket(t('schedules.insights.plan.fiveHour'), plan.fiveHour, FIVE_HOUR_MINS)
   ]
   return {
     engine: 'claude',
-    weekly: fromBucket('Weekly', plan.sevenDay),
+    weekly: fromBucket(t('schedules.insights.plan.weekly'), plan.sevenDay),
     subs: subs.filter((s): s is PlanLimit => s !== null)
   }
 }
 
+const codexName = (label: string): string => {
+  const key = CODEX_NAMES[label]
+  return key ? getT()(key) : label
+}
+
 const fromWindow = (w: EngineLimitWindow): PlanLimit => ({
-  name: CODEX_NAMES[w.label] ?? w.label,
+  name: codexName(w.label),
   used: w.usedPercent,
   resetsAt: w.resetsAt,
   windowMins: w.windowMins

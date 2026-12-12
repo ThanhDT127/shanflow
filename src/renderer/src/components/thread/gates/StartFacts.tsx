@@ -13,6 +13,9 @@ import { weekdayClock } from '../../schedules/when-words'
 import { modeWord } from './CardControls'
 import { limitResetAt } from './start-setup'
 import { useOwnProjectId } from './useOwnProjectId'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../../../i18n'
+import { richT } from '../../../i18n/rich'
 
 export function useEngineDefaults(engine: AgentEngine): { model: ModelId; effort: ThinkingMode } {
   const ownProjectId = useOwnProjectId()
@@ -23,13 +26,14 @@ export function useEngineDefaults(engine: AgentEngine): { model: ModelId; effort
 }
 
 export function StartFacts({ proposal, setup }: { proposal: StartProposal; setup: StartSetup }) {
+  const t = useT()
   const models = useStore((s) => s.supportedModels)
   const defaults = useEngineDefaults(setup.engine)
   const Mark = ENGINE_MARK[setup.engine]
   const model = modelShortLabel(setup.model ?? defaults.model, models)
   const effort = rungsFor(setup.engine).length > 0 ? ` ${effortPillLabel(setup.effort ?? defaults.effort, setup.engine).toLowerCase()}` : ''
   return (
-    <div className="dc-facts" aria-label="What will run">
+    <div className="dc-facts" aria-label={t('thread.schedule.whatRuns')}>
       <span className="ic">
         <Mark className="em" />
         {ENGINE_NAME[setup.engine]}
@@ -38,14 +42,12 @@ export function StartFacts({ proposal, setup }: { proposal: StartProposal; setup
       <span>{`${model}${effort}`}</span>
       <Dot />
       {setup.folder === 'worktree' && proposal.worktreeBranch ? (
-        <span>
-          new worktree <span className="mono">{proposal.worktreeBranch}</span>
-        </span>
+        <span>{richT(t, 'thread.start.newWorktree', { branch: <span className="mono">{proposal.worktreeBranch}</span> })}</span>
       ) : (
-        <span>this folder</span>
+        <span>{t('thread.start.thisFolderLower')}</span>
       )}
       <Dot />
-      <span>{proposal.kind === 'review' ? 'read-only' : modeWord(setup.engine, setup.mode)}</span>
+      <span>{proposal.kind === 'review' ? t('thread.start.readOnlyLower') : modeWord(setup.engine, setup.mode)}</span>
     </div>
   )
 }
@@ -56,14 +58,18 @@ const Dot = () => (
   </span>
 )
 
-export const WHY: Record<EngineUnavailableReason, string> = {
-  'signed-out': 'is signed out.',
-  missing: 'isn’t installed.',
-  limit: 'is past its usage limit.'
+export const WHY: Record<EngineUnavailableReason, MessageKey> = {
+  'signed-out': 'thread.start.why.signedOut',
+  missing: 'thread.start.why.missing',
+  limit: 'thread.start.why.limit'
 }
-const FIX: Partial<Record<EngineUnavailableReason, string>> = { 'signed-out': 'Sign in to', missing: 'Set up' }
+const FIX: Partial<Record<EngineUnavailableReason, MessageKey>> = {
+  'signed-out': 'thread.start.fix.signIn',
+  missing: 'thread.start.fix.setUp'
+}
 
 export function UnavailableLine({ proposal }: { proposal: StartProposal }) {
+  const t = useT()
   const openSettings = useStore((s) => s.openSettings)
   const u = proposal.unavailable
   const resetAt = useStore((s) =>
@@ -73,13 +79,13 @@ export function UnavailableLine({ proposal }: { proposal: StartProposal }) {
   const fix = FIX[u.reason]
   return (
     <div className="dc-note">
-      {`${ENGINE_NAME[u.engine]} ${WHY[u.reason]}`}
-      {resetAt !== undefined && ` Resets ${weekdayClock(resetAt)}.`}
+      {t(WHY[u.reason], { engine: ENGINE_NAME[u.engine] })}
+      {resetAt !== undefined && ` ${t('thread.start.resets', { when: weekdayClock(resetAt) })}`}
       {fix && (
         <>
           {' '}
           <button type="button" className="dc-link" onClick={() => openSettings(u.engine)}>
-            {`${fix} ${ENGINE_NAME[u.engine]}`}
+            {t(fix, { engine: ENGINE_NAME[u.engine] })}
           </button>
         </>
       )}

@@ -2,10 +2,11 @@
 import { basename, dirname } from 'path'
 import type { BranchChanges, ChangesSummary, ChangeType, DiffIgnore, FileChange } from '@shared/protocol'
 import { git, clog, isGitRepo } from './git-exec'
-import { classifyStatus, isBinaryDiff, parseUnifiedDiff } from './diff-parse'
+import { classifyStatus, DIFF, isBinaryDiff, OMITTED, parseUnifiedDiff } from './diff-parse'
 import { binarySizeDelta, diffIgnoreFlags, fileDiff } from './file-size'
 
 const DIFF_CONCURRENCY = 8
+const MAX_DIFFED_FILES = 200
 const APP_WORKTREES = '.claude/worktrees/'
 
 interface ChangeEntry {
@@ -29,7 +30,7 @@ function chunkPath(chunk: string): string | null {
 async function batchDiffs(cwd: string, base: string, ignore: DiffIgnore): Promise<Map<string, string>> {
   const byPath = new Map<string, string>()
   try {
-    const raw = await git(cwd, ['-c', 'core.quotePath=false', 'diff', ...diffIgnoreFlags(ignore), '--no-renames', base])
+    const raw = await git(cwd, ['-c', 'core.quotePath=false', ...DIFF, ...diffIgnoreFlags(ignore), '--no-renames', base])
     for (const chunk of raw.split(/^(?=diff --git )/m)) {
       const path = chunkPath(chunk)
       if (path != null) byPath.set(path, chunk)
@@ -49,6 +50,7 @@ async function summarize(
   const batched = base ? await batchDiffs(cwd, base, ignore) : null
   const files: FileChange[] = new Array(entries.length)
   let next = 0
+  let diffed = 0
   const worker = async (): Promise<void> => {
     while (next < entries.length) {
       const i = next++
@@ -56,9 +58,12 @@ async function summarize(
       if (!entry) continue
       const raw =
         (!entry.untracked && !entry.oldPath ? batched?.get(entry.path) : undefined) ??
-        (await fileDiff(cwd, entry.path, entry.untracked, { base, oldPath: entry.oldPath, ignore }))
-      const { hunks, additions, deletions, truncated } = parseUnifiedDiff(raw)
-      const binary = isBinaryDiff(raw)
+        (diffed++ < MAX_DIFFED_FILES
+          ? await fileDiff(cwd, entry.path, entry.untracked, { base, oldPath: entry.oldPath, ignore })
+          : null)
+      const { hunks, additions, deletions, truncated } =
+        raw === null ? { hunks: [OMITTED], additions: 0, deletions: 0, truncated: false } : parseUnifiedDiff(raw)
+      const binary = raw !== null && isBinaryDiff(raw)
       files[i] = {
         path: entry.path,
         fileName: basename(entry.path),
@@ -108,7 +113,28 @@ async function untrackedEntries(cwd: string): Promise<ChangeEntry[]> {
     .map((r) => ({ path: r.path, changeType: 'N' as const, untracked: true }))
 }
 
-export async function getChanges(cwd: string, ignore: DiffIgnore = 'none'): Promise<ChangesSummary> {
+const scans = new Map<string, { done: Promise<unknown>; next?: Promise<ChangesSummary> }>()
+
+function startScan(key: string, run: () => Promise<ChangesSummary>): Promise<ChangesSummary> {
+  const result = run()
+  const slot: { done: Promise<unknown>; next?: Promise<ChangesSummary> } = {
+    done: result.catch(() => undefined).then(() => {
+      if (scans.get(key) === slot) scans.delete(key)
+    })
+  }
+  scans.set(key, slot)
+  return result
+}
+
+export function getChanges(cwd: string, ignore: DiffIgnore = 'none'): Promise<ChangesSummary> {
+  const key = `${cwd}\0${ignore}`
+  const run = (): Promise<ChangesSummary> => scanChanges(cwd, ignore)
+  const current = scans.get(key)
+  if (!current) return startScan(key, run)
+  return (current.next ??= current.done.then(() => startScan(key, run)))
+}
+
+async function scanChanges(cwd: string, ignore: DiffIgnore): Promise<ChangesSummary> {
   if (!(await isGitRepo(cwd))) {
     return { files: [], additions: 0, deletions: 0, isGit: false }
   }

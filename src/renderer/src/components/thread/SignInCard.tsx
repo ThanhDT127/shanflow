@@ -6,26 +6,29 @@ import { userPrompt } from '../../store/composer-return'
 import { claudeSignedOut, liveSignInCard, type SignInCardKind } from '../../store/sign-in-state'
 import type { SignInTarget } from '../../store/slices/sign-in'
 import type { State } from '../../store/types'
-import { USE_ANOTHER_KEY } from '../engines/engine-copy'
+import { CODEX_NOTE } from '../engines/engine-copy'
 import { ChevronRight } from '../icons'
 import { DcHead, DcRecord, DecisionCard, type DcKind } from './gates/DecisionCard'
 import { useThreadSession } from './thread-engine'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../../i18n'
+import { Button } from '../controls'
 
 interface SignInAction {
-  label: string
-  tip: string
+  label?: MessageKey
+  tip: MessageKey
   open: (s: State) => void
 }
 
 const signIn = (target: SignInTarget) => (s: State): void => s.openSignIn('thread', target)
 
 const ACTION: Record<SignInCardKind, SignInAction> = {
-  'claude': { label: 'Sign in', tip: 'Sign in to Claude', open: signIn({ engine: 'claude' }) },
-  'signed-out': { label: 'Sign in', tip: 'Sign in to Codex', open: signIn({ engine: 'codex' }) },
-  'expired': { label: 'Sign in', tip: 'Sign in to Codex', open: signIn({ engine: 'codex' }) },
-  'key': { label: USE_ANOTHER_KEY, tip: 'Opens Sign in to Codex on the API key tab', open: signIn({ engine: 'codex', tab: 'apiKey' }) },
-  'agy-google': { label: 'Sign in', tip: 'Sign in to Antigravity', open: signIn({ engine: 'antigravity' }) },
-  'agy-verify': { label: 'Verify in agy…', tip: 'Opens Antigravity’s own CLI, which shows Google’s link', open: signIn({ engine: 'antigravity', verify: true }) }
+  'claude': { label: 'thread.report.signIn', tip: 'thread.signIn.claudeTip', open: signIn({ engine: 'claude' }) },
+  'signed-out': { label: 'thread.report.signIn', tip: 'thread.signIn.codexTip', open: signIn({ engine: 'codex' }) },
+  'expired': { label: 'thread.report.signIn', tip: 'thread.signIn.codexTip', open: signIn({ engine: 'codex' }) },
+  'key': { tip: 'thread.signIn.keyTip', open: signIn({ engine: 'codex', tab: 'apiKey' }) },
+  'agy-google': { label: 'thread.report.signIn', tip: 'thread.signIn.agyTip', open: signIn({ engine: 'antigravity' }) },
+  'agy-verify': { label: 'thread.signIn.verify', tip: 'thread.signIn.verifyTip', open: signIn({ engine: 'antigravity', verify: true }) }
 }
 
 function titleOf(kind: SignInCardKind): string {
@@ -42,6 +45,7 @@ function stillOut(kind: SignInCardKind, s: State): boolean {
 }
 
 export function SignInCard({ id, kind, message }: { id: string; kind: SignInCardKind; message: string }) {
+  const t = useT()
   const sessionId = useThreadSession()
   const live = useStore((s) => liveSignInCard(s.threads[sessionId]) === id)
   const signedOut = useStore((s) => stillOut(kind, s))
@@ -54,14 +58,14 @@ export function SignInCard({ id, kind, message }: { id: string; kind: SignInCard
       <EngineSaid message={message}>{title}</EngineSaid>
       <div className="dc-acts">
         {signedOut && (
-          <button type="button" className="dc-btn primary" data-tip={act.tip} onClick={() => act.open(useStore.getState())}>
-            {act.label}
-          </button>
+          <Button variant="primary" data-tip={t(act.tip)} onClick={() => act.open(useStore.getState())}>
+            {act.label ? t(act.label) : CODEX_NOTE.useAnotherKey}
+          </Button>
         )}
         {retry && (
-          <button type="button" className={`dc-btn${signedOut ? '' : ' primary'}`} data-tip="Send it again" onClick={retry}>
-            Retry
-          </button>
+          <Button variant={signedOut ? 'secondary' : 'primary'} tip={t('thread.fail.sendAgain')} onClick={retry}>
+            {t('common.retry')}
+          </Button>
         )}
       </div>
     </DecisionCard>
@@ -69,9 +73,10 @@ export function SignInCard({ id, kind, message }: { id: string; kind: SignInCard
 }
 
 export function EngineSaid({ message, kind = 'lock', children }: { message: string; kind?: DcKind; children: string }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const chev = (
-    <button type="button" className="si-more" aria-expanded={open} data-tip="What the engine said" onClick={() => setOpen((o) => !o)}>
+    <button type="button" className="si-more" aria-expanded={open} data-tip={t('thread.signIn.engineSaid')} onClick={() => setOpen((o) => !o)}>
       <ChevronRight className={`ctx-chev${open ? ' open' : ''}`} />
     </button>
   )
@@ -99,23 +104,24 @@ export function useRetry(sessionId: string): (() => void) | undefined {
 
 interface BillingCopy {
   title: string
-  pay: { label: string; tip: string; url: string }
-  other: { label: string; tip: string }
+  pay: { label: MessageKey; tip: MessageKey; url: string }
+  other: { label: MessageKey; tip: MessageKey }
 }
 
 const NO_CREDITS: BillingCopy = {
   title: NO_CREDITS_TITLE,
-  pay: { label: 'Add credits ↗', tip: 'Opens billing in the Anthropic Console', url: 'https://platform.claude.com/settings/billing' },
-  other: { label: 'Use a Claude plan', tip: 'Sign in with a Claude subscription instead' }
+  pay: { label: 'thread.billing.addCredits', tip: 'thread.billing.addCreditsTip', url: 'https://platform.claude.com/settings/billing' },
+  other: { label: 'thread.billing.usePlan', tip: 'thread.billing.usePlanTip' }
 }
 
 const PAST_DUE: BillingCopy = {
   title: PAST_DUE_TITLE,
-  pay: { label: 'Pay or renew ↗', tip: 'Opens billing on claude.ai', url: 'https://claude.ai/settings/billing' },
-  other: { label: 'Use an API account', tip: 'Sign in with an Anthropic Console account instead' }
+  pay: { label: 'thread.billing.pay', tip: 'thread.billing.payTip', url: 'https://claude.ai/settings/billing' },
+  other: { label: 'thread.billing.useApi', tip: 'thread.billing.useApiTip' }
 }
 
 export function BillingCard({ id, message }: { id: string; message: string }) {
+  const t = useT()
   const sessionId = useThreadSession()
   const live = useStore((s) => liveSignInCard(s.threads[sessionId], undefined, 'billing') === id)
   const openSignIn = useStore((s) => s.openSignIn)
@@ -126,16 +132,16 @@ export function BillingCard({ id, message }: { id: string; message: string }) {
     <DecisionCard className="signin-card">
       <EngineSaid message={message}>{copy.title}</EngineSaid>
       <div className="dc-acts">
-        <button type="button" className="dc-btn primary" data-tip={copy.pay.tip} onClick={() => window.open(copy.pay.url, '_blank')}>
-          {copy.pay.label}
-        </button>
-        <button type="button" className="dc-btn" data-tip={copy.other.tip} onClick={() => openSignIn('thread', { engine: 'claude' })}>
-          {copy.other.label}
-        </button>
+        <Button variant="primary" data-tip={t(copy.pay.tip)} onClick={() => window.open(copy.pay.url, '_blank')}>
+          {t(copy.pay.label)}
+        </Button>
+        <Button data-tip={t(copy.other.tip)} onClick={() => openSignIn('thread', { engine: 'claude' })}>
+          {t(copy.other.label)}
+        </Button>
         {retry && (
-          <button type="button" className="dc-btn" data-tip="Send it again" onClick={retry}>
-            Retry
-          </button>
+          <Button data-tip={t('thread.fail.sendAgain')} onClick={retry}>
+            {t('common.retry')}
+          </Button>
         )}
       </div>
     </DecisionCard>

@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentEvent } from '@shared/protocol'
 import { AgyNormalizer, type NormalizerCtx } from '../normalize'
-import { autoCompactAt } from './compact'
+import { agyFireAt } from './compact'
 
 export interface AcpNormalizerCtx extends NormalizerCtx {
   autoCompactRatio: number
+  compactAt?: number | undefined
 }
 
 export class AcpNormalizer extends AgyNormalizer {
@@ -26,7 +27,7 @@ export class AcpNormalizer extends AgyNormalizer {
         sessionId: this.acpCtx.sessionId,
         contextTokens: used,
         contextWindow: size,
-        autoCompactAt: autoCompactAt(size, this.acpCtx.autoCompactRatio)
+        autoCompactAt: agyFireAt(size, this.acpCtx.compactAt, this.acpCtx.autoCompactRatio)
       }
     ]
   }

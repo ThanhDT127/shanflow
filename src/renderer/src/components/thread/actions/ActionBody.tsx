@@ -11,6 +11,7 @@ import { Diff } from '../../diff/Diff'
 import type { ActionItem } from '../units'
 import { TermOutput } from './TermOutput'
 import type { BodyPlan, Payload } from './row-plan'
+import { useT } from '../../../i18n'
 
 export function firstChangedLine(hunks: DiffLine[]): number | undefined {
   for (const h of hunks) {
@@ -20,11 +21,12 @@ export function firstChangedLine(hunks: DiffLine[]): number | undefined {
 }
 
 export function PathCopy({ text, what = '' }: { text: string; what?: string }) {
+  const t = useT()
   const { copied, copy } = useCopyFeedback(() => text, 1200)
   return (
     <button
       className="act-path-copy"
-      data-tip={what ? `Copy ${what}` : 'Copy'}
+      data-tip={what ? t('thread.action.copyWhat', { what }) : t('common.copy')}
       onClick={(e) => {
         e.stopPropagation()
         copy()
@@ -59,13 +61,14 @@ function DetailRow({ text }: { text: string }) {
 }
 
 export function DiffActs({ path, hunks, line }: { path: string; hunks: DiffLine[]; line: number | undefined }) {
+  const t = useT()
   return (
     <div className="diff-acts">
       {hunks.length > 0 && (
         <button
           className="tail-act"
-          aria-label="View diff"
-          data-tip="View diff"
+          aria-label={t('thread.action.viewDiff')}
+          data-tip={t('thread.action.viewDiff')}
           onClick={(e) => {
             e.stopPropagation()
             useStore.getState().glanceDiff(path, hunks, line)
@@ -76,8 +79,8 @@ export function DiffActs({ path, hunks, line }: { path: string; hunks: DiffLine[
       )}
       <button
         className="tail-act"
-        aria-label="Open in Files"
-        data-tip="Open in Files"
+        aria-label={t('thread.file.openInFiles')}
+        data-tip={t('thread.file.openInFiles')}
         onClick={(e) => {
           e.stopPropagation()
           useStore.getState().browseFile(path, line)
@@ -139,7 +142,7 @@ export function ActionBody({
       {!!card.images?.length && (
         <div className="act-imgs">
           {card.images.map((src, i) => (
-            <InlineImage key={i} src={src} />
+            <InlineImage key={i} src={src} full={card.imageKeys?.[i] || undefined} />
           ))}
         </div>
       )}

@@ -2,9 +2,10 @@
 import { useRef } from 'react'
 import type { UnpushedCommit } from '@shared/protocol'
 import { useConfirmKeys } from '../lib/overlay/useConfirmKeys'
-import { keyText } from '../lib/chords'
 import { ESC } from '../lib/keyHint'
 import { relAgo } from '../lib/rel-time'
+import { useT } from '../../i18n'
+import { Button } from '../controls'
 
 export function PushConfirm({
   className,
@@ -25,13 +26,14 @@ export function PushConfirm({
   onPush: () => void
   onCancel: () => void
 }): React.JSX.Element {
+  const t = useT()
   const ref = useRef<HTMLDivElement>(null)
   useConfirmKeys(ref, 'inline')
   const n = commits.length
   return (
-    <div className={`${className} confirm`} ref={ref} role="dialog" aria-label="Confirm push">
+    <div className={`${className} confirm`} ref={ref} role="dialog" aria-label={t('review.pushConfirm.label')}>
       <div className="pc-title">
-        Push {n} commit{n === 1 ? '' : 's'}?
+        {t('review.pushConfirm.title', { count: n })}
       </div>
       <div className="pc-ref">
         <span className="pc-local">{branch}</span> →{' '}
@@ -49,20 +51,19 @@ export function PushConfirm({
         ))}
       </div>
       <div className="pc-actions">
-        <button
-          type="button"
-          className="btn primary"
+        <Button
+          variant="primary"
           autoFocus
           disabled={disabled}
           aria-disabled={disabled}
           data-tip={pushTitle}
           onClick={onPush}
         >
-          {busy ? 'Pushing…' : 'Push'}
-        </button>
-        <button type="button" className="btn" onClick={onCancel}>
-          Cancel <span className="key">{keyText(ESC)}</span>
-        </button>
+          {busy ? t('review.push.pushing') : t('review.push.button')}
+        </Button>
+        <Button keys={ESC} onClick={onCancel}>
+          {t('common.cancel')}
+        </Button>
       </div>
     </div>
   )

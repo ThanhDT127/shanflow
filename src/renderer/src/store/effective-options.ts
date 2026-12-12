@@ -20,6 +20,8 @@ function resolveEffective(s: State, sessionId: string | null, engine: AgentEngin
     codexThinking: s.codexThinking,
     antigravityModel: s.antigravityModel,
     antigravityThinking: s.antigravityThinking,
+    codexCompactAt: s.codexCompactAt,
+    antigravityCompactAt: s.antigravityCompactAt,
     outputStyle: s.outputStyle || undefined
   }
   const session = sessionId ? s.sessions.find((x) => x.id === sessionId) : undefined
@@ -51,6 +53,8 @@ export function effectiveOptions(s: State, sessionId: string | null, engine: Age
     s.codexThinking,
     s.antigravityModel,
     s.antigravityThinking,
+    s.codexCompactAt,
+    s.antigravityCompactAt,
     s.outputStyle,
     s.newOpts
   ]

@@ -26,6 +26,8 @@ import { chordLabel } from '../lib/chords'
 import { ACCEL_HOLD_MS, accelHoldKey, useStillHold } from '../../shortcuts/hold'
 import { WINDOW_GLYPH } from '../lib/placement/icons'
 import { toolInWindow } from '../../store/tool-scope'
+import { useT } from '../../i18n'
+import { TEST_IDS } from '../../testids'
 
 const log = trace('dock')
 
@@ -73,17 +75,19 @@ interface TileProps {
 }
 
 function RailTile({ item: { id, glyph, badge, inbox, attn, flash }, active, held, folded, toolbar }: TileProps) {
+  const t = useT()
   const key = chordLabel(`rail.${id}`)
   const counted = badge != null && badge > 0
-  const away = held ? ' · In a window' : ''
+  const away = (name: string): string => (held ? t('files.rail.inWindow', { name }) : name)
   return (
     <button
       className={`prail-btn${active || held ? ' active' : ''}${held ? ' in-window' : ''}${flash ? ' prail-flash' : ''}`}
       aria-pressed={active || held}
-      aria-label={railName(id, badge, attn) + away}
-      data-tip={(folded ? railName(id, badge, attn) : RAIL_LABEL[id]) + away}
+      aria-label={away(railName(id, badge, attn))}
+      data-tip={away(folded ? railName(id, badge, attn) : RAIL_LABEL[id])}
       {...(key ? { 'data-key': key } : {})}
       aria-keyshortcuts={railAria(id)}
+      data-testid={TEST_IDS.toolRailButton}
       {...toolbar.tile(id)}
       onClick={() => {
         const s = useStore.getState()
@@ -101,7 +105,6 @@ function RailTile({ item: { id, glyph, badge, inbox, attn, flash }, active, held
         )}
       </span>
       <span className="prail-lbl">{RAIL_LABEL[id]}</span>
-      {attn && <i className="prail-edge-dot" aria-hidden="true" />}
       {held && (
         <span className="rwin" aria-hidden="true">
           {WINDOW_GLYPH}
@@ -138,6 +141,7 @@ function useRailItems(): Record<RailTool, RailItem> {
 const PEEK = { ms: ACCEL_HOLD_MS, still: true }
 
 export function ToolRail({ reviewDocked, changesOut, filesOut }: { reviewDocked: boolean; changesOut: boolean; filesOut: boolean }) {
+  const t = useT()
   const panelFacet = useStore((s) => s.panelFacet)
   const view = useStore((s) => s.view)
   const dockCollapsed = useStore((s) => s.dockCollapsed)
@@ -167,21 +171,21 @@ export function ToolRail({ reviewDocked, changesOut, filesOut }: { reviewDocked:
     <nav
       ref={reveal.railRef}
       className={`prail${reveal.out ? ' out' : ''}${peek ? ' peek' : ''}${guide.up ? ' guided' : ''}`}
-      aria-label="Tool panels"
+      aria-label={t('files.rail.label')}
       {...reveal.rail}
     >
       <div
         className="prail-tabs"
         role="toolbar"
         aria-orientation="vertical"
-        aria-label="Side panel"
+        aria-label={t('files.rail.toolbar')}
         onKeyDown={toolbar.onKeyDown}
       >
-        <div className="prail-scope" role="group" aria-label="Session tools">
+        <div className="prail-scope" role="group" aria-label={t('files.rail.sessionTools')}>
           {tile('details')}
           {tile('browser')}
         </div>
-        <div className="prail-scope" role="group" aria-label="Project tools">
+        <div className="prail-scope" role="group" aria-label={t('files.rail.projectTools')}>
           {tile('files')}
           {tile('changes')}
           {tile('terminal')}

@@ -3,6 +3,7 @@ import type { WorkflowAgentProgress } from '@shared/protocol'
 import { agentFigures, STATUS_WORD, workflowAgentRowStatus, type AgentRowStatus } from '../../tasks/workflow-progress'
 import { EqBars } from './bgGlyphs'
 import { FactDot } from '../lib/FactDot'
+import { getT, useT } from '../../i18n'
 
 export const CheckGlyph = () => (
   <svg viewBox="0 0 24 24">
@@ -51,7 +52,7 @@ export function StatusMark({ st }: { st: AgentRowStatus }) {
   }
 }
 
-export const EARLIER_RUN = 'earlier run'
+export const earlierRun = (): string => getT()('schedules.wf.earlierRun')
 
 function AgentRow({
   agent,
@@ -66,14 +67,15 @@ function AgentRow({
   at: number | undefined
   onOpen: (index: number) => void
 }) {
+  const t = useT()
   const st = workflowAgentRowStatus(agent, workflowLive, completed)
   const word = STATUS_WORD[st]
   const { tokens, tools, time } = agentFigures(agent, st, at)
   const lineTail = [
     tokens,
-    tools !== undefined ? `${tools} ${tools === 1 ? 'tool' : 'tools'}` : undefined,
+    tools !== undefined ? t('schedules.wf.tools', { count: tools }) : undefined,
     time,
-    agent.cached ? EARLIER_RUN : undefined
+    agent.cached ? earlierRun() : undefined
   ].filter((p): p is string => p !== undefined)
   const why = st === 'fail' ? agent.error : undefined
   const rowClass = ROW_CLASS[st]
@@ -107,7 +109,8 @@ function AgentRow({
   )
   const className = rowClass ? `ag-r ${rowClass}` : 'ag-r'
   if (agent.agentId === undefined) return <div className={className}>{cells}</div>
-  const label = `${agent.label}, ${word.toLowerCase()}${why ? `: ${why.split('\n')[0]}` : ''}`
+  const status = word.toLowerCase()
+  const label = why ? t('schedules.wf.rowLabelWhy', { label: agent.label, status, why: why.split('\n')[0] ?? '' }) : t('schedules.wf.rowLabel', { label: agent.label, status })
   return (
     <button type="button" className={className} aria-label={label} onClick={() => onOpen(agent.index)}>
       {cells}
@@ -128,14 +131,15 @@ export function PhaseAgents({
   at: number | undefined
   onOpen: (index: number) => void
 }) {
+  const t = useT()
   return (
     <div className="agents">
       <div className="ag-h">
-        <span>Agent</span>
-        <span>Status</span>
-        <span>Tokens</span>
-        <span>Tools</span>
-        <span>Time</span>
+        <span>{t('schedules.wf.col.agent')}</span>
+        <span>{t('schedules.wf.col.status')}</span>
+        <span>{t('schedules.insights.tokens')}</span>
+        <span>{t('schedules.wf.col.tools')}</span>
+        <span>{t('schedules.wf.col.time')}</span>
       </div>
       {agents.map((a) => (
         <AgentRow

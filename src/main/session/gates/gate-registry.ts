@@ -66,7 +66,7 @@ export interface GateRegistryExtras {
 export class GateRegistry {
   private readonly broker: PermissionBroker
   public readonly cardGrants: CardGrants
-  readonly messaging: MessagingBroker
+  public readonly messaging: MessagingBroker
   public readonly starts: StartGateBroker
   public readonly schedules: ScheduleGate
   public readonly unattended: UnattendedSessions
@@ -77,7 +77,7 @@ export class GateRegistry {
 
   private readonly onGateSettled: (sessionId: string, requestId: string) => void
 
-  constructor(
+  public constructor(
     private readonly emit: (event: AgentEvent) => void,
     status: Pick<StatusFacts, 'gateOpened' | 'gateSettled'>,
     private readonly sessions: SessionStore,
@@ -106,7 +106,7 @@ export class GateRegistry {
     this.elicitations = new ElicitationBroker(emit, status, extras.urlOpener, expiry)
   }
 
-  hasOpenGate(sessionId: string): boolean {
+  public hasOpenGate(sessionId: string): boolean {
     return (
       this.broker.has(sessionId) ||
       this.questions.has(sessionId) ||
@@ -117,7 +117,7 @@ export class GateRegistry {
     )
   }
 
-  cancelGates(sessionId: string): void {
+  public cancelGates(sessionId: string): void {
     glog.debug(`[${sessionId.slice(0, 8)}] cancelGates (fail-closed sweep)`)
     this.broker.cancel(sessionId)
     this.messaging.cancel(sessionId)
@@ -152,29 +152,29 @@ export class GateRegistry {
     if (sid) this.onGateSettled(sid, requestId)
   }
 
-  clearTrust(sessionId: string): void {
+  public clearTrust(sessionId: string): void {
     this.sendTrust.clear(sessionId)
   }
 
-  isTrusted(fromSessionId: string, targetSessionId: string, allApplies: boolean): boolean {
+  public isTrusted(fromSessionId: string, targetSessionId: string, allApplies: boolean): boolean {
     return this.sendTrust.isTrusted(fromSessionId, targetSessionId, allApplies)
   }
 
-  requestPermission(sessionId: string, projectPath: string, req: ToolPermissionRequest): Promise<PermissionOutcome> {
+  public requestPermission(sessionId: string, projectPath: string, req: ToolPermissionRequest): Promise<PermissionOutcome> {
     return this.broker.request(permissionArgs(sessionId, projectPath, req))
   }
 
-  consumePlanGate(sessionId: string, toolUseId: string): boolean {
+  public consumePlanGate(sessionId: string, toolUseId: string): boolean {
     return this.broker.consumePlanGate(sessionId, toolUseId)
   }
 
-  answerPlan(requestId: string, allow: boolean): PlanGateResolution | undefined {
+  public answerPlan(requestId: string, allow: boolean): PlanGateResolution | undefined {
     const res = this.broker.answerPlan(requestId, allow)
     if (res && !res.held) this.onGateSettled(res.sessionId, requestId)
     return res
   }
 
-  async askQuestion(
+  public async askQuestion(
     sessionId: string,
     input: Record<string, unknown>,
     toolUseId: string,
@@ -248,18 +248,18 @@ export class GateRegistry {
     this.messaging.dropHeld(sessionId)
   }
 
-  answerDisambiguation(requestId: string, targetSessionId: string | null): void {
+  public answerDisambiguation(requestId: string, targetSessionId: string | null): void {
     const sid = this.messaging.answerDisambiguation(requestId, targetSessionId)
     if (sid) this.onGateSettled(sid, requestId)
   }
 
-  answerSendConfirm(requestId: string, send: boolean, trust?: boolean, editedBody?: string): void {
+  public answerSendConfirm(requestId: string, send: boolean, trust?: boolean, editedBody?: string): void {
     const p = this.messaging.answerConfirm(requestId, send, send ? editedBody : undefined)
     if (p && send && trust && p.targetId) this.sendTrust.grant(p.sessionId, p.targetId)
     if (p) this.onGateSettled(p.sessionId, requestId)
   }
 
-  setSendTrust(sessionId: string, all: boolean, targets: string[]): void {
+  public setSendTrust(sessionId: string, all: boolean, targets: string[]): void {
     this.sendTrust.set(sessionId, all, targets)
   }
 

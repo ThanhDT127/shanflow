@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'react'
 import { FilterField } from '../lib/FilterField'
 import { isComposing } from '../lib/keyboard'
+import { useT } from '../../i18n'
 
 export type FileView = 'flat' | 'folder'
 
@@ -24,6 +25,7 @@ export function TreeControls({
   filter: { open: boolean; query: string; setQuery: (v: string) => void; onOpen: () => void; close: () => void }
   untracked: { has: boolean; hidden: boolean; toggle: () => void }
 }): React.JSX.Element {
+  const t = useT()
   const btn = useRef<HTMLButtonElement>(null)
   const refocus = useRef(false)
   useEffect(() => {
@@ -37,12 +39,12 @@ export function TreeControls({
   }
   return (
     <div className="tree-view-row">
-      <div className="seg tree-view" role="group" aria-label="File list view">
+      <div className="seg tree-view" role="group" aria-label={t('review.tree.view')}>
         <button
           className={view === 'folder' ? 'on' : ''}
           aria-pressed={view === 'folder'}
-          data-tip="Folder tree"
-          aria-label="Folder tree"
+          data-tip={t('review.tree.folder')}
+          aria-label={t('review.tree.folder')}
           onClick={() => onView('folder')}
         >
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.35} strokeLinecap="round" strokeLinejoin="round">
@@ -52,8 +54,8 @@ export function TreeControls({
         <button
           className={view === 'flat' ? 'on' : ''}
           aria-pressed={view === 'flat'}
-          data-tip="Flat list"
-          aria-label="Flat list"
+          data-tip={t('review.tree.flat')}
+          aria-label={t('review.tree.flat')}
           onClick={() => onView('flat')}
         >
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round">
@@ -67,8 +69,8 @@ export function TreeControls({
           className="tree-filter"
           autoFocus
           value={filter.query}
-          placeholder="Filter by name…"
-          aria-label="Filter files and folders by name"
+          placeholder={t('review.tree.filter.placeholder')}
+          aria-label={t('review.tree.filter.label')}
           onChange={(e) => filter.setQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== 'Escape' || isComposing(e)) return
@@ -85,8 +87,8 @@ export function TreeControls({
             <button
               className="tree-collapse untracked-btn"
               aria-pressed={untracked.hidden}
-              data-tip={untracked.hidden ? 'Show untracked' : 'Hide untracked'}
-              aria-label={untracked.hidden ? 'Show untracked (new) files' : 'Hide untracked (new) files'}
+              data-tip={untracked.hidden ? t('review.tree.showUntracked') : t('review.tree.hideUntracked')}
+              aria-label={untracked.hidden ? t('review.tree.showUntrackedLabel') : t('review.tree.hideUntrackedLabel')}
               onClick={untracked.toggle}
             >
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
@@ -99,8 +101,8 @@ export function TreeControls({
           <button
             ref={btn}
             className="tree-collapse tree-filter-btn"
-            data-tip="Filter by name"
-            aria-label="Filter files and folders by name"
+            data-tip={t('review.tree.filter.tip')}
+            aria-label={t('review.tree.filter.label')}
             onClick={filter.onOpen}
           >
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
@@ -112,8 +114,8 @@ export function TreeControls({
             <>
               <button
                 className="tree-collapse tree-fold"
-                data-tip="Collapse"
-                aria-label="Collapse"
+                data-tip={t('review.tree.collapse')}
+                aria-label={t('review.tree.collapse')}
                 disabled={!folders.canCollapse}
                 onClick={folders.onCollapse}
               >
@@ -123,8 +125,8 @@ export function TreeControls({
               </button>
               <button
                 className="tree-collapse tree-unfold"
-                data-tip="Expand"
-                aria-label="Expand"
+                data-tip={t('review.tree.expand')}
+                aria-label={t('review.tree.expand')}
                 disabled={!folders.canExpand}
                 onClick={folders.onExpand}
               >

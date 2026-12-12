@@ -7,6 +7,7 @@ import { FilesRootLabel } from '../../fileviewer/FilesRootLabel'
 import { FileTreeBrowser } from '../../fileviewer/FileTreeBrowser'
 import { SurfaceHead } from '../lib/placement/SurfaceHead'
 import { FILES_RUNGS, useFilesPlacement } from '../../fileviewer/filesPlacement'
+import { useT } from '../../i18n'
 
 export function FilesMaster({ placement }: { placement: InAppPlacement }): React.JSX.Element {
   const activeId = useStore((s) => s.activeId)
@@ -26,6 +27,7 @@ export function FilesMaster({ placement }: { placement: InAppPlacement }): React
   const showFileCommit = useStore((s) => s.showFileCommit)
   const hideFiles = useStore((s) => s.hideFiles)
   const onPlacement = useFilesPlacement()
+  const t = useT()
   const ownHead = placement !== 'full'
 
   const rel =
@@ -35,13 +37,13 @@ export function FilesMaster({ placement }: { placement: InAppPlacement }): React
     <>
       <SurfaceHead
         dock
-        title={<span className="files-title">Files</span>}
+        title={<span className="files-title">{t('files.title')}</span>}
         meta={project && <FilesRootLabel name={project.name} worktree={worktree} />}
         placement={placement}
         allowedModes={ownHead ? FILES_RUNGS : []}
         onPlacement={onPlacement}
-        switcherLabel="Files placement"
-        {...(ownHead ? { onClose: hideFiles, closeTitle: 'Close Files' } : {})}
+        switcherLabel={t('files.placement')}
+        {...(ownHead ? { onClose: hideFiles, closeTitle: t('files.close') } : {})}
       />
       <div className="fv-rail glx-tree">
         <FileTreeBrowser

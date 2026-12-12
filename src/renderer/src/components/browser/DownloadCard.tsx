@@ -5,14 +5,21 @@ import { formatBytes } from '../lib/FileChip'
 import { progressPct, showLabel } from './menu/DownloadsFly'
 import { CloseGlyph, DownloadGlyph } from './menu/menuIcons'
 import { Facts } from '../lib/FactDot'
+import { useT } from '../../i18n'
 
 export function DownloadCard({ page }: { page: BrowserPage }): React.JSX.Element | null {
+  const t = useT()
   const d = useStore((s) => s.browserDownloads[page.sessionId]?.find((x) => x.pageId === page.id))
   const dismissed = useStore((s) => !!d && s.browserDlDismissed[d.id] === true)
   const dismiss = useStore((s) => s.dismissBrowserDownload)
   const show = useStore((s) => s.showBrowserDownload)
   if (!d || dismissed) return null
-  const where = d.state === 'progress' ? 'Downloading…' : d.state === 'failed' ? 'Failed' : `In Downloads · ${formatBytes(d.received)}`
+  const where =
+    d.state === 'progress'
+      ? t('files.browser.download.arriving')
+      : d.state === 'failed'
+        ? t('files.browser.download.failed')
+        : t('files.browser.download.done', { size: formatBytes(d.received) })
   return (
     <div className={`bw-dl${d.state === 'progress' ? '' : ' done'}`} role="status">
       <span className="gi">
@@ -36,7 +43,7 @@ export function DownloadCard({ page }: { page: BrowserPage }): React.JSX.Element
           {showLabel()}
         </button>
       )}
-      <button className="ico-btn" data-tip="Dismiss" aria-label="Dismiss" onClick={() => dismiss(d.id)}>
+      <button className="ico-btn" data-tip={t('files.browser.download.dismiss')} aria-label={t('files.browser.download.dismiss')} onClick={() => dismiss(d.id)}>
         <CloseGlyph />
       </button>
     </div>

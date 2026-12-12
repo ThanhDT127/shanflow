@@ -11,6 +11,7 @@ import { FileTypeIcon } from './icons'
 import { GitWord, gitClass, gitMarkOf, gitPathTip } from './lib/gitStatus'
 import { useGitFiles } from './lib/useGitFiles'
 import { ESC, ownKeyTip } from './lib/keyHint'
+import { useT } from '../i18n'
 
 function resolveAbs(projectPath: string, rel: string): string {
   return rel.startsWith('/') ? rel : `${projectPath}/${rel}`
@@ -83,6 +84,7 @@ export function FilesView(): React.JSX.Element {
 
   const effectiveMode: FilesMode = hasFile ? mode : 'full'
   const cls = ['fv', `mode-${effectiveMode}`]
+  const t = useT()
   if (!hasFile) cls.push('no-file')
   if (!hasSession) cls.push('no-session')
   if (hasFile && dockFiles) cls.push('dock-files')
@@ -93,14 +95,14 @@ export function FilesView(): React.JSX.Element {
       {hasSession && (
         <button
           className="fv-session-bar"
-          data-tip="Back to session" {...ownKeyTip(ESC)}
-          aria-label="Back to the session"
+          data-tip={t('chrome.files.backToSession')} {...ownKeyTip(ESC)}
+          aria-label={t('chrome.files.backToTheSession')}
           onClick={closeFiles}
         >
           <svg className="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
             <path d="M10 3.5 5.5 8 10 12.5" />
           </svg>
-          <span className="lbl">Session</span>
+          <span className="lbl">{t('chrome.files.session')}</span>
         </button>
       )}
 
@@ -132,14 +134,14 @@ export function FilesView(): React.JSX.Element {
               <path d="M4 2h5l3 3v9H4z" strokeLinejoin="round" />
               <path d="M9 2v3h3" />
             </svg>
-            <div className="rp-t">Pick a file to view</div>
-            <div className="rp-s">Choose one from the tree — its content opens here.</div>
+            <div className="rp-t">{t('chrome.files.pickTitle')}</div>
+            <div className="rp-s">{t('chrome.files.pickSub')}</div>
           </div>
         </div>
 
-        <aside className="fv-rail" aria-label={`Files — ${project?.name ?? 'project'}`}>
+        <aside className="fv-rail" aria-label={project ? t('chrome.files.railLabel', { name: project.name }) : t('chrome.files.railLabelProject')}>
           <div className="fvr-head">
-            <span className="fvr-title">Files</span>
+            <span className="fvr-title">{t('chrome.palette.scope.files')}</span>
             {project && <FilesRootLabel name={project.name} worktree={worktree} />}
           </div>
           <FileTreeBrowser
@@ -157,8 +159,9 @@ export function FilesView(): React.JSX.Element {
 
 function MinPill({ name, absPath, onRestore }: { name: string; absPath: string | undefined; onRestore: () => void }): React.JSX.Element {
   const mark = gitMarkOf(useGitFiles()(absPath))
+  const t = useT()
   return (
-    <button className="fv-min-pill" onClick={onRestore} data-tip={gitPathTip('Restore', mark)}>
+    <button className="fv-min-pill" onClick={onRestore} data-tip={gitPathTip(t('chrome.maximize.restore'), mark)}>
       <FileTypeIcon name={name} />
       <span className={mark ? `fn ${gitClass(mark)}` : 'fn'}>{name}</span>
       <GitWord mark={mark} />

@@ -38,7 +38,7 @@ export function createStagingService(baseDir: string): StagingService {
     const absPath = join(dir, finalName)
     const size = await write(absPath)
     const id = randomUUID()
-    const file: PromptFile = { id, name: finalName, mediaType, size }
+    const file: PromptFile = { id, name: finalName, mediaType, size, path: absPath }
     entriesFor(sessionId).set(id, { absPath, file })
     return file
   }

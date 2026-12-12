@@ -16,6 +16,8 @@ import {
 } from '../components/sidebar/menu-glyphs'
 import { BranchPicker } from './BranchPicker'
 import { CommitPicker, useFileCommits } from '../review/history/CommitPicker'
+import { useT } from '../i18n'
+import { richFormat } from '../i18n/rich'
 
 const log = trace('fileviewer')
 
@@ -48,15 +50,16 @@ function rowPaths(menu: TreeMenuTarget, projectPath: string | undefined) {
 }
 
 function OpenBand({ path, abs, onOpen, run }: { path: string; abs?: string | undefined; onOpen?: TreeMenuActs['onOpen']; run: Run }) {
+  const t = useT()
   if (!onOpen) return null
   return (
     <>
       <button onClick={run('open', () => onOpen(path))}>
-        <OpenFileGlyph /> Open
+        <OpenFileGlyph /> {t('common.open')}
       </button>
       {abs && (
         <button onClick={run('editor', () => void window.api.openInEditor(abs))}>
-          <EditorGlyph /> Open in editor
+          <EditorGlyph /> {t('files.menu.openInEditor')}
         </button>
       )}
       <div className="rail-div" />
@@ -65,17 +68,18 @@ function OpenBand({ path, abs, onOpen, run }: { path: string; abs?: string | und
 }
 
 function GitBand({ onPick, onHistory }: { onPick?: (() => void) | undefined; onHistory?: (() => void) | undefined }) {
+  const t = useT()
   if (!onPick && !onHistory) return null
   return (
     <>
       {onPick && (
         <button onClick={onPick}>
-          <CompareGlyph /> Compare with branch…
+          <CompareGlyph /> {t('files.menu.compareBranch')}
         </button>
       )}
       {onHistory && (
         <button onClick={onHistory}>
-          <HistoryGlyph /> Show history
+          <HistoryGlyph /> {t('files.menu.history')}
         </button>
       )}
       <div className="rail-div" />
@@ -84,47 +88,43 @@ function GitBand({ onPick, onHistory }: { onPick?: (() => void) | undefined; onH
 }
 
 function ReachBand({ menu, projectPath, run }: { menu: TreeMenuTarget; projectPath: string | undefined; run: Run }) {
+  const t = useT()
   const { name, abs, dirAbs } = rowPaths(menu, projectPath)
   return (
     <>
       {abs && dirAbs && (
         <>
           <button onClick={run('finder', () => void window.api.showInFinder(abs))}>
-            <FolderGlyph /> {window.api.platform === 'win32' ? 'Show in Explorer' : 'Show in Finder'}
+            <FolderGlyph /> {window.api.platform === 'win32' ? t('files.menu.showInExplorer') : t('files.menu.showInFinder')}
           </button>
           <button onClick={run('terminal', () => void window.api.showInTerminal(dirAbs))}>
-            <TerminalGlyph /> Open in Terminal
+            <TerminalGlyph /> {t('files.menu.openInTerminal')}
           </button>
           <button data-tip={abs} onClick={run('copy-path', () => copyText(abs))}>
-            <CopyGlyph /> Copy path
+            <CopyGlyph /> {t('files.menu.copyPath')}
           </button>
         </>
       )}
       <button data-tip={menu.path} onClick={run('copy-relative', () => copyText(menu.path))}>
-        <CopyGlyph /> Copy relative path
+        <CopyGlyph /> {t('files.menu.copyRelativePath')}
       </button>
       <button onClick={run('copy-name', () => copyText(name))}>
-        <CopyGlyph /> Copy {menu.kind === 'file' ? 'file' : 'folder'} name
+        <CopyGlyph /> {t('files.menu.copyName', { kind: menu.kind })}
       </button>
     </>
   )
 }
 
 function FileHistory({ abs, onPick }: { abs: string; onPick: (c: GitCommit) => void }): React.JSX.Element {
+  const t = useT()
   const { page, more } = useFileCommits(abs)
-  const name = abs.split('/').pop()
+  const name = <b>{abs.split('/').pop()}</b>
   return (
     <>
-      <div className="cp-title">
-        Commits to <b>{name}</b>
-      </div>
+      <div className="cp-title">{richFormat((m) => t('files.history.title', m), { name })}</div>
       <CommitPicker
         page={page}
-        empty={
-          <>
-            No commits touch <b>{name}</b> yet
-          </>
-        }
+        empty={richFormat((m) => t('files.history.empty', m), { name })}
         onMore={more}
         onPick={onPick}
       />
@@ -163,12 +163,13 @@ function PickerMenu({ picking, picks, path, pos, run, onClose }: { picking: Pick
 }
 
 function IgnoreBand({ menu, onIgnore, run }: { menu: TreeMenuTarget; onIgnore: TreeMenuActs['onIgnore']; run: Run }) {
+  const t = useT()
   if (!onIgnore || menu.ignored) return null
   return (
     <>
       <div className="rail-div" />
       <button onClick={run('gitignore', () => onIgnore(menu.path))}>
-        <IgnoreGlyph /> Add to .gitignore
+        <IgnoreGlyph /> {t('files.menu.gitignore')}
       </button>
     </>
   )

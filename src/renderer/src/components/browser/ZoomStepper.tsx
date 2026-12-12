@@ -3,8 +3,10 @@ import type { BrowserPage, BrowserZoomStep } from '@shared/protocol'
 import { useStore } from './state/bound'
 import { heldTip } from './heldTip'
 import { keyTip } from '../lib/chords'
+import { useT } from '../../i18n'
 
 export function ZoomStepper({ page }: { page: BrowserPage }): React.JSX.Element {
+  const t = useT()
   const held = useStore((s) => heldTip(s, page, { forZoom: true }))
   const zoom = useStore((s) => s.zoomBrowser)
   const step = (to: BrowserZoomStep) => () => {
@@ -12,18 +14,18 @@ export function ZoomStepper({ page }: { page: BrowserPage }): React.JSX.Element 
   }
   const off = held ? true : undefined
   return (
-    <div className="mi mz" role="group" aria-label="Zoom" aria-disabled={off}>
-      Zoom
+    <div className="mi mz" role="group" aria-label={t('files.browser.zoom')} aria-disabled={off}>
+      {t('files.browser.zoom')}
       <span className="stp">
-        <button aria-label="Zoom out" data-tip={held ?? 'Zoom out'} {...keyTip('zoomOut')} aria-disabled={off} onClick={step('out')}>
+        <button aria-label={t('files.zoom.out')} data-tip={held ?? t('files.zoom.out')} {...keyTip('zoomOut')} aria-disabled={off} onClick={step('out')}>
           <svg viewBox="0 0 10 10" strokeWidth="1.5" aria-hidden="true">
             <path d="M2 5h6" />
           </svg>
         </button>
-        <button className="rd" data-tip={held ?? 'Reset zoom'} {...keyTip('zoomReset')} aria-disabled={off} onClick={step('reset')}>
+        <button className="rd" data-tip={held ?? t('files.zoom.reset')} {...keyTip('zoomReset')} aria-disabled={off} onClick={step('reset')}>
           {Math.round(page.zoom * 100)}%
         </button>
-        <button aria-label="Zoom in" data-tip={held ?? 'Zoom in'} {...keyTip('zoomIn')} aria-disabled={off} onClick={step('in')}>
+        <button aria-label={t('files.zoom.in')} data-tip={held ?? t('files.zoom.in')} {...keyTip('zoomIn')} aria-disabled={off} onClick={step('in')}>
           <svg viewBox="0 0 10 10" strokeWidth="1.5" aria-hidden="true">
             <path d="M2 5h6M5 2v6" />
           </svg>

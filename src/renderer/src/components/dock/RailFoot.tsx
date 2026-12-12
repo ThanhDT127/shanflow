@@ -6,6 +6,8 @@ import { RailMenu, type MenuPos } from '../sidebar/RailMenu'
 import { trace } from '../lib/trace'
 import { isComposing, isMacPlatform } from '../lib/keyboard'
 import { STEP } from './useRailToolbar'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../../i18n'
 
 const log = trace('dock')
 
@@ -25,6 +27,7 @@ const isMenuKey = (e: KeyboardEvent): boolean =>
   !isMacPlatform() && (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey))
 
 export function RailFoot({ railRef, onClosed }: Props): React.JSX.Element {
+  const t = useT()
   const [open, setOpen] = useState<Open | null>(null)
   const btnRef = useRef<HTMLButtonElement>(null)
 
@@ -71,8 +74,8 @@ export function RailFoot({ railRef, onClosed }: Props): React.JSX.Element {
       <button
         ref={btnRef}
         className="prail-opts"
-        aria-label="Rail options"
-        data-tip="Rail options"
+        aria-label={t('files.rail.options')}
+        data-tip={t('files.rail.options')}
         aria-haspopup="menu"
         aria-expanded={!!open}
         onMouseDown={(e) => {
@@ -94,6 +97,7 @@ export function RailFoot({ railRef, onClosed }: Props): React.JSX.Element {
 const ITEM = '[role="menuitemradio"]'
 
 function RailOptions({ kbd, onPicked }: { kbd: boolean; onPicked: () => void }) {
+  const t = useT()
   const folded = useStore((s) => s.railFolded)
   const auto = useStore((s) => s.railAuto)
   const setRailFolded = useStore((s) => s.setRailFolded)
@@ -111,7 +115,7 @@ function RailOptions({ kbd, onPicked }: { kbd: boolean; onPicked: () => void }) 
     const items = [...ref.current!.querySelectorAll<HTMLElement>(ITEM)]
     items[step(items.indexOf(document.activeElement as HTMLElement), items.length)]!.focus()
   }
-  const choice = (label: string, on: boolean, pick: () => void): React.JSX.Element => (
+  const choice = (label: MessageKey, on: boolean, pick: () => void): React.JSX.Element => (
     <button
       role="menuitemradio"
       aria-checked={on}
@@ -121,17 +125,17 @@ function RailOptions({ kbd, onPicked }: { kbd: boolean; onPicked: () => void }) 
         onPicked()
       }}
     >
-      {label}
+      {t(label)}
       {on && <Check className="rm-cur" />}
     </button>
   )
   return (
-    <div role="menu" aria-label="Rail options" ref={ref} onKeyDown={onKey}>
-      {choice('Show names', !folded, () => setRailFolded(false))}
-      {choice('Icons only', folded, () => setRailFolded(true))}
+    <div role="menu" aria-label={t('files.rail.options')} ref={ref} onKeyDown={onKey}>
+      {choice('files.rail.showNames', !folded, () => setRailFolded(false))}
+      {choice('files.rail.iconsOnly', folded, () => setRailFolded(true))}
       <div className="rail-div" role="separator" />
-      {choice('Always shown', !auto, () => setRailAuto(false))}
-      {choice('Show on hover', auto, () => setRailAuto(true))}
+      {choice('files.rail.alwaysShown', !auto, () => setRailAuto(false))}
+      {choice('files.rail.showOnHover', auto, () => setRailAuto(true))}
     </div>
   )
 }

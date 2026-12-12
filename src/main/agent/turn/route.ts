@@ -61,7 +61,7 @@ export class MessageRouter {
     ['status', (m) => this.onStatus(m)]
   ])
 
-  constructor(private readonly deps: RouterDeps) {
+  public constructor(private readonly deps: RouterDeps) {
     this.tasks = new TaskEventMapper(
       deps.emit,
       deps.sessionId,
@@ -98,17 +98,17 @@ export class MessageRouter {
     return this.deps.sessionId
   }
 
-  suspend(): void {
+  public suspend(): void {
     this.live = false
   }
 
-  resume(): boolean {
+  public resume(): boolean {
     const wasSuspended = !this.live
     this.live = true
     return wasSuspended
   }
 
-  streamingPartial(): { id: string; text: string } {
+  public streamingPartial(): { id: string; text: string } {
     return this.stream.partial()
   }
 
@@ -120,7 +120,7 @@ export class MessageRouter {
     return this.work.openingPrompt()
   }
 
-  route(msg: SdkMessage): void {
+  public route(msg: SdkMessage): void {
     this.work.observe(msg)
     if (msg.type === 'user' && (msg as { isReplay?: boolean }).isReplay === true) return
     const parentToolUseId = (msg as { parent_tool_use_id?: string | null }).parent_tool_use_id

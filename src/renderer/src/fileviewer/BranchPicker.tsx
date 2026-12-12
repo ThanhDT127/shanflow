@@ -4,10 +4,11 @@ import type { BranchInfo } from '@shared/protocol'
 import { FilterField } from '../components/lib/FilterField'
 import { tipAgo } from '../components/changes/BranchMenu'
 import { isComposing } from '../components/lib/keyboard'
+import { getT, useT } from '../i18n'
 
 function branchMeta(b: BranchInfo): string {
-  if (b.isDefault) return 'default'
-  if (b.current) return 'current'
+  if (b.isDefault) return getT()('files.branch.default')
+  if (b.current) return getT()('files.branch.current')
   return tipAgo(b.lastCommitAt)
 }
 
@@ -24,6 +25,7 @@ function Name({ name, q }: { name: string; q: string }): React.JSX.Element {
 }
 
 export function BranchPicker({ path, onPick }: { path: string; onPick: (branch: string) => void }): React.JSX.Element {
+  const t = useT()
   const [branches, setBranches] = useState<BranchInfo[] | null>(null)
   const [query, setQuery] = useState('')
   const [hot, setHot] = useState(0)
@@ -71,18 +73,18 @@ export function BranchPicker({ path, onPick }: { path: string; onPick: (branch: 
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={onKey}
-        placeholder="Find a branch…"
-        aria-label="Find a branch"
+        placeholder={t('files.branch.find.placeholder')}
+        aria-label={t('files.branch.find.label')}
       />
-      <div className="bp-list" ref={listRef} role="listbox" aria-label="Branches">
+      <div className="bp-list" ref={listRef} role="listbox" aria-label={t('files.branch.list')}>
         {branches == null ? (
-          <div className="bp-none">Loading branches…</div>
+          <div className="bp-none">{t('files.branch.loading')}</div>
         ) : hits.length === 0 ? (
-          <div className="bp-none">No branches match.</div>
+          <div className="bp-none">{t('files.branch.none')}</div>
         ) : (
           hits.map((b, i) => (
             <Fragment key={b.name}>
-              {i === firstRemote && <div className="bp-lbl">Remote</div>}
+              {i === firstRemote && <div className="bp-lbl">{t('files.branch.remote')}</div>}
               <div
                 className={`bp-row${i === hot ? ' hot' : ''}`}
                 role="option"

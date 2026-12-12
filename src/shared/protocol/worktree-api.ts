@@ -10,6 +10,7 @@ export interface ProjectWorktree {
   branch: string
   createdBranch: boolean
   createdAt: number
+  outside?: true
 }
 
 export interface WorktreeBranchPick {

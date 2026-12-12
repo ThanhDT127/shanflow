@@ -1,9 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { statSync } from 'fs'
 import { join } from 'path'
-import { homedir } from 'os'
 import { asSessionId, type HistoryItem, type HistoryPage, type SearchHit, type SearchPassage } from '@shared/protocol'
-import { MAX_READ_BYTES, encodeProjectDir } from '../transcript'
+import { MAX_READ_BYTES, encodeProjectDir, projectsRoot } from '../transcript'
 import { resumeTranscriptFrames, yieldToEventLoop } from '../transcript/stream'
 import { readReplayWindow } from '../history/history'
 import { loadRewindRoots } from '../transcript/rewind-sidecar'
@@ -32,7 +31,7 @@ function snippetAround(text: string, index: number, queryLen: number): string {
 }
 
 export function defaultTranscriptRoot(): string {
-  return join(homedir(), '.claude', 'projects')
+  return projectsRoot()
 }
 
 export function scanItems(items: ScanItems, query: string, sessionId: string): SearchHit | null {

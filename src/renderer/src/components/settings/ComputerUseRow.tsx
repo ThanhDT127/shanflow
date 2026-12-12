@@ -1,14 +1,15 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useState } from 'react'
+import { useT } from '../../i18n'
 import { trace } from '../lib/trace'
-import { SettingRow, Switch } from './controls'
+import { SettingRow } from './controls'
+import { Switch } from '../controls'
 
 const api = window.api
 const log = trace('settings')
 
-const LABEL = 'Computer use'
-
 export function ComputerUseRow() {
+  const t = useT()
   const [on, setOn] = useState(false)
   useEffect(() => {
     api.getSettings().then((s) => setOn(s.computerUse === 'on'))
@@ -20,11 +21,8 @@ export function ComputerUseRow() {
     void api.saveSettings({ computerUse: next ? 'on' : 'off' })
   }
   return (
-    <SettingRow
-      label={LABEL}
-      teach="Lets agents see your screen and use the mouse and keyboard, only in the apps you allow for each session."
-    >
-      <Switch ariaLabel={LABEL} on={on} onChange={change} />
+    <SettingRow label={t('settings.computerUse.label')} teach={t('settings.computerUse.teach')}>
+      <Switch ariaLabel={t('settings.computerUse.label')} on={on} risk onChange={change} />
     </SettingRow>
   )
 }

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useRef, useState } from 'react'
+import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import { useReviewState } from './useReviewState'
 import { ReviewBody } from './ReviewBody'
@@ -27,6 +28,7 @@ export function ReviewExpandReader(): React.JSX.Element {
   const [maximized, setMaximized] = useState(false)
   useEffect(() => setMaximized(false), [selPath, rx.tmOn, history])
   const head = useFileHead(rx)
+  const t = useT()
   return (
     <div className="review-view review-x" ref={rootRef} tabIndex={-1}>
       <ReviewReaderHead
@@ -38,7 +40,7 @@ export function ReviewExpandReader(): React.JSX.Element {
         placement="full"
         onPlacement={onPlacement}
         onClose={close}
-        closeTitle="Close Changes"
+        closeTitle={t('review.changes.close')}
       />
       {history ? (
         <HistoryReaderPane maximized={maximized} />

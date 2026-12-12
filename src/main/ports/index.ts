@@ -41,6 +41,7 @@ export * from './external-engine'
 export * from './external-engines'
 export * from './external-transcripts'
 export * from './engine-limit-feed'
+export * from './engine-account'
 export * from './usage-turn-source'
 export * from './app-tool-host'
 export * from './diagram-validator'
@@ -67,6 +68,7 @@ export * from './usage-transport'
 export * from './usage-counter'
 export * from './activity-probe'
 export * from './cross-agent'
+export * from './system-languages'
 
 import type { SessionStore } from './session-store'
 import type { ProjectStore } from './project-store'
@@ -119,7 +121,7 @@ import type { BashRules } from './bash-rules'
 import type { TurnNotices } from './turn-notices'
 import type { EngineCarry } from './engine-carry'
 import type { UsageCounter } from './usage-counter'
-import type { CrossAgentRunner, RuleTexts } from './cross-agent'
+import type { CrossAgentRunner } from './cross-agent'
 
 export interface Ports {
   sessionStore: SessionStore
@@ -173,6 +175,5 @@ export interface Ports {
   carry?: EngineCarry
   usage?: UsageCounter
   crossAgents?: Partial<Record<AgentEngine, CrossAgentRunner>>
-  ruleTexts?: RuleTexts
 }
 export * from './tool-window-host'

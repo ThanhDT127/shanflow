@@ -111,6 +111,11 @@ export const browserError = {
     const devServer = u !== null && isLoopbackHost(u.hostname) ? ' Is its dev server running?' : ''
     return fail('unreachable', `Nothing is answering at ${u?.host || url} (${reason}).${devServer}`)
   },
+  untrusted: (url: string) =>
+    fail(
+      'unreachable',
+      `${parseUrl(url)?.host || url} has a certificate the browser doesn't trust, so the page wasn't opened. If the user needs the page, they can open it in their own browser.`
+    ),
   planMode: () =>
     fail(
       'plan_mode',

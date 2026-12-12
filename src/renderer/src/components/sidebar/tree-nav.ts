@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { isComposing, isEditableTarget } from '../lib/keyboard'
+import { selectByKey } from './row-select'
 
 const ITEM = '[role="treeitem"]'
 const TYPE_AHEAD_MS = 500
@@ -88,6 +89,12 @@ export function useSessionTree() {
     const row = rowOf(e)
     if (!row) return
     const rows = visibleRows(e.currentTarget)
+    if (e.shiftKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      const to = rows[rows.indexOf(row) + (e.key === 'ArrowDown' ? 1 : -1)]
+      if (!selectByKey(row, to)) return
+      e.preventDefault()
+      return to!.focus()
+    }
     const printable = e.key.length === 1 && e.key !== ' '
     const to = printable ? typeAhead(e.key, row, rows) : moveFor(e.key, row, rows)
     if (to === undefined) return

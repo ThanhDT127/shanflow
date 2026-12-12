@@ -32,7 +32,7 @@ import { buildLineage, type Lineage } from './lineage/lineage-wiring'
 import { ComposerReads } from './composer-reads'
 import { AppSkillReads } from './app-skill-reads'
 import { PluginCoordinator } from './plugin-coordinator'
-import { importProjectSessions } from '../history/session-import'
+import { importProjectSessions, transcriptRoots } from '../history/session-import'
 import { recordPlanDecision } from '../transcript/plan-decision-sidecar'
 import { requireSession, projectPath } from './session-lookup'
 import { wireBrowser } from './browser-wiring'
@@ -220,11 +220,13 @@ function buildFeatureCoordinators(
 ): FeatureCoordinators {
   const { emit, ports, onReviewSignal, onTimelinePush, sweepSessionState } = deps
   const { engine, mcpOverrides, mcpApprovals } = core
+  const worktrees = new WorktreeCoordinator(ports, emit)
   const projectAdmin = new ProjectAdmin(ports, {
     emit,
     sweepSessionState: (id) => sweepSessionState(id),
     discardWarmNewFor: (id) => engine.discardWarmNewFor(id),
-    projectPath: (id) => projectPath(ports, id)
+    projectPath: (id) => projectPath(ports, id),
+    reconcileWorktrees: (project) => worktrees.reconcile(project)
   })
   const watcher = new SessionWatcher(
     emit,
@@ -239,7 +241,8 @@ function buildFeatureCoordinators(
       return project ? importProjectSessions(ports, project) : false
     },
     () => engine.warmSessionIds(),
-    (dir) => projectsInTranscriptDir(ports.projectStore.listProjects(), dir)
+    (dir) => projectsInTranscriptDir(transcriptRoots(ports), dir),
+    (dir) => projectAdmin.unknownFolder(dir)
   )
   const mcp = buildMcpCoordinator(ports, engine, mcpOverrides, mcpApprovals)
   const timeline = new TimelineCoordinator(ports, onTimelinePush, (sessionId, pointId, checkpointUuid, gloss) =>
@@ -250,7 +253,6 @@ function buildFeatureCoordinators(
     async (id) => engine.liveRun(id) ?? engine.parkedRun(id) ?? (await engine.reviveAndPark(id)) ?? undefined
   )
   const asides = buildAsides({ emit, ports, engine, config: core.config })
-  const worktrees = new WorktreeCoordinator(ports, emit)
   const plans = buildPlanCoordinator(deps, core)
   const remoteSync = buildRemoteSync({ emit, ports, config: core.config, gates: core.gates, plans, engine })
   const vcs = new VcsFacade(ports, {

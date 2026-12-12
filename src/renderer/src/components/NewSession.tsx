@@ -15,6 +15,8 @@ import { onFolderDrop } from './newsession/folder-drop'
 import { PLAYGROUND_ID } from '../store/playground'
 import { trace } from './lib/trace'
 import { keyText } from './lib/chords'
+import { useT } from '../i18n'
+import { TEST_IDS } from '../testids'
 
 const log = trace('app')
 
@@ -56,17 +58,18 @@ export function NewSession() {
   useEngineRecheck(false)
   const whereRef = useRef<HTMLDivElement>(null)
   useWhereFit(whereRef)
+  const t = useT()
 
   return (
-    <div className="landing" onDrop={onFolderDrop}>
+    <div className="landing" data-testid={TEST_IDS.newSession} onDrop={onFolderDrop}>
       <div className="ns-hero">
-        <h1>What should we build?</h1>
+        <h1>{t('chrome.newSession.hero')}</h1>
       </div>
 
       <EngineTiles />
 
       <div className="ns-wrap">
-        <div className="where-row" role="group" aria-label="Where this session runs" ref={whereRef}>
+        <div className="where-row" role="group" aria-label={t('chrome.newSession.where')} ref={whereRef}>
           <ProjectMenu
             projects={projects}
             selected={selected}
@@ -80,8 +83,8 @@ export function NewSession() {
             onAdd={() => (log('add-project'), addProject())}
           />
           {firstRun && playground && (
-            <button className="ghost own-folder" data-tip="Or drop a folder on this window" onClick={() => void addProject()}>
-              Choose your own folder…
+            <button className="ghost own-folder" data-tip={t('chrome.newSession.dropFolder')} onClick={() => void addProject()}>
+              {t('chrome.newSession.chooseOwnFolder')}
             </button>
           )}
           {selected && (
@@ -105,16 +108,17 @@ export function NewSession() {
 }
 
 function UnderHints() {
+  const t = useT()
   return (
     <div className="ns-under-hints">
       <span>
-        <span className="key">@</span> reference a file
+        <span className="key">@</span> {t('chrome.newSession.hintFile')}
       </span>
       <span>
-        <span className="key">/</span> run a command
+        <span className="key">/</span> {t('chrome.newSession.hintCommand')}
       </span>
       <span>
-        <span className="key">{keyText({ key: 'Enter', shift: true })}</span> new line
+        <span className="key">{keyText({ key: 'Enter', shift: true })}</span> {t('chrome.newSession.hintNewLine')}
       </span>
     </div>
   )

@@ -1,19 +1,22 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { formatChord, type Chord, type KeyPlatform } from '@shared/shortcuts/chord'
 import { SHORTCUTS, chordsFor, type ShortcutDef, type ShortcutGroup } from '@shared/shortcuts/registry'
+import type { MessageKey } from '@shared/i18n'
+import { getT } from '../../i18n'
+import { textRecord } from '../../i18n/lazy'
 
-const GROUP_TITLE: Record<ShortcutGroup, string> = {
-  app: 'App',
-  navigation: 'Navigation & sessions',
-  thread: 'Thread & decision cards',
-  composer: 'Composer',
-  panels: 'Side panel',
-  lists: 'Lists, menus & forms',
-  viewers: 'Viewers & review',
-  terminal: 'Terminal',
-  browser: 'Browser',
-  window: 'Window'
-}
+export const GROUP_TITLE: Record<ShortcutGroup, string> = textRecord({
+  app: 'settings.shortcuts.group.app',
+  navigation: 'settings.shortcuts.group.navigation',
+  thread: 'settings.shortcuts.group.thread',
+  composer: 'settings.shortcuts.group.composer',
+  panels: 'settings.shortcuts.group.panels',
+  lists: 'settings.shortcuts.group.lists',
+  viewers: 'settings.shortcuts.group.viewers',
+  terminal: 'settings.shortcuts.group.terminal',
+  browser: 'settings.tab.browser',
+  window: 'settings.shortcuts.group.window'
+})
 
 export interface ShortcutRow {
   id: string
@@ -24,7 +27,6 @@ export interface ShortcutRow {
 
 export interface ShortcutSection {
   group: ShortcutGroup
-  title: string
   rows: ShortcutRow[]
 }
 
@@ -51,19 +53,24 @@ function keysOf(def: ShortcutDef, p: KeyPlatform, show: (c: Chord) => string): s
   return def.gesture ? [def.gesture[p]] : []
 }
 
-function haystack(def: ShortcutDef): string {
+type Tr = (key: MessageKey) => string
+
+const shortcutLabel = (def: ShortcutDef, t: Tr = getT()): string => t(`shortcuts.${def.id}` as MessageKey)
+
+function haystack(def: ShortcutDef, label: string): string {
   const keys = (['mac', 'win'] as const).flatMap((p) => keysOf(def, p, (c) => formatChord(c, p)))
-  return searchText([def.label, ...(def.synonyms ?? []), ...keys].join(' '))
+  return searchText([label, def.label, ...(def.synonyms ?? []), ...keys].join(' '))
 }
 
-export function shortcutSections(p: KeyPlatform, show: (c: Chord) => string): ShortcutSection[] {
+export function shortcutSections(p: KeyPlatform, show: (c: Chord) => string, t: Tr = getT()): ShortcutSection[] {
   const groups = new Map<ShortcutGroup, ShortcutRow[]>()
   for (const def of SHORTCUTS) {
     const keys = keysOf(def, p, show)
     if (def.unlisted || !keys.length) continue
     const rows = groups.get(def.group) ?? []
-    rows.push({ id: def.id, label: def.label, keys, hay: haystack(def) })
+    const label = shortcutLabel(def, t)
+    rows.push({ id: def.id, label, keys, hay: haystack(def, label) })
     groups.set(def.group, rows)
   }
-  return [...groups].map(([group, rows]) => ({ group, title: GROUP_TITLE[group], rows }))
+  return [...groups].map(([group, rows]) => ({ group, rows }))
 }

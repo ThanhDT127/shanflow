@@ -24,11 +24,13 @@ import {
   workingMember
 } from '../fold-summaries'
 import { WakeRow } from './WakeRow'
+import { useT } from '../../../i18n'
 
 const settled = (items: ActionItem[]): ActionItem[] =>
   items.filter((it) => it.card.status !== 'running')
 
 function ReadSubRow({ item }: { item: ActionItem }) {
+  const t = useT()
   const [pathOpen, setPathOpen] = useState(false)
   const path = item.card.subtitle
   const name = target(item.card)
@@ -51,7 +53,7 @@ function ReadSubRow({ item }: { item: ActionItem }) {
         <button
           className="sp-exp"
           aria-expanded={pathOpen}
-          data-tip={pathOpen ? 'Hide path' : 'Show path'}
+          data-tip={t(pathOpen ? 'thread.action.hidePath' : 'thread.action.showPath')}
           onClick={(e) => {
             e.stopPropagation()
             setPathOpen((o) => !o)
@@ -104,16 +106,19 @@ function GroupHead({
 
 export const GroupedActions = memo(function GroupedActions({
   items,
-  wake
+  wake,
+  still
 }: {
   items: GroupMember[]
   wake?: WakeItem | undefined
+  still?: boolean | undefined
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const actions = items.filter((m): m is ActionItem => m.role === 'action')
   const failed = actions.some((it) => it.card.status === 'error')
   const working = workingMember(items)
-  const live = open ? undefined : working
+  const live = open || still ? undefined : working
   const kinds = new Set(actions.map((it) => it.card.kind))
   const allMcp = actions.every((it) => mcpServer(it.card))
   const mark =
@@ -133,7 +138,7 @@ export const GroupedActions = memo(function GroupedActions({
         <GroupHead items={actions} live={live} wake={wake} />
         <FoldChevron
           open={open}
-          label={open ? 'Collapse this run' : 'Expand this run'}
+          label={t(open ? 'thread.action.collapseRun' : 'thread.action.expandRun')}
           chevClass="grp-chev"
           onToggle={() => setOpen((o) => !o)}
         />
@@ -148,7 +153,7 @@ export const GroupedActions = memo(function GroupedActions({
       )}
     </div>
   )
-}, (prev, next) => sameItems(prev.items, next.items) && prev.wake === next.wake)
+}, (prev, next) => sameItems(prev.items, next.items) && prev.wake === next.wake && prev.still === next.still)
 
 export const EditRollup = memo(function EditRollup({
   path,
@@ -158,6 +163,7 @@ export const EditRollup = memo(function EditRollup({
   items: ActionItem[]
 }) {
   const [open, setOpen] = useState(false)
+  const t = useT()
   const s = editRollupSummary(items)
   const net = editRollupNetDiff(items)
   const name = leafName(path)
@@ -177,7 +183,7 @@ export const EditRollup = memo(function EditRollup({
           <VerbTarget verb={s.verb} anchor path={path} text={name} />
         )}
         <span className="er-count">
-          {s.count} {s.countWord}
+          {t('thread.fold.countWord', { count: s.count, word: s.countWord })}
         </span>
         <Delta additions={s.additions} deletions={s.deletions} className="er-stat" />
         <span className="grp-stat">
@@ -185,7 +191,7 @@ export const EditRollup = memo(function EditRollup({
         </span>
         <FoldChevron
           open={open}
-          label={open ? 'Collapse edits' : 'Expand edits'}
+          label={t(open ? 'thread.action.collapseEdits' : 'thread.action.expandEdits')}
           chevClass="grp-chev"
           onToggle={() => setOpen((o) => !o)}
         />

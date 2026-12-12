@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { PermissionMode } from '@shared/protocol'
-import type { StartTurnParams } from '../../ports'
+import type { AppToolReply, StartTurnParams } from '../../ports'
 import { decide, type DecideCtx } from '../approvals'
 import type { ToolDecideParams, ToolRef } from '../step-types'
 import type { AcpPayload } from './acp-step'
@@ -64,6 +64,7 @@ export interface PermissionHost {
   known(toolCallId: string): AcpPayload | undefined
   itemIdOf(toolCallId: string): string | undefined
   denied(call: { toolCallId: string } & ToolCallFields): void
+  runEarly(tool: ToolRef, signal: AbortSignal): Promise<string | AppToolReply> | undefined
 }
 
 export class AcpPermissions {
@@ -73,6 +74,11 @@ export class AcpPermissions {
     const stop = AbortSignal.any([signal, this.host.signal])
     if (stop.aborted) return CANCELLED
     const p = this.paramsOf(req)
+    const early = this.host.runEarly(p.tool, stop)
+    if (early) {
+      await early
+      return stop.aborted ? CANCELLED : outcomeFor(req.options, 'allow')
+    }
     const verdict = await this.verdict(p, this.ctxOf(p), stop)
     if (stop.aborted || verdict === 'cancelled') return CANCELLED
     if (verdict === 'deny') this.host.denied(req.toolCall)

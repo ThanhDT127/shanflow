@@ -4,8 +4,8 @@ export type WirePiece = string | { k: 'quote' | 'paste'; text: string } | { k: '
 const AGENT_NAME = '([A-Za-z0-9](?:[A-Za-z0-9_-]*[A-Za-z0-9])?)'
 const AT_AGENT_RE = new RegExp(`@agent-${AGENT_NAME}`, 'g')
 const AGENT_RE = new RegExp(`Use the ${AGENT_NAME} agent:`, 'g')
-const QUOTE_RE = /(^|\n\n)"""\n([\s\S]*?)\n"""(?=\n\n|$)/g
-const PASTE_RE = /(?:^|\n)```\n([\s\S]*?)\n```(?:(?=\n\n"""\n)|\n|$)/g
+const QUOTE_RE = /(^|\n\n)(?:"""\n([\s\S]*?)\n"""|"(?!")((?:[^\n]|\n(?!\n))*?)")(?=\n\n|$)/g
+const PASTE_RE = /(?:^|\n)```\n([\s\S]*?)\n```(?:(?=\n\n")|\n|$)/g
 const IMAGE_SLOT_RE = /\[([^[\]\n]+\.(?:png|jpe?g|gif|webp|bmp|tiff?|heic|avif)|\d+×\d+|image\/[\w.+-]+)\]/gi
 
 const agentLine = (name: string): string => `Use the ${name} agent:`
@@ -27,14 +27,16 @@ export function encodeWire(pieces: readonly WirePiece[]): string {
       continue
     }
     afterQuote = p.k === 'quote'
-    if (p.k === 'quote') out = `${out.trim() ? `${out.trimEnd()}\n\n` : ''}"""\n${p.text}\n"""\n\n`
+    if (p.k === 'quote') out = `${out.trim() ? `${out.trimEnd()}\n\n` : ''}${quoted(p.text)}\n\n`
     else out += p.k === 'image' ? `[${p.slot}]` : `\n\`\`\`\n${p.text}\n\`\`\`\n`
   }
   return afterQuote ? out.trimEnd() : out
 }
 
+export const quoted = (text: string): string => (/^"[\s\S]*"$/.test(text) ? text : `"${text}"`)
+
 export const decodeQuotes = (wire: string, take: (body: string) => string): string =>
-  wire.replace(QUOTE_RE, (_m, lead: string, body: string) => lead + take(body))
+  wire.replace(QUOTE_RE, (_m, lead: string, fenced: string | undefined, plain: string) => lead + take(fenced ?? plain))
 
 export const decodePastes = (wire: string, take: (body: string, fence: string) => string): string =>
   wire.replace(PASTE_RE, (fence, body: string) => take(body, fence))

@@ -6,19 +6,21 @@ import { fmtTokens } from '../lib/format'
 import { useEscape } from '../lib/overlay/escape'
 import { ESC, ownKeyTip } from '../lib/keyHint'
 import { Dot, FactGap, Facts } from '../lib/FactDot'
+import { getT, useT } from '../../i18n'
 
 const CHARS_PER_TOKEN = 3
 
 function costLine(snap: TerminalSnapshot | null | undefined): string {
   if (snap === undefined) return ''
-  if (snap === null) return '· closed'
+  if (snap === null) return getT()('composer.termPeek.closedCost')
   const { text, cut } = snap.excerpt
   const lines = text ? text.split('\n').length : 0
-  const count = `${cut ? 'last ' : ''}${lines} line${lines === 1 ? '' : 's'}`
-  return `· ${count} · adds ~${fmtTokens(Math.ceil(text.length / CHARS_PER_TOKEN))} tokens`
+  const params = { count: lines, n: String(lines), tokens: fmtTokens(Math.ceil(text.length / CHARS_PER_TOKEN)) }
+  return getT()(cut ? 'composer.termPeek.costCut' : 'composer.termPeek.cost', params)
 }
 
 export function TermPeek({ tag, onClose }: { tag: TerminalTag; onClose: () => void }) {
+  const t = useT()
   const [snap, setSnap] = useState<TerminalSnapshot | null | undefined>(undefined)
 
   useEffect(() => {
@@ -37,10 +39,10 @@ export function TermPeek({ tag, onClose }: { tag: TerminalTag; onClose: () => vo
 
   const body =
     snap === undefined
-      ? 'Reading…'
+      ? t('composer.termPeek.reading')
       : snap === null
-        ? 'This terminal is closed. The message will say so, and send no output.'
-        : snap.excerpt.text || 'No output yet.'
+        ? t('composer.termPeek.closed')
+        : snap.excerpt.text || t('composer.termPeek.empty')
   const cost = costLine(snap)
   return (
     <div className="ref-peek term-peek">
@@ -56,11 +58,11 @@ export function TermPeek({ tag, onClose }: { tag: TerminalTag; onClose: () => vo
             </>
           )}
         </span>
-        <button className="pk-x" data-tip="Close" {...ownKeyTip(ESC)} aria-label="Close" onClick={onClose}>
+        <button className="pk-x" data-tip={t('common.close')} {...ownKeyTip(ESC)} aria-label={t('common.close')} onClick={onClose}>
           ×
         </button>
       </div>
-      <div className="pk-body" role="document" aria-label={`Output of ${tag.name}, as it would be sent`}>
+      <div className="pk-body" role="document" aria-label={t('composer.termPeek.label', { name: tag.name })}>
         {body}
       </div>
     </div>

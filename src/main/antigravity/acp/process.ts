@@ -180,6 +180,6 @@ export class AcpProcess {
     if (this.logged > LOGGED_STDERR_LINES) return
     this.logged++
     const said = this.logged > LOGGED_STDERR_LINES ? 'later lines not logged' : line.slice(0, 1000)
-    log.info(`[${this.deps.label ?? `pid ${this.pid}`}] agy stderr: ${said}`)
+    log.info(`[${this.deps.label ?? `pid ${this.pid}`}] agy stderr`, said)
   }
 }

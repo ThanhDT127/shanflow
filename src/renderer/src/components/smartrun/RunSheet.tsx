@@ -5,6 +5,7 @@ import { EditableCommand } from './EditableCommand'
 import { SecondConfirm } from './SecondConfirm'
 import { effectiveStepStates, runFolder } from './meta'
 import { CopyAll, StepRow, StopRow } from './RunStep'
+import { useT } from '../../i18n'
 
 function ShieldIcon(): React.JSX.Element {
   return (
@@ -23,22 +24,18 @@ function NetIcon(): React.JSX.Element {
   )
 }
 
-const TYPE_TIP = {
-  task: 'Finishes on its own, like a build or tests',
-  service: 'Keeps running until you stop it, like a dev server'
-} as const
-
 function RunTop({ run }: { run: SmartRunView }): React.JSX.Element {
+  const t = useT()
   return (
     <div className="rp-top">
-      <span className="rp-lbl">Run</span>
+      <span className="rp-lbl">{t('composer.run.verb.run')}</span>
       {run.steps.length > 0 && (
-        <span className="rp-type" data-tip={TYPE_TIP[run.type]}>
-          {run.type === 'task' ? 'Task' : 'Service'}
+        <span className="rp-type" data-tip={t(`composer.run.type.${run.type}Tip`)}>
+          {t(`composer.run.type.${run.type}`)}
         </span>
       )}
       {run.consequence && (
-        <span className={`rp-cons${run.risk ? ' risk' : ''}`} data-tip="What this run touches">
+        <span className={`rp-cons${run.risk ? ' risk' : ''}`} data-tip={t('composer.run.touches')}>
           {run.risk ? <NetIcon /> : <ShieldIcon />}
           {run.consequence}
         </span>
@@ -49,6 +46,7 @@ function RunTop({ run }: { run: SmartRunView }): React.JSX.Element {
 
 export function RunSheet({ run }: { run: SmartRunView }): React.JSX.Element {
   const confirming = useStore((s) => s.smartRunConfirm === run.id)
+  const t = useT()
   return (
     <>
       <RunTop run={run} />
@@ -56,7 +54,7 @@ export function RunSheet({ run }: { run: SmartRunView }): React.JSX.Element {
         <SecondConfirm run={run} />
       ) : run.status === 'analyzing' ? (
         <div className="pane-body run-empty">
-          <span>Nothing has run — the agent is still reading the project.</span>
+          <span>{t('composer.run.analyzingBody')}</span>
         </div>
       ) : run.steps.length ? (
         <RunSteps run={run} />
@@ -70,10 +68,11 @@ export function RunSheet({ run }: { run: SmartRunView }): React.JSX.Element {
 function RunSteps({ run }: { run: SmartRunView }): React.JSX.Element {
   const states = effectiveStepStates(run)
   const finished = run.status !== 'running' && run.lastResult != null && states.some((s) => s !== 'await')
+  const t = useT()
   return (
     <div className="pane-body rp-body">
       <div className="rp-ph">
-        Start
+        {t('composer.run.verb.start')}
         <CopyAll steps={run.steps} />
       </div>
       {run.steps.map((cmd, i) => (
@@ -81,7 +80,7 @@ function RunSteps({ run }: { run: SmartRunView }): React.JSX.Element {
       ))}
       {run.stop && (
         <>
-          <div className="rp-ph">Stop</div>
+          <div className="rp-ph">{t('common.stop')}</div>
           <StopRow run={run} />
         </>
       )}
@@ -92,6 +91,7 @@ function RunSteps({ run }: { run: SmartRunView }): React.JSX.Element {
 
 function FirstStep({ run }: { run: SmartRunView }): React.JSX.Element {
   const updateSmartRun = useStore((s) => s.updateSmartRun)
+  const t = useT()
   return (
     <div className="pane-body rp-body">
       <div className="rs2">
@@ -101,8 +101,8 @@ function FirstStep({ run }: { run: SmartRunView }): React.JSX.Element {
           <EditableCommand
             className="rs-cmdedit"
             value=""
-            placeholder="type the command"
-            editTitle="Type command"
+            placeholder={t('composer.run.firstStep.placeholder')}
+            editTitle={t('composer.run.firstStep.title')}
             onCommit={(cmd) => {
               if (cmd) updateSmartRun(run.id, { steps: [cmd] })
             }}
@@ -116,11 +116,13 @@ function FirstStep({ run }: { run: SmartRunView }): React.JSX.Element {
 function RunTail({ run, finished }: { run: SmartRunView; finished: boolean }): React.JSX.Element | null {
   const projectPath = useStore((s) => s.projects.find((p) => p.id === run.projectId)?.path)
   const folder = runFolder(run, projectPath)
+  const t = useT()
+  const exit = String(run.lastResult?.exitCode ?? '?')
   if (finished)
     return (
       <div className="rs-tail">
-        process ended · exit {run.lastResult?.exitCode ?? '?'} · scrollback kept{folder ? ` · in ${folder}` : ''}
+        {folder ? t('composer.run.tail.endedIn', { exit, folder }) : t('composer.run.tail.ended', { exit })}
       </div>
     )
-  return run.status === 'running' && folder ? <div className="rs-tail">running in {folder}</div> : null
+  return run.status === 'running' && folder ? <div className="rs-tail">{t('composer.run.tail.runningIn', { folder })}</div> : null
 }

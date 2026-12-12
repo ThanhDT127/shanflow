@@ -10,6 +10,7 @@ const RUN_TIMEOUT_MS = 20_000
 const FRESH_MS = 60_000
 const WEEK_MINS = 10_080
 const FIVE_HOURS_MINS = 300
+const FIVE_HOURS = /(?<![\d.])(5|five)[\s_-]*h(ou)?(r|rs|ours?)?(?![a-z])/i
 
 const log = logger('antigravity/usage')
 
@@ -67,7 +68,7 @@ function windowOf(g: Group, b: Bucket, index: string, at: number): EngineLimitWi
 function spanOf(b: Bucket): { label: string; mins?: number } {
   const named = `${b.window ?? ''} ${b.id ?? ''} ${b.display_name ?? ''}`
   if (/week/i.test(named)) return { label: 'Weekly limit', mins: WEEK_MINS }
-  if (/5|five|hour/i.test(named)) return { label: '5-hour limit', mins: FIVE_HOURS_MINS }
+  if (FIVE_HOURS.test(named)) return { label: '5-hour limit', mins: FIVE_HOURS_MINS }
   return { label: b.display_name ?? b.window ?? b.id ?? 'Limit' }
 }
 

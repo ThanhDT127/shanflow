@@ -27,6 +27,12 @@ export class CodexUnavailableError extends Error {
   }
 }
 
+export class CodexWontRunError extends CodexUnavailableError {
+  public constructor(detail: string) {
+    super('spawn-failed', detail)
+  }
+}
+
 export const codexNotInstalled = (err: unknown): boolean =>
   err instanceof CodexUnavailableError && err.reason === 'not-found' && !err.found
 

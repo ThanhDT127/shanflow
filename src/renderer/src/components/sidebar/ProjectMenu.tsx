@@ -11,6 +11,7 @@ import {
 } from './menu-glyphs'
 import { NewHereItems } from './NewHereItems'
 import { trace } from '../lib/trace'
+import { useT } from '../../i18n'
 
 const log = trace('sidebar')
 
@@ -18,6 +19,7 @@ function MoveToWorkspace({ project, onClose }: { project: Project; onClose: () =
   const workspaces = useStore((s) => s.workspaces)
   const moveProjectToWorkspace = useStore((s) => s.moveProjectToWorkspace)
   const createWorkspace = useStore((s) => s.createWorkspace)
+  const t = useT()
 
   const to = (id: WorkspaceId): void => {
     onClose()
@@ -28,19 +30,19 @@ function MoveToWorkspace({ project, onClose }: { project: Project; onClose: () =
   async function toNew(): Promise<void> {
     onClose()
     log('rail-menu', { action: 'moveToNewWorkspace', projectId: project.id })
-    await createWorkspace('New workspace')
+    await createWorkspace(t('chrome.workspace.newName'))
     await moveProjectToWorkspace(project.id, useStore.getState().activeWorkspaceId)
   }
   if (workspaces.length < 2)
     return (
       <button onClick={() => void toNew()}>
         <MoveToWorkspaceGlyph />
-        Move to new workspace…
+        {t('chrome.project.moveToNewWorkspace')}
       </button>
     )
 
   return (
-    <RailSubMenu className="ws-move" icon={<MoveToWorkspaceGlyph />} label="Move to workspace">
+    <RailSubMenu className="ws-move" icon={<MoveToWorkspaceGlyph />} label={t('chrome.project.moveToWorkspace')}>
       {workspaces.map((w) => {
         const here = w.id === project.workspaceId
         return (
@@ -53,13 +55,14 @@ function MoveToWorkspace({ project, onClose }: { project: Project; onClose: () =
       <div className="rail-div" />
       <button className="mk-new" onClick={() => void toNew()}>
         <PlusGlyph />
-        New workspace…
+        {t('chrome.workspace.new')}
       </button>
     </RailSubMenu>
   )
 }
 
 export function FolderItems({ path, onClose }: { path: string; onClose: () => void }) {
+  const t = useT()
   const act = (action: string, run: () => void) => (): void => {
     onClose()
     log('rail-menu', { action })
@@ -69,16 +72,16 @@ export function FolderItems({ path, onClose }: { path: string; onClose: () => vo
     <>
       <button onClick={act('showInFinder', () => void window.api.showInFinder(path))}>
         <FolderGlyph />
-        {window.api.platform === 'win32' ? 'Show in Explorer' : 'Show in Finder'}
+        {window.api.platform === 'win32' ? t('chrome.folder.showInExplorer') : t('chrome.folder.showInFinder')}
       </button>
       {}
       <button onClick={act('showInTerminal', () => void window.api.showInTerminal(path))}>
         <TerminalGlyph />
-        Open in Terminal
+        {t('chrome.folder.openInTerminal')}
       </button>
       <button onClick={act('copyPath', () => void copyText(path))}>
         <CopyGlyph />
-        Copy path
+        {t('chrome.folder.copyPath')}
       </button>
     </>
   )
@@ -96,6 +99,7 @@ export function ProjectMenu({ project, pos, onClose, onRename, onNewGroup, onLin
   const selectProject = useStore((s) => s.selectProject)
   const openSettings = useStore((s) => s.openSettings)
   const linkable = useStore((s) => s.projects.some((p) => p.id !== project.id && p.workspaceId === project.workspaceId))
+  const t = useT()
   const act = (action: string, run: () => void) => (): void => {
     onClose()
     log('rail-menu', { action, projectId: project.id })
@@ -108,11 +112,11 @@ export function ProjectMenu({ project, pos, onClose, onRename, onNewGroup, onLin
       <div className="rail-div" />
       <button onClick={act('rename', onRename)}>
         <RenameGlyph />
-        Rename
+        {t('common.rename')}
       </button>
       <button onClick={act('projectSettings', () => { selectProject(project.id); openSettings('project') })}>
         <Gear sw={2} />
-        Project settings…
+        {t('chrome.project.settings')}
       </button>
       <div className="rail-div" />
       <FolderItems path={project.path} onClose={onClose} />
@@ -120,15 +124,15 @@ export function ProjectMenu({ project, pos, onClose, onRename, onNewGroup, onLin
       <MoveToWorkspace project={project} onClose={onClose} />
       <button
         disabled={!linkable}
-        data-tip={linkable ? undefined : 'No other project'}
+        data-tip={linkable ? undefined : t('chrome.project.noOther')}
         onClick={act('linkProjects', onLink)}
       >
         <ChainIcon />
-        Link projects…
+        {t('chrome.project.link')}
       </button>
-      <button data-tip="Folder stays on disk" onClick={act('removeProject', onRemove)}>
+      <button data-tip={t('chrome.project.folderStays')} onClick={act('removeProject', onRemove)}>
         <RemoveProjectGlyph />
-        Remove from ShanFlow
+        {t('chrome.project.remove')}
       </button>
     </RailMenu>
   )

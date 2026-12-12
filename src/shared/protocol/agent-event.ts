@@ -10,7 +10,7 @@ import type { CompactionEvent } from './compaction'
 import type { AtRiskEntry, NearLimitWarning } from './cost'
 import type { BaseEvent, SessionStatus } from './domain'
 import type { EngineAuth, EngineLimits, ModelReroute } from './engines'
-import type { AvailableUpdate, QuitFacts } from './app-release'
+import type { QuitFacts, UpdateSheetView, UpdateState } from './app-release'
 import type { ReplayedWork, TaskEvent, WakeTask } from './history'
 import type { ElicitationEvent } from './mcp-elicitation'
 import type { MessagingEvent } from './messaging'
@@ -111,7 +111,8 @@ export type AppShellEvent =
   | { type: 'engine.limits'; limits: EngineLimits }
   | { type: 'codex.remote'; status: RemoteSyncStatus }
   | { type: 'mcp.rosterChanged' }
-  | { type: 'update.available'; update: AvailableUpdate }
+  | { type: 'update.state'; state: UpdateState | null }
+  | { type: 'update.sheet'; view: UpdateSheetView; running: string }
 
 export type AgentEvent =
   | SessionEvent

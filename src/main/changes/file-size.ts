@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { stat } from 'fs/promises'
+import { lstat, readFile, readlink, stat } from 'fs/promises'
 import { join } from 'path'
 import type { ChangeType, DiffIgnore } from '@shared/protocol'
 import { git, clog } from './git-exec'
+import { DIFF } from './diff-parse'
 
 export function diffIgnoreFlags(ignore: DiffIgnore = 'none'): string[] {
   const flags: string[] = []
@@ -55,18 +56,32 @@ export async function fileDiff(
   const { base, oldPath, ignore } = opts
   const ign = diffIgnoreFlags(ignore)
   try {
-    if (untracked) {
-      try {
-        return await git(cwd, ['diff', ...ign, '--no-index', '--', '/dev/null', path])
-      } catch (e) {
-        const stdout = (e as { stdout?: unknown }).stdout
-        return typeof stdout === 'string' ? stdout : ''
-      }
-    }
-    if (oldPath) return await git(cwd, ['diff', ...ign, '-M', base ?? 'HEAD', '--', oldPath, path])
-    return await git(cwd, ['diff', ...ign, base ?? 'HEAD', '--', path])
+    if (untracked) return await untrackedDiff(cwd, path)
+    if (oldPath) return await git(cwd, [...DIFF, ...ign, '-M', base ?? 'HEAD', '--', oldPath, path])
+    return await git(cwd, [...DIFF, ...ign, base ?? 'HEAD', '--', path])
   } catch (e) {
     clog.debug(`fileDiff failed for ${path}: ${e instanceof Error ? e.message : e}`)
     return ''
   }
+}
+
+const MAX_UNTRACKED_BYTES = 16 * 1024 * 1024
+
+export async function untrackedDiff(cwd: string, path: string): Promise<string> {
+  const abs = join(cwd, path)
+  const info = await lstat(abs).catch(() => null)
+  if (!info || info.size > MAX_UNTRACKED_BYTES) return ''
+  if (info.isSymbolicLink()) return addedLines(await readlink(abs))
+  if (!info.isFile()) return ''
+  const bytes = await readFile(abs)
+  if (bytes.subarray(0, 8000).includes(0)) return `Binary files /dev/null and b/${path} differ\n`
+  return addedLines(bytes.toString('utf8'))
+}
+
+function addedLines(text: string): string {
+  if (!text) return ''
+  const lines = text.split('\n')
+  if (lines.at(-1) === '') lines.pop()
+  const body = lines.map((l) => '+' + (l.endsWith('\r') ? l.slice(0, -1) : l)).join('\n')
+  return `@@ -0,0 +1${lines.length === 1 ? '' : `,${lines.length}`} @@\n${body}\n`
 }

@@ -150,14 +150,31 @@
   flex: 0 1 auto;
   min-width: 0;
 }
-.pfacet .dock-head .scope-btn {
-  max-width: 100%;
+.dock-head.y1 .stats .delta,
+.dock-head.y2 .stats,
+.dock-head.y2 .sc-dot {
+  display: none;
+}
+.pfacet .dock-head.dh-measure .scope {
+  flex: none;
+}
+.sc-label code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+  font-weight: var(--fw-medium);
+}
+.sc-label.sc-split {
+  display: flex;
   min-width: 0;
 }
-.pfacet .dock-head .sc-label {
+.sc-split .sc-br {
+  min-width: 3ch;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+}
+.sc-split .sc-vs {
+  flex: none;
+  white-space: pre;
 }
 .panel-integrate {
   position: relative;
@@ -174,43 +191,27 @@
   display: flex;
   flex: 1;
   min-width: 0;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-2);
-  overflow: hidden;
+  gap: 1px;
 }
-.int-split .int-btn {
+.int-split > .btn:first-child {
   flex: 1;
   min-width: 0;
-  justify-content: center;
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  color: var(--text);
-  font-weight: var(--fw-semibold);
 }
-.int-split .int-caret {
-  flex: none;
-  margin: 0;
+.int-split > .btn:first-child:not(:last-child) {
+  border-radius: var(--r-ctl) 0 0 var(--r-ctl);
+}
+.int-split > .btn:last-child:not(:first-child) {
   width: 32px;
   padding: 0;
-  justify-content: center;
-  border: 0;
-  border-left: 1px solid var(--border-strong);
-  border-radius: 0;
+  border-radius: 0 var(--r-ctl) var(--r-ctl) 0;
 }
-.int-split .int-caret svg {
+.int-split > .btn[aria-expanded='true'] {
+  background: var(--ctl-fill-hover);
+}
+.int-split svg {
   width: 12px;
   height: 12px;
   stroke: var(--text-2);
-}
-.int-split .int-btn:hover,
-.int-split .int-caret:hover {
-  background: var(--card-2);
-}
-.int-split .int-btn[aria-disabled='true'] {
-  color: var(--text-3);
-  background: none;
-  cursor: default;
 }
 .pi-menu {
   position: absolute;
@@ -324,7 +325,3 @@
   display: flex;
   gap: var(--sp-2);
 }
-.pc-actions .btn {
-  height: calc(28px * var(--ui-k, 1));
-}
-

@@ -24,6 +24,10 @@ export function useRevealedText(text: string, live: boolean, hold = false, fromS
   const [, bump] = useReducer((n: number) => n + 1, 0)
   if (live) everLive.current = true
   if (!everLive.current) cursor.current = text.length
+  if (!hold && cursor.current === 0 && text) {
+    cursor.current = nextBoundary(text, 0)
+    nextAt.current = Date.now() + SWEEP_STEP_MS
+  }
 
   useEffect(() => {
     if (hold) {

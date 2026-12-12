@@ -242,18 +242,6 @@
   display: flex;
   gap: 8px;
 }
-.focused-conv .cv-head .hact .btn .kbd {
-  font: inherit;
-  font-size: var(--fs-micro);
-  font-weight: var(--fw-bold);
-  line-height: 1;
-  letter-spacing: 0.02em;
-  padding: 2px 5px;
-  margin-left: 6px;
-  border-radius: var(--r-1);
-  background: rgba(255, 255, 255, 0.22);
-  color: inherit;
-}
 .focused-conv .cv-scroll {
   overflow: auto;
   flex: 1;

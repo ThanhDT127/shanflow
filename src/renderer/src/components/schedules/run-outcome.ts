@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { RunWhy, ScheduledRun, SessionStatus } from '@shared/protocol'
 import { ENGINE_NAME } from '@shared/codex'
-import { formatClock } from '@shared/schedule-time'
-import { firstLine } from './when-words'
+import { getT } from '../../i18n'
+import { clock, firstLine } from './when-words'
 
 export type RunGlyph = 'run' | 'perm' | 'ask' | 'done' | 'idle' | 'error' | 'halt' | 'x' | 'dash' | 'clock'
 
@@ -30,55 +30,60 @@ interface NotStarted {
 }
 
 export function notStarted(why: RunWhy | undefined): NotStarted {
+  const t = getT()
   switch (why?.kind) {
     case 'signed-out':
-      return { short: 'Signed out', text: 'signed out', glyph: 'x', fix: 'sign-in', title: `${ENGINE_NAME[why.engine]} is signed out` }
+      return { short: t('schedules.run.signedOut'), text: t('schedules.run.signedOutText'), glyph: 'x', fix: 'sign-in', title: t('schedules.run.engineSignedOut', { engine: ENGINE_NAME[why.engine] }) }
     case 'usage-limit':
-      return { short: 'Usage limit', text: usageLimitText(why.resetsAt), glyph: 'clock', title: `${ENGINE_NAME[why.engine]} is at its usage limit` }
-    case 'engine-unavailable':
-      return { short: `${ENGINE_NAME[why.engine]} unavailable`, text: `${ENGINE_NAME[why.engine]} unavailable`, glyph: 'x' }
+      return { short: t('schedules.run.usageLimit'), text: usageLimitText(why.resetsAt), glyph: 'clock', title: t('schedules.run.engineAtLimit', { engine: ENGINE_NAME[why.engine] }) }
+    case 'engine-unavailable': {
+      const text = t('schedules.run.engineUnavailable', { engine: ENGINE_NAME[why.engine] })
+      return { short: text, text, glyph: 'x' }
+    }
     case 'model-unavailable':
-      return { short: 'Model gone', text: 'model no longer offered', glyph: 'x', fix: 'choose-model', title: `${why.model} is no longer offered` }
+      return { short: t('schedules.run.modelGone'), text: t('schedules.run.modelGoneText'), glyph: 'x', fix: 'choose-model', title: t('schedules.run.modelGoneTitle', { model: why.model }) }
     case 'folder-missing':
-      return { short: 'Folder missing', text: 'project folder missing', glyph: 'x', title: `${why.path} is missing` }
+      return { short: t('schedules.run.folderMissing'), text: t('schedules.run.folderMissingText'), glyph: 'x', title: t('schedules.run.pathMissing', { path: why.path }) }
     case 'bypass-not-allowed':
-      return { short: 'Not in Bypass', text: 'Bypass not allowed', glyph: 'x', title: 'Agent-made; can’t run in Bypass' }
+      return { short: t('schedules.run.notInBypass'), text: t('schedules.run.bypassNotAllowed'), glyph: 'x', title: t('schedules.run.bypassTitle') }
     case 'error':
-      return { short: 'Didn’t start', text: 'an error', glyph: 'x', title: why.message }
+      return { short: t('schedules.run.didntStart'), text: t('schedules.run.anError'), glyph: 'x', title: why.message }
     default:
-      return { short: 'Didn’t start', text: 'unknown reason', glyph: 'x' }
+      return { short: t('schedules.run.didntStart'), text: t('schedules.run.unknownReason'), glyph: 'x' }
   }
 }
 
 const usageLimitText = (resetsAt: number | undefined): string =>
-  resetsAt ? `usage limit, reset ${formatClock(resetsAt)}` : 'usage limit'
+  resetsAt ? getT()('schedules.run.usageLimitReset', { time: clock(resetsAt) }) : getT()('schedules.run.usageLimitText')
 
 function liveLine(live: RunLive): RunLine {
-  if (live.status === 'awaiting-permission') return { glyph: 'perm', text: 'Needs you', tone: 'need' }
-  if (live.status === 'awaiting-input') return { glyph: 'ask', text: 'Needs you', tone: 'need' }
-  return { glyph: 'run', text: 'Running', tone: 'fact' }
+  const t = getT()
+  if (live.status === 'awaiting-permission') return { glyph: 'perm', text: t('schedules.run.needsYou'), tone: 'need' }
+  if (live.status === 'awaiting-input') return { glyph: 'ask', text: t('schedules.run.needsYou'), tone: 'need' }
+  return { glyph: 'run', text: t('schedules.run.running'), tone: 'fact' }
 }
 
 function doneLine(run: ScheduledRun, live: RunLive): RunLine {
   const said = firstLine(run.gist ?? run.reply ?? '')
-  return { glyph: live.unseen ? 'done' : 'idle', text: said || 'Finished', tone: said ? 'reply' : 'fact' }
+  return { glyph: live.unseen ? 'done' : 'idle', text: said || getT()('schedules.run.finished'), tone: said ? 'reply' : 'fact' }
 }
 
 export function runLine(run: ScheduledRun, live: RunLive, newest: boolean): RunLine {
+  const t = getT()
   switch (run.outcome) {
     case 'running':
       return liveLine(live)
     case 'done':
       return doneLine(run, live)
     case 'skipped':
-      return { glyph: 'dash', text: 'Skipped: last run still going', tone: 'fact' }
+      return { glyph: 'dash', text: t('schedules.run.skipped'), tone: 'fact' }
     case 'failed':
-      return { glyph: 'error', text: 'Failed: the session ended on an error', tone: 'fact', ...whyTitle(run.why) }
+      return { glyph: 'error', text: t('schedules.run.failedSession'), tone: 'fact', ...whyTitle(run.why) }
     case 'stopped':
-      return { glyph: 'halt', text: run.why?.kind === 'app-quit' ? 'Stopped: ShanFlow quit' : 'Stopped', tone: 'fact' }
+      return { glyph: 'halt', text: t(run.why?.kind === 'app-quit' ? 'schedules.run.stoppedQuit' : 'schedules.run.stopped'), tone: 'fact' }
     case 'not-started': {
       const n = notStarted(run.why)
-      return { glyph: n.glyph, text: `Didn’t start: ${n.text}`, tone: 'fact', ...(n.title ? { title: n.title } : {}), ...(newest && n.fix ? { fix: n.fix } : {}) }
+      return { glyph: n.glyph, text: t('schedules.run.notStarted', { reason: n.text }), tone: 'fact', ...(n.title ? { title: n.title } : {}), ...(newest && n.fix ? { fix: n.fix } : {}) }
     }
   }
 }

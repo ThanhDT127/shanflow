@@ -9,6 +9,7 @@ import type {
 } from '@shared/protocol'
 import type { Aside, AsideEntry, AsideQuote, AsideState } from './aside-types'
 import type { ThreadItem } from './thread-types'
+import { quoted } from '../components/lib/user-wire'
 
 export const EXPLAIN_SIMPLY_PROMPT = 'What does this say, in plain terms?'
 const OPENING_CAP = 800
@@ -39,12 +40,13 @@ export function withSimple(aside: Aside, on: boolean): Aside {
 function refOf(aside: Aside): string | undefined {
   const { scope } = aside
   if (scope.kind === 'explain') return scope.message.opening || undefined
-  if (scope.kind === 'message') return scope.quote ?? scope.message.opening
-  return aside.exchanges[0]?.quote
+  if (scope.kind === 'message') return scope.quote ? quoted(scope.quote) : scope.message.opening
+  const quote = aside.exchanges[0]?.quote
+  return quote && quoted(quote)
 }
 
 const asked = (x: AsideEntry, first: boolean): string =>
-  x.quote && !first ? `${x.quote.replace(/^/gm, '> ')}\n\n${x.question}` : x.question
+  x.quote && !first ? `${quoted(x.quote)}\n\n${x.question}` : x.question
 
 const history = (entries: AsideEntry[]): AsideExchange[] =>
   entries.flatMap((x, i) => (x.answer ? [{ question: asked(x, i === 0), response: x.answer, ...(x.images ? { images: x.images } : {}) }] : []))

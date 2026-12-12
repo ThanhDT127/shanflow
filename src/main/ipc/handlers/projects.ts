@@ -8,6 +8,7 @@ import type { Project } from '@shared/protocol'
 import { playgroundPath } from '@shared/playground'
 import { logger } from '../../platform/logger'
 import type { HandlerContext, HandlersFor } from '../handler-context'
+import { mainT } from '../../i18n/main-translator'
 
 const plog = logger('projects')
 
@@ -40,7 +41,7 @@ const isFolder = (path: string): Promise<boolean> =>
 async function chooseFolder(ctx: HandlerContext): Promise<string | null> {
   const result = await dialog.showOpenDialog(ctx.getMainWindow()!, {
     properties: ['openDirectory', 'createDirectory'],
-    title: 'Add a project folder'
+    title: mainT().t('main.dialog.addProjectFolder.title')
   })
   return result.canceled ? null : (result.filePaths[0] ?? null)
 }

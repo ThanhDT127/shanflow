@@ -5,6 +5,7 @@ import type { Rect, Size } from '../hostLayout'
 import { heldTip } from '../heldTip'
 import { docToSlot, viewOf, type PageView } from './geometry'
 import type { MarkShot, PageMark } from './marks'
+import { useT } from '../../../i18n'
 
 export interface PlacedMark {
   mark: PageMark
@@ -31,6 +32,7 @@ export function usePlacedMarks(page: BrowserPage, slot: Size | null): PlacedMark
 }
 
 export function AnnotateMarks({ page, placed }: { page: BrowserPage; placed: readonly PlacedMark[] }): React.JSX.Element {
+  const t = useT()
   const open = useStore((s) => s.browserNoteOpen)
   const held = useStore((s) => heldTip(s, page))
   const pin = (id: string): void => {
@@ -56,8 +58,8 @@ export function AnnotateMarks({ page, placed }: { page: BrowserPage; placed: rea
           <button
             className={`an-pin${open === mark.id ? ' cur' : ''}`}
             style={{ left: rect.x, top: rect.y }}
-            data-tip={held ?? (mark.note || `Mark ${n}`)}
-            aria-label={`Mark ${n}`}
+            data-tip={held ?? (mark.note || t('files.annotate.mark', { n }))}
+            aria-label={t('files.annotate.mark', { n })}
             aria-disabled={held ? true : undefined}
             data-mark={mark.id}
             onPointerDown={(e) => e.stopPropagation()}

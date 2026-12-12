@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentEngine, NetworkMode, PermissionMode } from '@shared/protocol'
 import type { State } from '../../store/types'
+import { getT } from '../../i18n'
+import { withText } from '../../i18n/lazy'
 
 export interface NetworkOption {
   value: NetworkMode
@@ -9,20 +11,20 @@ export interface NetworkOption {
 }
 
 export const NETWORK_OPTIONS: NetworkOption[] = [
-  { value: 'off', label: 'Off', desc: 'Commands can’t reach the internet, unless you allow it on a card for one turn' },
-  { value: 'on', label: 'On', desc: 'Commands in the sandbox can reach any host' }
+  withText({ value: 'off' as const }, { label: 'composer.network.off', desc: 'composer.network.offDesc' }),
+  withText({ value: 'on' as const }, { label: 'composer.network.on', desc: 'composer.network.onDesc' })
 ]
 
-export const NETWORK_SETTING_LABEL = 'Network access'
-export const NETWORK_PROJECT_TEACH =
-  'Lets commands in Codex’s sandbox reach any host, for Codex sessions in this project. Applies from the next turn. A sub-agent keeps the network setting it started with.'
+export const NETWORK_TEXT = withText({}, { settingLabel: 'composer.network.settingLabel', projectTeach: 'composer.network.projectTeach' })
 
 export const networkOf = (value: unknown): NetworkMode => (value === 'on' ? 'on' : 'off')
 
-const networkLabel = (mode: NetworkMode): string => (mode === 'on' ? 'On' : 'Off')
+const networkLabel = (mode: NetworkMode): string => getT()(mode === 'on' ? 'composer.network.on' : 'composer.network.off')
 
 export function networkInheritLabel(project: NetworkMode | undefined): string {
-  return project === undefined ? 'Inherit — Default (Off)' : `Inherit — Project (${networkLabel(networkOf(project))})`
+  return project === undefined
+    ? getT()('composer.network.inheritDefault')
+    : getT()('composer.network.inheritProject', { value: networkLabel(networkOf(project)) })
 }
 
 type NetworkState = Pick<State, 'activeId' | 'projects' | 'selectedProjectId' | 'effectiveOptions'>
@@ -33,5 +35,5 @@ export function shownNetwork(s: NetworkState): NetworkMode {
 }
 
 export function networkTitleSuffix(engine: AgentEngine, mode: PermissionMode, network: NetworkMode): string {
-  return engine === 'codex' && mode !== 'bypass' && network === 'on' ? ' · network on' : ''
+  return engine === 'codex' && mode !== 'bypass' && network === 'on' ? getT()('composer.network.onSuffix') : ''
 }

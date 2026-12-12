@@ -9,7 +9,7 @@ import type { State, ThreadItem } from './types'
 export type RunEnd = 'completed' | 'stopped' | 'failed' | 'rejected'
 
 function endRow(it: ThreadItem, end: RunEnd): ThreadItem[] {
-  if (it.role === 'thinking' && it.streaming) return end === 'stopped' ? [] : [{ ...it, streaming: undefined }]
+  if (it.role === 'thinking' && it.streaming) return end === 'stopped' || !it.text ? [] : [{ ...it, streaming: undefined }]
   if (it.role !== 'action' || it.card.status !== 'running' || (end !== 'stopped' && end !== 'failed')) return [it]
   return [{ ...it, card: { ...it.card, status: 'error', resultLabel: 'interrupted' } }]
 }

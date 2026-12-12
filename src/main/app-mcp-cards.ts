@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ActionCard, ActionStatus, SentMark } from '@shared/protocol'
 import {
+  CROSS_AGENT_TOOL,
   DELETE_SCHEDULE_TOOL,
   LIST_SCHEDULES_TOOL,
   READ_REPLY_TOOL,
@@ -14,7 +15,7 @@ import {
 } from '@shared/tool-kind'
 import { BROWSER_SERVER, CODEX_BUS_SERVER, COMPUTER_SERVER, OWN_BUS_SERVER, TERMINAL_SERVER } from './app-mcp-names'
 import { sentOnTrust, sentRelation } from './message-card'
-import { cardDetail, classify, label, resultLabel, summarize } from './tool-format'
+import { cardDetail, classify, label, resultLabel, summarize, taskCardFields } from './tool-format'
 
 export interface AppMcpCall {
   id: string
@@ -44,7 +45,8 @@ const CLAUDE_NAMES: ReadonlyMap<string, string> = new Map([
   ['delete_schedule', DELETE_SCHEDULE_TOOL],
   ['wrap_up', WRAP_UP_TOOL],
   ['read_session_reply', READ_REPLY_TOOL],
-  ['report_code_review', REPORT_CODE_REVIEW_TOOL]
+  ['report_code_review', REPORT_CODE_REVIEW_TOOL],
+  ['run_cross_engine_agent', CROSS_AGENT_TOOL]
 ])
 
 export const appToolName = (call: Pick<AppMcpCall, 'server' | 'tool'>): string =>
@@ -52,6 +54,13 @@ export const appToolName = (call: Pick<AppMcpCall, 'server' | 'tool'>): string =
 
 export function busCard({ id, tool, args }: AppMcpCall): ActionCard {
   return { id, kind: 'message', name: label(tool), tool, subtitle: summarize(tool, args), ...cardDetail(tool, args), destructive: false, status: 'running' }
+}
+
+export const isBusCrossAgent = (call: Pick<AppMcpCall, 'server' | 'tool'>): boolean => appToolName(call) === CROSS_AGENT_TOOL
+
+export function crossAgentCard({ id, args }: AppMcpCall): ActionCard {
+  const tool = CROSS_AGENT_TOOL
+  return { id, kind: 'task', name: label(tool), tool, subtitle: summarize(tool, args), destructive: false, status: 'running', ...taskCardFields('task', args) }
 }
 
 export const isBusWrapUp = (call: Pick<AppMcpCall, 'server' | 'tool'>): boolean => isWrapUp(appToolName(call))

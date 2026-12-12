@@ -3,6 +3,8 @@ import { COLD_WRITE_NOTICE_TOKENS, coldWriteFloor } from '@shared/protocol'
 import type { ColdWriteReason, ColdWriteRisk, LastBurn, Session } from '@shared/protocol'
 import type { Forecast, SessionUsage, State } from '../../store/types'
 import { sessionStatus } from '../../store/session-status'
+import type { MessageKey } from '@shared/i18n'
+import { getT } from '../../i18n'
 
 export const BURN_THRESHOLD = COLD_WRITE_NOTICE_TOKENS
 
@@ -29,22 +31,23 @@ export function fmtBurn(n: number): string {
 
 function fmtWhen(at: number): string {
   const d = new Date(at)
-  const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  const t = getT()
+  const time = t.time(d, { hour: 'numeric', minute: '2-digit' })
   const today = new Date()
   const sameDay = (a: Date, b: Date) =>
     a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
-  if (sameDay(d, today)) return `today ${time}`
+  if (sameDay(d, today)) return t('chrome.burn.today', { time })
   const yesterday = new Date(today.getTime() - 86_400_000)
-  if (sameDay(d, yesterday)) return `yesterday ${time}`
-  return `${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${time}`
+  if (sameDay(d, yesterday)) return t('chrome.burn.yesterday', { time })
+  return t('chrome.burn.dateTime', { date: t.date(d, { month: 'short', day: 'numeric' }), time })
 }
 
-const REASON_LABEL: Record<ColdWriteReason | 'unpredicted', string> = {
-  'model-changed': 'model changed',
-  'config-changed': 'config changed',
-  'idle-expired': 'cache expired',
-  reopened: 'cache expired',
-  unpredicted: 'cache expired'
+const REASON_LABEL: Record<ColdWriteReason | 'unpredicted', MessageKey> = {
+  'model-changed': 'chrome.burn.modelChanged',
+  'config-changed': 'chrome.burn.configChanged',
+  'idle-expired': 'chrome.burn.cacheExpired',
+  reopened: 'chrome.burn.cacheExpired',
+  unpredicted: 'chrome.burn.cacheExpired'
 }
 
 export const WARM_TTL_MS = 3_600_000
@@ -68,10 +71,11 @@ export function deriveForecast(
 
 export function coarseIdle(ms: number): string {
   const hr = 3_600_000
-  if (ms < 2 * hr) return 'over an hour'
-  if (ms < 12 * hr) return `~${Math.round(ms / hr)} hours`
-  if (ms < 48 * hr) return 'overnight'
-  return 'a few days'
+  const t = getT()
+  if (ms < 2 * hr) return t('chrome.burn.overAnHour')
+  if (ms < 12 * hr) return t('chrome.burn.hours', { n: Math.round(ms / hr) })
+  if (ms < 48 * hr) return t('chrome.burn.overnight')
+  return t('chrome.burn.fewDays')
 }
 
 export type ForecastFamily = 'away' | 'switch' | 'generic'
@@ -93,8 +97,8 @@ export function forecastVisible(s: ForecastState, sessionId: string): boolean {
 }
 
 export function burnChipTitle(burn: LastBurn): string {
-  const parts = [`${fmtBurn(burn.tokens)} tokens cold`]
+  const parts = [getT()('chrome.burn.tokensCold', { n: fmtBurn(burn.tokens) })]
   if (burn.at != null) parts.push(fmtWhen(burn.at))
-  if (burn.reason) parts.push(REASON_LABEL[burn.reason])
+  if (burn.reason) parts.push(getT()(REASON_LABEL[burn.reason]))
   return parts.join(' · ')
 }

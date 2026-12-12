@@ -18,12 +18,12 @@ export class UnifiedQueue {
   private seq = 0
   private readonly paused = new Set<string>()
 
-  constructor(
+  public constructor(
     private readonly emit: (event: AgentEvent) => void,
     private readonly stopped: (sessionId: string) => boolean = () => false
   ) {}
 
-  isPaused(sessionId: string): boolean {
+  public isPaused(sessionId: string): boolean {
     return this.paused.has(sessionId)
   }
 
@@ -31,7 +31,7 @@ export class UnifiedQueue {
     return this.ownQueue.get(sessionId)?.find((o) => o.clientMsgId === clientMsgId)
   }
 
-  enqueueInbound(sessionId: string, msg: Omit<QueuedMessage, 'seq'>): void {
+  public enqueueInbound(sessionId: string, msg: Omit<QueuedMessage, 'seq'>): void {
     this.insertBySeq(this.queue, sessionId, this.stamp(msg))
   }
 
@@ -60,7 +60,7 @@ export class UnifiedQueue {
     return this.queue.get(sessionId)?.find((m): m is QueuedMessage & { report: ChildReportRow[] } => !!m.report)
   }
 
-  enqueueOwn(sessionId: string, item: Omit<OwnQueued, 'seq'>): void {
+  public enqueueOwn(sessionId: string, item: Omit<OwnQueued, 'seq'>): void {
     this.insertBySeq(this.ownQueue, sessionId, this.stamp(item))
   }
 
@@ -72,7 +72,7 @@ export class UnifiedQueue {
     this.insertBySeq(this.ownQueue, sessionId, item)
   }
 
-  flushHead(sessionId: string, deliver: (picked: HeadPick) => void): void {
+  public flushHead(sessionId: string, deliver: (picked: HeadPick) => void): void {
     if (this.paused.has(sessionId)) return
     const ownHead = this.ownQueue.get(sessionId)?.[0]
     const inboundHead = this.queue.get(sessionId)?.[0]
@@ -83,23 +83,23 @@ export class UnifiedQueue {
     }
   }
 
-  takeInbound(sessionId: string, sendId: string): QueuedMessage | undefined {
+  public takeInbound(sessionId: string, sendId: string): QueuedMessage | undefined {
     return this.takeWhere(this.queue, sessionId, (m) => m.sendId === sendId)
   }
 
-  removeInbound(sessionId: string, sendId: string, onRemoved: (msg: QueuedMessage) => void): void {
+  public removeInbound(sessionId: string, sendId: string, onRemoved: (msg: QueuedMessage) => void): void {
     this.takeWhere(this.queue, sessionId, (m) => m.sendId === sendId, onRemoved)
   }
 
-  takeOwn(sessionId: string, clientMsgId: string, deliver: (item: OwnQueued) => void): void {
+  public takeOwn(sessionId: string, clientMsgId: string, deliver: (item: OwnQueued) => void): void {
     this.takeWhere(this.ownQueue, sessionId, (o) => o.clientMsgId === clientMsgId, deliver)
   }
 
-  removeOwn(sessionId: string, clientMsgId: string): void {
+  public removeOwn(sessionId: string, clientMsgId: string): void {
     this.takeWhere(this.ownQueue, sessionId, (o) => o.clientMsgId === clientMsgId)
   }
 
-  retract(sendId: string, onRemoved: (targetId: string, msg: QueuedMessage) => void): string | undefined {
+  public retract(sendId: string, onRemoved: (targetId: string, msg: QueuedMessage) => void): string | undefined {
     const isSend = (m: QueuedMessage): boolean => m.sendId === sendId
     for (const targetId of this.queue.keys()) {
       if (this.takeWhere(this.queue, targetId, isSend, (msg) => onRemoved(targetId, msg))) return targetId
@@ -107,7 +107,7 @@ export class UnifiedQueue {
     return undefined
   }
 
-  setPaused(sessionId: string, paused: boolean, onResumed?: () => void): void {
+  public setPaused(sessionId: string, paused: boolean, onResumed?: () => void): void {
     if (paused) this.paused.add(sessionId)
     else {
       this.paused.delete(sessionId)
@@ -116,7 +116,7 @@ export class UnifiedQueue {
     this.emitState(sessionId)
   }
 
-  reorder(sessionId: string, orderedIds: string[]): void {
+  public reorder(sessionId: string, orderedIds: string[]): void {
     const byId = new Map<string, Row>()
     for (const m of this.queue.get(sessionId) ?? []) byId.set(m.sendId, m)
     for (const o of this.ownQueue.get(sessionId) ?? []) byId.set(o.clientMsgId, o)
@@ -137,14 +137,14 @@ export class UnifiedQueue {
     return [...new Set(ids)]
   }
 
-  pendingCount(): number {
+  public pendingCount(): number {
     let n = 0
     for (const list of this.queue.values()) n += list.length
     for (const list of this.ownQueue.values()) n += list.length
     return n
   }
 
-  dropSession(sessionId: string): void {
+  public dropSession(sessionId: string): void {
     this.queue.delete(sessionId)
     this.ownQueue.delete(sessionId)
     this.paused.delete(sessionId)

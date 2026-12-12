@@ -2,26 +2,39 @@
 import { fileURLToPath } from 'node:url'
 import type { ActionCard, FileChange } from '@shared/protocol'
 import { lineDiff } from '@shared/line-diff'
-import { summarize } from '../../tool-format'
+import { resultLabel, summarize } from '../../tool-format'
 import type { ToolRef } from '../step-types'
 import { arg, fileChangeOf, isAppServer, toolCard, type ToolOutcome } from '../step-cards'
 import type { StepView, ViewCtx } from '../steps'
 import type { AcpPayload, AcpStep, AcpStepUpdate } from './acp-step'
 import { imageDataUrl } from '../images'
-import { diffOf, exitCodeOf, resultText } from './tool-map'
+import { diffOf, exitCodeOf, mcpRefOf, resultText } from './tool-map'
 
 const FILE_OPS: Record<string, string> = { delete_file: 'Delete', move_file: 'Move' }
+
+const SHOWING_LINES = /^Showing lines \d+-\d+ of \d+\n/
 
 const firstLine = (text: string | undefined): string => (text ?? '').split('\n', 1)[0]?.trim() ?? ''
 
 export function acpViewOf(step: AcpStep | AcpStepUpdate, id: string, ctx: ViewCtx): StepView {
-  const { acp, tool } = step
+  const { acp } = step
+  const tool = acp && (mcpRefOf(acp) ?? step.tool)
   if (!acp || !tool) return { kind: 'hidden' }
   if (isPlanCall(tool)) return { kind: 'plan', args: tool.args, ok: step.status === 'DONE' }
+  if (isOwnPlanCall(tool)) return { kind: 'plan', args: { items: planItemsOf(tool.args.steps) }, ok: step.status === 'DONE' }
   return { kind: 'tool', card: cardOf(id, tool, acp), outcome: outcomeOf(step, tool, acp, ctx.cwd) }
 }
 
 const isPlanCall = (tool: ToolRef): boolean => tool.name === 'update_plan' && isAppServer(tool.serverName)
+
+const isOwnPlanCall = (tool: ToolRef): boolean => tool.name === 'update_steps' && !tool.serverName
+
+const STEP_STATUS: Record<string, string> = { done: 'completed', in_progress: 'in_progress' }
+
+function planItemsOf(steps: unknown): { content: unknown; status: string }[] {
+  if (!Array.isArray(steps)) return []
+  return steps.map((s: Record<string, unknown>) => ({ content: s?.title, status: STEP_STATUS[String(s?.status)] ?? 'pending' }))
+}
 
 function cardOf(id: string, tool: ToolRef, acp: AcpPayload): ActionCard {
   const op = tool.serverName ? undefined : FILE_OPS[tool.name]
@@ -62,7 +75,9 @@ function doneOutcome(tool: ToolRef, acp: AcpPayload, cwd: string): ToolOutcome {
     case 'edit_file':
       return { status: 'done', diff: diffChange(acp, cwd) }
     case 'view_file':
+      return { status: 'done', resultLabel: resultLabel('read', resultText(acp).replace(SHOWING_LINES, '')) }
     case 'search_directory':
+      return { status: 'done', resultLabel: resultLabel('search', resultText(acp)) }
     case 'delete_file':
     case 'move_file':
       return { status: 'done' }

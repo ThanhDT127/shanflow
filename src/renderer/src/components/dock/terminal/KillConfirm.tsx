@@ -5,9 +5,11 @@ import type { TerminalInfo } from '@shared/protocol'
 import { useStore } from '../../../store'
 import { useDismiss } from '../../lib/overlay/useDismiss'
 import { useConfirmKeys } from '../../lib/overlay/useConfirmKeys'
-import { keyText } from '../../lib/chords'
 import { disposeHost } from './termHosts'
 import { knowsForeground } from './termLive'
+import { useT } from '../../../i18n'
+import { richFormat } from '../../../i18n/rich'
+import { Button } from '../../controls'
 
 export function useKill(info: TerminalInfo): { ask: () => Promise<void>; asking: boolean; sheet: React.JSX.Element | null } {
   const killTerminal = useStore((s) => s.killTerminal)
@@ -39,6 +41,7 @@ export function KillConfirm({
   onKill: () => void
   onCancel: () => void
 }): React.JSX.Element {
+  const t = useT()
   const ref = useRef<HTMLDivElement>(null)
   const id = useId()
   useDismiss(true, ref, onCancel)
@@ -54,24 +57,20 @@ export function KillConfirm({
         aria-describedby={`${id}-b`}
       >
         <div className="sheet-head">
-          <b id={`${id}-t`}>Kill “{name}”?</b>
+          <b id={`${id}-t`}>{t('files.terminal.kill.title', { name })}</b>
         </div>
         <div className="sheet-body" id={`${id}-b`}>
-          {command ? (
-            <>
-              <code>{command}</code> is running
-            </>
-          ) : (
-            'Anything running in it stops too.'
-          )}
+          {command
+            ? richFormat((m) => t('files.terminal.kill.running', m), { command: <code>{command}</code> })
+            : t('files.terminal.kill.body')}
         </div>
         <div className="sheet-actions">
-          <button type="button" className="btn default" autoFocus onClick={onCancel}>
-            Cancel <span className="key">{keyText({ key: 'Escape' })}</span>
-          </button>
-          <button type="button" className="btn danger" data-tip="Kill shell" onClick={onKill}>
-            Kill
-          </button>
+          <Button variant="default" keys={{ key: 'Escape' }} autoFocus onClick={onCancel}>
+            {t('common.cancel')}
+          </Button>
+          <Button variant="danger" data-tip={t('files.terminal.kill.tip')} onClick={onKill}>
+            {t('files.terminal.kill.button')}
+          </Button>
         </div>
       </div>
     </div>,

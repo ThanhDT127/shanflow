@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useMemo, useState } from 'react'
 import type { FileContent } from '@shared/protocol'
+import { useT } from '../i18n'
 
 const MAX_CHILDREN = 500
 
@@ -35,6 +36,7 @@ function JsonNode({
   v: unknown
   depth: number
 }): React.JSX.Element {
+  const t = useT()
   const [open, setOpen] = useState(depth < 2)
   if (v !== null && typeof v === 'object') {
     const isArr = Array.isArray(v)
@@ -60,7 +62,7 @@ function JsonNode({
               <JsonNode key={ck} k={ck} v={cv} depth={depth + 1} />
             ))}
             {entries.length > shown.length && (
-              <div className="jn-more">… {entries.length - shown.length} more — Raw has them all</div>
+              <div className="jn-more">{t('files.json.more', { count: String(entries.length - shown.length) })}</div>
             )}
           </div>
         )}

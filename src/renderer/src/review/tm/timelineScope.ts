@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { TimelinePoint, TimelinePointFile } from './contract'
+import { getT, type T } from '../../i18n'
 
 export type TimelineScope =
   | { kind: 'project' }
@@ -30,16 +31,16 @@ export function sameScope(a: TimelineScope, b: TimelineScope): boolean {
   return true
 }
 
-export function scopeValueLabel(scope: TimelineScope): string {
+export function scopeValueLabel(scope: TimelineScope, t: T = getT()): string {
   switch (scope.kind) {
     case 'project':
-      return 'Whole project'
+      return t('review.tm.wholeProject')
     case 'folder':
       return scope.dir
     case 'file':
       return scope.fileName
     case 'session':
-      return scope.sessionId === '' ? 'External change' : scope.name
+      return scope.sessionId === '' ? t('review.tm.external') : scope.name
   }
 }
 
@@ -49,20 +50,18 @@ export interface ScopeTarget {
   sub: string
 }
 
-export function scopeTargets(points: TimelinePoint[], level: ScopeLevel): ScopeTarget[] {
+export function scopeTargets(points: TimelinePoint[], level: ScopeLevel, t: T = getT()): ScopeTarget[] {
   switch (level) {
     case 'project':
-      return [{ scope: { kind: 'project' }, name: 'Whole project', sub: 'all captured files' }]
+      return [{ scope: { kind: 'project' }, name: t('review.tm.wholeProject'), sub: t('review.tm.allFiles') }]
     case 'folder':
-      return folderTargets(points)
+      return folderTargets(points, t)
     case 'file':
-      return fileTargets(points)
+      return fileTargets(points, t)
     case 'session':
-      return sessionTargets(points)
+      return sessionTargets(points, t)
   }
 }
-
-export const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
 
 function ancestorDirs(path: string): string[] {
   const parts = path.split('/')
@@ -76,7 +75,7 @@ function ancestorDirs(path: string): string[] {
   return dirs
 }
 
-function folderTargets(points: TimelinePoint[]): ScopeTarget[] {
+function folderTargets(points: TimelinePoint[], t: T): ScopeTarget[] {
   const filesByDir = new Map<string, Set<string>>()
   for (const p of points)
     for (const f of p.files)
@@ -90,11 +89,11 @@ function folderTargets(points: TimelinePoint[]): ScopeTarget[] {
     .map(([dir, set]) => ({
       scope: { kind: 'folder', dir },
       name: dir,
-      sub: plural(set.size, 'file')
+      sub: t('common.fileCount', { count: set.size })
     }))
 }
 
-function fileTargets(points: TimelinePoint[]): ScopeTarget[] {
+function fileTargets(points: TimelinePoint[], t: T): ScopeTarget[] {
   const seen = new Map<string, TimelinePointFile>()
   for (const p of points) for (const f of p.files) if (!seen.has(f.path)) seen.set(f.path, f)
   return [...seen.values()]
@@ -102,11 +101,11 @@ function fileTargets(points: TimelinePoint[]): ScopeTarget[] {
     .map((f) => ({
       scope: { kind: 'file', path: f.path, fileName: f.fileName },
       name: f.fileName,
-      sub: f.dir || 'root'
+      sub: f.dir || t('review.tm.root')
     }))
 }
 
-function sessionTargets(points: TimelinePoint[]): ScopeTarget[] {
+function sessionTargets(points: TimelinePoint[], t: T): ScopeTarget[] {
   const byId = new Map<string, { name: string; count: number; last: number }>()
   for (const p of points) {
     const cur = byId.get(p.sessionId) ?? { name: p.sessionName, count: 0, last: 0 }
@@ -118,20 +117,21 @@ function sessionTargets(points: TimelinePoint[]): ScopeTarget[] {
     .sort((a, b) => b[1].last - a[1].last)
     .map(([sessionId, s]) => ({
       scope: { kind: 'session', sessionId, name: s.name },
-      name: sessionId === '' ? 'External change' : s.name,
-      sub: plural(s.count, 'point')
+      name: sessionId === '' ? t('review.tm.external') : s.name,
+      sub: t('review.tm.points', { count: s.count })
     }))
 }
 
 export function pointRowLabel(
   p: TimelinePoint,
-  index: number,
-  count: number,
-  scope: TimelineScope
+  { index, count }: { index: number; count: number },
+  scope: TimelineScope,
+  t: T = getT()
 ): { turn: string | null; sess: string | null } {
   const head = index === count - 1
-  if (scope.kind === 'session') return { turn: `turn ${index + 1}${head ? ' · now' : ''}`, sess: null }
-  if (head) return { turn: 'now', sess: null }
+  if (scope.kind === 'session')
+    return { turn: head ? t('review.tm.turnNow', { n: index + 1 }) : t('review.tm.turn', { n: index + 1 }), sess: null }
+  if (head) return { turn: t('review.tm.now'), sess: null }
   return { turn: null, sess: scope.kind === 'project' ? p.sessionName : null }
 }
 

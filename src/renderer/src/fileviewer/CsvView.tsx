@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useMemo } from 'react'
 import type { FileContent } from '@shared/protocol'
+import { useT } from '../i18n'
 
 const MAX_ROWS = 2000
 
@@ -50,6 +51,7 @@ export function CsvView({
     () => parseDsv(content.text ?? '', /\.tsv$/i.test(path) ? '\t' : ','),
     [content.text, path]
   )
+  const t = useT()
   const [header, ...body] = rows
   const shown = body.slice(0, MAX_ROWS)
   return (
@@ -73,10 +75,7 @@ export function CsvView({
         </tbody>
       </table>
       {body.length > shown.length && (
-        <div className="fv-csv-foot">
-          Showing the first {MAX_ROWS.toLocaleString()} of {body.length.toLocaleString()} rows —
-          Raw has them all
-        </div>
+        <div className="fv-csv-foot">{t('files.csv.more', { shown: t.number(MAX_ROWS), total: t.number(body.length) })}</div>
       )}
     </div>
   )

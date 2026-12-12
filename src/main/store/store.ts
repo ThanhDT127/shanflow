@@ -78,12 +78,12 @@ const FLUSH_DELAY_MS = 250
 
 class JsonFileStore implements Persistence {
   private readonly path: string
-  readonly data: StoreShape
+  public readonly data: StoreShape
   private dirty = false
   private timer: ReturnType<typeof setTimeout> | undefined
   private batchDepth = 0
 
-  constructor() {
+  public constructor() {
     const dir = app.getPath('userData')
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
     this.path = join(dir, 'app.json')
@@ -99,7 +99,7 @@ class JsonFileStore implements Persistence {
     return structuredClone(EMPTY)
   }
 
-  flush(): void {
+  public flush(): void {
     this.dirty = true
     if (this.batchDepth === 0) this.timer ??= setTimeout(() => this.flushNow(), FLUSH_DELAY_MS)
   }

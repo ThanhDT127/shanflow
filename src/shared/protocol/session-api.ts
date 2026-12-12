@@ -51,7 +51,7 @@ export interface SessionApi {
   ): Promise<RewindResult>
   previewRewindFiles(sessionId: string, promptCheckpointUuid: string): Promise<RewindFilesPreview>
   warmNewSession(projectId: string, options?: OptionOverrides): Promise<void>
-  getHistory(sessionId: string, opts?: { all?: boolean }): Promise<HistoryPage>
+  getHistory(sessionId: string, opts?: { all?: boolean; tail?: boolean }): Promise<HistoryPage>
   getSubAgentRuns(sessionId: string): Promise<Record<string, HistoryItem[]>>
   getSubAgentMeta(sessionId: string): Promise<Record<string, SubAgentMeta>>
   getWorkflowAgentHistory(sessionId: string, agentId: string): Promise<HistoryItem[]>
@@ -66,6 +66,10 @@ export interface SessionApi {
   listArchivedSessions(): Promise<Session[]>
   deleteSession(sessionId: string, worktree?: WorktreeCloseAction): Promise<void>
   moveSession(sessionId: SessionId, targetProjectId: ProjectId): Promise<void>
+}
+
+export interface ImageApi {
   readImageFile(path: string): Promise<string | null>
+  fullImage(key: string): Promise<string | null>
   copyImage(dataUrl: string): Promise<void>
 }

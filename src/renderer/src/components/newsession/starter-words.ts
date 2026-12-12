@@ -1,5 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-export const STARTERS: Record<'empty' | 'files', readonly string[]> = {
-  empty: ['Make a one-page to-do app', 'Build a small browser game', 'Make a personal homepage'],
-  files: ["Explain this project's structure", 'Find a bug to fix', 'Write a README']
+import type { MessageKey } from '@shared/i18n'
+import { getT } from '../../i18n'
+
+const STARTERS: Record<'empty' | 'files', readonly MessageKey[]> = {
+  empty: ['chrome.starters.todoApp', 'chrome.starters.game', 'chrome.starters.homepage'],
+  files: ['chrome.starters.explain', 'chrome.starters.findBug', 'chrome.starters.readme']
 }
+
+export const starters = (kind: 'empty' | 'files', t: (key: MessageKey) => string = getT()): string[] => STARTERS[kind].map((key) => t(key))

@@ -13,6 +13,7 @@ import { ListToggle } from './ListToggle'
 import { PageColumn } from './PageColumn'
 import { PageList } from './PageList'
 import { PageView } from './PageView'
+import { useT } from '../../i18n'
 
 const NO_PAGES: BrowserPage[] = []
 const MODES: PlacementMode[] = ['popover', 'float', 'dock', 'full', 'window']
@@ -21,6 +22,7 @@ const BW_COL_W = 236
 const fieldOwnsEscape = (): boolean => document.activeElement?.matches('.brw input') === true
 
 export function BrowserSurface({ placement }: { placement: InWindowPlacement }): React.JSX.Element {
+  const t = useT()
   const sessionId = useStore((s) => s.activeId)
   const full = placement === 'full'
   const pop = useStore((s) => s.browserPop)
@@ -46,7 +48,7 @@ export function BrowserSurface({ placement }: { placement: InWindowPlacement }):
       placement={placement}
       allowedModes={MODES}
       onPlacement={onPlacement}
-      label="Browser"
+      label={t('files.browser.title')}
       title={<HeadTitle page={page} full={full} column={'aside' in column} name={sw.title} />}
       {...column}
       widthTool="browser"
@@ -55,8 +57,8 @@ export function BrowserSurface({ placement }: { placement: InWindowPlacement }):
       closeInDock
       onClose={placement === 'popover' ? toList : close}
       ownsEscape={fieldOwnsEscape}
-      closeTitle={placement === 'popover' ? 'Back to pages' : 'Close Browser'}
-      {...(holder ? { waiting: { window: `${holder} is using this page. Take over first.` } } : {})}
+      closeTitle={placement === 'popover' ? t('files.browser.backToPages') : t('files.browser.close')}
+      {...(holder ? { waiting: { window: t('files.browser.held.window', { engine: holder }) } } : {})}
       {...back}
     >
       {sessionId ? (
@@ -69,7 +71,7 @@ export function BrowserSurface({ placement }: { placement: InWindowPlacement }):
         />
       ) : (
         <div className="pfacet-body">
-          <div className="ov-empty">No active session.</div>
+          <div className="ov-empty">{t('files.noSession')}</div>
         </div>
       )}
       {sw.menu}
@@ -82,13 +84,14 @@ function useBack(
   pages: BrowserPage[],
   page: BrowserPage | null
 ): { back: { backLabel?: React.ReactNode; backTitle?: string; onBack?: () => void }; toList: () => void } {
+  const t = useT()
   const showPage = useStore((s) => s.showBrowserPage)
   const toList = (): void => {
     if (sessionId) showPage(sessionId, null)
   }
   if (!page) return { back: {}, toList }
   const heldAway = pages.some((p) => p.control === 'agent' && p.id !== page.id)
-  return { back: { backLabel: <><span className="bk-txt">pages</span>{heldAway && <EqBars />}</>, backTitle: 'Back to pages', onBack: toList }, toList }
+  return { back: { backLabel: <><span className="bk-txt">{t('files.browser.pagesBack')}</span>{heldAway && <EqBars />}</>, backTitle: t('files.browser.backToPages'), onBack: toList }, toList }
 }
 
 function usePageSwitcher(p: {
@@ -103,6 +106,7 @@ function usePageSwitcher(p: {
   const on = placement === 'dock' || placement === 'float' || (wide && !p.listBeside)
   return useItemSwitcher(<span className="bw-title">{page ? pageTitle(page) : ''}</span>, on && !!sessionId && !!page, {
     rows: '.pl-row, .pl-new',
+    items: '.pl-row:not(.run)',
     current: '.pl-row.on',
     body: () => <PageList sessionId={sessionId!} pages={pages} selected={page?.id ?? null} />,
     wideWidth: wide ? BW_COL_W : undefined
@@ -132,10 +136,11 @@ function HeadTitle({
   column: boolean
   name: React.ReactNode
 }): React.JSX.Element {
+  const t = useT()
   return (
     <>
       {full && !column && <ListToggle />}
-      {page ? name : <span className="bw-title">{column ? 'New page' : 'Browser'}</span>}
+      {page ? name : <span className="bw-title">{column ? t('files.browser.newPage') : t('files.browser.title')}</span>}
     </>
   )
 }

@@ -5,6 +5,7 @@ import { ownKeyTip } from '../lib/keyHint'
 import { SCOPES, type Scope } from './groups'
 import type { Hit, Range } from './match'
 import type { Row } from './commandRows'
+import { useT } from '../../i18n'
 
 function Bold({ text, r }: { text: string; r: Range[] | undefined }) {
   if (!r?.length) return <>{text}</>
@@ -68,19 +69,20 @@ export function PaletteRow({ h, i, sel, onPoint, onRun }: RowProps) {
 }
 
 export function ScopePills({ scope, onPick }: { scope: Scope; onPick: (s: Scope) => void }) {
+  const t = useT()
   return (
-    <div className="kb-scopes" role="group" aria-label="Filter results" onMouseDown={(e) => e.preventDefault()}>
+    <div className="kb-scopes" role="group" aria-label={t('chrome.palette.filterResults')} onMouseDown={(e) => e.preventDefault()}>
       {SCOPES.slice(1).map((x) => (
         <button
           key={x.id}
           type="button"
           tabIndex={-1}
           aria-pressed={scope === x.id}
-          data-tip={`${x.sigil ? `Type ${x.sigil} · ` : ''}Cycle`}
+          data-tip={x.sigil ? t('chrome.palette.typeSigilCycle', { sigil: x.sigil }) : t('chrome.palette.cycle')}
           {...ownKeyTip({ key: 'Tab' })}
           onClick={() => onPick(scope === x.id ? 'all' : x.id)}
         >
-          {x.name}
+          {t(x.name)}
         </button>
       ))}
     </div>

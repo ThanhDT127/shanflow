@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ReactNode } from 'react'
 import { Warn } from '../../icons'
+import { useT } from '../../../i18n'
 
 export type BannerTone = 'danger' | 'warn'
 
@@ -24,6 +25,7 @@ export function ComposeBanner({
   onDismiss?: () => void
   icon?: ReactNode
 }) {
+  const t = useT()
   return (
     <div className={`compose-banner ${tone}`} role="alert">
       {icon ?? <Warn />}
@@ -36,7 +38,7 @@ export function ComposeBanner({
         </button>
       )}
       {onDismiss && (
-        <button className="cb-dismiss" onClick={onDismiss} data-tip="Dismiss" aria-label="Dismiss">
+        <button className="cb-dismiss" onClick={onDismiss} data-tip={t('thread.elicit.dismiss')} aria-label={t('thread.elicit.dismiss')}>
           ×
         </button>
       )}

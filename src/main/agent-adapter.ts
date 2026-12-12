@@ -18,6 +18,7 @@ export {
   forgetClaudeAccount,
   isSupportedModel,
   keepClaudeProbeAt,
+  probedSignIn,
   refreshClaudeCatalog,
   refreshStaleClaudeCatalog
 } from './agent/models'

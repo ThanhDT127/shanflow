@@ -8,6 +8,7 @@ import { isComposing } from '../lib/keyboard'
 import { useReturnFocus } from '../schedules/focus'
 import { useListCursor } from '../lib/useListCursor'
 import { recentAge, recentTip, type RecentRow } from './recent-roster'
+import { useT } from '../../i18n'
 
 const stepOf = (key: string, shift: boolean): number =>
   key === 'Tab' ? (shift ? -1 : 1) : key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0
@@ -31,6 +32,7 @@ interface Props {
 }
 
 export function RecentList({ rows, now, onJump, start }: Props) {
+  const t = useT()
   const listRef = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLInputElement>(null)
   const [text, setText] = useState<string | null>(null)
@@ -92,22 +94,22 @@ export function RecentList({ rows, now, onJump, start }: Props) {
   return (
     <div className="roster">
       {text == null ? (
-        <div className="group-lbl">Recent</div>
+        <div className="group-lbl">{t('chrome.recent.title')}</div>
       ) : (
         <FilterField
           icon
           className="side-find r-find"
           ref={field}
           onClear={closeFind}
-          placeholder="Filter sessions…"
-          aria-label="Filter sessions"
+          placeholder={t('chrome.recent.filterPlaceholder')}
+          aria-label={t('chrome.recent.filterLabel')}
           value={text}
           onChange={(e) => write(e.target.value)}
           onKeyDown={fieldKey}
           onBlur={() => !text.trim() && setText(null)}
         />
       )}
-      <div className="r-list" role="listbox" aria-label="Recent sessions" ref={listRef} onKeyDown={onKeyDown}>
+      <div className="r-list" role="listbox" aria-label={t('chrome.palette.group.recentSessions')} ref={listRef} onKeyDown={onKeyDown}>
         {shown.map((r, i) => (
           <button
             key={r.id}
@@ -125,7 +127,7 @@ export function RecentList({ rows, now, onJump, start }: Props) {
           </button>
         ))}
       </div>
-      {shown.length === 0 && <div className="side-none">No sessions match.</div>}
+      {shown.length === 0 && <div className="side-none">{t('chrome.recent.noMatch')}</div>}
     </div>
   )
 }

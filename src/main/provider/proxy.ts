@@ -36,13 +36,13 @@ export class ProviderProxy {
   private routes = new Map<string, SessionRoute>()
   private tokenBySession = new Map<string, string>()
 
-  constructor(private deps: ProxyDeps) {}
+  public constructor(private deps: ProxyDeps) {}
 
-  get url(): string | null {
+  public get url(): string | null {
     return this.port ? `http://127.0.0.1:${this.port}` : null
   }
 
-  async start(): Promise<string> {
+  public async start(): Promise<string> {
     if (this.url) return this.url
     this.server = http.createServer((req, res) => this.handle(req, res))
     await new Promise<void>((resolve, reject) => {
@@ -55,7 +55,7 @@ export class ProviderProxy {
     return this.url!
   }
 
-  stop(): void {
+  public stop(): void {
     this.server?.close()
     this.server = null
     this.port = null
@@ -63,7 +63,7 @@ export class ProviderProxy {
     this.tokenBySession.clear()
   }
 
-  registerSession(sessionId: string, route: SessionRoute): string {
+  public registerSession(sessionId: string, route: SessionRoute): string {
     let token = this.tokenBySession.get(sessionId)
     if (!token) {
       token = `cc-loopback-${randomBytes(24).toString('hex')}`
@@ -73,7 +73,7 @@ export class ProviderProxy {
     return token
   }
 
-  releaseSession(sessionId: string): void {
+  public releaseSession(sessionId: string): void {
     const token = this.tokenBySession.get(sessionId)
     if (!token) return
     this.tokenBySession.delete(sessionId)
@@ -195,7 +195,9 @@ export class ProviderProxy {
       })
       ures.pipe(res)
     })
-    res.on('error', () => ureq.destroy())
+    res.on('close', () => {
+      if (!res.writableFinished) ureq.destroy()
+    })
     ureq.on('error', (e) => this.fail(res, 502, `Upstream unreachable: ${e.message}`))
     ureq.end(payload)
   }
@@ -256,7 +258,9 @@ export class ProviderProxy {
         })
       }
     })
-    res.on('error', () => ureq.destroy())
+    res.on('close', () => {
+      if (!res.writableFinished) ureq.destroy()
+    })
     ureq.on('error', (e) => this.fail(res, 502, `Upstream unreachable: ${e.message}`))
     ureq.end(JSON.stringify(openAiReq))
   }

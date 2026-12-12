@@ -11,14 +11,14 @@ export interface AssistantUsage {
 }
 
 export class TurnUsage {
-  apiCalls = 0
-  sumCacheRead = 0
-  sumCacheCreate = 0
-  sumInput = 0
-  sumOutput = 0
-  cacheReadTokens = 0
-  inputTokens = 0
-  cacheCreationTokens = 0
+  public apiCalls = 0
+  public sumCacheRead = 0
+  public sumCacheCreate = 0
+  public sumInput = 0
+  private sumOutput = 0
+  public cacheReadTokens = 0
+  public inputTokens = 0
+  public cacheCreationTokens = 0
   private readonly counted = new Set<string>()
 
   public constructor(private readonly sessionId: string) {}
@@ -59,7 +59,7 @@ export class TurnUsage {
     return true
   }
 
-  summary(modelUsage: Record<string, unknown>, totalCostUsd: number | undefined): void {
+  public summary(modelUsage: Record<string, unknown>, totalCostUsd: number | undefined): void {
     ulog.info(
       `[${this.sessionId.slice(0, 8)}] TURN SUMMARY: api_calls=${this.apiCalls} ` +
         `Σcache_read=${this.sumCacheRead} Σcache_write=${this.sumCacheCreate} Σinput=${this.sumInput} Σoutput=${this.sumOutput} ` +

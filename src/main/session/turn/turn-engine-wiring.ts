@@ -73,7 +73,6 @@ export function buildTurnEngineCollaborators(
   const unsend = new StopUnsend(ports, warmPark, (id) => titles.forgetSession(id), seams.emit)
   const crossAgents = new CrossAgents(ports, new EngineGate(ports), {
     emit: seams.emit,
-    asks: (id) => registry.ctx(id)?.asks ?? [],
     wake: (id, prompt, wake) =>
       wakeWithResult({ runs: registry, pushSteer: (s, p) => dispatch.pushSteer(s, p), runTurn: (req) => runner.runTurn(req) }, id, prompt, wake)
   })
@@ -98,7 +97,7 @@ export function buildTurnEngineCollaborators(
     }
   })
   const mirror = new PromptMirror(ports)
-  const dispatch = new TurnDispatcher(ports, config, { registry, spawner, compaction, runner, mirror }, seams)
+  const dispatch = new TurnDispatcher(ports, config, { registry, spawner, compaction, runner, mirror, status: state.status }, seams)
   const stops = new StopFlow(
     { registry, warmPark, spawner, compaction, idlePark, unsend, titles, sessions: ports.sessionStore, usage: ports.usage },
     seams

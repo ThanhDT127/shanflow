@@ -4,6 +4,7 @@ import { ENGINES } from '@shared/engines'
 import type { ComputerHost, UsageCounter } from '../ports'
 import { logger } from '../platform/logger'
 import { computerError } from './errors'
+import { mainT } from '../i18n/main-translator'
 
 const log = logger('computer/hold')
 
@@ -42,7 +43,8 @@ export class ComputerHold {
     this.holder = { sessionId, engine }
     host.protect(true)
     this.deps.emit({ type: 'computer.using', sessionId, engine, using: true })
-    host.notify(`${ENGINES[engine].name} is using your computer`, 'Press Esc to stop.')
+    const { t } = mainT()
+    host.notify(t('main.notice.computer.title', { engine: ENGINES[engine].name }), t('main.notice.computer.body'))
     this.deps.usage?.count('computerUse.started', { engine })
   }
 

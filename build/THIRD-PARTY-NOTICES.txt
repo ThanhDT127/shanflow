@@ -66,9 +66,17 @@ SOFTWARE.
 
 ================================================================================
 OpenAI Codex — https://github.com/openai/codex
-Protocol types generated from Codex (ts-rs)
+The Codex program, unmodified from OpenAI's npm release, shipped in the codex folder
+beside this file; and protocol types generated from Codex (ts-rs)
 (app/src/main/codex/server/protocol/)
 ================================================================================
+
+Codex's NOTICE and licence ship beside this file as LICENSE.codex.txt. Its voice
+libraries (GStreamer, GLib and others, mostly LGPL-2.1) are separate dynamic
+libraries under codex/codex-resources/voice/, with their licences and source
+references in codex/codex-resources/voice/NOTICE.md and licenses/. On Windows that
+folder also holds Microsoft's unmodified Visual C++ runtime (vcruntime140.dll), under
+Microsoft's own terms.
 
 OpenAI Codex
 Copyright 2025 OpenAI
@@ -277,7 +285,7 @@ limitations under the License.
 
 === BEGIN GENERATED DEPENDENCY NOTICES (scripts/licence-notices.mjs) ===
 
-Generated from the installed tree; 275 packages ship inside this application.
+Generated from the installed tree; 274 packages ship inside this application.
 Each block lists the packages under one licence, their copyright notices, then that licence in full.
 
 ------------------------------------------------------------------------------
@@ -464,7 +472,7 @@ MIT License
     SOFTWARE
 
 ------------------------------------------------------------------------------
-MIT — 37 packages
+MIT — 36 packages
 
   @antfu/install-pkg 1.1.0  https://github.com/antfu/install-pkg#readme
   @asamuzakjp/css-color 5.1.11  https://github.com/asamuzaK/cssColor#readme
@@ -495,7 +503,6 @@ MIT — 37 packages
   safer-buffer 2.1.2  https://github.com/ChALkeR/safer-buffer
   scheduler 0.27.0  https://react.dev/
   stylis 4.4.0  https://github.com/thysultan/stylis.js
-  tailwindcss 4.3.3  https://tailwindcss.com
   tiny-typed-emitter 2.1.0  https://github.com/binier/tiny-typed-emitter
   tinyexec 1.2.4  https://github.com/tinylibs/tinyexec#readme
   ts-algebra 2.0.0  https://github.com/ThomasAribart/ts-algebra#readme
@@ -537,7 +544,6 @@ MIT — 37 packages
   Copyright (c) Matteo Collina and Undici contributors
   Copyright (c) Meta Platforms, Inc. and affiliates.
   Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)
-  Copyright (c) Tailwind Labs, Inc.
 
 MIT License
 

@@ -4,13 +4,15 @@ import { useStore } from '../state/bound'
 import { heldTip } from '../heldTip'
 import { AnnotateGlyph } from './annotIcons'
 import { ESC, ownKeyTip } from '../../lib/keyHint'
+import { useT } from '../../../i18n'
 
 export function AnnotateButton({ page }: { page: BrowserPage }): React.JSX.Element {
+  const t = useT()
   const armed = useStore((s) => s.browserAnnot?.pageId === page.id)
   const count = useStore((s) => s.browserMarks[page.sessionId]?.length ?? 0)
   const held = useStore((s) => heldTip(s, page))
   const noDocument = page.shows.kind !== 'page' || !page.url
-  const tip = held ?? (armed ? 'Done' : 'Annotate')
+  const tip = held ?? (armed ? t('common.done') : t('files.annotate.button'))
   const toggle = (): void => {
     const s = useStore.getState()
     if (armed) s.disarmAnnotate()
@@ -21,7 +23,7 @@ export function AnnotateButton({ page }: { page: BrowserPage }): React.JSX.Eleme
       className={`ico-btn bw-an${armed ? ' on' : ''}`}
       data-tip={tip}
       {...(armed && !held ? ownKeyTip(ESC) : {})}
-      aria-label="Annotate"
+      aria-label={t('files.annotate.button')}
       aria-pressed={armed}
       aria-disabled={held ? true : undefined}
       disabled={noDocument && !armed}

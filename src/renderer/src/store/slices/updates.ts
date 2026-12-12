@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { AvailableUpdate } from '@shared/protocol'
+import type { UpdateSheetView, UpdateState } from '@shared/protocol'
 import type { EventHandlers, Slice } from './kit'
+import type { State as StoreState } from '../types'
 import { trace } from '../../components/lib/trace'
 
 const api = window.api
@@ -8,28 +9,58 @@ const log = trace('store')
 const evlog = trace('event')
 
 export interface UpdateSlice {
-  availableUpdate: AvailableUpdate | null
+  updateState: UpdateState | null
+  updateSheet: UpdateSheetView | null
+  updateRunning: string
+  updateSheetShown: string[]
   updateRestarting: boolean
-  loadAvailableUpdate(): Promise<void>
+  loadUpdateState(): Promise<void>
+  startUpdate(): void
+  skipUpdate(): void
+  closeUpdateSheet(): void
   restartToUpdate(): void
 }
 
+const autoOpens = (s: StoreState, state: UpdateState | null): boolean =>
+  !!state?.auto && state.kind !== 'failed' && !s.updateSheetShown.includes(state.version)
+
+const withState = (s: StoreState, state: UpdateState | null): Partial<StoreState> =>
+  autoOpens(s, state)
+    ? { updateState: state, updateSheet: 'state', updateSheetShown: [...s.updateSheetShown, state!.version] }
+    : { updateState: state }
+
 export const createUpdateSlice: Slice<UpdateSlice> = (set) => ({
-  availableUpdate: null,
+  updateState: null,
+  updateSheet: null,
+  updateSheetShown: [],
+  updateRunning: '',
   updateRestarting: false,
 
-  loadAvailableUpdate: async () => {
+  loadUpdateState: async () => {
     try {
-      const update = await api.getAvailableUpdate()
-      set((s) => (s.availableUpdate ? {} : { availableUpdate: update }))
+      const state = await api.getUpdateState()
+      set((s) => (s.updateState ? {} : withState(s, state)))
     } catch (err) {
-      log.warn('getAvailableUpdate-failed', { err: String(err) })
+      log.warn('getUpdateState-failed', { err: String(err) })
     }
   },
 
+  startUpdate: () => {
+    log('startUpdate')
+    void api.startUpdate()
+  },
+
+  skipUpdate: () => {
+    log('skipUpdate')
+    set({ updateSheet: null })
+    void api.skipUpdate()
+  },
+
+  closeUpdateSheet: () => set({ updateSheet: null }),
+
   restartToUpdate: () => {
     log('restartToUpdate')
-    set({ updateRestarting: true })
+    set({ updateRestarting: true, updateSheet: null })
     api.restartToUpdate().catch((err) => {
       log.warn('restartToUpdate-failed', { err: String(err) })
       set({ updateRestarting: false })
@@ -37,9 +68,17 @@ export const createUpdateSlice: Slice<UpdateSlice> = (set) => ({
   }
 })
 
-export const updateEvents: EventHandlers<'update.available'> = {
-  'update.available': (set, _get, e) => {
-    evlog('update.available', { version: e.update.version, ready: e.update.ready })
-    set({ availableUpdate: e.update })
+export const updateEvents: EventHandlers<'update.state' | 'update.sheet'> = {
+  'update.state': (set, _get, e) => {
+    if (e.state?.kind !== 'downloading') evlog('update.state', { version: e.state?.version, kind: e.state?.kind })
+    set((s) => withState(s, e.state))
+  },
+  'update.sheet': (set, _get, e) => {
+    evlog('update.sheet', { view: e.view })
+    set((s) => ({
+      updateSheet: e.view,
+      updateRunning: e.running,
+      updateSheetShown: s.updateState ? [...s.updateSheetShown, s.updateState.version] : s.updateSheetShown
+    }))
   }
 }

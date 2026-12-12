@@ -10,24 +10,28 @@ import { trace } from '../../lib/trace'
 import { useKill } from './KillConfirm'
 import { useShellState } from './termLive'
 import { TermRow } from './TermRow'
-import { chordLabel, keyTip } from '../../lib/chords'
-import { FactDot } from '../../lib/FactDot'
+import { GroupHead } from './GroupHead'
+import { keyTip } from '../../lib/chords'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../../../i18n'
+import { TerminalToolGlyph } from '../../icons'
 
 const log = trace('terminal')
 
 const NOTE_MS = 4000
 
-const RETRY_NOTE: Partial<Record<OpenTerminalFailure, string>> = {
-  'spawn-failed': 'The shell didn’t start — try again',
-  'session-not-found': 'This session isn’t ready for a shell yet'
+const RETRY_NOTE: Partial<Record<OpenTerminalFailure, MessageKey>> = {
+  'spawn-failed': 'files.terminal.note.spawnFailed',
+  'session-not-found': 'files.terminal.note.notReady'
 }
 
 export function TerminalsGroup({ sessionId, projectId }: { sessionId: string; projectId: string }): React.JSX.Element {
+  const t = useT()
   const list = useStore((s) => s.terminals[projectId])
   const loadTerminals = useStore((s) => s.loadTerminals)
   const createTerminal = useStore((s) => s.createTerminal)
   const [unavailable, setUnavailable] = useState(false)
-  const [note, setNote] = useState<string | null>(null)
+  const [note, setNote] = useState<MessageKey | null>(null)
 
   useEffect(() => {
     void loadTerminals(projectId)
@@ -35,16 +39,16 @@ export function TerminalsGroup({ sessionId, projectId }: { sessionId: string; pr
 
   useEffect(() => {
     if (!note) return
-    const t = setTimeout(() => setNote(null), NOTE_MS)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => setNote(null), NOTE_MS)
+    return () => clearTimeout(timer)
   }, [note])
 
   const terminals = list ?? []
   const full = terminalsFull(terminals)
   const newReason = full
-    ? 'Shell limit reached'
+    ? t('files.terminal.limit')
     : unavailable
-      ? 'Terminal unavailable'
+      ? t('files.terminal.unavailable')
       : null
 
   const onNew = async (): Promise<void> => {
@@ -55,30 +59,19 @@ export function TerminalsGroup({ sessionId, projectId }: { sessionId: string; pr
   }
 
   return (
-    <div className="term-group" role="group" aria-label="Terminals">
-      <div className="t-grp">Terminals</div>
-      {terminals.length === 0 && (
-        <div className="term-empty">
-          Your shell, in the project
-          <FactDot />
-          {chordLabel('rail.terminal')}
-        </div>
-      )}
-      {terminals.map((t) => (
-        <TerminalRow key={t.terminalId} info={t} />
+    <div className="term-group" role="group" aria-label={t('files.terminal.group')}>
+      <GroupHead
+        icon={<TerminalToolGlyph />}
+        label={t('files.terminal.group')}
+        add={{ label: t('files.terminal.new'), onClick: () => void onNew(), disabled: newReason, keys: keyTip('newInPanel') }}
+      />
+      {terminals.map((term) => (
+        <TerminalRow key={term.terminalId} info={term} />
       ))}
-      <button
-        className="term-row new"
-        disabled={newReason != null}
-        data-tip={newReason ?? 'New terminal'}
-        {...(newReason ? {} : keyTip('newInPanel'))}
-        onClick={() => void onNew()}
-      >
-        <span className="np">＋</span>New terminal
-      </button>
+      {terminals.length === 0 && <div className="grp-empty">{t('files.terminal.empty')}</div>}
       {note && (
         <div className="term-note" role="status">
-          {note}
+          {t(note)}
         </div>
       )}
     </div>

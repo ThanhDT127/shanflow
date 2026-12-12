@@ -12,6 +12,7 @@ import type { GroupDnd } from './useSessionDnD'
 import { RowMore, rowKeys } from './row-keys'
 import { trace } from '../lib/trace'
 import { branchNamesWorktree } from '@shared/worktree-names'
+import { useT } from '../../i18n'
 
 const log = trace('sidebar')
 
@@ -23,6 +24,7 @@ function WorktreeMenu({ worktree, order, pos, onClose, onNew, onRemove }: {
   onNew: () => void
   onRemove: () => void
 }) {
+  const t = useT()
   return (
     <RailMenu pos={pos} onClose={onClose} className="ctx-menu">
       <NewSessionItem onNew={onNew} onClose={onClose} />
@@ -33,11 +35,13 @@ function WorktreeMenu({ worktree, order, pos, onClose, onNew, onRemove }: {
       <div className="rail-div" />
       <button className="danger" onClick={() => { onClose(); onRemove() }}>
         <DeleteGlyph />
-        Remove worktree…
+        {t('chrome.worktree.removeEllipsis')}
       </button>
     </RailMenu>
   )
 }
+
+const NOTHING_LOST: WorktreeFacts = { uncommittedFiles: 0, untrackedFiles: 0, branchOnlyCommits: 0, files: 0, additions: 0, deletions: 0 }
 
 function useRemove(worktree: ProjectWorktree, sessions: number): {
   ask: WorktreeFacts | null
@@ -49,6 +53,7 @@ function useRemove(worktree: ProjectWorktree, sessions: number): {
   const [ask, setAsk] = useState<WorktreeFacts | null>(null)
   const fail = (e: unknown): void => flashHint(e instanceof Error ? e.message : String(e), 6000)
   async function remove(): Promise<void> {
+    if (worktree.outside) return setAsk(NOTHING_LOST)
     const facts = await window.api.getWorktreeFacts(worktree.projectId, worktree.path).catch(fail)
     if (!facts) return
     if (sessions > 0 || wtFacts(facts).length > 0) return setAsk(facts)
@@ -77,6 +82,7 @@ export function WorktreeRow({
   const [menu, setMenu] = useState<MenuPos | null>(null)
   const removal = useRemove(worktree, sessions.length)
   const own = branchNamesWorktree(worktree.branch, worktree.name)
+  const t = useT()
   const newHere = (): void => {
     log('new-session', { worktree: true })
     openNewIn({ projectId: worktree.projectId, kind: 'worktree', path: worktree.path })
@@ -93,7 +99,7 @@ export function WorktreeRow({
         aria-level={2}
         aria-expanded={!collapsed}
         tabIndex={-1}
-        data-tip={`Branch ${worktree.branch}`}
+        data-tip={t('chrome.worktree.branchTip', { branch: worktree.branch })}
         onKeyDown={rowKeys({ menu: setMenu })}
         onClick={() => toggleCollapsed(worktree.path)}
         onDragStart={dnd.onDragStart}

@@ -211,7 +211,8 @@ html[data-theme='light'] :is(.code-block, .term-box) {
   -webkit-mask-size: 260% 100%;
   mask-size: 260% 100%;
 }
-.assist .tok-atomic {
+.assist .tok-atomic,
+.assist a[data-sa]:not(.tok-atomic) :is(.web-ico, .file-ico, .dir-ico) {
   -webkit-mask-image: linear-gradient(90deg, #000 0 35%, transparent 65%);
   mask-image: linear-gradient(90deg, #000 0 35%, transparent 65%);
   -webkit-mask-size: 286% 100%;
@@ -241,6 +242,25 @@ html[data-theme='light'] :is(.code-block, .term-box) {
     --tok-m: 1;
   }
 }
+.assist a[data-sa]:not(.tok-atomic) :is(.web-ico, .file-ico, .dir-ico) {
+  animation: tok-sweep var(--lead-dur, 180ms) linear var(--lead-delay, 0ms) both;
+}
+.assist a[data-sa]:not(.fref),
+.assist a.fref[data-sa]:not(.tok-atomic) .n {
+  animation: tok-line var(--lead-dur, 180ms) linear var(--lead-delay, 0ms) both;
+}
+.assist a[data-sa].cold :is(.web-ico, .file-ico, .dir-ico),
+.assist a[data-sa].cold:not(.fref),
+.assist a.fref[data-sa].cold .n {
+  animation: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+@keyframes tok-line {
+  from {
+    text-decoration-color: transparent;
+  }
+}
 @keyframes tok-sweep {
   from {
     color: transparent;
@@ -258,8 +278,13 @@ html[data-theme='light'] :is(.code-block, .term-box) {
     -webkit-mask-image: none;
     mask-image: none;
   }
-  .assist li[data-sa] {
+  .assist li[data-sa],
+  .assist a[data-sa] :is(.web-ico, .file-ico, .dir-ico),
+  .assist a[data-sa]:not(.fref),
+  .assist a.fref[data-sa] .n {
     animation: none;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 }
 .agent-detail-body {

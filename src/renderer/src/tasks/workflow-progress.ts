@@ -2,6 +2,8 @@
 import type { SessionTask, SupportedModel, WfLogLine, WorkflowAgentProgress } from '@shared/protocol'
 import { formatStopwatch, tokensShort } from '../components/lib/format'
 import { modelFactLabel } from '../components/lib/model-label'
+import { getT } from '../i18n'
+import { textRecord } from '../i18n/lazy'
 
 export function positionOfPhaseIndex(phaseIndex: number): number {
   return phaseIndex - 1
@@ -60,7 +62,7 @@ export function workflowModelReading(
     if (label !== undefined && !labels.includes(label)) labels.push(label)
   }
   if (labels.length === 0) return undefined
-  return labels.length <= 2 ? labels.join(' · ') : `Mixed · ${labels.length} models`
+  return labels.length <= 2 ? labels.join(' · ') : getT()('files.workflow.mixedModels', { n: String(labels.length) })
 }
 
 export function agentPhasePosition(task: SessionTask | undefined): number {
@@ -82,8 +84,8 @@ export function taskPhasePosition(
 export function phaseReading(task: SessionTask | undefined, phases: readonly string[]): string | undefined {
   const n = phases.length
   const pos = taskPhasePosition(task, phases)
-  if (n > 0) return pos >= 0 ? `phase ${pos + 1} of ${n}` : `phase — of ${n}`
-  return pos >= 0 ? `phase ${pos + 1}` : undefined
+  if (n > 0) return getT()('files.workflow.phaseOf', { pos: pos >= 0 ? String(pos + 1) : '—', n: String(n) })
+  return pos >= 0 ? getT()('files.workflow.phase', { pos: String(pos + 1) }) : undefined
 }
 
 export function phasePosition(
@@ -151,14 +153,14 @@ export function workflowAgentRowStatus(
   }
 }
 
-export const STATUS_WORD: Record<AgentRowStatus, string> = {
-  queue: 'Queued',
-  run: 'Running',
-  done: 'Completed',
-  fail: 'Failed',
-  skip: 'Skipped',
-  stop: 'Stopped'
-}
+export const STATUS_WORD: Readonly<Record<AgentRowStatus, string>> = textRecord({
+  queue: 'files.workflow.agent.queue',
+  run: 'files.workflow.agent.run',
+  done: 'files.workflow.agent.done',
+  fail: 'files.workflow.agent.fail',
+  skip: 'files.workflow.agent.skip',
+  stop: 'files.workflow.agent.stop'
+})
 
 function agentTime(a: WorkflowAgentProgress, at: number | undefined): string | undefined {
   if (a.durationMs !== undefined) return formatStopwatch(a.durationMs)

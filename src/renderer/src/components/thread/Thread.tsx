@@ -33,12 +33,15 @@ import { TurnSticky } from './turn/TurnSticky'
 import { SHOW_TURN_STICKY } from './hooks/useStickyTurn'
 import { nextReply } from './turn/next-step'
 import { trace } from '../lib/trace'
+import { useT } from '../../i18n'
+import { TEST_IDS } from '../../testids'
 
 const log = trace('thread')
 
 const NO_ITEMS: ThreadItem[] = []
 
 export function Thread({ sessionId }: { sessionId: string }) {
+  const t = useT()
   const items = useHeldItems(
     sessionId,
     useStore((s) => s.threads[sessionId] ?? NO_ITEMS)
@@ -87,6 +90,7 @@ export function Thread({ sessionId }: { sessionId: string }) {
           <OpenImageContext.Provider value={threadImages}>
             <div
               className={`thread${scroll.atBottom ? '' : ' reading'}`}
+              data-testid={TEST_IDS.thread}
               ref={scrollRef}
               onScroll={scroll.onScroll}
               data-region="thread"
@@ -111,7 +115,7 @@ export function Thread({ sessionId }: { sessionId: string }) {
                   <HistoryNotices sessionId={sessionId} />
                   {view.start > 0 && (
                     <button className="load-earlier" onClick={scroll.loadEarlier}>
-                      Load earlier messages ({view.start})
+                      {t('thread.loadEarlier', { count: String(view.start) })}
                     </button>
                   )}
                   {view.blocks.map((b, i) => {
@@ -142,8 +146,8 @@ export function Thread({ sessionId }: { sessionId: string }) {
               <button
                 className={`scroll-latest${scroll.atBottom ? '' : ' show'}`}
                 onClick={scroll.scrollToBottom}
-                aria-label="Jump to latest message"
-                data-tip="Jump to latest"
+                aria-label={t('thread.jumpLatest.label')}
+                data-tip={t('thread.jumpLatest.tip')}
                 {...ownKeyTip({ key: 'End' })}
               >
                 <ChevronDown />

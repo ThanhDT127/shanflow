@@ -7,6 +7,7 @@ import type { QueuedPrompt } from '../../../store/types'
 import { ChevronDown, ChevronUp, Close, Edit, SteerUp } from '../../icons'
 import { trace } from '../../lib/trace'
 import { QueuedPromptText } from './QueuedPromptText'
+import { useT } from '../../../i18n'
 
 const log = trace('queue')
 
@@ -19,12 +20,13 @@ export interface QueueDrag {
 }
 
 function MoveButtons({ pos, n, move }: { pos: number; n: number; move: (dir: -1 | 1) => void }) {
+  const t = useT()
   return (
     <>
-      <button className="qt-move" data-dir="-1" aria-label="Move up" data-tip="Move up" aria-disabled={pos === 1} onClick={() => move(-1)}>
+      <button className="qt-move" data-dir="-1" aria-label={t('thread.queue.moveUp')} data-tip={t('thread.queue.moveUp')} aria-disabled={pos === 1} onClick={() => move(-1)}>
         <ChevronUp />
       </button>
-      <button className="qt-move" data-dir="1" aria-label="Move down" data-tip="Move down" aria-disabled={pos === n} onClick={() => move(1)}>
+      <button className="qt-move" data-dir="1" aria-label={t('thread.queue.moveDown')} data-tip={t('thread.queue.moveDown')} aria-disabled={pos === n} onClick={() => move(1)}>
         <ChevronDown />
       </button>
     </>
@@ -41,13 +43,14 @@ const editable = (item: QueueItemView, prompt: QueuedPrompt | undefined): boolea
   !!prompt || !(item.hasImages || item.hasFiles || item.hasNotes)
 
 function RowEnd({ sessionId, item, prompt }: { sessionId: string; item: QueueItemView; prompt: QueuedPrompt | undefined }) {
+  const t = useT()
   const s = useStore.getState()
   if (item.kind !== 'own')
     return (
       <button
         className="qt-x"
-        aria-label="Decline"
-        data-tip="Decline"
+        aria-label={t('thread.elicit.decline')}
+        data-tip={t('thread.elicit.decline')}
         onClick={() => {
           log('decline', { sid: sessionId, id: item.id })
           s.declineInbound(sessionId, item.id)
@@ -60,8 +63,8 @@ function RowEnd({ sessionId, item, prompt }: { sessionId: string; item: QueueIte
     <>
       {editable(item, prompt) && (
         <button
-          aria-label="Edit in composer"
-          data-tip="Edit"
+          aria-label={t('thread.queue.editInComposer')}
+          data-tip={t('common.edit')}
           onClick={() => {
             log('edit', { sid: sessionId, id: item.id })
             s.editQueued(sessionId, item.id)
@@ -72,8 +75,8 @@ function RowEnd({ sessionId, item, prompt }: { sessionId: string; item: QueueIte
       )}
       <button
         className="qt-x"
-        aria-label="Remove from queue"
-        data-tip="Remove"
+        aria-label={t('thread.queue.remove')}
+        data-tip={t('common.remove')}
         onClick={() => {
           log('remove', { sid: sessionId, id: item.id })
           s.removeQueued(sessionId, item.id)
@@ -106,6 +109,7 @@ export function QueueRow({
   onMove: (dir: -1 | 1) => void
   onSteerIn: () => void
 }) {
+  const t = useT()
   return (
     <li
       className={rowClass(item, drag, lifting)}
@@ -148,8 +152,8 @@ export function QueueRow({
         {!isBareCommand(item.text) && (
           <button
             className="steer-in"
-            aria-label="Steer into the running turn now"
-            data-tip="Steer now"
+            aria-label={t('thread.queue.steerLabel')}
+            data-tip={t('thread.queue.steerTip')}
             onClick={onSteerIn}
           >
             <SteerUp />

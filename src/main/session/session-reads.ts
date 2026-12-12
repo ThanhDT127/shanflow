@@ -9,14 +9,14 @@ import type { CrossAgents } from './cross-agent/cross-agents'
 type SessionReadsPorts = Pick<Ports, 'transcripts' | 'timeline' | 'subagents' | 'nestRecords'>
 
 export class SessionReads {
-  constructor(
+  public constructor(
     private readonly ports: SessionReadsPorts,
     private readonly requireSession: (sessionId: string) => Session,
     private readonly asyncQuestions: Pick<AsyncQuestions, 'seed'>,
     private readonly crossAgents?: Pick<CrossAgents, 'runsOf' | 'effortOf'>
   ) {}
 
-  async getHistory(sessionId: string, opts?: HistoryReadOpts): Promise<HistoryPage> {
+  public async getHistory(sessionId: string, opts?: HistoryReadOpts): Promise<HistoryPage> {
     const session = this.requireSession(sessionId)
     const records = this.ports.nestRecords?.list(sessionId) ?? []
     if (!session.agentSessionId) return { items: mergeNestRecords([], records, false) }
@@ -43,7 +43,7 @@ export class SessionReads {
     return items
   }
 
-  async getSubAgentRuns(sessionId: string): Promise<Record<string, HistoryItem[]>> {
+  public async getSubAgentRuns(sessionId: string): Promise<Record<string, HistoryItem[]>> {
     const session = this.requireSession(sessionId)
     const cross = this.crossAgents?.runsOf(sessionId) ?? {}
     if (!session.agentSessionId) return cross
@@ -64,13 +64,13 @@ export class SessionReads {
     return this.ports.transcripts.subAgentEffort(sessionRoot(session), session.agentSessionId, agentId)
   }
 
-  getSubAgentMeta(sessionId: string): Awaitable<Record<string, SubAgentMeta>> {
+  public getSubAgentMeta(sessionId: string): Awaitable<Record<string, SubAgentMeta>> {
     const session = this.requireSession(sessionId)
     if (!session.agentSessionId) return {}
     return this.ports.subagents.getMeta(session.agentSessionId)
   }
 
-  async getUsage(sessionId: string): Promise<UsageSnapshot | null> {
+  public async getUsage(sessionId: string): Promise<UsageSnapshot | null> {
     const session = this.requireSession(sessionId)
     if (!session.agentSessionId) return null
     const u = await this.ports.transcripts.latestUsage(sessionRoot(session), session.agentSessionId)
@@ -78,7 +78,7 @@ export class SessionReads {
     return u
   }
 
-  repairSession(sessionId: string): number {
+  public repairSession(sessionId: string): number {
     const session = this.requireSession(sessionId)
     if (!session.agentSessionId) return 0
     return this.ports.transcripts.repairTranscript(sessionRoot(session), session.agentSessionId)

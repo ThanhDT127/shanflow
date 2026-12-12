@@ -83,6 +83,7 @@ export class AcpAsides {
     const { deps } = this
     const profile = withCapabilities(deps.profile, conn.caps)
     const opened = await openAcpSession(conn, profile, undefined, { cwd: facts.cwd, dirs: facts.dirs, specs: [], where: deps.where, settings: facts.settings, mode: 'default' })
+    deps.own?.(opened.acpSessionId)
     clock.mark('session open')
     const turn = new AsideTurn([facts.cwd, ...facts.dirs], stream, profile.toolNames, deps.where.home)
     conn.onUpdate((_, update) => {

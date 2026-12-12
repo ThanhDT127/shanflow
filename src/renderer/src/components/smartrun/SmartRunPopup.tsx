@@ -16,6 +16,8 @@ import { RunSheet } from './RunSheet'
 import { asksFirst, runDisabledReason, runVerb, stateWord, steerPlaceholder, stopRunTip } from './meta'
 import { OpenMark } from './SmartRunRowView'
 import { NarrativeBlock } from './AgentReply'
+import { useT } from '../../i18n'
+import { Button } from '../controls'
 
 const log = trace('smartrun')
 
@@ -43,6 +45,7 @@ export function SmartRunPopup(): React.JSX.Element | null {
 }
 
 function PopupBody({ run }: { run: SmartRunView }): React.JSX.Element {
+  const t = useT()
   const openSmartRun = useStore((s) => s.openSmartRun)
   const openSmartRunConfirm = useStore((s) => s.openSmartRunConfirm)
   const updateSmartRun = useStore((s) => s.updateSmartRun)
@@ -117,33 +120,33 @@ function PopupBody({ run }: { run: SmartRunView }): React.JSX.Element {
         ref={dialogRef}
         className={`srun ${split === 'side' ? 'split-side' : 'split-stack'}`}
         role="dialog"
-        aria-label="Smart run"
+        aria-label={t('composer.run.popup.label')}
         tabIndex={-1}
       >
         <div className="srun-head">
           <SmartRunMark className={`srun-headglyph${spark}`} />
           <RenameableName
             name={run.name}
-            editTitle="Rename run"
+            editTitle={t('composer.run.rename')}
             onCommit={(name) => updateSmartRun(run.id, { name })}
           />
           <PopupState run={run} />
           <span className="right">
             <PopupVerbs run={run} onFire={fire} />
             <span className="hd-fw" role="separator" aria-orientation="vertical" />
-            <div className="seg srun-seg" role="group" aria-label="Split — the choice persists">
+            <div className="seg srun-seg" role="group" aria-label={t('composer.run.popup.split')}>
               <button
                 className={split === 'side' ? 'active' : ''}
-                aria-label="Side by side"
-                data-tip="Side by side"
+                aria-label={t('composer.run.popup.side')}
+                data-tip={t('composer.run.popup.side')}
                 onClick={() => pickSplit('side')}
               >
                 ⇄
               </button>
               <button
                 className={split === 'stack' ? 'active' : ''}
-                aria-label="Stacked"
-                data-tip="Stacked"
+                aria-label={t('composer.run.popup.stacked')}
+                data-tip={t('composer.run.popup.stacked')}
                 onClick={() => pickSplit('stack')}
               >
                 ⇅
@@ -151,8 +154,8 @@ function PopupBody({ run }: { run: SmartRunView }): React.JSX.Element {
             </div>
             <button
               className="x"
-              data-tip="Close"
-              aria-label="Close — the run keeps going"
+              data-tip={t('common.close')}
+              aria-label={t('composer.run.popup.close')}
               onClick={close}
             >
               <Close />
@@ -160,8 +163,8 @@ function PopupBody({ run }: { run: SmartRunView }): React.JSX.Element {
           </span>
         </div>
         <div className="srun-body">
-          <AgentPane run={run} />
-          <section className="pane run" aria-label="Run output">
+          <AgentPane key={run.id} run={run} />
+          <section className="pane run" aria-label={t('composer.run.popup.output')}>
             <RunSheet run={run} />
           </section>
         </div>
@@ -172,6 +175,7 @@ function PopupBody({ run }: { run: SmartRunView }): React.JSX.Element {
 
 function PopupState({ run }: { run: SmartRunView }): React.JSX.Element | null {
   const openRunAddress = useStore((s) => s.openRunAddress)
+  const t = useT()
   const word = stateWord(run)
   if (!word) return null
   if (!word.address)
@@ -185,7 +189,7 @@ function PopupState({ run }: { run: SmartRunView }): React.JSX.Element | null {
     <span className="sr-state ok">
       {word.text}
       <FactDot />
-      <button className="sr-addr" data-tip={`Open ${host}`} onClick={() => openRunAddress(url)}>
+      <button className="sr-addr" data-tip={t('composer.run.openAddress', { host })} onClick={() => openRunAddress(url)}>
         {host}
       </button>
     </span>
@@ -197,6 +201,7 @@ function PopupVerbs({ run, onFire }: { run: SmartRunView; onFire: () => void }):
   const restartSmartRun = useStore((s) => s.restartSmartRun)
   const openRunAddress = useStore((s) => s.openRunAddress)
   const reanalyzeSmartRun = useStore((s) => s.reanalyzeSmartRun)
+  const t = useT()
   const reason = runDisabledReason(run)
   const settled = run.status !== 'running' && run.status !== 'analyzing'
   const service = run.status === 'running' ? run.service : undefined
@@ -204,34 +209,41 @@ function PopupVerbs({ run, onFire }: { run: SmartRunView; onFire: () => void }):
   return (
     <>
       {settled && run.steps.length > 0 && (
-        <button className="btn primary" disabled={reason != null} data-tip={reason ?? undefined} onClick={onFire}>
-          {verb === 'Run' && run.lastResult ? 'Run again' : verb} <span className="key">{keyText(ENTER)}</span>
-        </button>
+        <Button
+          small
+          variant="primary"
+          keys={ENTER}
+          disabled={reason != null}
+          tip={reason ?? undefined}
+          onClick={onFire}
+        >
+          {run.type !== 'service' && run.lastResult ? t('composer.run.popup.runAgain') : verb}
+        </Button>
       )}
       {settled && (
-        <button className="btn" onClick={() => reanalyzeSmartRun(run.id)}>
-          Re-analyze
-        </button>
+        <Button small onClick={() => reanalyzeSmartRun(run.id)}>
+          {t('composer.run.popup.reanalyze')}
+        </Button>
       )}
       {service?.state === 'ready' && (
-        <button className="btn" onClick={() => openRunAddress(service.url)}>
+        <Button small onClick={() => openRunAddress(service.url)}>
           <OpenMark />
-          Open
-        </button>
+          {t('common.open')}
+        </Button>
       )}
       {service && service.state !== 'starting' && (
-        <button className="btn" data-tip="Stop, then start again" onClick={() => restartSmartRun(run.id)}>
-          Restart
-        </button>
+        <Button small data-tip={t('composer.run.popup.restartTip')} onClick={() => restartSmartRun(run.id)}>
+          {t('composer.run.restart')}
+        </Button>
       )}
       {!settled && (
-        <button
-          className="btn"
+        <Button
+          small
           data-tip={run.status === 'running' ? stopRunTip(run) : undefined}
           onClick={() => stopSmartRun(run.id)}
         >
-          Stop
-        </button>
+          {t('common.stop')}
+        </Button>
       )}
     </>
   )
@@ -243,14 +255,16 @@ function AgentPane({ run }: { run: SmartRunView }): React.JSX.Element {
   const answerSmartRun = useStore((s) => s.answerSmartRun)
   const updateSmartRun = useStore((s) => s.updateSmartRun)
   const [draft, setDraft] = useState('')
+  const t = useT()
   const bodyRef = useRef<HTMLDivElement>(null)
   const steerRef = useRef<HTMLInputElement>(null)
+  const [stick, setStick] = useState(true)
 
   const list = blocks ?? []
   useEffect(() => {
     const el = bodyRef.current
-    if (el) el.scrollTop = el.scrollHeight
-  }, [list])
+    if (el && stick) el.scrollTop = el.scrollHeight
+  }, [list, stick])
 
   const send = (): void => {
     const text = draft.trim()
@@ -262,17 +276,24 @@ function AgentPane({ run }: { run: SmartRunView }): React.JSX.Element {
   }
 
   return (
-    <section className="pane agent" aria-label="Agent analysis">
-      <div className="pane-head lbl">Agent</div>
-      <div className="pane-body" ref={bodyRef}>
+    <section className="pane agent" aria-label={t('composer.run.popup.analysis')}>
+      <div className="pane-head lbl">{t('composer.run.popup.agent')}</div>
+      <div
+        className="pane-body"
+        ref={bodyRef}
+        onScroll={(e) => {
+          const el = e.currentTarget
+          setStick(el.scrollTop + el.clientHeight >= el.scrollHeight - 8)
+        }}
+      >
         {list.length === 0 &&
           (run.status === 'analyzing' ? (
             <div className="srun-narr dim">
-              Reading the project — the analysis narrates here as it lands <span className="sdots">···</span>
+              {t('composer.run.popup.reading')} <span className="sdots">···</span>
             </div>
           ) : (
             <div className="srun-narr dim">
-              No analysis recorded for this run — the contract is in the run sheet.
+              {t('composer.run.popup.noAnalysis')}
             </div>
           ))}
         {list.map((b, i) => (

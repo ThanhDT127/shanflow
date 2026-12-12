@@ -2,11 +2,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { NetworkMode, PermissionMode, PermissionRuleInfo, Project } from '@shared/protocol'
 import { isCodexSession } from '@shared/codex'
+import { getT, useT } from '../../i18n'
 import { useStore } from '../../store'
 import {
   NETWORK_OPTIONS,
-  NETWORK_PROJECT_TEACH,
-  NETWORK_SETTING_LABEL,
+  NETWORK_TEXT,
   networkInheritLabel,
   networkOf
 } from '../composer/network-options'
@@ -15,14 +15,13 @@ import { MODE_OPTIONS, modeLabel } from './options'
 import { CascadeSelect, ResetLink, SetEmpty, SettingRow, SideLbl } from './controls'
 import { SandboxRows } from './SandboxRows'
 import { FactDot } from '../lib/FactDot'
+import { richT } from '../../i18n/rich'
+import { textRecord } from '../../i18n/lazy'
 
 const api = window.api
 const log = trace('settings')
 
-const VERDICT: Record<PermissionRuleInfo['decision'], string> = { allow: 'Allow', deny: 'Deny' }
-
-const RULES_TEACH =
-  'Saved when you answer "always allow" or "always deny" on a permission prompt. Remove one and the next matching call asks again.'
+const VERDICT: Record<PermissionRuleInfo['decision'], string> = textRecord({ allow: 'common.allow', deny: 'common.deny' })
 
 function NetworkAccessRow({
   value,
@@ -36,24 +35,24 @@ function NetworkAccessRow({
   onChange: (network: NetworkMode | null) => void
 }) {
   const override = value === undefined ? undefined : networkOf(value)
+  const t = useT()
   return (
-    <SettingRow label={NETWORK_SETTING_LABEL} teach={teach} over={!!override} ctlClass={override ? 'overridden' : undefined}>
+    <SettingRow label={NETWORK_TEXT.settingLabel} teach={teach} over={!!override} ctlClass={override ? 'overridden' : undefined}>
       <CascadeSelect
-        ariaLabel={NETWORK_SETTING_LABEL}
+        ariaLabel={NETWORK_TEXT.settingLabel}
         value={override ?? ''}
         inheritLabel={inheritLabel}
         options={NETWORK_OPTIONS}
         onChange={(v) => onChange(v ? networkOf(v) : null)}
       />
       {override && (
-        <ResetLink label={`reset to ${inheritLabel.replace('Inherit', 'inherit')}`} onClick={() => onChange(null)} />
+        <ResetLink label={t('settings.resetTo', { label: inheritLabel.replace('Inherit', 'inherit') })} onClick={() => onChange(null)} />
       )}
     </SettingRow>
   )
 }
 
-export const fmtSavedAt = (ms?: number): string =>
-  ms ? new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''
+export const fmtSavedAt = (ms?: number): string => (ms ? getT().date(ms, { month: 'short', day: 'numeric' }) : '')
 
 export function ProjectPermissionsPanel({ project }: { project: Project }) {
   const appMode = useStore((s) => s.permissionMode)
@@ -62,6 +61,7 @@ export function ProjectPermissionsPanel({ project }: { project: Project }) {
   const [rules, setRules] = useState<PermissionRuleInfo[]>([])
   const shownProject = useRef(project.id)
   const override = project.settings?.permissionMode
+  const t = useT()
 
   useEffect(() => {
     shownProject.current = project.id
@@ -85,15 +85,15 @@ export function ProjectPermissionsPanel({ project }: { project: Project }) {
   return (
     <>
       <SettingRow
-        label="Permission mode"
-        teach="How much the agent may do before asking, for sessions in this project."
+        label={t('settings.permissions.project.label')}
+        teach={t('settings.permissions.project.teach')}
         over={!!override}
         ctlClass={override ? 'overridden' : undefined}
       >
         <CascadeSelect
-          ariaLabel="Permission mode"
+          ariaLabel={t('settings.permissions.project.label')}
           value={override ?? ''}
-          inheritLabel={`Inherit — App (${modeLabel(appMode)})`}
+          inheritLabel={t('settings.inheritApp', { value: modeLabel(appMode) })}
           options={MODE_OPTIONS}
           onChange={(v) => {
             log('write', { scope: 'project', key: 'permissionMode', value: v || null })
@@ -102,7 +102,7 @@ export function ProjectPermissionsPanel({ project }: { project: Project }) {
         />
         {override && (
           <ResetLink
-            label={`reset to inherit — App (${modeLabel(appMode)})`}
+            label={t('settings.resetInheritApp', { value: modeLabel(appMode) })}
             onClick={() => {
               log('write', { scope: 'project', key: 'permissionMode', value: null })
               setProjectSetting(project.id, { permissionMode: null })
@@ -117,7 +117,7 @@ export function ProjectPermissionsPanel({ project }: { project: Project }) {
         <NetworkAccessRow
           value={project.settings?.network}
           inheritLabel={networkInheritLabel(undefined)}
-          teach={NETWORK_PROJECT_TEACH}
+          teach={NETWORK_TEXT.projectTeach}
           onChange={(network) => {
             log('write', { scope: 'project', key: 'network', value: network })
             setProjectSetting(project.id, { network })
@@ -125,7 +125,7 @@ export function ProjectPermissionsPanel({ project }: { project: Project }) {
         />
       )}
 
-      <SideLbl title={RULES_TEACH}>Remembered rules</SideLbl>
+      <SideLbl title={t('settings.permissions.rules.teach')}>{t('settings.permissions.rules.label')}</SideLbl>
 
       {rules.length === 0 && <SetEmpty />}
       {rules.map((r) => (
@@ -138,7 +138,7 @@ export function ProjectPermissionsPanel({ project }: { project: Project }) {
             <span>
               {r.savedFrom ? (
                 <>
-                  saved from a prompt in <i>{r.savedFrom}</i>
+                  {richT(t, 'settings.permissions.rules.savedIn', { session: <i>{r.savedFrom}</i> })}
                   {r.savedAt ? (
                     <>
                       <FactDot />
@@ -147,12 +147,12 @@ export function ProjectPermissionsPanel({ project }: { project: Project }) {
                   ) : null}
                 </>
               ) : (
-                'saved from a permission prompt'
+                t('settings.permissions.rules.saved')
               )}
             </span>
           </div>
           <div className="ctl">
-            <ResetLink label="remove" onClick={() => remove(r.toolName)} />
+            <ResetLink label={t('settings.permissions.rules.remove')} onClick={() => remove(r.toolName)} />
           </div>
         </div>
       ))}

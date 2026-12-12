@@ -37,6 +37,8 @@ function started(e: Extract<TaskFoldEvent, { type: 'task.started' }>, turnOrdina
     prompt: e.prompt,
     skipTranscript: e.skipTranscript,
     agentPath: e.agentPath,
+    ...(e.model ? { model: e.model } : {}),
+    ...(e.engine ? { engine: e.engine } : {}),
     status: 'running',
     startedAt: e.startedAt ?? at,
     turnOrdinal

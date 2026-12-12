@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { formatTokens, cacheHitPct } from '../../store'
+import { useT } from '../../i18n'
 
 const LOW_N = 5
 
@@ -19,6 +20,7 @@ function WarmCell({ r }: { r: DimRow }): React.JSX.Element {
 }
 
 function Row({ r, top, warm }: { r: DimRow; top: number; warm: boolean }): React.JSX.Element {
+  const t = useT()
   const lowN = r.sessions < LOW_N
   return (
     <tr className={lowN ? 'lown' : undefined}>
@@ -34,8 +36,8 @@ function Row({ r, top, warm }: { r: DimRow; top: number; warm: boolean }): React
       <td className="num">
         {r.sessions}
         {lowN && (
-          <span className="tag-lown" data-tip="Fewer than 5">
-            Low n
+          <span className="tag-lown" data-tip={t('schedules.insights.dim.fewer')}>
+            {t('schedules.insights.dim.lowN')}
           </span>
         )}
       </td>
@@ -44,16 +46,17 @@ function Row({ r, top, warm }: { r: DimRow; top: number; warm: boolean }): React
 }
 
 export function DimTable({ head, rows, warm }: { head: string; rows: DimRow[]; warm: boolean }): React.JSX.Element {
+  const t = useT()
   const top = Math.max(1, ...rows.map((r) => r.tokens))
   return (
     <table className="table bymodel">
       <thead>
         <tr>
           <th>{head}</th>
-          <th>Share</th>
-          <th className="num">In</th>
-          <th className="num">Out</th>
-          {warm && <th className="num">Warm</th>}
+          <th>{t('schedules.insights.dim.share')}</th>
+          <th className="num">{t('schedules.insights.dim.in')}</th>
+          <th className="num">{t('schedules.insights.dim.out')}</th>
+          {warm && <th className="num">{t('schedules.insights.dim.warm')}</th>}
           <th className="num">n</th>
         </tr>
       </thead>

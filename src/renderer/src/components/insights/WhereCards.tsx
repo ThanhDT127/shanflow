@@ -4,6 +4,7 @@ import { formatTokens, cacheHitPct } from '../../store'
 import { CostFigure } from './cost'
 import { RowMark } from './EngineSeg'
 import { FactDot } from '../lib/FactDot'
+import { useT } from '../../i18n'
 
 const TOP_N = 5
 
@@ -46,15 +47,16 @@ export function TopSessionsCard({
   marks: boolean
   onOpen: (projectId: string) => void
 }): React.JSX.Element {
+  const t = useT()
   const ranked = rankSessions(stats)
   const top = ranked[0]?.tokens ?? 1
   return (
     <div className="card">
       <div className="card-top">
-        <span className="lbl">Top sessions</span>
+        <span className="lbl">{t('schedules.insights.where.top')}</span>
         <span
           className="info-i"
-          data-tip="Heaviest sessions by total tokens — open and closed alike. A row opens the project’s Usage detail."
+          data-tip={t('schedules.insights.where.topTip')}
         >
           i
         </span>
@@ -64,7 +66,7 @@ export function TopSessionsCard({
           <button
             key={row.agentSessionId}
             className="trank-row"
-            data-tip="Open Usage detail"
+            data-tip={t('schedules.insights.where.openUsage')}
             onClick={() => onOpen(row.projectId)}
           >
             <span className="rk">{i + 1}</span>
@@ -100,24 +102,25 @@ export function ByProjectCard({
   stats: UsageStats
   onOpen: (projectId: string) => void
 }): React.JSX.Element {
+  const t = useT()
   return (
     <div className="card">
       <div className="card-top">
-        <span className="lbl">By project</span>
+        <span className="lbl">{t('schedules.insights.where.byProject')}</span>
       </div>
       <table className="table projects">
         <thead>
           <tr>
-            <th>Project</th>
-            <th className="num">Sessions</th>
-            <th className="num">Turns</th>
-            <th className="num">Tokens</th>
-            <th className="num">Cost</th>
+            <th>{t('schedules.form.project')}</th>
+            <th className="num">{t('schedules.insights.sessions')}</th>
+            <th className="num">{t('schedules.insights.where.turns')}</th>
+            <th className="num">{t('schedules.insights.tokens')}</th>
+            <th className="num">{t('schedules.insights.cost')}</th>
           </tr>
         </thead>
         <tbody>
           {stats.byProject.map((p) => (
-            <tr key={p.projectId} data-tip={`Open ${p.projectName}'s sessions`} onClick={() => onOpen(p.projectId)}>
+            <tr key={p.projectId} data-tip={t('schedules.insights.where.openProject', { project: p.projectName })} onClick={() => onOpen(p.projectId)}>
               <td>
                 {}
                 <button className="proj-link">{p.projectName}</button>

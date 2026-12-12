@@ -32,6 +32,7 @@ export interface ActionCard {
   status: ActionStatus
   resultLabel?: string
   images?: string[]
+  imageKeys?: string[]
   parentId?: string
   agentType?: string
   prompt?: string
@@ -51,7 +52,7 @@ export interface DiffLine {
 
 export type ActionEvent =
   | (BaseEvent & { type: 'action.started'; action: ActionCard })
-  | (BaseEvent & { type: 'action.updated'; actionId: string; status: ActionStatus; resultLabel?: string; images?: string[] })
+  | (BaseEvent & { type: 'action.updated'; actionId: string; status: ActionStatus; resultLabel?: string; images?: string[]; imageKeys?: string[] })
   | (BaseEvent & { type: 'action.dropped'; actionId: string })
   | (BaseEvent & { type: 'output.delta'; actionId: string; chunk: string; replace?: true; clipped?: true })
   | (BaseEvent & { type: 'diff.ready'; actionId: string; change: FileChange })

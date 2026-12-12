@@ -2,15 +2,24 @@
 import { Fragment } from 'react'
 import type { EngineSkill, ExternalEngine } from '@shared/protocol'
 import { ENGINE_NAME } from '@shared/engines'
+import { getT, useT } from '../../i18n'
 import { useSkillSwitches } from '../composer/useSkillSwitches'
-import { SideLbl, Switch } from './controls'
+import { SideLbl } from './controls'
+import { Switch } from '../controls'
 import { EngLbl } from './engine-controls'
+import { textRecord } from '../../i18n/lazy'
 
-const SCOPE_LABEL: Record<EngineSkill['scope'], string> = { user: 'Personal', system: 'Built-in', admin: 'Organization', repo: 'Project' }
+const SCOPE_LABEL = textRecord({
+  user: 'settings.skills.scope.user',
+  system: 'settings.skills.scope.system',
+  admin: 'settings.skills.scope.admin',
+  repo: 'settings.skills.scope.repo'
+})
 
-const groupOf = (s: EngineSkill): string => (s.plugin ? `Plugin — ${s.plugin}` : SCOPE_LABEL[s.scope])
+const groupOf = (s: EngineSkill): string => (s.plugin ? getT()('settings.skills.pluginGroup', { plugin: s.plugin }) : SCOPE_LABEL[s.scope])
 
 export function EngineAppSkills({ engine, active }: { engine: ExternalEngine; active: boolean }) {
+  const t = useT()
   const sw = useSkillSwitches(
     active ? engine : undefined,
     active,
@@ -21,11 +30,15 @@ export function EngineAppSkills({ engine, active }: { engine: ExternalEngine; ac
   const groups = [...new Set(list.map(groupOf))]
   return (
     <>
-      <EngLbl engine={engine} text={`${ENGINE_NAME[engine]} sessions`} {...(list.some((s) => !s.readOnly) ? { sub: 'applies to every project' } : {})} />
+      <EngLbl
+        engine={engine}
+        text={t('settings.skills.engineSessions', { engine: ENGINE_NAME[engine] })}
+        {...(list.some((s) => !s.readOnly) ? { sub: t('settings.skills.everyProject') } : {})}
+      />
       {sw.skills && list.length === 0 && (
         <div className="set-row cfg-row">
           <div className="info">
-            <b>No skills yet</b>
+            <b>{t('settings.skills.none')}</b>
           </div>
           <div className="ctl" />
         </div>
@@ -39,7 +52,7 @@ export function EngineAppSkills({ engine, active }: { engine: ExternalEngine; ac
               <div className="set-row skill-row" key={s.path} data-tip={s.description}>
                 <div className="info">
                   <b>{s.name}</b>
-                  {sw.unsaved === s.path && <span role="alert">not saved</span>}
+                  {sw.unsaved === s.path && <span role="alert">{t('settings.notSaved')}</span>}
                 </div>
                 {s.readOnly ? (
                   <div className="ctl" />

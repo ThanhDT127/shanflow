@@ -6,6 +6,7 @@ import { Plus, Search } from '../icons'
 import { FilterField } from '../lib/FilterField'
 import { SortMenu } from '../lib/SortMenu'
 import { isCmdOrCtrl, isComposing, keyLetter } from '../lib/keyboard'
+import { useT } from '../../i18n'
 
 export type SideFind = ReturnType<typeof useSideFind>
 
@@ -45,6 +46,7 @@ export function useSideFind(toTree: () => void) {
 
 export function ListLabel({ find }: { find: SideFind }) {
   const addProject = useStore((s) => s.addProject)
+  const t = useT()
   const here = useStore((s) =>
     s.workspaces.length > 1 ? s.workspaces.find((w) => w.id === s.activeWorkspaceId)?.name : undefined
   )
@@ -59,8 +61,8 @@ export function ListLabel({ find }: { find: SideFind }) {
           onClear={() => close()}
           ref={find.input}
           autoFocus
-          placeholder="Filter sessions…"
-          aria-label="Filter sessions"
+          placeholder={t('chrome.recent.filterPlaceholder')}
+          aria-label={t('chrome.recent.filterLabel')}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={find.fieldKey}
@@ -72,13 +74,13 @@ export function ListLabel({ find }: { find: SideFind }) {
     <div className="sb-label">
       {
 }
-      <span className="sb-ws">{here ?? 'Projects'}</span>
+      <span className="sb-ws">{here ?? t('chrome.sidebar.projects')}</span>
       <span className="lbl-acts">
-        <button ref={find.btn} className="lbl-act" data-tip="Filter sessions" aria-label="Filter sessions" onClick={() => setText('')}>
+        <button ref={find.btn} className="lbl-act" data-tip={t('chrome.recent.filterLabel')} aria-label={t('chrome.recent.filterLabel')} onClick={() => setText('')}>
           <Search />
         </button>
         <SortMenu />
-        <button className="lbl-act" data-tip="Add project" aria-label="Add project" onClick={addProject}>
+        <button className="lbl-act" data-tip={t('chrome.sidebar.addProject')} aria-label={t('chrome.sidebar.addProject')} onClick={addProject}>
           <Plus />
         </button>
       </span>

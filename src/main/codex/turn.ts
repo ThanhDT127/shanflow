@@ -163,7 +163,7 @@ export class CodexRun implements AgentRun {
     for (const release of this.bindings.splice(0)) release()
     this.handle = handle
     this.threadId = threadId
-    if (opened) this.deps.loaded.mark(threadId, handle.generation)
+    if (opened) this.deps.loaded.mark(threadId, handle.generation, this.parts.opener.limit(handle))
     this.parts.frames.bind(threadId)
     const { sessionId, cwd } = this.params
     const listener: ThreadListener = {

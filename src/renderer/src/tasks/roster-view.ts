@@ -1,11 +1,14 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { SessionTask, WorkflowPlan } from '@shared/protocol'
+import type { AgentEngine, SessionTask, WorkflowPlan } from '@shared/protocol'
+import { ENGINE_NAME } from '@shared/engines'
 import type { ThreadItem } from '../store/thread-types'
 import { topLevelAgents, type SubAgentInfo } from './roster-agents'
 import { planFor, userTurnCount, type TaskMap, type WorkflowPlanMap } from './task-fold'
 import { isStoppedByUser, isTaskLive } from './task-status'
 import { taskKind, taskKindLabel, type TaskKind } from './task-kind'
 import { phaseReading } from './workflow-progress'
+import { agentEngine } from './task-engine'
+import { getT } from '../i18n'
 
 export type RosterFilter = 'all' | 'agent' | 'command' | 'monitor' | 'workflow'
 export type Species = Exclude<RosterFilter, 'all'>
@@ -21,6 +24,7 @@ export interface RosterRow {
   token: RosterToken
   askedInThread: boolean
   outliving: Outliving | undefined
+  engine: AgentEngine | undefined
 }
 
 export interface Outliving {
@@ -37,30 +41,22 @@ function outliving(info: SubAgentInfo): Outliving | undefined {
   const only = running.length === 1 ? running[0] : undefined
   const since = info.live?.startedAt ?? Math.min(...running.map((t) => t.startedAt ?? Infinity))
   return {
-    label: only ? (only.command ?? only.description) : `${running.length} tasks`,
+    label: only ? (only.command ?? only.description) : getT()('files.task.count', { count: running.length }),
     mono: only?.command !== undefined,
     count: running.length,
     since: Number.isFinite(since) ? since : undefined
   }
 }
 
-const TOKEN_WORDS: Record<RosterToken, string> = {
-  live: 'running',
-  watch: 'watching',
-  done: 'done',
-  fail: 'failed',
-  stopped: 'stopped'
-}
-
 export function rowAriaLabel(row: RosterRow): string {
+  const t = getT()
   const o = row.outliving
   const state = !o
-    ? TOKEN_WORDS[row.token]
-    : o.count === 1
-      ? `finished; its task ${o.label} is still running`
-      : `finished; its ${o.label} are still running`
-  const ask = row.askedInThread ? ', asked for a permission now in the thread' : ''
-  return `${taskKindLabel(row.kind)} ${row.subject} — ${state}${ask}, open detail`
+    ? t('files.task.row.token', { token: row.token })
+    : t('files.task.row.outliving', { count: o.count, label: o.label })
+  const asked = row.askedInThread ? 'yes' : 'no'
+  const kind = row.engine ? t('thread.subAgentOn', { engine: ENGINE_NAME[row.engine] }) : taskKindLabel(row.kind)
+  return t('files.task.row.aria', { kind, subject: row.subject, state, asked })
 }
 
 function rowToken(info: SubAgentInfo, kind: TaskKind, outlive: Outliving | undefined): RosterToken {
@@ -73,7 +69,7 @@ function rowToken(info: SubAgentInfo, kind: TaskKind, outlive: Outliving | undef
 function workflowPredicate(t: SessionTask | undefined, plan: WorkflowPlan | undefined): string | undefined {
   const phase = phaseReading(t, plan?.phases ?? [])
   const agents = t?.workflowAgents?.length
-  const parts = [phase, agents ? `${agents} agent${agents === 1 ? '' : 's'}` : undefined].filter(Boolean)
+  const parts = [phase, agents ? getT()('files.task.agentCount', { count: agents }) : undefined].filter(Boolean)
   return parts.length ? parts.join(' · ') : t?.summary
 }
 
@@ -83,7 +79,7 @@ function rowSubject(info: SubAgentInfo, kind: TaskKind): string {
 }
 
 function agentPredicate(info: SubAgentInfo, doing: string | undefined): string | undefined {
-  if (!info.type) return doing
+  if (!info.type || agentEngine(info.live, info.tool, info.type)) return doing
   return info.status === 'run' && doing ? `${info.type} · ${doing}` : info.type
 }
 
@@ -120,7 +116,8 @@ export function rosterRows(
       token: rowToken(info, kind, outlive),
       askedInThread:
         askedIds.has(info.taskId) || (info.live != null && askedIds.has(info.live.taskId)),
-      outliving: outlive
+      outliving: outlive,
+      engine: agentEngine(info.live, info.tool, info.type)
     }
   })
 }

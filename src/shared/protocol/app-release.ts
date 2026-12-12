@@ -20,10 +20,20 @@ export type ReleaseChannel = 'dev' | 'eap' | 'stable'
 export interface AvailableUpdate {
   version: string
   url: string
-  ready?: boolean | undefined
 }
 
+export type UpdateState = AvailableUpdate & { running: string; auto: boolean } & (
+    | { kind: 'available'; selfUpdates: boolean }
+    | { kind: 'downloading'; percent?: number | undefined }
+    | { kind: 'ready' }
+    | { kind: 'failed' }
+  )
+
+export type UpdateSheetView = 'state' | 'latest' | 'check-failed'
+
 export interface UpdateApi {
-  getAvailableUpdate(): Promise<AvailableUpdate | null>
+  getUpdateState(): Promise<UpdateState | null>
+  startUpdate(): Promise<void>
+  skipUpdate(): Promise<void>
   restartToUpdate(): Promise<void>
 }

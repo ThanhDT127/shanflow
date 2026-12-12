@@ -17,6 +17,8 @@ import { PaletteIcon } from './palette/icons'
 import { filesRoot } from '../store/files-root'
 import { usage } from '../usage'
 import type { UsageDimValue } from '@shared/protocol'
+import { useT } from '../i18n'
+import { TEST_IDS } from '../testids'
 
 const log = trace('kbar')
 
@@ -78,6 +80,7 @@ function useLists(found: string[], query: string, gitOf: GitOf): Lists {
 }
 
 function Palette(): React.JSX.Element {
+  const t = useT()
   const close = useStore((s) => s.closeCommandPalette)
   const scope = useStore((s) => s.paletteScope)
   const setScope = useStore((s) => s.setPaletteScope)
@@ -139,15 +142,16 @@ function Palette(): React.JSX.Element {
   }
 
   let n = 0
-  const placeholder = SCOPES.find((x) => x.id === scope)!.placeholder
+  const placeholder = t(SCOPES.find((x) => x.id === scope)!.placeholder)
   return (
     <div className="kbar-overlay" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <section className="kbar" role="dialog" aria-modal="true" aria-label="Commands">
+      <section className="kbar" data-testid={TEST_IDS.commandPalette} role="dialog" aria-modal="true" aria-label={t('chrome.palette.commands')}>
         <div className="kb-field">
           <PaletteIcon name="search" />
           <input
             autoFocus
             className="kbar-input"
+            data-testid={TEST_IDS.commandPaletteInput}
             type="text"
             autoComplete="off"
             spellCheck={false}
@@ -164,8 +168,8 @@ function Palette(): React.JSX.Element {
           />
           <ScopePills scope={scope} onPick={setScope} />
         </div>
-        <div className="kbar-list" id="kbar-list" ref={listRef} role="listbox" aria-label="Results">
-          {hits.length === 0 && <div className="k-none">No matches</div>}
+        <div className="kbar-list" id="kbar-list" ref={listRef} role="listbox" aria-label={t('chrome.palette.results')}>
+          {hits.length === 0 && <div className="k-none">{t('chrome.palette.noMatches')}</div>}
           {groups.map((g) => (
             <Fragment key={g.label}>
               <div className="kb-group" role="presentation">

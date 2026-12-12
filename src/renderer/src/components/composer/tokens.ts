@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ComposerBlock, TerminalTag } from '../../store/types'
 import { PICTURE_SVG } from '../icons/picture'
-import { QUOTE_SVG } from '../icons/quote-mark'
 import { encodeWire, type WirePiece } from '../lib/user-wire'
 import { frefShown } from './folder-name'
+import { getT } from '../../i18n'
 
 const OPEN = '\uE000'
 const CLOSE = '\uE001'
@@ -17,7 +17,7 @@ const REF_SVG = {
 
 function nameToken(span: HTMLElement, label: string): void {
   span.setAttribute('role', 'img')
-  span.setAttribute('aria-label', `${label} — press Backspace to remove`)
+  span.setAttribute('aria-label', getT()('composer.token.removable', { label }))
 }
 
 export function buildHashChip(chip: { name: string; id?: string | undefined; typed?: boolean | undefined }): HTMLElement {
@@ -26,7 +26,7 @@ export function buildHashChip(chip: { name: string; id?: string | undefined; typ
   span.contentEditable = 'false'
   span.dataset.name = chip.name
   if (chip.id) span.dataset.id = chip.id
-  nameToken(span, `Mention: ${chip.name}`)
+  nameToken(span, getT()('composer.token.mention', { name: chip.name }))
   span.textContent = `#${chip.name}`
   return span
 }
@@ -36,7 +36,7 @@ export function buildAgentChip(name: string): HTMLElement {
   span.className = 'at agent'
   span.contentEditable = 'false'
   span.dataset.name = name
-  nameToken(span, `Agent: ${name}`)
+  nameToken(span, getT()('composer.token.agent', { name }))
   span.textContent = `/${name}`
   return span
 }
@@ -49,8 +49,7 @@ export function buildFileRef(path: string, kind: 'file' | 'folder', root?: strin
   span.dataset.kind = kind
   if (root) span.dataset.root = root
   const shown = frefShown(path, root)
-  const noun = kind === 'folder' ? 'Folder' : 'File'
-  nameToken(span, `${noun}: ${shown}`)
+  nameToken(span, getT()(kind === 'folder' ? 'composer.token.folder' : 'composer.token.file', { path: shown }))
   span.innerHTML = REF_SVG[kind]
   const n = document.createElement('span')
   n.className = 'n'
@@ -88,8 +87,11 @@ export function refLabel(b: ComposerBlock): RefLabel {
     }
   }
   const first = (b.text.split('\n').find((l) => l.trim()) ?? '').trim()
-  if (b.kind === 'quote') return { slot: first, slotKind: 'prev', count: b.turn ? `· turn ${b.turn}` : '' }
-  return { glyph: '≣', slot: first, slotKind: 'prev', count: `· ${lineCount(b.text)} lines` }
+  if (b.kind === 'quote') {
+    const more = lineCount(b.text) - 1
+    return { slot: first, slotKind: 'prev', count: more > 0 ? getT()('composer.ref.more', { count: more }) : '' }
+  }
+  return { glyph: '≣', slot: first, slotKind: 'prev', count: getT()('composer.ref.lines', { count: String(lineCount(b.text)) }) }
 }
 
 export function byteLabel(n: number): string {
@@ -104,17 +106,18 @@ export function paintRef(span: HTMLElement, b: ComposerBlock): HTMLElement {
   span.contentEditable = 'false'
   span.dataset.refId = b.id
   span.dataset.refKind = b.kind
-  nameToken(span, `${b.kind === 'quote' ? 'Quote: ' : ''}${slot} ${count.replace('· ', '')}`.trim())
+  const named = `${slot} ${count.replace('· ', '')}`
+  nameToken(span, (b.kind === 'quote' ? getT()('composer.token.quote', { named }) : named).trim())
   span.textContent = ''
   for (const [cls, txt] of [
-    ['g', glyph],
+    ['g', b.kind === 'quote' ? '' : glyph],
     [slotKind, slot],
     ['ct', count]
   ] as const) {
     if (txt === '') continue
     const s = document.createElement('span')
     s.className = cls
-    if (txt === undefined) s.innerHTML = b.kind === 'quote' ? QUOTE_SVG : PICTURE_SVG
+    if (txt === undefined) s.innerHTML = PICTURE_SVG
     else s.textContent = txt
     span.appendChild(s)
   }
@@ -127,8 +130,8 @@ function removeButton(): HTMLButtonElement {
   x.type = 'button'
   x.className = 'x'
   x.tabIndex = -1
-  x.dataset.tip = 'Remove'
-  x.setAttribute('aria-label', 'Remove')
+  x.dataset.tip = getT()('common.remove')
+  x.setAttribute('aria-label', getT()('common.remove'))
   x.innerHTML = '<svg viewBox="0 0 10 10" fill="none"><path d="M2 2l6 6M8 2l-6 6"/></svg>'
   return x
 }
@@ -142,7 +145,7 @@ export function buildTermRef(tag: TerminalTag): HTMLElement {
   span.contentEditable = 'false'
   span.dataset.terminalId = tag.terminalId
   span.dataset.name = tag.name
-  nameToken(span, `Terminal: ${tag.name} — its output is sent with the message`)
+  nameToken(span, getT()('composer.token.terminal', { name: tag.name }))
   for (const [cls, txt] of [
     ['g', '>_'],
     ['nm', tag.name]

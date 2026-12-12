@@ -29,14 +29,14 @@
   overflow: visible;
   background: transparent;
 }
-.wfm button:where(:not(.ad-transcript *)) {
+.wfm button:where(:not(.ad-transcript *, .btn)) {
   font: inherit;
   cursor: pointer;
   background: none;
   border: 0;
   color: inherit;
 }
-.wfm button:focus-visible {
+.wfm button:where(:not(.btn)):focus-visible {
   outline: none;
   box-shadow: var(--ring);
   border-radius: var(--r-1);
@@ -710,32 +710,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.wfm .stop-pop .btn {
-  border-radius: var(--r-2);
-  border: 1px solid var(--border-strong);
-  color: var(--text);
-  font-size: var(--fs-ui);
-  font-weight: var(--fw-medium);
-}
-.wfm .stop-pop .btn:hover {
-  background: var(--card-2);
-}
-.wfm .stop-pop .btn.default {
-  background: var(--surface-selected);
-  border-color: transparent;
-}
-.wfm .stop-pop .btn.default:hover {
-  background: var(--surface-selected);
-  border-color: var(--border-strong);
-}
-.wfm .stop-pop .btn.danger {
-  color: var(--danger);
-  border-color: var(--border);
-}
-.wfm .stop-pop .btn.danger:hover {
-  background: var(--danger-soft);
-}
-
 .wfm.dock .wfm-win {
   width: 100%;
   min-height: 100%;

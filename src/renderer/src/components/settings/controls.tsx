@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useState, type ReactNode } from 'react'
+import { getT } from '../../i18n'
 import { Facts } from '../lib/FactDot'
+import { Select } from '../controls'
 
 export function InfoDot({ teach }: { teach: string }) {
   return (
@@ -43,9 +45,7 @@ export function SettingRow({
   )
 }
 
-export function SetEmpty() {
-  return <div className="set-empty">None yet</div>
-}
+export const SetEmpty = () => <div className="set-empty">{getT()('settings.controls.empty')}</div>
 
 export function SetGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -64,62 +64,6 @@ export function SideLbl({ children, title }: { children: ReactNode; title?: stri
   )
 }
 
-export function Seg<T extends string | null>({
-  options,
-  value,
-  onChange,
-  ariaLabel
-}: {
-  options: { value: T; label: string; title?: string }[]
-  value: T
-  onChange: (v: T) => void
-  ariaLabel: string
-}) {
-  return (
-    <div className="seg" role="radiogroup" aria-label={ariaLabel}>
-      {options.map((o) => (
-        <button
-          key={String(o.value)}
-          type="button"
-          role="radio"
-          aria-checked={value === o.value}
-          className={value === o.value ? 'on' : ''}
-          data-tip={o.title}
-          onClick={() => onChange(o.value)}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-export function Switch({
-  on,
-  onChange,
-  ariaLabel,
-  disabled
-}: {
-  on: boolean
-  onChange: (on: boolean) => void
-  ariaLabel: string
-  disabled?: boolean
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={ariaLabel}
-      disabled={disabled}
-      className={`switch${on ? ' on' : ''}`}
-      onClick={() => onChange(!on)}
-    >
-      <i />
-    </button>
-  )
-}
-
 export function CascadeSelect({
   value,
   inheritLabel,
@@ -134,19 +78,13 @@ export function CascadeSelect({
   ariaLabel: string
 }) {
   return (
-    <select
-      className={`cascade-pick${value === '' ? ' inherit' : ''}`}
+    <Select
+      className={value === '' ? 'cascade-pick inherit' : 'cascade-pick'}
       value={value}
-      aria-label={ariaLabel}
-      onChange={(e) => onChange(e.target.value)}
-    >
-      <option value="">{inheritLabel}</option>
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
+      ariaLabel={ariaLabel}
+      options={[{ value: '', label: inheritLabel }, ...options]}
+      onChange={onChange}
+    />
   )
 }
 
@@ -189,7 +127,7 @@ export function ContrastSlider({
         step={stepPct}
         value={pct}
         aria-label={ariaLabel}
-        aria-valuetext={pct === 0 ? 'default' : `+${pct}%`}
+        aria-valuetext={pct === 0 ? getT()('settings.controls.contrastDefault') : `+${pct}%`}
         onChange={(e) => onPct(Number(e.target.value))}
       />
       <span className="a lit" aria-hidden="true">
@@ -271,6 +209,7 @@ export function PxField({
   return (
     <label className="px-field">
       <input
+        className="field"
         type="number"
         inputMode="numeric"
         min={min}

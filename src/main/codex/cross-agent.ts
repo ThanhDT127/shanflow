@@ -134,7 +134,7 @@ class CrossThread implements ThreadListener {
   public outcome(): CrossAgentOutcome {
     const status = this.status ?? 'failed'
     const answer = this.steps.lastAnswer() ?? ''
-    const turn: Turn = { id: this.turnId, rootTurnId: null, items: this.items, itemsView: 'full', status: 'completed', error: null, startedAt: null, completedAt: null, durationMs: null }
+    const turn: Turn = { id: this.turnId, clientTurnId: null, rootTurnId: null, items: this.items, itemsView: 'full', status: 'completed', error: null, startedAt: null, completedAt: null, durationMs: null }
     const history = this.items.length ? historyFromTurns([turn], { cwd: this.spec.cwd, partials: {}, child: true }) : []
     const text = status === 'failed' ? this.failure || answer || 'It ended without a reply.' : answer
     return { status, text, history, usage: this.usage() }

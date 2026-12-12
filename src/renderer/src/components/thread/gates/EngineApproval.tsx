@@ -4,6 +4,7 @@ import { ENGINE_NAME } from '@shared/engines'
 import { useStore, type ThreadItem } from '../../../store'
 import { sessionEngineOf } from '../../../store/context-window'
 import { trace } from '../../lib/trace'
+import { useT } from '../../../i18n'
 import { ApprovalBody, DangerActs, DangerLine, PermAside } from './approval-bodies'
 import { approvalTitle, dangerToConfirm, keyTip } from './approval-copy'
 import { allowChoices, lineText, type ScopeItem } from './allow-choices'
@@ -11,12 +12,15 @@ import { AllowSplit } from './AllowSplit'
 import { DcHead, DecisionCard } from './DecisionCard'
 import { cardChoice, cardKeys } from './card-keys'
 import { UnattendedLine } from './UnattendedLine'
+import { TEST_IDS } from '../../../testids'
+import { Button } from '../../controls'
 
 const log = trace('thread')
 
 type PermItem = Extract<ThreadItem, { role: 'permission' }>
 
 export function EngineApproval({ item }: { item: PermItem }) {
+  const t = useT()
   const answerStore = useStore((s) => s.answer)
   const sessionId = useStore((s) => s.activeId)
   const engine = useStore((s) => sessionEngineOf(s, s.activeId))
@@ -41,7 +45,7 @@ export function EngineApproval({ item }: { item: PermItem }) {
   const danger = dangerToConfirm(request)
   const why = request.reason ?? request.escalationReason
   return (
-    <DecisionCard className="perm" tone={danger ? 'danger' : undefined} aria-label="Permission request" {...cardKeys()}>
+    <DecisionCard className="perm" data-testid={TEST_IDS.permissionCard} tone={danger ? 'danger' : undefined} aria-label={t('thread.approval.label')} {...cardKeys()}>
       <DcHead
         kind="shield"
         after={
@@ -56,7 +60,7 @@ export function EngineApproval({ item }: { item: PermItem }) {
       {why && <div className="dc-note perm-why">{why}</div>}
       <ApprovalBody request={request} />
       <DangerLine danger={request.danger} />
-      <UnattendedLine requestId={request.id} safe="Denied" />
+      <UnattendedLine requestId={request.id} safe={t('thread.approval.denied')} />
       {danger ? (
         <DangerActs danger={danger} onAnswer={answer} />
       ) : (
@@ -66,15 +70,9 @@ export function EngineApproval({ item }: { item: PermItem }) {
             items={choices.items.map(split)}
             primaryAttrs={{ ...keyTip(1, lineText(choices.primary.line)), ...cardChoice(1) }}
           />
-          <button
-            type="button"
-            className="dc-btn"
-            {...keyTip(2, 'Deny')}
-            {...cardChoice(2, 'safe')}
-            onClick={() => answer('deny')}
-          >
-            Deny
-          </button>
+          <Button {...keyTip(2, t('common.deny'))} {...cardChoice(2, 'safe')} onClick={() => answer('deny')}>
+            {t('common.deny')}
+          </Button>
         </div>
       )}
     </DecisionCard>

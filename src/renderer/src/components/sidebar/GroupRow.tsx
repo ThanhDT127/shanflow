@@ -9,17 +9,19 @@ import { RenameInput } from './RenameInput'
 import type { GroupDnd } from './useSessionDnD'
 import { RowMore, rowKeys } from './row-keys'
 import { trace } from '../lib/trace'
+import { useT } from '../../i18n'
 
 const log = trace('sidebar')
 
 export function HeaderAdd({ onAdd }: { onAdd: () => void }) {
+  const t = useT()
   return (
     <button
       type="button"
       className="grp-add"
       tabIndex={-1}
-      aria-label="New session"
-      data-tip="New session"
+      aria-label={t('chrome.palette.newSession')}
+      data-tip={t('chrome.palette.newSession')}
       onClick={(e) => {
         e.stopPropagation()
         onAdd()
@@ -31,10 +33,11 @@ export function HeaderAdd({ onAdd }: { onAdd: () => void }) {
 }
 
 export function NewSessionItem({ onNew, onClose }: { onNew: () => void; onClose: () => void }) {
+  const t = useT()
   return (
     <button onClick={() => { onClose(); onNew() }}>
       <NewSessionGlyph />
-      New session
+      {t('chrome.palette.newSession')}
     </button>
   )
 }
@@ -46,6 +49,7 @@ export function MoveItems({ id, projectId, order, onClose }: {
   onClose: () => void
 }) {
   const arrangeTop = useStore((s) => s.arrangeTop)
+  const t = useT()
   const at = order.indexOf(id)
   const move = (dir: -1 | 1): void => {
     onClose()
@@ -59,11 +63,11 @@ export function MoveItems({ id, projectId, order, onClose }: {
     <>
       <button disabled={at <= 0} onClick={() => move(-1)}>
         <MoveUpGlyph />
-        Move up
+        {t('chrome.group.moveUp')}
       </button>
       <button disabled={at === order.length - 1} onClick={() => move(1)}>
         <MoveDownGlyph />
-        Move down
+        {t('chrome.group.moveDown')}
       </button>
     </>
   )
@@ -78,23 +82,24 @@ function GroupMenu({ group, order, pos, onClose, onRename, onNew }: {
   onNew: () => void
 }) {
   const removeGroup = useStore((s) => s.removeGroup)
+  const t = useT()
   return (
     <RailMenu pos={pos} onClose={onClose} className="ctx-menu">
       <NewSessionItem onNew={onNew} onClose={onClose} />
       <div className="rail-div" />
       <button onClick={() => { onClose(); onRename() }}>
         <RenameGlyph />
-        Rename
+        {t('common.rename')}
       </button>
       <div className="rail-div" />
       <MoveItems id={group.id} projectId={group.projectId} order={order} onClose={onClose} />
       <div className="rail-div" />
       <button
-        data-tip="Sessions move to Ungrouped"
+        data-tip={t('chrome.group.removeTip')}
         onClick={() => { onClose(); log('rail-menu', { action: 'removeGroup', groupId: group.id }); void removeGroup(group.id) }}
       >
         <RemoveGroupGlyph />
-        Remove group
+        {t('chrome.group.remove')}
       </button>
     </RailMenu>
   )

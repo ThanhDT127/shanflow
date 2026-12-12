@@ -5,6 +5,7 @@ import { useReturnFocus } from './focus'
 import { ChevMark } from './marks'
 import { menuUnder } from './ScheduleMenu'
 import { dateLabel, monthGrid, weekDays, weekStart } from './when-form'
+import { useT } from '../../i18n'
 
 interface Props {
   date: string
@@ -29,6 +30,7 @@ interface CalendarProps extends Props {
 }
 
 function Calendar({ date, now, onDate, pos, trigger, onClose }: CalendarProps) {
+  const t = useT()
   const [month, setMonth] = useState(() => monthIndex(new Date(`${date}T00:00`)))
   const ref = useRef<HTMLDivElement>(null)
   useReturnFocus()
@@ -38,16 +40,16 @@ function Calendar({ date, now, onDate, pos, trigger, onClose }: CalendarProps) {
   }, [])
   const start = weekStart()
   const year = Math.floor(month / 12)
-  const title = new Date(year, month % 12, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+  const title = t.date(new Date(year, month % 12, 1), { month: 'long', year: 'numeric' })
   return (
     <RailMenu pos={pos} onClose={onClose} className="sch-menu dpop" menuRef={ref} alsoInside={[trigger]}>
-      <div role="dialog" aria-label="Pick a date">
+      <div role="dialog" aria-label={t('schedules.when.pickDate')}>
         <div className="dp-head">
           <b>{title}</b>
-          <button type="button" className="dp-nav" aria-label="Previous month" data-tip="Previous month" disabled={month <= monthIndex(new Date(now))} onClick={() => setMonth(month - 1)}>
+          <button type="button" className="dp-nav" aria-label={t('schedules.when.prevMonth')} data-tip={t('schedules.when.prevMonth')} disabled={month <= monthIndex(new Date(now))} onClick={() => setMonth(month - 1)}>
             <NavMark d="M6.5 2 3.5 5l3 3" />
           </button>
-          <button type="button" className="dp-nav" aria-label="Next month" data-tip="Next month" onClick={() => setMonth(month + 1)}>
+          <button type="button" className="dp-nav" aria-label={t('schedules.when.nextMonth')} data-tip={t('schedules.when.nextMonth')} onClick={() => setMonth(month + 1)}>
             <NavMark d="M3.5 2l3 3-3 3" />
           </button>
         </div>
@@ -83,6 +85,7 @@ function Calendar({ date, now, onDate, pos, trigger, onClose }: CalendarProps) {
 }
 
 export function DateField({ date, now, onDate }: Props) {
+  const t = useT()
   const [pos, setPos] = useState<MenuPos | null>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   return (
@@ -91,7 +94,7 @@ export function DateField({ date, now, onDate }: Props) {
         ref={trigger}
         type="button"
         className="pick w-date"
-        aria-label="Date"
+        aria-label={t('schedules.when.date')}
         aria-haspopup="dialog"
         aria-expanded={!!pos}
         onClick={(e) => setPos(pos ? null : menuUnder(e.currentTarget))}

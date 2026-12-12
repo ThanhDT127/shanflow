@@ -4,6 +4,7 @@ import ReactDOM from 'react-dom/client'
 import { FileViewerApp } from './fileviewer/FileViewerApp'
 import { applyToolWindowSettings } from './toolwindows/windowSettings'
 import { trace } from './components/lib/trace'
+import { initI18n } from './i18n'
 import { loadKeyboardLayout } from './components/lib/chords'
 import { runMenuCommands } from './shortcuts/window-bindings'
 import { restoreToolWidths } from './components/lib/placement/widths'
@@ -15,6 +16,7 @@ import './review/review.css'
 import './review/reader/reader.css'
 
 void applyToolWindowSettings()
+await initI18n()
 restoreToolWidths()
 
 trace('app')('boot', { window: 'fileviewer' })

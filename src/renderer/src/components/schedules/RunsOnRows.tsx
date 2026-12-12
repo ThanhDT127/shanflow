@@ -4,7 +4,7 @@ import { ENGINE_NAME, capsOf, isExternalEngine, sessionEngine } from '@shared/en
 import { engineDefaults } from '@shared/options'
 import { useShallow } from 'zustand/react/shallow'
 import { useStore } from '../../store'
-import { ENGINE_MARK } from '../icons'
+import { ENGINE_MARK, GitBranch, Shield, ShieldOff } from '../icons'
 import { modelShortLabel } from '../lib/model-label'
 import { appTierOf, engineModels, newViewEngine, offeredEngines } from '../composer/engine-models'
 import { isWorkflowTier, rungsFor, effortPillLabel } from '../composer/effort-rungs'
@@ -12,8 +12,10 @@ import { modesFor, shownMode } from '../composer/mode-options'
 import { BLOCKING_STATES, STATUS_WORD } from '../engines/engine-copy'
 import { engineStateWord } from '../engines/engine-words'
 import type { State } from '../../store/types'
-import { Pick, Seg, type Option } from './form-controls'
 import { FactDot } from '../lib/FactDot'
+import { ChevMark } from './marks'
+import { OptionRow, PickMenu, useMenuTrigger } from './RunsInPicker'
+import { getT, useT } from '../../i18n'
 
 export interface RunsOn {
   engine: AgentEngine
@@ -45,9 +47,6 @@ const withEngine = (draft: ScheduleDraft, engine: AgentEngine, mode: PermissionM
   permissionMode: shownMode(engine, mode)
 })
 
-const withCurrent = (options: { value: string; label: string }[], value: string, label: string) =>
-  options.some((o) => o.value === value) ? options : [{ value, label }, ...options]
-
 const runsOnEngines = (s: State): AgentEngine[] => offeredEngines(s).filter((e) => capsOf(e).schedules)
 
 const blockedState = (s: State, e: AgentEngine): EngineState | undefined => {
@@ -55,104 +54,167 @@ const blockedState = (s: State, e: AgentEngine): EngineState | undefined => {
   return state && BLOCKING_STATES.has(state) ? state : undefined
 }
 
-function EngineSeg({ draft, value, onDraft }: RowsProps) {
-  const engines = useStore(useShallow(runsOnEngines))
-  const blocked = useStore(useShallow((s) => engines.map((e) => e !== value.engine && !!blockedState(s, e))))
-  if (engines.length < 2) return null
-  const options: Option<AgentEngine>[] = engines.map((e, i) => {
-    const Mark = ENGINE_MARK[e]
-    return { value: e, disabled: blocked[i], label: <><Mark className="em" aria-hidden="true" />{ENGINE_NAME[e]}</> }
-  })
-  return <Seg label="Engine" value={value.engine} options={options} onPick={(e) => onDraft(withEngine(draft, e, value.mode))} />
+const stateWord = (e: AgentEngine, state: EngineState): string => {
+  if (state === 'signed-out' || state === 'rejected') return getT()('schedules.run.signedOutText')
+  return (e === 'codex' ? STATUS_WORD[state] : isExternalEngine(e) ? engineStateWord(e, state) : state).toLowerCase()
 }
 
-function EngineFix({ value }: { value: RunsOn }) {
-  const engines = useStore(useShallow(runsOnEngines))
-  const states = useStore(useShallow((s) => engines.map((e) => (e === value.engine ? undefined : blockedState(s, e)))))
-  const openSettings = useStore((s) => s.openSettings)
-  return (
-    <>
-      {engines.map((e, i) => {
-        const state = states[i]
-        if (!state || !isExternalEngine(e)) return null
-        return (
-          <span key={e} className="hint">
-            {ENGINE_NAME[e]}: {(e === 'codex' ? STATUS_WORD[state] : engineStateWord(e, state)).toLowerCase()}
-            <FactDot />
-            <button type="button" className="fix" onClick={() => openSettings(e)}>
-              {e === 'codex' ? 'Sign in' : 'Fix'}
-            </button>
-          </span>
-        )
-      })}
-    </>
-  )
-}
-
-interface RowsProps {
+interface BarProps {
   draft: ScheduleDraft
   value: RunsOn
   onDraft: (draft: ScheduleDraft) => void
 }
 
-function ModelPicks({ draft, value, onDraft }: RowsProps) {
+function EngineModels({ engine, heading, draft, value, onDraft }: BarProps & { engine: AgentEngine; heading: boolean }) {
   const models = useStore((s) => s.supportedModels)
-  const modelOptions = engineModels(models, value.engine).map((m) => ({ value: m.value, label: modelShortLabel(m.value, models) }))
-  const effortOptions = rungsFor(value.engine)
-    .filter((r) => !isWorkflowTier(r.value))
-    .map((r) => ({ value: r.value, label: r.label }))
+  const Mark = ENGINE_MARK[engine]
+  const listed = engineModels(models, engine)
+  const shown = engine === value.engine && !listed.some((m) => m.value === value.model) ? [{ value: value.model }, ...listed] : listed
+  const pick = (model: ModelId): void => onDraft({ ...(engine === value.engine ? draft : withEngine(draft, engine, value.mode)), model })
   return (
     <>
-      <Pick label="Model" value={value.model} options={withCurrent(modelOptions, value.model, modelShortLabel(value.model, models))} onPick={(v) => onDraft({ ...draft, model: v })} />
-      {effortOptions.length > 0 && (
-        <Pick
-          label="Effort"
-          value={value.effort}
-          options={withCurrent(effortOptions, value.effort, effortPillLabel(value.effort, value.engine))}
-          onPick={(v) => onDraft({ ...draft, effort: v as ThinkingMode })}
-        />
+      {heading && (
+        <div className="rin-g">
+          <Mark className="em" aria-hidden="true" />
+          {ENGINE_NAME[engine]}
+        </div>
+      )}
+      {shown.map((m) => (
+        <OptionRow key={m.value} on={engine === value.engine && m.value === value.model} onPick={() => pick(m.value)}>
+          {modelShortLabel(m.value, models)}
+        </OptionRow>
+      ))}
+    </>
+  )
+}
+
+export function ModelPill({ draft, value, onDraft }: BarProps) {
+  const t = useT()
+  const models = useStore((s) => s.supportedModels)
+  const engines = useStore(useShallow(runsOnEngines))
+  const blocked = useStore((s) => blockedState(s, value.engine))
+  const openSettings = useStore((s) => s.openSettings)
+  const m = useMenuTrigger()
+  const Mark = ENGINE_MARK[value.engine]
+  const rungs = rungsFor(value.engine).filter((r) => !isWorkflowTier(r.value))
+  const model = modelShortLabel(value.model, models)
+  const tail = blocked ? stateWord(value.engine, blocked) : rungs.length ? effortPillLabel(value.effort, value.engine) : undefined
+  const pick = (d: ScheduleDraft): void => {
+    m.close()
+    onDraft(d)
+  }
+  return (
+    <>
+      <button ref={m.trigger} type="button" className={`pill tf-model${blocked ? ' warn' : ''}`} data-tip={t('schedules.form.engineModel')} aria-haspopup="listbox" aria-expanded={!!m.pos} onClick={m.toggle}>
+        <Mark className="em" aria-hidden="true" />
+        <span>
+          {model}
+          {tail && (
+            <>
+              <FactDot />
+              {tail}
+            </>
+          )}
+        </span>
+        <ChevMark />
+      </button>
+      {m.pos && (
+        <PickMenu label={t('schedules.form.model')} pos={m.pos} onClose={m.close} trigger={m.trigger}>
+          {blocked && (
+            <button
+              type="button"
+              className="rin-fix"
+              onClick={() => {
+                m.close()
+                openSettings(value.engine)
+              }}
+            >
+              {blocked === 'signed-out' || blocked === 'rejected' ? t('schedules.fix.signIn') : t('schedules.form.engineSettings', { engine: ENGINE_NAME[value.engine] })}
+            </button>
+          )}
+          {engines.map((e) => (
+            <EngineModels key={e} engine={e} heading={engines.length > 1} draft={draft} value={value} onDraft={pick} />
+          ))}
+          {rungs.length > 0 && <div className="rin-g">{t('schedules.form.effort')}</div>}
+          {rungs.map((r) => (
+            <OptionRow key={r.value} on={r.value === value.effort} onPick={() => pick({ ...draft, effort: r.value as ThinkingMode })}>
+              {r.label}
+            </OptionRow>
+          ))}
+        </PickMenu>
       )}
     </>
   )
 }
 
-const FOLDERS: Option<'here' | 'worktree'>[] = [
-  { value: 'here', label: 'Project folder' },
-  { value: 'worktree', label: 'New worktree each run', title: 'Own branch per run' }
-]
-
-export function NewSessionRows({ draft, value, onDraft }: RowsProps) {
-  const worktree = draft.target.kind === 'new-session' && draft.target.worktree
+export function ModePill({ draft, value, onDraft }: BarProps) {
+  const t = useT()
+  const m = useMenuTrigger()
+  const modes = modesFor(value.engine)
+  const bypass = value.mode === 'bypass'
+  const short = modes.find((x) => x.value === value.mode)?.short ?? value.mode
+  const tip = t(bypass ? 'schedules.form.modeBypassTip' : 'schedules.form.modeTip')
   return (
     <>
-      <span className="k">Runs on</span>
-      <div className="c">
-        <span className="row-inl">
-          <EngineSeg draft={draft} value={value} onDraft={onDraft} />
-          <ModelPicks draft={draft} value={value} onDraft={onDraft} />
-        </span>
-        <EngineFix value={value} />
-      </div>
-      <span className="k">Permissions</span>
-      <div className="c">
-        <Pick
-          label="Permissions"
-          title="Unanswered asks are denied after 45 min"
-          value={value.mode}
-          options={modesFor(value.engine).map((m) => ({ value: m.value, label: m.short }))}
-          onPick={(v) => onDraft({ ...draft, permissionMode: v as PermissionMode })}
-        />
-        {value.mode === 'bypass' && <span className="hint warn">Runs act without asking</span>}
-      </div>
-      <span className="k">Folder</span>
-      <div className="c">
-        <Seg label="Folder" value={worktree ? 'worktree' : 'here'} options={FOLDERS} onPick={(f) => onDraft({ ...draft, target: { kind: 'new-session', worktree: f === 'worktree' } })} />
-      </div>
+      <button ref={m.trigger} type="button" className={`pill tf-mode${bypass ? ' warn' : ''}`} data-tip={tip} aria-haspopup="listbox" aria-expanded={!!m.pos} onClick={m.toggle}>
+        {bypass ? <ShieldOff /> : <Shield />}
+        {short}
+        <ChevMark />
+      </button>
+      {m.pos && (
+        <PickMenu label={t('schedules.form.permissions')} pos={m.pos} onClose={m.close} trigger={m.trigger}>
+          {modes.map((x) => (
+            <OptionRow
+              key={x.value}
+              on={x.value === value.mode}
+              onPick={() => {
+                m.close()
+                onDraft({ ...draft, permissionMode: x.value })
+              }}
+            >
+              {x.short}
+            </OptionRow>
+          ))}
+        </PickMenu>
+      )}
+    </>
+  )
+}
+
+export function FolderPill({ draft, onDraft }: Omit<BarProps, 'value'>) {
+  const t = useT()
+  const m = useMenuTrigger()
+  if (draft.target.kind === 'session') return null
+  const { kind, worktree } = draft.target
+  const each = kind === 'new-session' ? 'yes' : 'no'
+  const tip = t(worktree ? 'schedules.form.worktreeTip' : 'schedules.form.folderTip', { each })
+  const pick = (on: boolean): void => {
+    m.close()
+    onDraft({ ...draft, target: { kind, worktree: on } })
+  }
+  return (
+    <>
+      <button ref={m.trigger} type="button" className="pill tf-folder" data-tip={tip} aria-haspopup="listbox" aria-expanded={!!m.pos} onClick={m.toggle}>
+        {worktree && <GitBranch />}
+        {t(worktree ? 'schedules.form.newWorktree' : 'schedules.form.projectFolder')}
+        <ChevMark />
+      </button>
+      {m.pos && (
+        <PickMenu label={t('schedules.form.folder')} pos={m.pos} onClose={m.close} trigger={m.trigger}>
+          <OptionRow on={!worktree} onPick={() => pick(false)}>
+            {t('schedules.form.projectFolder')}
+          </OptionRow>
+          <OptionRow on={worktree} onPick={() => pick(true)}>
+            {t('schedules.form.newWorktreeOption', { each })}
+          </OptionRow>
+        </PickMenu>
+      )}
     </>
   )
 }
 
 export function SessionFact({ sessionId }: { sessionId: string }) {
+  const t = useT()
   const session = useStore((s) => s.sessions.find((x) => x.id === sessionId))
   const options = useStore((s) => s.effectiveOptions(sessionId))
   const models = useStore((s) => s.supportedModels)
@@ -160,8 +222,8 @@ export function SessionFact({ sessionId }: { sessionId: string }) {
   const Mark = ENGINE_MARK[engine]
   const mode = modesFor(engine).find((m) => m.value === shownMode(engine, options.permissionMode))?.short
   return (
-    <span className="fixed">
-      This session’s <Mark className="em" aria-hidden="true" />
+    <span className="fact" data-tip={t('schedules.form.sessionOwn')}>
+      <Mark className="em" aria-hidden="true" />
       <span>
         {modelShortLabel(options.model, models)}
         {mode && (

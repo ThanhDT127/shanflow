@@ -661,12 +661,6 @@
   flex: none;
   background: var(--warn);
 }
-.fr-eng .btn {
-  height: 24px;
-  padding: 0 var(--sp-3);
-  font-size: var(--fs-label);
-  font-weight: var(--fw-medium);
-}
 .fr-either {
   margin-top: 8px;
   font-size: var(--fs-micro);

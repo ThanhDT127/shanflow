@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useState } from 'react'
 import type { Project } from '@shared/protocol'
+import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import type { SkillInfo } from '../../store/types'
 import { fromPalette, pluginSkills } from '../../store/skills'
@@ -42,31 +43,32 @@ export function AppSkillsPanel({ project, active }: { project: Project | undefin
   }, [active])
 
   const pluginNames = [...new Set(plugins.flatMap((s) => (s.plugin ? [s.plugin] : [])))]
+  const t = useT()
   return (
     <>
-      {showEngines && <EngLbl engine="claude" text="Claude sessions" />}
+      {showEngines && <EngLbl engine="claude" text={t('settings.skills.engineSessions', { engine: 'Claude' })} />}
       {project && (
         <div className="set-row">
           <div className="info">
-            <b>Skill focus</b>
+            <b>{t('settings.skills.focus.label')}</b>
           </div>
           <div className="ctl">
-            <ResetLink label="Choose per project ↗" onClick={() => openSettings('skillsproj')} />
+            <ResetLink label={t('settings.skills.focus.perProject')} onClick={() => openSettings('skillsproj')} />
           </div>
         </div>
       )}
       {user && user.length === 0 && plugins.length === 0 && (
         <div className="set-row cfg-row">
           <div className="info">
-            <b>No skills yet</b>
+            <b>{t('settings.skills.none')}</b>
             <span>~/.claude/skills</span>
           </div>
           <div className="ctl" />
         </div>
       )}
-      <SkillGroup label="Personal — ~/.claude/skills" list={user ?? []} />
+      <SkillGroup label={t('settings.skills.group.personal')} list={user ?? []} />
       {pluginNames.map((name) => (
-        <SkillGroup key={name} label={`Plugin — ${name}`} list={plugins.filter((s) => s.plugin === name)} />
+        <SkillGroup key={name} label={t('settings.skills.pluginGroup', { plugin: name })} list={plugins.filter((s) => s.plugin === name)} />
       ))}
       {engines.map((e) => (
         <EngineAppSkills key={e} engine={e} active={active} />

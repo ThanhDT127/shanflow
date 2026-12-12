@@ -9,6 +9,8 @@ import { CommitBox } from './CommitBox'
 import type { PushFlow } from '../components/changes/push/usePushFlow'
 import { PrForm } from './PrForm'
 import { VcsOutput } from './VcsOutput'
+import { useT, type T } from '../i18n'
+import { richT } from '../i18n/rich'
 
 const CloseX = (): React.JSX.Element => (
   <svg fill="none" stroke="currentColor" strokeWidth={1.6} viewBox="0 0 16 16">
@@ -94,6 +96,7 @@ export function CommitDock({
   onRefresh?: () => void
   buildNote?: { kept: string; leftOut: string } | null
 }): React.JSX.Element {
+  const t = useT()
   const [prOpen, setPrOpen] = useState(false)
 
   const onDockKey = (e: React.KeyboardEvent): void => {
@@ -107,7 +110,7 @@ export function CommitDock({
     setOpen(next)
   }
 
-  const head = headLine({ flash, shipping: lastCommit != null, included: includedCount, files: fileCount, leftOut })
+  const head = headLine({ flash, shipping: lastCommit != null, included: includedCount, files: fileCount, leftOut }, t)
   return (
     <div className={`rw-commit${open ? ' open' : ''}${prOpen ? ' pr-open' : ''}`} onKeyDown={onDockKey}>
       <button
@@ -116,40 +119,37 @@ export function CommitDock({
         aria-controls="commit-body"
         onClick={() => toggleDock(!open)}
       >
-        <b className="ct-commit">Commit</b>
+        <b className="ct-commit">{t('review.commit.button.tip')}</b>
         <span className={`ct-sum${flash ? ' ok' : ''}`}>
           {head != null && <Facts text={head} />}
         </span>
-        <b className="ct-pr">Open a pull request</b>
+        <b className="ct-pr">{t('review.pr.open')}</b>
         <ChevronDown className="chev" />
       </button>
       {open && (
         <button
           className="commit-close"
-          aria-label="Close commit box"
-          data-tip="Close"
+          aria-label={t('review.commitDock.close')}
+          data-tip={t('common.close')}
           onClick={() => toggleDock(false)}
         >
           <CloseX />
         </button>
       )}
-      <div className="commit-body" id="commit-body" role="region" aria-label="Commit">
+      <div className="commit-body" id="commit-body" role="region" aria-label={t('review.commit.button.tip')}>
         {!prOpen && turnRunning && (
           <div className="cmt-hold" role="status">
             <span className="dot" />
-            <span>Turn running — git actions wait</span>
+            <span>{t('review.commitDock.turnHold')}</span>
           </div>
         )}
         {!prOpen && (newSinceOpen ?? 0) > 0 && (
           <div className="commit-nudge" role="status">
             <Clock />
             <span>
-              <b>
-                {newSinceOpen} new change{newSinceOpen === 1 ? '' : 's'}
-              </b>{' '}
-              since you opened Commit — the draft and selection may be stale.
+              {richT(t, 'review.commitDock.stale', { changes: <b>{t('review.commitDock.newChanges', { count: newSinceOpen ?? 0 })}</b> })}
             </span>
-            <button onClick={onRefresh}>Refresh</button>
+            <button onClick={onRefresh}>{t('review.commitDock.refresh')}</button>
           </div>
         )}
         {error && <CommitError error={error} />}
@@ -196,12 +196,13 @@ export function CommitDock({
   )
 }
 
-function headLine(o: { flash: string | null; shipping: boolean; included: number; files: number; leftOut: number }): string | null {
+function headLine(o: { flash: string | null; shipping: boolean; included: number; files: number; leftOut: number }, t: T): string | null {
   if (o.flash) return o.flash
   if (o.shipping) return null
-  if (o.files === 0) return 'Nothing to commit'
-  const held = o.leftOut > 0 ? ` · ${o.leftOut} change${o.leftOut === 1 ? '' : 's'} left out` : ''
-  return `${o.included} of ${o.files} file${o.files === 1 ? '' : 's'}${held}`
+  if (o.files === 0) return t('review.commitDock.nothing')
+  return o.leftOut > 0
+    ? t('review.commitDock.countHeld', { included: o.included, files: o.files, leftOut: o.leftOut })
+    : t('review.commitDock.count', { included: o.included, files: o.files })
 }
 
 function CommitError({ error }: { error: string }): React.JSX.Element {

@@ -14,12 +14,12 @@ export interface SecretCipher {
 export class ProviderKeyStore {
   private blobs: Record<string, string> | null = null
 
-  constructor(
+  public constructor(
     private file: string,
     private cipher: SecretCipher
   ) {}
 
-  available(): boolean {
+  public available(): boolean {
     return this.cipher.available()
   }
 
@@ -36,11 +36,11 @@ export class ProviderKeyStore {
     return this.blobs
   }
 
-  has(provider: string): boolean {
+  public has(provider: string): boolean {
     return Boolean(this.load()[provider])
   }
 
-  get(provider: string): string | undefined {
+  public get(provider: string): string | undefined {
     const blob = this.load()[provider]
     if (!blob) return undefined
     try {
@@ -51,14 +51,14 @@ export class ProviderKeyStore {
     }
   }
 
-  set(provider: string, key: string): void {
+  public set(provider: string, key: string): void {
     const blobs = this.load()
     blobs[provider] = this.cipher.encrypt(key)
     atomicWriteSync(this.file, JSON.stringify(blobs))
     klog.info(`key stored for ${provider}`)
   }
 
-  clear(provider: string): void {
+  public clear(provider: string): void {
     const blobs = this.load()
     if (!(provider in blobs)) return
     delete blobs[provider]
@@ -66,7 +66,7 @@ export class ProviderKeyStore {
     klog.info(`key cleared for ${provider}`)
   }
 
-  allSecrets(): string[] {
+  public allSecrets(): string[] {
     return Object.keys(this.load())
       .map((p) => this.get(p))
       .filter((k): k is string => Boolean(k))

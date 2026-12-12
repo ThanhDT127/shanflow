@@ -1,6 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { MessageKey } from '@shared/i18n'
 import { FilterField } from '../lib/FilterField'
+import { useT } from '../../i18n'
+import { withText } from '../../i18n/lazy'
 
 export const BOX_TICK = (
   <svg viewBox="0 0 12 12" fill="none" strokeWidth={2}>
@@ -92,7 +95,14 @@ export function useCapCard() {
   }
 }
 
+const KIND: Record<CapDetail['kind'], MessageKey> = {
+  skill: 'composer.cap.kind.skill',
+  'MCP server': 'composer.cap.kind.mcp',
+  'ChatGPT app': 'composer.cap.kind.app'
+}
+
 export function CapCard({ detail, top, card }: { detail: CapDetail; top: number; card?: Pick<ReturnType<typeof useCapCard>, 'hold' | 'hide'> }) {
+  const t = useT()
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const el = ref.current!
@@ -105,10 +115,10 @@ export function CapCard({ detail, top, card }: { detail: CapDetail; top: number;
     <div ref={ref} className="at-preview cap-card" aria-live="polite" onMouseEnter={card?.hold} onMouseLeave={card?.hide}>
       <div className="ap-title">
         {detail.name}
-        <span className="ap-kind">{detail.kind}</span>
+        <span className="ap-kind">{t(KIND[detail.kind])}</span>
       </div>
       {}
-      {(detail.desc || !detail.status) && <div className="ap-desc">{detail.desc || 'No description.'}</div>}
+      {(detail.desc || !detail.status) && <div className="ap-desc">{detail.desc || t('composer.cap.noDescription')}</div>}
       {detail.status && (
         <div className={`ap-st${detail.status.fail ? ' fail' : ''}`}>{detail.status.line}</div>
       )}
@@ -141,8 +151,8 @@ export function CapSearch({
   )
 }
 
-const NEXT_TURN_NOTE = { text: 'applies next turn' }
-export const FIRST_TURN_NOTE = { text: 'applies from the first turn' }
+const NEXT_TURN_NOTE = withText({}, { text: 'composer.cap.nextTurn' })
+export const FIRST_TURN_NOTE = withText({}, { text: 'composer.cap.firstTurn' })
 
 export function CapFoot({ link, onLink, note = NEXT_TURN_NOTE }: { link?: string; onLink?: () => void; note?: { text: string } }) {
   return (

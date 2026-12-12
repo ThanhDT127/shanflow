@@ -1,11 +1,14 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { useT } from '../../i18n'
+
 export function HistoryBlank(): React.JSX.Element {
+  const t = useT()
   return (
     <div className="tm-blank">
       <div className="box">
         <BlankClock />
-        <h2>No change-points yet</h2>
-        <p>The timeline fills as the agent edits files — each turn’s changes become a point.</p>
+        <h2>{t('review.tm.blank.title')}</h2>
+        <p>{t('review.tm.blank.body')}</p>
       </div>
     </div>
   )

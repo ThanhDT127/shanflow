@@ -16,6 +16,9 @@ import { useMeasuredRowHeight, useRowWindow } from './lib/useRowWindow'
 import { FactDot } from './lib/FactDot'
 import { useListCursor } from './lib/useListCursor'
 import { revealOpened } from './sidebar/revealSession'
+import { useT } from '../i18n'
+import { NODE, withNodes } from '../i18n/rich'
+import { TEST_IDS } from '../testids'
 
 const PROBE = {
   position: 'absolute',
@@ -206,6 +209,7 @@ export function History() {
 
   const scopeName = ticks.map((id) => projectNameMap.get(id) ?? '—').join(' · ')
 
+  const t = useT()
   const scopeMenu = <ScopeMenu pool={pool} projects={wsProjects} ticks={ticks} onChange={setScope} />
 
   return (
@@ -217,8 +221,9 @@ export function History() {
               <Search />
               <input
                 type="text"
-                placeholder="Search every session"
-                aria-label="Search all sessions"
+                placeholder={t('chrome.search.placeholder')}
+                aria-label={t('chrome.palette.searchAll')}
+                data-testid={TEST_IDS.searchInput}
                 value={query}
                 autoFocus
                 onChange={(e) => setQuery(e.target.value)}
@@ -245,8 +250,7 @@ export function History() {
                 {scopeMenu}
                 {shown.length > 0 && (
                   <span className="count">
-                    {totalMatches} match{totalMatches === 1 ? '' : 'es'} in {shown.length} session
-                    {shown.length === 1 ? '' : 's'}
+                    {t('chrome.search.count', { matches: totalMatches, sessions: shown.length })}
                   </span>
                 )}
                 <ArrangeMenu value={arrange} onChange={setArrange} />
@@ -257,9 +261,7 @@ export function History() {
                   {g.label != null && g.rows.length > 0 && (
                     <div className="group-head">
                       <span className="lbl">{g.label}</span>
-                      <span className="n">
-                        {g.rows.length} session{g.rows.length === 1 ? '' : 's'}
-                      </span>
+                      <span className="n">{t('chrome.search.sessionCount', { count: g.rows.length })}</span>
                     </div>
                   )}
                   {g.rows.map(({ hit, session }) => (
@@ -288,12 +290,12 @@ export function History() {
                       <Search />
                     </span>
                     <p className="degrade-msg">
-                      No matches for <b>“{q}”</b> in <b>{scopeName}</b>.
+                      {withNodes(t('chrome.search.noMatchesIn', { q: NODE[0], scope: NODE[1] }), <b>“{q}”</b>, <b>{scopeName}</b>)}
                     </p>
-                    <div className="degrade-meta">It matches in other projects.</div>
+                    <div className="degrade-meta">{t('chrome.search.elsewhere')}</div>
                     <div className="degrade-act">
                       <button className="degrade-link" onClick={() => setScope([])}>
-                        Search all projects
+                        {t('chrome.search.allProjects')}
                       </button>
                     </div>
                   </div>
@@ -306,18 +308,15 @@ export function History() {
                       <Search />
                     </span>
                     <p className="degrade-msg">
-                      No matches for <b>“{q}”</b> in any session.
+                      {withNodes(t('chrome.search.noMatchesAny', { q: NODE[0] }), <b>“{q}”</b>)}
                     </p>
-                    <div className="degrade-meta">
-                      Searched {pool.length} session{pool.length === 1 ? '' : 's'} in{' '}
-                      {poolProjectCount} project{poolProjectCount === 1 ? '' : 's'}
-                    </div>
+                    <div className="degrade-meta">{t('chrome.search.searched', { sessions: pool.length, projects: poolProjectCount })}</div>
                     <div className="degrade-act">
                       <button className="degrade-link" onClick={() => setQuery('')}>
-                        Clear the search
+                        {t('chrome.search.clear')}
                       </button>
                       <FactDot />
-                      or try a shorter term
+                      {t('chrome.search.shorter')}
                     </div>
                   </div>
                 </div>
@@ -327,11 +326,11 @@ export function History() {
             <div className="recents">
               <div className="controls">
                 {scopeMenu}
-                <span className="lbl">Recent sessions</span>
+                <span className="lbl">{t('chrome.palette.group.recentSessions')}</span>
               </div>
               {recents.length === 0 ? (
                 <p className="hist-empty">
-                  {scoped ? 'No sessions in these projects.' : 'No sessions yet — start one from New session.'}
+                  {t(scoped ? 'chrome.search.noneInProjects' : 'chrome.search.noneYet')}
                 </p>
               ) : (
                 <div className="recent-rows" ref={recentRowsRef}>

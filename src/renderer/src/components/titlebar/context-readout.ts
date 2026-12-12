@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentEngine } from '@shared/protocol'
-import { compactFirePoint, DEFAULT_CONTEXT_WINDOW } from '@shared/protocol'
+import { compactAtFor, compactFirePoint, DEFAULT_CONTEXT_WINDOW, engineFirePoint } from '@shared/protocol'
 import type { SessionUsage } from '../../store/usage-types'
 
 export function fmtCount(n: number): string {
@@ -22,8 +22,8 @@ type ReadoutUsage = Pick<SessionUsage, 'contextTokens' | 'contextWindow' | 'perc
 
 const clampPct = (raw: number): number => Math.min(100, Math.max(0, Math.round(raw)))
 
-export function contextReadout(usage: ReadoutUsage, ceiling: number, engine: AgentEngine = 'claude'): ContextReadout {
-  if (engine !== 'claude') return engineReadout(usage)
+export function contextReadout(usage: ReadoutUsage, ceiling: number, engine: AgentEngine = 'claude', engineCeiling?: number): ContextReadout {
+  if (engine !== 'claude') return engineReadout(usage, engine, engineCeiling)
   const window = usage.contextWindow > 0 ? usage.contextWindow : DEFAULT_CONTEXT_WINDOW
   const raw = usage.percentage ?? (100 * usage.contextTokens) / window
   const compactAt = compactFirePoint(window, ceiling, usage.autoCompactAt)
@@ -36,14 +36,15 @@ export function contextReadout(usage: ReadoutUsage, ceiling: number, engine: Age
   }
 }
 
-function engineReadout(usage: ReadoutUsage): ContextReadout {
+function engineReadout(usage: ReadoutUsage, engine: 'codex' | 'antigravity', ceiling: number | undefined): ContextReadout {
   const window = Math.max(0, usage.contextWindow)
   if (window === 0) return { window, pct: 0, compactAt: 0, remaining: 0, known: false }
+  const compactAt = engineFirePoint(compactAtFor(engine, ceiling, window), window) ?? window
   return {
     window,
     pct: clampPct(usage.percentage ?? (100 * usage.contextTokens) / window),
-    compactAt: window,
-    remaining: Math.max(0, window - usage.contextTokens),
+    compactAt,
+    remaining: Math.max(0, compactAt - usage.contextTokens),
     known: true
   }
 }

@@ -36,6 +36,7 @@ export interface ProjectAdminHost {
   sweepSessionState(sessionId: string): void
   discardWarmNewFor(projectId: string): void
   projectPath(projectId: string): string
+  reconcileWorktrees(project: Project): Promise<boolean>
 }
 
 type ProjectAdminPorts = Pick<
@@ -56,19 +57,23 @@ type ProjectAdminPorts = Pick<
   | 'timeline'
   | 'transcripts'
   | 'workspaceStore'
+  | 'worktreeMetaStore'
 >
 
 export class ProjectAdmin {
   private readonly imports: ExternalSessionImport
+  private readonly checkedFolders = new Set<string>()
 
-  constructor(
+  public constructor(
     private ports: ProjectAdminPorts,
     private host: ProjectAdminHost
   ) {
-    this.imports = new ExternalSessionImport(ports, () => host.emit({ type: 'sessions.refreshed' }))
+    this.imports = new ExternalSessionImport(ports, () => host.emit({ type: 'sessions.refreshed' }), Date.now, (cwd) =>
+      this.unknownFolder(cwd)
+    )
   }
 
-  importAllSessions(): void {
+  public importAllSessions(): void {
     for (const project of this.ports.projectStore.listProjects())
       importProjectSessions(this.ports, project)
   }
@@ -90,11 +95,11 @@ export class ProjectAdmin {
     if (session && isCodexSession(session)) void this.imports.background()
   }
 
-  listProjects(): Project[] {
+  public listProjects(): Project[] {
     return this.ports.projectStore.listProjects()
   }
 
-  addProject(picked: string): Project {
+  public addProject(picked: string): Project {
     const path = realPathOr(picked)
     const existing = this.ports.projectStore.findProjectByPath(path)
     if (existing) {
@@ -114,8 +119,23 @@ export class ProjectAdmin {
     return project
   }
 
+  public unknownFolder(folder: string): void {
+    if (this.checkedFolders.has(folder)) return
+    this.checkedFolders.add(folder)
+    void this.reconcileAll()
+  }
+
+  private async reconcileAll(): Promise<void> {
+    for (const project of this.ports.projectStore.listProjects()) {
+      if (!(await this.host.reconcileWorktrees(project).catch(() => false))) continue
+      if (importProjectSessions(this.ports, project)) this.host.emit({ type: 'sessions.refreshed' })
+      void this.imports.project(project, false)
+    }
+  }
+
   private scanProjectSessions(project: Project): void {
-    setImmediate(() => {
+    setImmediate(async () => {
+      await this.host.reconcileWorktrees(project).catch(() => false)
       importProjectSessions(this.ports, project)
       this.host.emit({ type: 'sessions.refreshed' })
       this.host.emit({ type: 'project.scanned', projectId: project.id })
@@ -123,14 +143,14 @@ export class ProjectAdmin {
     })
   }
 
-  renameProject(projectId: string, name: string): void {
+  public renameProject(projectId: string, name: string): void {
     const p = this.ports.projectStore.getProject(projectId)
     if (!p) return
     p.name = name.trim() || p.name
     this.ports.projectStore.upsertProject(p)
   }
 
-  removeProject(projectId: string): void {
+  public removeProject(projectId: string): void {
     for (const s of this.ports.sessionStore.listSessions().filter((s) => s.projectId === projectId)) {
       this.host.sweepSessionState(s.id)
       this.ports.chatStore.deleteConversations(s.id)
@@ -176,15 +196,15 @@ export class ProjectAdmin {
     await this.ports.browser?.clearData(this.host.projectPath(projectId))
   }
 
-  getClaudeMd(projectId: string) {
+  public getClaudeMd(projectId: string) {
     return this.ports.projectConfig.getClaudeMd(this.host.projectPath(projectId))
   }
 
-  saveClaudeMd(projectId: string, content: string): void {
+  public saveClaudeMd(projectId: string, content: string): void {
     this.ports.projectConfig.saveClaudeMd(this.host.projectPath(projectId), content)
   }
 
-  getMemoryInfo(projectId: string): MemoryInfo {
+  public getMemoryInfo(projectId: string): MemoryInfo {
     return this.ports.projectConfig.getMemoryInfo(this.host.projectPath(projectId))
   }
 
@@ -192,15 +212,15 @@ export class ProjectAdmin {
     return this.ports.projectConfig.createInstructionFile(this.host.projectPath(projectId), key)
   }
 
-  getProjectAutomation(projectId: string): ProjectAutomation {
+  public getProjectAutomation(projectId: string): ProjectAutomation {
     return this.ports.projectConfig.getProjectAutomation(this.host.projectPath(projectId))
   }
 
-  scaffoldConfigEntry(projectId: string, kind: 'command' | 'agent'): string {
+  public scaffoldConfigEntry(projectId: string, kind: 'command' | 'agent'): string {
     return this.ports.projectConfig.scaffoldConfigEntry(this.host.projectPath(projectId), kind)
   }
 
-  getProjectVcs(projectId: string): Promise<ProjectVcs> {
+  public getProjectVcs(projectId: string): Promise<ProjectVcs> {
     return this.ports.projectConfig.getProjectVcs(this.host.projectPath(projectId))
   }
 
@@ -212,7 +232,7 @@ export class ProjectAdmin {
     return this.ports.projectConfig.editSandbox(this.host.projectPath(projectId), edit)
   }
 
-  listPermissionRules(projectId: string): PermissionRuleInfo[] {
+  public listPermissionRules(projectId: string): PermissionRuleInfo[] {
     return this.ports.policyStore.listPolicies(this.host.projectPath(projectId)).map((p) => ({
       toolName: p.toolName,
       decision: p.decision,
@@ -221,7 +241,7 @@ export class ProjectAdmin {
     }))
   }
 
-  removePermissionRule(projectId: string, toolName: string): PermissionRuleInfo[] {
+  public removePermissionRule(projectId: string, toolName: string): PermissionRuleInfo[] {
     this.ports.policyStore.removePolicy(this.host.projectPath(projectId), toolName)
     return this.listPermissionRules(projectId)
   }

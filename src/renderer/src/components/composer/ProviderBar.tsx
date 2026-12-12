@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ProviderId, ProviderStatus } from '@shared/protocol'
 import { PROVIDERS, providerUsable } from '@shared/providers'
+import { getT, useT } from '../../i18n'
 
 export function providerSegmentReason(p: ProviderStatus): string | null {
   if (providerUsable(PROVIDERS[p.id], p.enabled, p.hasKey)) return null
-  if (p.keyRequired && !p.hasKey) return 'No API key'
-  return 'Turned off'
+  if (p.keyRequired && !p.hasKey) return getT()('composer.provider.noKey')
+  return getT()('composer.provider.off')
 }
 
 export function ProviderBar({
@@ -17,9 +18,10 @@ export function ProviderBar({
   prov: ProviderId | null
   switchProv: (p: ProviderId | null) => void
 }) {
+  const t = useT()
   return (
     <div className="prov-bar">
-      <div className="prov-seg" role="tablist" aria-label="Provider">
+      <div className="prov-seg" role="tablist" aria-label={t('composer.provider.label')}>
         <button
           type="button"
           role="tab"

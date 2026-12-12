@@ -3,34 +3,30 @@ import { formatTokens, cacheHitPct } from '../../store'
 import type { UsageCost, UsageStats } from '@shared/protocol'
 import { fmtUsd, unpricedNote } from './cost'
 import { FactDot } from '../lib/FactDot'
-
-const WARM_TEACHING = 'A warm read costs about 10× less than a cold one.'
-const COLD_CAUSE = 'reopened after idling past the cache’s lifetime'
+import { getT, useT } from '../../i18n'
 
 export function coldReadRecord(coldWrites: UsageStats['coldWrites']): string {
-  if (coldWrites.count === 0) return 'No cold re-reads this window.'
-  const size = formatTokens(coldWrites.tokens)
-  return coldWrites.count === 1
-    ? `One cold re-read this window, ~${size}: a session ${COLD_CAUSE}.`
-    : `${coldWrites.count} cold re-reads this window, ~${size}: sessions ${COLD_CAUSE}.`
+  return getT()('schedules.insights.strip.coldRecord', { count: coldWrites.count, size: formatTokens(coldWrites.tokens) })
 }
 
 function warmTip(stats: UsageStats): string {
-  return stats.caps.coldWrites ? `${WARM_TEACHING} ${coldReadRecord(stats.coldWrites)}` : WARM_TEACHING
+  const teaching = getT()('schedules.insights.strip.warmTeaching')
+  return stats.caps.coldWrites ? `${teaching} ${coldReadRecord(stats.coldWrites)}` : teaching
 }
 
 function CostTile({ cost }: { cost: UsageCost }): React.JSX.Element {
+  const t = useT()
   const note = unpricedNote(cost.unpriced)
   return (
-    <div className="stat" data-tip={note ?? 'Not a bill'}>
-      <span className="lbl">Cost</span>
+    <div className="stat" data-tip={note ?? t('schedules.insights.strip.notBill')}>
+      <span className="lbl">{t('schedules.insights.cost')}</span>
       <span className="num">{fmtUsd(cost.usd)}</span>
       <span className="sub">
-        at list price
+        {t('schedules.insights.strip.listPrice')}
         {note && (
           <>
             <FactDot />
-            partial
+            {t('schedules.insights.strip.partial')}
           </>
         )}
       </span>
@@ -39,22 +35,23 @@ function CostTile({ cost }: { cost: UsageCost }): React.JSX.Element {
 }
 
 export function WinStrip({ stats }: { stats: UsageStats }): React.JSX.Element {
+  const t = useT()
   const { caps } = stats
   return (
     <div className="win-strip">
-      <div className="stat" data-tip={caps.cacheReads ? 'Input, output and cache reads' : 'Input and output'}>
-        <span className="lbl">Tokens</span>
+      <div className="stat" data-tip={t(caps.cacheReads ? 'schedules.insights.strip.tokensTipCache' : 'schedules.insights.strip.tokensTip')}>
+        <span className="lbl">{t('schedules.insights.tokens')}</span>
         <span className="num">{formatTokens(stats.totalTokens)}</span>
       </div>
       <CostTile cost={stats.cost} />
       <div className="stat">
-        <span className="lbl">Sessions</span>
+        <span className="lbl">{t('schedules.insights.sessions')}</span>
         <span className="num">{stats.sessionCount}</span>
-        <span className="sub">{stats.turns} turns</span>
+        <span className="sub">{t('schedules.insights.strip.turns', { count: stats.turns })}</span>
       </div>
       {caps.cacheReads && (
         <div className="stat">
-          <span className="lbl">Warm reads</span>
+          <span className="lbl">{t('schedules.insights.warmReads')}</span>
           <span className="num">{cacheHitPct(stats.cacheReadInputTokens, stats.totalInputTokens)}</span>
           <span className="info-i" data-tip={warmTip(stats)}>
             i

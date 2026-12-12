@@ -1,13 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useEffect, useRef, useState } from 'react'
-import type { BranchInfo, GitCommit } from '@shared/protocol'
-import { tipAgo } from './BranchMenu'
+import { useRef, useState } from 'react'
 import { useDismiss } from '../lib/overlay/useDismiss'
-import { FilterField } from '../lib/FilterField'
-import { FactDot } from '../lib/FactDot'
 import { trace } from '../lib/trace'
 import type { HistoryVM } from '../../review/history/historyModel'
-import { CommitPicker } from '../../review/history/CommitPicker'
+import { BackRow, BranchesView, CommitsView, ModesView, type Answer } from './ScopeMenu'
+import { useT, type T } from '../../i18n'
+import { richT } from '../../i18n/rich'
+import { ChevronDown } from '../icons'
 
 const log = trace('review')
 
@@ -21,35 +20,6 @@ export interface LastTurnChanges {
   checkpointUuid?: string | undefined
 }
 
-function LastTurnRow({
-  turn,
-  on,
-  onPick
-}: {
-  turn: LastTurnChanges
-  on: boolean
-  onPick: () => void
-}): React.JSX.Element {
-  const delta = [turn.additions > 0 && `+${turn.additions}`, turn.deletions > 0 && `−${turn.deletions}`]
-    .filter(Boolean)
-    .join(' ')
-  return (
-    <button className="sp-row" role="menuitemradio" aria-checked={on} onClick={onPick}>
-      <svg className="sp-tick" viewBox="0 0 12 12" fill="none" strokeWidth={1.6}>
-        <path d="M2 6.5L4.8 9 10 3.5" />
-      </svg>
-      Last turn
-      <span className="sp-sub">
-        {turn.files} file{turn.files === 1 ? '' : 's'}
-        {delta && <FactDot />}
-        {delta}
-      </span>
-    </button>
-  )
-}
-
-type Answer = 'working' | 'turn' | 'base' | 'branch' | 'history'
-
 function answerOf(scope: ReviewScope, base: string | undefined, turnOn: boolean, history: boolean): Answer {
   if (history) return 'history'
   if (turnOn) return 'turn'
@@ -57,151 +27,16 @@ function answerOf(scope: ReviewScope, base: string | undefined, turnOn: boolean,
   return scope.base === base && !scope.branch ? 'base' : 'branch'
 }
 
-function chipLabel(answer: Answer, scope: ReviewScope, hash: string | undefined): React.ReactNode {
-  if (answer === 'history')
-    return (
-      <>
-        Commit <code>{hash?.slice(0, 7)}</code>
-      </>
-    )
-  if (answer === 'turn') return 'Last turn'
-  return scope.kind === 'branch' ? `${scope.branch ?? ''} vs ${scope.base}`.trimStart() : 'Working changes'
-}
-
-function HistoryRow({ on, onPick }: { on: boolean; onPick: () => void }): React.JSX.Element {
+function chipLabel(answer: Answer, scope: ReviewScope, hash: string | undefined, t: T): React.ReactNode {
+  if (answer === 'history') return richT(t, 'review.scope.commit', { sha: <code>{hash?.slice(0, 7)}</code> })
+  if (answer === 'turn') return t('review.scope.lastTurn')
+  if (scope.kind !== 'branch') return t('review.scope.uncommitted')
+  if (!scope.branch) return t('review.scope.vs', { base: scope.base })
   return (
     <>
-      <div className="sp-sep" role="separator" />
-      <button className="sp-row" role="menuitemradio" aria-checked={on} onClick={onPick}>
-        <svg className="sp-tick" viewBox="0 0 12 12" fill="none" strokeWidth={1.6}>
-          <path d="M2 6.5L4.8 9 10 3.5" />
-        </svg>
-        History…<span className="sp-sub">commits</span>
-        <svg className="sp-chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M4.5 2.5 8 6l-3.5 3.5" />
-        </svg>
-      </button>
+      <span className="sc-br">{scope.branch}</span>
+      <span className="sc-vs"> {t('review.scope.vs', { base: scope.base })}</span>
     </>
-  )
-}
-
-function BackRow({ onBack }: { onBack: () => void }): React.JSX.Element {
-  return (
-    <button className="sp-back" onClick={onBack}>
-      <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
-        <path d="M7.5 2.5 4 6l3.5 3.5" />
-      </svg>
-      Back
-    </button>
-  )
-}
-
-const TICK = (
-  <svg className="sp-tick" viewBox="0 0 12 12" fill="none" strokeWidth={1.6}>
-    <path d="M2 6.5L4.8 9 10 3.5" />
-  </svg>
-)
-
-function BranchesView({ sessionId, scope, onPick }: { sessionId: string; scope: ReviewScope; onPick: (base: string) => void }): React.JSX.Element {
-  const [branches, setBranches] = useState<BranchInfo[] | null>(null)
-  const [query, setQuery] = useState('')
-  const searchRef = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    searchRef.current?.focus()
-    window.api
-      .listBranches(sessionId)
-      .then(setBranches)
-      .catch(() => setBranches([]))
-  }, [sessionId])
-  const q = query.trim().toLowerCase()
-  const hits = (branches ?? []).filter((b) => b.name.toLowerCase().includes(q))
-  const on = (name: string): boolean => scope.kind === 'branch' && !scope.branch && scope.base === name
-  return (
-    <>
-      <FilterField
-        icon
-        className="branch-search"
-        ref={searchRef}
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Find a branch…"
-        aria-label="Find a branch"
-      />
-      <div className="branch-list">
-        {branches == null ? (
-          <div className="b-empty">Loading branches…</div>
-        ) : hits.length === 0 ? (
-          <div className="b-empty">No branches match.</div>
-        ) : (
-          hits.map((b) => (
-            <button
-              key={b.name}
-              className={`brow${on(b.name) ? ' on' : ''}`}
-              role="menuitemradio"
-              aria-checked={on(b.name)}
-              onClick={() => onPick(b.name)}
-            >
-              <svg className="tick" viewBox="0 0 12 12" fill="none" strokeWidth={1.6}>
-                <path d="M2 6.5L4.8 9 10 3.5" />
-              </svg>
-              {b.name}
-              <span className="meta">{b.isDefault ? 'default' : tipAgo(b.lastCommitAt)}</span>
-            </button>
-          ))
-        )}
-      </div>
-    </>
-  )
-}
-
-interface ModesProps {
-  answer: Answer
-  base?: string | undefined
-  turn?: LastTurnChanges | null | undefined
-  history: boolean
-  onWorking: () => void
-  onTurn?: (() => void) | undefined
-  onBase: (base: string) => void
-  onBranches: () => void
-  onCommits: () => void
-}
-
-function ModesView({ answer, base, turn, history, onWorking, onTurn, onBase, onBranches, onCommits }: ModesProps): React.JSX.Element {
-  return (
-    <div className="sp-modes">
-      <button className="sp-row" role="menuitemradio" aria-checked={answer === 'working'} onClick={onWorking}>
-        {TICK}
-        Working changes<span className="sp-sub">uncommitted</span>
-      </button>
-      {turn != null && onTurn && <LastTurnRow turn={turn} on={answer === 'turn'} onPick={onTurn} />}
-      {base != null && (
-        <button className="sp-row" role="menuitemradio" aria-checked={answer === 'base'} onClick={() => onBase(base)}>
-          {TICK}
-          vs {base}
-          <span className="sp-sub">everything this branch changed</span>
-        </button>
-      )}
-      <button className="sp-row" role="menuitemradio" aria-checked={answer === 'branch'} onClick={onBranches}>
-        {TICK}
-        Compare to a branch…
-        <svg className="sp-chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M4.5 2.5 8 6l-3.5 3.5" />
-        </svg>
-      </button>
-      {history && <HistoryRow on={answer === 'history'} onPick={onCommits} />}
-    </div>
-  )
-}
-
-function CommitsView({ history, onPick }: { history: HistoryVM; onPick: (c: GitCommit) => void }): React.JSX.Element {
-  return (
-    <CommitPicker
-      page={history.state ?? { commits: [], more: false, loading: true, loaded: false }}
-      shown={history.state?.shown?.hash}
-      empty="No commits yet"
-      onMore={history.more}
-      onPick={onPick}
-    />
   )
 }
 
@@ -215,7 +50,8 @@ export function ScopeChip({
   turn,
   turnOn,
   onTurnScope,
-  history
+  history,
+  tip
 }: {
   sessionId: string
   scope: ReviewScope
@@ -225,7 +61,9 @@ export function ScopeChip({
   turnOn?: boolean | undefined
   onTurnScope?: (() => void) | undefined
   history?: HistoryVM | undefined
+  tip?: string | undefined
 }): React.JSX.Element {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [view, setView] = useState<View>('modes')
   const [cap, setCap] = useState<number | undefined>(undefined)
@@ -258,19 +96,20 @@ export function ScopeChip({
   return (
     <div className={`scope${open ? ' open' : ''}`} ref={wrapRef}>
       <button
-        className="scope-btn"
+        type="button"
+        className="pick sm scope-btn"
         aria-haspopup="menu"
         aria-expanded={open}
-        data-tip="Compare scope"
+        data-tip={tip ? t('review.scope.tipWith', { tip }) : t('review.scope.tip')}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        <span className="sc-label">{chipLabel(answer, scope, shown?.hash)}</span>
-        <svg className="sc-cv" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth={1.5}>
-          <path d="M2 4l3 3 3-3" />
-        </svg>
+        <span className={`pick-v sc-label${scope.kind === 'branch' && scope.branch && answer === 'branch' ? ' sc-split' : ''}`}>
+          {chipLabel(answer, scope, shown?.hash, t)}
+        </span>
+        <ChevronDown className="chev" />
       </button>
       {open && (
-        <div className={`scope-pop${wide ? ' wide' : ''}`} style={wide ? { maxWidth: cap } : undefined} role="menu" aria-label="Compare scope">
+        <div className={`scope-pop${wide ? ' wide' : ''}`} style={wide ? { maxWidth: cap } : undefined} role="menu" aria-label={t('review.scope.tip')}>
           {view === 'modes' ? (
             <ModesView
               answer={answer}

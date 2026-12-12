@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { XMark } from '../../icons'
+import { getT } from '../../../i18n'
 
 export function Delta({
   additions,
@@ -23,9 +24,9 @@ export function Delta({
 const MAX_FAIL_TIP = 240
 export function failTip(output: string): string {
   const text = output.trim()
-  if (!text) return 'Failed'
+  if (!text) return getT()('thread.note.hook.failed')
   const cut = text.length > MAX_FAIL_TIP ? `${text.slice(0, MAX_FAIL_TIP)}…` : text
-  return `Failed: ${cut}`
+  return getT()('thread.action.failedWith', { output: cut })
 }
 
 export function FailMark({ output }: { output: string }) {

@@ -5,12 +5,13 @@ import { useStore } from '../../../store'
 import type { InWindowPlacement } from '../../lib/placement/mode'
 import { Facts } from '../../lib/FactDot'
 import { useKill } from './KillConfirm'
-import { exitLabel, termHandle } from './termHosts'
+import { exitTitle, termHandle } from './termHosts'
 import { TermFind } from './TermFind'
 import { TermViewActions } from './TermViewActions'
 import { HEAD_MARK, HeadButton } from './ItemHead'
 import { TermItemShell } from './TermItemShell'
 import { WorktreeTag } from './WorktreeTag'
+import { useT } from '../../../i18n'
 
 const TermViewport = lazy(() => import('./TermViewport').then((m) => ({ default: m.TermViewport })))
 
@@ -59,6 +60,7 @@ export function TerminalItem({
   info: TerminalInfo
   aside?: ReactNode
 }): React.JSX.Element {
+  const t = useT()
   const kill = useKill(info)
   const stage = useRef<HTMLDivElement>(null)
   const { exit } = info
@@ -81,13 +83,13 @@ export function TerminalItem({
       state={
         exit && (
           <span className={`exit-tag${crashed ? ' crash' : ''}`}>
-            <Facts text={exitLabel(exit.code)} />
+            <Facts text={exitTitle(exit.code)} />
           </span>
         )
       }
       buttons={
         exit && (
-          <HeadButton label="Remove" last onClick={() => void kill.ask()}>
+          <HeadButton label={t('common.remove')} last onClick={() => void kill.ask()}>
             {HEAD_MARK.trash}
           </HeadButton>
         )

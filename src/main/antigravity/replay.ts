@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ActionCard, HistoryItem } from '@shared/protocol'
-import { answeredQuestionItem, parseCarryFrame, promptItems, wakeTasksFromText, type UserHistoryItem } from '../transcript'
+import type { ActionCard, HistoryItem, PlanStep } from '@shared/protocol'
+import { answeredQuestionItem, applyPlanUpdate, parseCarryFrame, promptItems, wakeTasksFromText, type UserHistoryItem } from '../transcript'
 import type { AnsweredQuestionEntry } from '../ports'
-import { entriesByStep, isMainStep, itemIdsOf, type LedgerEntry } from './item-ids'
+import { AGY_IMPORTED_TURN, entriesByStep, isMainStep, itemIdsOf, type LedgerEntry } from './item-ids'
 import { mcpOutcome } from './normalize-events'
 import type { ToolOutcome } from './step-cards'
 import { CompactRunGate, viewOf, type StepView } from './steps'
@@ -54,9 +54,10 @@ export function historyFromSteps(steps: readonly StepFinal[], ctx: ReplayCtx): H
   const byStep = entriesByStep(steps, ctx.entries)
   const groups = groupsOf(steps, ctx, ids)
   const gate = new CompactRunGate()
+  const plan: Shared['plan'] = {}
   return groups.flatMap((group, i) => {
     const running = ctx.running === true && i === groups.length - 1
-    return new GroupReplay(group, ctx, { ids, byStep, gate, running }).items()
+    return new GroupReplay(group, ctx, { ids, byStep, gate, running, plan }).items()
   })
 }
 
@@ -65,6 +66,7 @@ interface Shared {
   byStep: Map<string, LedgerEntry>
   gate: CompactRunGate
   running: boolean
+  plan: { steps?: PlanStep[] | undefined }
 }
 
 class GroupReplay {
@@ -72,6 +74,7 @@ class GroupReplay {
   private readonly record: AgyTurnRecord | undefined
   private asked: AnsweredQuestionEntry[]
   private opened = false
+  private planIdx = -1
 
   public constructor(
     private readonly group: Group,
@@ -107,6 +110,8 @@ class GroupReplay {
         return this.answer(step, id)
       case 'tool':
         return this.tool(step, view.card, view.outcome)
+      case 'plan':
+        return this.plan(view.args, view.ok, id)
       case 'compaction':
         return this.divider(id)
       default:
@@ -145,6 +150,18 @@ class GroupReplay {
     this.push(actionItem(card, settled(shown, this.ended)))
   }
 
+  private plan(args: Record<string, unknown>, ok: boolean, id: string): void {
+    const steps = ok ? applyPlanUpdate(this.s.plan.steps, args).steps : undefined
+    if (!steps) return
+    this.s.plan.steps = steps
+    const cur = this.out[this.planIdx]
+    if (cur?.kind === 'plan') cur.steps = steps
+    else {
+      this.planIdx = this.out.length
+      this.push({ kind: 'plan', id: `${id}:plan`, steps })
+    }
+  }
+
   private divider(id: string): void {
     const found = this.ctx.records.find((r) => r.compaction?.stepItemId === id)?.compaction
     const initiator = found?.initiator ?? (this.s.gate.active ? 'manual' : 'auto-window')
@@ -168,8 +185,13 @@ class GroupReplay {
     const id = `${this.group.anchor}:error`
     const stopped = { kind: 'failed' as const, failure: 'other' as const, message: STOPPED_UNEXPECTEDLY }
     if (r && (r.end === 'failed' || r.end === 'planLimit')) return this.push({ kind: 'notice', id, notice: r.failure ?? stopped })
-    if (r || !this.ended || !this.opened) return
+    if (r?.end === 'interrupted') return this.push({ kind: 'notice', id: `${this.group.anchor}:stopped`, notice: { kind: 'stopped' } })
+    if (r || !this.ended || !this.opened || this.imported()) return
     this.push({ kind: 'notice', id, notice: stopped })
+  }
+
+  private imported(): boolean {
+    return this.ctx.entries.some((e) => e.anchor === this.group.anchor && e.turnId === AGY_IMPORTED_TURN)
   }
 
   private stampWork(): void {

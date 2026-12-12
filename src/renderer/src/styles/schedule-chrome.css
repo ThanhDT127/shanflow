@@ -40,23 +40,6 @@
   display: inline;
 }
 
-.s-item.task .task-ck {
-  position: absolute;
-  left: calc(var(--seat-x) - 0.5px);
-  top: 50%;
-  translate: 0 -50%;
-  width: 13px;
-  height: 13px;
-  fill: none;
-  stroke: var(--text-3);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.s-item.task:hover .task-ck,
-.s-item.task.active .task-ck {
-  stroke: var(--text-2);
-}
 .s-item .rep {
   display: inline-flex;
   flex: none;
@@ -183,11 +166,6 @@
   gap: var(--sp-2);
   margin-top: var(--sp-3);
 }
-.sp-acts .btn {
-  height: calc(26px * var(--ui-k, 1));
-  padding: 0 10px;
-  font-size: var(--fs-label);
-}
 .sp-acts .sp-link {
   margin-left: auto;
   padding: 0;
@@ -200,36 +178,6 @@
 }
 .sp-acts .sp-link:hover {
   color: var(--text);
-}
-.sched-pop .switch {
-  display: inline-block;
-  width: 34px;
-  height: 20px;
-  border-radius: var(--r-pill);
-  flex: none;
-  padding: 0;
-  background: var(--card-2);
-  border: 1px solid var(--border-strong);
-  position: relative;
-  cursor: pointer;
-}
-.sched-pop .switch i {
-  position: absolute;
-  left: 2px;
-  top: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--text-2);
-  transition: left var(--t-fast) var(--ease);
-}
-.sched-pop .switch.on {
-  background: var(--text-3);
-  border-color: var(--text-3);
-}
-.sched-pop .switch.on i {
-  left: 16px;
-  background: var(--text);
 }
 
 .q-list .sch .nm {

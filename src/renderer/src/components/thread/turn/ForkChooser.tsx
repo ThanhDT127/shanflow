@@ -9,6 +9,7 @@ import { RailMenu, type MenuPos } from '../../sidebar/RailMenu'
 import { engineAvailable } from '../../composer/engine-models'
 import { useThreadEngine, useThreadSession } from '../thread-engine'
 import { trace } from '../../lib/trace'
+import { useT } from '../../../i18n'
 
 const log = trace('thread')
 
@@ -25,14 +26,15 @@ function ForkRow({ engine, onPick }: { engine: AgentEngine; onPick: () => void }
 export function ForkButton({
   before,
   anchorId,
-  label = 'Fork a new session',
-  tip = 'Fork session'
+  label,
+  tip
 }: {
   before: string | null
   anchorId: string
   label?: string | undefined
   tip?: string | undefined
 }) {
+  const t = useT()
   const engine = useThreadEngine()
   const sessionId = useThreadSession()
   const targets = useStore(useShallow((s) => carryTargets(engine).filter((e) => engineAvailable(s, e))))
@@ -57,8 +59,8 @@ export function ForkButton({
       <button
         ref={btn}
         className={menu ? 'tail-act is-open' : 'tail-act'}
-        aria-label={label}
-        data-tip={tip}
+        aria-label={label ?? t('thread.fork.label')}
+        data-tip={tip ?? t('thread.fork.tip')}
         aria-haspopup={choose ? 'menu' : undefined}
         aria-expanded={choose ? !!menu : undefined}
         disabled={forking}

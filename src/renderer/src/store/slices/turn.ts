@@ -12,6 +12,9 @@ import { steerActions, type SteerActions } from './turn-steer'
 import { gateAnswers, type GateAnswers } from './turn-gate-answers'
 import type { RunPhase } from '../run-phase'
 import { turnRunning } from '../session-status'
+import { capsOf } from '@shared/engines'
+import { sessionEngineOf } from '../context-window'
+import { getT } from '../../i18n'
 
 const api = window.api
 const log = trace('store')
@@ -84,7 +87,7 @@ export const createTurnSlice: Slice<TurnSlice> = (set, get) => ({
       else await api.rewindSession(id, target.checkpointUuid)
     } catch (err) {
       log.error('rewind.err', { sid: id, err: err instanceof Error ? err.message : String(err) })
-      get().flashHint('Couldn’t rewind this session', 4000)
+      get().flashHint(getT()('chrome.session.rewindFailed'), 4000)
       return
     }
     returnToComposer(get, id, userPrompt(target))
@@ -95,7 +98,7 @@ export const createTurnSlice: Slice<TurnSlice> = (set, get) => ({
   },
 
   async interrupt(id) {
-    const turn = turnRunning(get(), id) ? unsendableTurn(get().threads[id] ?? []) : undefined
+    const turn = turnRunning(get(), id) && capsOf(sessionEngineOf(get(), id)).unsend ? unsendableTurn(get().threads[id] ?? []) : undefined
     if (turn) beginUnsend(set, get, id, turn)
     log('interrupt', { sid: id, unsend: !!turn })
     await api.interrupt(id, turn ? { unsend: true } : undefined)

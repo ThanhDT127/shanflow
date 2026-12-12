@@ -4,6 +4,8 @@ import type { RunWhy, ScheduledRun, ScheduledTask } from '@shared/protocol'
 import { ENGINE_NAME } from '@shared/codex'
 import { formatClock } from '@shared/schedule-time'
 import type { ScheduleNotifier } from '../ports'
+import type { Translator } from '@shared/i18n'
+import { mainT } from '../i18n/main-translator'
 
 export interface ScheduleNoticeDeps {
   enabled(): boolean
@@ -30,31 +32,38 @@ export function scheduleNotifier(deps: ScheduleNoticeDeps): ScheduleNotifier {
 }
 
 export function scheduleNotice(task: ScheduledTask, run: ScheduledRun): { title: string; body: string } {
-  const name = task.name || 'Repeat'
+  const { t } = mainT()
+  const name = task.name || t('main.schedule.defaultName')
   const title =
-    run.outcome === 'skipped' ? `${name} was skipped` : run.outcome === 'failed' ? `${name} failed` : `${name} didn't start`
-  return { title, body: reason(run.why) }
+    run.outcome === 'skipped'
+      ? t('main.schedule.skipped.title', { name })
+      : run.outcome === 'failed'
+        ? t('main.schedule.failed.title', { name })
+        : t('main.schedule.notStarted.title', { name })
+  return { title, body: reason(run.why, t) }
 }
 
-function reason(why: RunWhy | undefined): string {
+function reason(why: RunWhy | undefined, t: Translator['t']): string {
   switch (why?.kind) {
     case 'previous-still-running':
-      return 'Its last run is still going.'
+      return t('main.schedule.why.previousRunning')
     case 'signed-out':
-      return `${ENGINE_NAME[why.engine]} is signed out.`
+      return t('main.schedule.why.signedOut', { engine: ENGINE_NAME[why.engine] })
     case 'usage-limit':
-      return `${ENGINE_NAME[why.engine]} is at its usage limit${why.resetsAt ? ` until ${formatClock(why.resetsAt)}` : ''}.`
+      return why.resetsAt
+        ? t('main.schedule.why.usageLimitUntil', { engine: ENGINE_NAME[why.engine], time: formatClock(why.resetsAt) })
+        : t('main.schedule.why.usageLimit', { engine: ENGINE_NAME[why.engine] })
     case 'engine-unavailable':
-      return `${ENGINE_NAME[why.engine]} isn't available.`
+      return t('main.schedule.why.engineUnavailable', { engine: ENGINE_NAME[why.engine] })
     case 'model-unavailable':
-      return `${why.model} is no longer offered.`
+      return t('main.schedule.why.modelUnavailable', { model: why.model })
     case 'folder-missing':
-      return 'The project folder is missing.'
+      return t('main.schedule.why.folderMissing')
     case 'bypass-not-allowed':
-      return 'The session is in Bypass.'
+      return t('main.schedule.why.bypassNotAllowed')
     case 'app-quit':
-      return 'ShanFlow quit mid-run.'
+      return t('main.schedule.why.appQuit')
     default:
-      return 'The session ended on an error.'
+      return t('main.schedule.why.error')
   }
 }

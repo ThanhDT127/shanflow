@@ -4,6 +4,7 @@ import { useStore } from '../../../store'
 import { TERM_BOTTOM_FLOOR } from '../../../store/slices/term-layout'
 import { docZoom } from '../../../fontScale'
 import { DragEdge } from '../../lib/placement/DragEdge'
+import { useT } from '../../../i18n'
 
 const WIDE_PX = 640
 const THREAD_KEEP_PX = 160
@@ -17,6 +18,7 @@ function stopPx(now: number): number {
 }
 
 export function TermBottomFrame({ children }: { children: (wide: boolean) => ReactNode }): React.JSX.Element {
+  const t = useT()
   const ref = useRef<HTMLDivElement>(null)
   const kept = useStore((s) => s.termBottomH)
   const setKept = useStore((s) => s.setTermBottomH)
@@ -55,7 +57,7 @@ export function TermBottomFrame({ children }: { children: (wide: boolean) => Rea
       <DragEdge
         side="top"
         className="term-hedge"
-        label="Resize the Terminal"
+        label={t('files.terminal.resize')}
         min={() => TERM_BOTTOM_FLOOR}
         max={() => stopPx(hRef.current)}
         width={() => hRef.current}

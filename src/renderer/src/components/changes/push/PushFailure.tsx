@@ -8,6 +8,9 @@ import { PassphraseForm, TokenForm, TrustHost } from './CredentialForms'
 import { BranchForm, DeviceCode, PublishForm } from './GitHubForms'
 import { FIX_LABEL, failureCopy, pushHost } from './pushCopy'
 import type { PushFlow } from './usePushFlow'
+import { useT } from '../../../i18n'
+import { richT } from '../../../i18n/rich'
+import { Button } from '../../controls'
 import './push-failure.css'
 
 const OfflineGlyph = (): React.JSX.Element => (
@@ -33,26 +36,25 @@ function UseHttpsConfirm({
   onCancel: () => void
 }): React.JSX.Element {
   const undo = `git remote set-url ${failure.remote} ${failure.url ?? ''}`
+  const t = useT()
   const { copied, copy } = useCopyFeedback(() => undo)
   return (
-    <InlineConfirm className="pushf-step" label="Switch to HTTPS" onCancel={onCancel}>
-      <div className="pushf-q">Switch {failure.remote} to HTTPS?</div>
+    <InlineConfirm className="pushf-step" label={t('review.https.label')} onCancel={onCancel}>
+      <div className="pushf-q">{t('review.https.question', { remote: failure.remote })}</div>
       <div className="pushf-urls">
         <code>{failure.url}</code> → <code>{failure.httpsUrl}</code>
       </div>
       <div className="pushf-undo">
-        To undo: <code>{undo}</code>
+        {richT(t, 'review.https.undo', { command: <code>{undo}</code> })}
         <button type="button" className="pushf-copy" onClick={copy}>
-          {copied ? 'Copied' : 'Copy'}
+          {copied ? t('common.copied') : t('common.copy')}
         </button>
       </div>
       <div className="pushf-actions">
-        <button type="button" className="btn primary" autoFocus disabled={busy} onClick={onConfirm}>
-          {busy ? 'Pushing…' : 'Switch and push'}
-        </button>
-        <button type="button" className="btn" onClick={onCancel}>
-          Cancel
-        </button>
+        <Button variant="primary" autoFocus disabled={busy} onClick={onConfirm}>
+          {busy ? t('review.push.pushing') : t('review.https.switch')}
+        </Button>
+        <Button onClick={onCancel}>{t('common.cancel')}</Button>
       </div>
     </InlineConfirm>
   )
@@ -82,6 +84,7 @@ function StepView({
   failure: Failure
   close: () => void
 }): React.JSX.Element | null {
+  const t = useT()
   const submit = (req: PushFixRequest): void =>
     void flow.fix(req).then((r) => {
       if (r?.kind !== 'failed' || !r.failure.fixes.includes(step)) close()
@@ -91,9 +94,9 @@ function StepView({
     case 'use-https':
       return <UseHttpsConfirm failure={failure} busy={flow.busy} onConfirm={() => submit({ fix: 'use-https' })} onCancel={close} />
     case 'paste-token':
-      return <TokenForm {...props} host={pushHost(failure.url)} />
+      return <TokenForm {...props} host={pushHost(failure.url, t)} />
     case 'enter-passphrase':
-      return <PassphraseForm {...props} keyPath={failure.keyPath ?? 'your SSH key'} />
+      return <PassphraseForm {...props} keyPath={failure.keyPath ?? t('review.passphrase.yourKey')} />
     case 'trust-host':
       return failure.hostKey ? <TrustHost {...props} hostKey={failure.hostKey} /> : null
     case 'publish-github':
@@ -104,10 +107,11 @@ function StepView({
 }
 
 export function PushFailure({ flow }: { flow: PushFlow }): React.JSX.Element | null {
+  const t = useT()
   const [step, setStep] = useState<Step | null>(null)
   const f = flow.failure
   if (!f) return null
-  const copy = failureCopy(f)
+  const copy = failureCopy(f, t)
 
   const choose = (fix: PushFix): void => {
     if (isStep(fix)) return setStep(fix)
@@ -121,32 +125,31 @@ export function PushFailure({ flow }: { flow: PushFlow }): React.JSX.Element | n
       <DeviceCode code={note.code} onCancel={() => void flow.fix({ fix: 'github-sign-in-cancel' })} />
     ) : note?.kind === 'key-copied' ? (
       <>
-        <div className="pushf-note">Key copied. Paste it on the GitHub page that opened, then retry.</div>
+        <div className="pushf-note">{t('review.keyCopied')}</div>
         <div className="pushf-actions">
-          <button type="button" className="btn primary" disabled={flow.busy} onClick={() => void flow.push()}>
-            {flow.busy ? 'Pushing…' : 'Retry'}
-          </button>
-          <button type="button" className="btn" disabled={flow.busy} onClick={flow.dismiss}>
-            Dismiss
-          </button>
+          <Button variant="primary" disabled={flow.busy} onClick={() => void flow.push()}>
+            {flow.busy ? t('review.push.pushing') : t('common.retry')}
+          </Button>
+          <Button disabled={flow.busy} onClick={flow.dismiss}>
+            {t('review.finding.dismiss')}
+          </Button>
         </div>
       </>
     ) : (
       <div className="pushf-actions">
         {f.fixes.map((fix, i) => (
-          <button
+          <Button
             key={fix}
-            type="button"
-            className={i === 0 ? 'btn primary' : 'btn'}
+            variant={i === 0 ? 'primary' : 'secondary'}
             disabled={flow.busy}
             onClick={() => choose(fix)}
           >
-            {FIX_LABEL[fix]}
-          </button>
+            {t(FIX_LABEL[fix])}
+          </Button>
         ))}
-        <button type="button" className="btn" disabled={flow.busy} onClick={flow.dismiss}>
-          Dismiss
-        </button>
+        <Button disabled={flow.busy} onClick={flow.dismiss}>
+          {t('review.finding.dismiss')}
+        </Button>
       </div>
     )
 

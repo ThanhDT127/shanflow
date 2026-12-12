@@ -1,18 +1,21 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useRef } from 'react'
 import { useModalFocus } from './useModalFocus'
+import type { TestId } from '../../../testids'
 
 export function ModalShell({
   label,
   onScrimClick,
   overlayClass,
   modalClass,
+  testId,
   children
 }: {
   label: string
   onScrimClick: () => void
   overlayClass?: string
   modalClass?: string
+  testId?: TestId
   children: React.ReactNode
 }): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
@@ -28,6 +31,7 @@ export function ModalShell({
         role="dialog"
         aria-modal="true"
         aria-label={label}
+        data-testid={testId}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
       >

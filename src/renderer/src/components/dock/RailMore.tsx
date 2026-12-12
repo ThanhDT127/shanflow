@@ -6,6 +6,8 @@ import { RailMenu, type MenuPos } from '../sidebar/RailMenu'
 import { chordLabel } from '../lib/chords'
 import { runCommand } from '../../shortcuts/router'
 import { trace } from '../lib/trace'
+import { useT } from '../../i18n'
+import { SwitchMark } from '../controls'
 
 const log = trace('dock')
 
@@ -18,6 +20,7 @@ const ELLIPSIS = (
 )
 
 export function RailMore({ railRef, onClosed }: { railRef: React.RefObject<HTMLElement | null>; onClosed: () => void }) {
+  const t = useT()
   const [pos, setPos] = useState<MenuPos | null>(null)
   const btnRef = useRef<HTMLButtonElement>(null)
   const sid = useStore((s) => s.activeId)
@@ -37,8 +40,8 @@ export function RailMore({ railRef, onClosed }: { railRef: React.RefObject<HTMLE
       <button
         ref={btnRef}
         className="prail-more"
-        aria-label="More"
-        data-tip="More"
+        aria-label={t('common.more')}
+        data-tip={t('common.more')}
         aria-haspopup="menu"
         aria-expanded={!!pos}
         onClick={(e) => {
@@ -53,12 +56,12 @@ export function RailMore({ railRef, onClosed }: { railRef: React.RefObject<HTMLE
         <RailMenu pos={pos} beside onClose={close} className="ctx-menu prail-menu" alsoInside={[btnRef]}>
           <button onClick={() => run('asides')}>
             <Chat />
-            Side chat
+            {t('files.rail.more.sideChat')}
             <span className="key">{chordLabel('asides')}</span>
           </button>
           <button onClick={() => run('rail.tasks')}>
             <Layers />
-            Background tasks
+            {t('files.tasks.title')}
             <span className="key">{chordLabel('rail.tasks')}</span>
           </button>
           <div className="rail-div" />
@@ -73,12 +76,10 @@ export function RailMore({ railRef, onClosed }: { railRef: React.RefObject<HTMLE
             }}
           >
             <span className="ka-txt">
-              <span>Keep computer awake</span>
-              <small>Only for this session</small>
+              <span>{t('files.rail.more.keepAwake')}</span>
+              <small>{t('files.rail.more.keepAwakeSub')}</small>
             </span>
-            <span className={`switch${awake ? ' on' : ''}`} aria-hidden="true">
-              <i />
-            </span>
+            <SwitchMark on={awake} />
           </button>
         </RailMenu>
       )}

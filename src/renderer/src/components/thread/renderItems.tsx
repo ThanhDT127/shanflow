@@ -37,7 +37,7 @@ import { WakeRows } from './actions/WakeRow'
 import { WorkflowCard } from '../agents/WorkflowCard'
 import { runGate } from '../../tasks/gate'
 import { workflowLaunchError } from '../../tasks/workflow-anchor'
-import { type ActionItem, coalesceThinking, toUnits, topLevel } from './units'
+import { type ActionItem, type StretchEnd, coalesceThinking, toUnits, topLevel } from './units'
 import { seamForAction } from './actions/seam'
 import { MarkdownText } from './MarkdownText'
 import { NoticeRow } from './NoticeRow'
@@ -45,6 +45,7 @@ import { CompactionDivider } from './turn/CompactionDivider'
 import { useThreadSession } from './thread-engine'
 import { CodeReviewUpdate } from './review/CodeReviewUpdate'
 import { isReviewUpdate } from './review/code-reviews'
+import { useT } from '../../i18n'
 
 type SilentItem = Extract<ThreadItem, { role: 'user' | 'note' | 'scope' | 'rewound' | 'wake' | 'nestRecord' | 'carried' }>
 const SILENT_ROLES: ReadonlySet<ThreadItem['role']> = new Set(['user', 'note', 'scope', 'rewound', 'wake', 'nestRecord', 'carried'])
@@ -128,19 +129,21 @@ export function renderItems(
     onDrillIn,
     streaming,
     lineFork,
-    lineForkBefore
+    lineForkBefore,
+    end
   }: {
     onDrillIn?: ((taskId: string) => void) | undefined
     streaming?: boolean | undefined
+    end?: StretchEnd | undefined
     lineFork?: string | undefined
     lineForkBefore?: string | null | undefined
   } = {}
 ) {
-  const units = toUnits(topLevel(coalesceThinking(items)))
+  const units = toUnits(topLevel(coalesceThinking(items)), end)
 
   return units.map((u, j) => {
     if (u.kind === 'group')
-      return <GroupedActions key={u.wake?.id ?? u.items[0]?.id ?? j} items={u.items} wake={u.wake} />
+      return <GroupedActions key={u.wake?.id ?? u.items[0]?.id ?? j} items={u.items} wake={u.wake} still={u.still} />
     if (u.kind === 'wake') return <WakeRows key={u.item.id} item={u.item} />
     if (u.kind === 'editRollup')
       return <EditRollup key={u.items[0]?.id ?? j} path={u.path} items={u.items} />
@@ -200,12 +203,13 @@ function NestedAgentRow({
   item: ActionItem
   onDrillIn: (taskId: string) => void
 }) {
+  const t = useT()
   return (
     <button className="ad-nested" onClick={() => onDrillIn(item.card.id)}>
       <span className={`agent-badge sm ${badgeClass(item.card.agentType)}`}>
         <ToolGlyph kind="task" />
       </span>
-      <span className="ad-nested-task">{item.card.subtitle || 'Sub-agent'}</span>
+      <span className="ad-nested-task">{item.card.subtitle || t('thread.subAgent')}</span>
       <ChevronRight className="ad-nested-chev" />
     </button>
   )

@@ -8,7 +8,9 @@ import { CapCard } from '../composer/CapList'
 import { HEALTH_LINE, McpPanel, detailOf, shortName } from '../composer/McpPanel'
 import type { McpHealth, SessionMcp } from '../composer/useSessionMcp'
 import { nextInLine } from '../sidebar/schedule-words'
+import { whenPhrase } from '../schedules/when-phrase'
 import { RepeatSection, TaskSection } from '../titlebar/ScheduleChip'
+import { useT } from '../../i18n'
 
 export interface OpenCtl {
   isOpen(key: string): boolean
@@ -20,10 +22,11 @@ const SHOWN = 4
 const rank = (h: McpHealth | undefined): number => (h === 'fail' || h === 'auth' ? 0 : h === 'ok' ? 1 : 2)
 
 function Health({ h }: { h: McpHealth }) {
+  const t = useT()
   if (h === 'fail' || h === 'auth')
     return (
       <>
-        <span className="bad">{h === 'fail' ? 'failed' : 'needs auth'}</span>
+        <span className="bad">{t(h === 'fail' ? 'chrome.details.failed' : 'chrome.details.needsAuth')}</span>
         <span className="dot fail" />
       </>
     )
@@ -34,19 +37,20 @@ export function ConnectorsSection({ mcp, ctl }: { mcp: SessionMcp; ctl: OpenCtl 
   const [more, setMore] = useState(false)
   const on = mcp.servers.filter((s) => mcp.health(s)).sort((a, b) => rank(mcp.health(a)) - rank(mcp.health(b)))
   const folds = on.length > SHOWN + 1
+  const t = useT()
   return (
     <section className="dtl-sec">
       <div className="dtl-sh">
-        Connectors
+        {t('chrome.details.connectors')}
         <button
           type="button"
           className="act"
           aria-haspopup="dialog"
           aria-expanded={ctl.isOpen('mcp')}
-          data-tip="Edit connectors"
+          data-tip={t('chrome.details.editConnectors')}
           onClick={(e) => ctl.toggle('mcp', e.currentTarget)}
         >
-          Edit
+          {t('common.edit')}
         </button>
       </div>
       {(folds && !more ? on.slice(0, SHOWN) : on).map((s) => {
@@ -59,7 +63,7 @@ export function ConnectorsSection({ mcp, ctl }: { mcp: SessionMcp; ctl: OpenCtl 
             className="dtl-row dtl-cn"
             aria-haspopup="dialog"
             aria-expanded={ctl.isOpen(`card:${s.name}`)}
-            data-tip={why ? `Failed: ${why}` : HEALTH_LINE[h]}
+            data-tip={why ? t('chrome.details.failedWhy', { why }) : HEALTH_LINE[h]}
             onClick={(e) => ctl.toggle(`card:${s.name}`, e.currentTarget)}
           >
             <span className="tile">{shortName(s)[0]!.toUpperCase()}</span>
@@ -70,10 +74,10 @@ export function ConnectorsSection({ mcp, ctl }: { mcp: SessionMcp; ctl: OpenCtl 
           </button>
         )
       })}
-      {on.length === 0 && <div className="dtl-none">None on</div>}
+      {on.length === 0 && <div className="dtl-none">{t('chrome.details.noneOn')}</div>}
       {folds && (
         <button type="button" className="dtl-more" onClick={() => setMore(!more)}>
-          {more ? 'Show less' : `Show ${on.length - SHOWN} more`}
+          {more ? t('common.showLess') : t('chrome.details.showNMore', { n: on.length - SHOWN })}
         </button>
       )}
     </section>
@@ -120,10 +124,11 @@ function scheduleRows(schedules: ScheduleView[], session: Session): SchedRow[] {
 export function SchedulesSection({ session, ctl }: { session: Session; ctl: OpenCtl }) {
   const schedules = useStore((s) => s.schedules)
   const rows = scheduleRows(schedules, session)
+  const t = useT()
   if (rows.length === 0) return null
   return (
     <section className="dtl-sec">
-      <div className="dtl-sh">Schedules</div>
+      <div className="dtl-sh">{t('chrome.details.schedules')}</div>
       {rows.map(({ view, task }) => (
         <button
           key={view.id}
@@ -134,9 +139,9 @@ export function SchedulesSection({ session, ctl }: { session: Session; ctl: Open
           onClick={(e) => ctl.toggle(`sch:${view.id}`, e.currentTarget)}
         >
           <ScheduleClock className="g" />
-          <span className="t">{task ? view.name : view.frequency.summary}</span>
+          <span className="t">{task ? view.name : whenPhrase(view.when)}</span>
           <span className="end">
-            {!view.enabled ? <span className="q">Paused</span> : view.nextFireAt !== null && `next ${nextInLine(view.nextFireAt)}`}
+            {!view.enabled ? <span className="q">{t('chrome.details.paused')}</span> : view.nextFireAt !== null && t('chrome.schedule.next', { when: nextInLine(view.nextFireAt) })}
           </span>
         </button>
       ))}
@@ -147,9 +152,10 @@ export function SchedulesSection({ session, ctl }: { session: Session; ctl: Open
 export function SchedulePop({ session, id, close }: { session: Session; id: string; close: () => void }) {
   const schedules = useStore((s) => s.schedules)
   const row = scheduleRows(schedules, session).find((r) => r.view.id === id)
+  const t = useT()
   if (!row) return null
   return (
-    <div className="sched-pop" role="dialog" aria-label="Schedule">
+    <div className="sched-pop" role="dialog" aria-label={t('chrome.details.schedule')}>
       {row.task ? <TaskSection task={row.view} close={close} /> : <RepeatSection repeat={row.view} close={close} />}
     </div>
   )

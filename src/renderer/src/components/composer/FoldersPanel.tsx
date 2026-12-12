@@ -2,8 +2,10 @@
 import { Close, Folder, FolderPlus } from '../icons'
 import { folderName } from './folder-name'
 import { folderParent, type Folders } from './folders'
+import { getT, useT } from '../../i18n'
 
-export const addedCount = ({ dirs }: Folders): string | undefined => (dirs.length ? `${dirs.length} added` : undefined)
+export const addedCount = ({ dirs }: Folders): string | undefined =>
+  dirs.length ? getT()('composer.folders.added', { count: dirs.length }) : undefined
 
 function FolderRow({ path, children }: { path: string; children: React.ReactNode }) {
   return (
@@ -18,21 +20,22 @@ function FolderRow({ path, children }: { path: string; children: React.ReactNode
 
 export function FoldersPanel({ folders }: { folders: Folders }) {
   const { project, dirs, add, remove } = folders
+  const t = useT()
   return (
-    <div className="pill-dropdown add-panel dirs-panel" role="group" aria-label="Folders">
+    <div className="pill-dropdown add-panel dirs-panel" role="group" aria-label={t('composer.folders.title')}>
       <div className="cap-head">
-        <span className="cap-title">Folders</span>
+        <span className="cap-title">{t('composer.folders.title')}</span>
         <span className="cap-cnt">{addedCount(folders)}</span>
       </div>
       <div className="cap-list">
         {project && (
           <FolderRow path={project}>
-            <span className="tag">project</span>
+            <span className="tag">{t('composer.cap.prov.project')}</span>
           </FolderRow>
         )}
         {dirs.map((dir) => (
           <FolderRow key={dir} path={dir}>
-            <button type="button" className="rm" aria-label={`Remove ${folderName(dir)}`} data-tip="Remove" onClick={() => remove(dir)}>
+            <button type="button" className="rm" aria-label={t('composer.removeNamed', { name: folderName(dir) })} data-tip={t('common.remove')} onClick={() => remove(dir)}>
               <Close />
             </button>
           </FolderRow>
@@ -41,7 +44,7 @@ export function FoldersPanel({ folders }: { folders: Folders }) {
       <div className="d-add">
         <button type="button" className="add-opt" onClick={add}>
           <FolderPlus className="ao-ic" />
-          <span className="ao-t">Add folder</span>
+          <span className="ao-t">{t('composer.folders.add')}</span>
         </button>
       </div>
     </div>

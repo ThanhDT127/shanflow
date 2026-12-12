@@ -10,14 +10,16 @@ import { keyText, keyTip } from './lib/chords'
 import { Copy, QuoteMark, AskAside } from './icons'
 import { trace } from './lib/trace'
 import { selectedText } from './thread/prose/webCopy'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../i18n'
 
 const log = trace('app')
 
 type SelSurface = 'thread' | 'file' | 'changes' | 'aside'
 type Verb = 'copy' | 'quote' | 'ask'
-type Sel = { text: string; rect: DOMRect; surface: SelSurface; turn?: number; done?: Verb; message?: AsideMessageRef }
+type Sel = { text: string; rect: DOMRect; surface: SelSurface; done?: Verb; message?: AsideMessageRef }
 
-const DONE: Record<Verb, string> = { copy: 'Copied', quote: 'Quoted', ask: 'Opened in side chat' }
+const DONE: Record<Verb, MessageKey> = { copy: 'common.copied', quote: 'chrome.sel.quoted', ask: 'chrome.sel.opened' }
 
 function selectionSurface(anchor: Element, focus: Element): SelSurface | null {
   if (anchor.closest('.aside-a') && focus.closest('.aside-a')) return 'aside'
@@ -25,14 +27,6 @@ function selectionSurface(anchor: Element, focus: Element): SelSurface | null {
   if (anchor.closest('.glance-body') && focus.closest('.glance-body')) return 'file'
   if (anchor.closest('.review-diff') && focus.closest('.review-diff')) return 'changes'
   return null
-}
-
-function userOrdinal(turnEl: HTMLElement | null): number | undefined {
-  const id = turnEl?.dataset.turnId ?? turnEl?.dataset.itemIds?.split(' ')[0]
-  const s = useStore.getState()
-  const items = (s.activeId && s.threads[s.activeId]) || []
-  const at = items.findIndex((it) => it.id === id)
-  return at < 0 ? undefined : items.slice(0, at + 1).filter((it) => it.role === 'user').length || undefined
 }
 
 function turnMessage(turnEl: HTMLElement | null): AsideMessageRef | undefined {
@@ -60,13 +54,11 @@ export function threadSelection(): Sel | null {
   if (!surface) return null
   if (surface !== 'aside' && a.closest('[contenteditable="true"], .asides-panel, .composer-wrap')) return null
   const turnEl = surface === 'thread' ? a.closest<HTMLElement>('.turn') : null
-  const turn = turnEl ? userOrdinal(turnEl) : undefined
   const message = turnMessage(turnEl)
   return {
     text,
     rect: sel.getRangeAt(0).getBoundingClientRect(),
     surface,
-    ...(turn ? { turn } : {}),
     ...(message ? { message } : {})
   }
 }
@@ -84,6 +76,7 @@ export function placeSelMenu(
 }
 
 export function SelectionToolbar() {
+  const t = useT()
   const quoteToComposer = useStore((s) => s.quoteToComposer)
   const seedAsideAttach = useStore((s) => s.seedAsideAttach)
   const quoteInAside = useStore((s) => s.quoteInAside)
@@ -174,7 +167,7 @@ export function SelectionToolbar() {
     run()
     setSel({ ...sel, done: v })
   }
-  const label = (v: Verb, name: string) => (sel.done === v ? DONE[v] : name)
+  const label = (v: Verb, name: string) => (sel.done === v ? t(DONE[v]) : name)
   const cls = (v: Verb) => (sel.done === v ? 'done' : undefined)
   const inAside = sel.surface === 'aside'
 
@@ -183,38 +176,38 @@ export function SelectionToolbar() {
       ref={menuRef}
       className={sel.surface === 'file' || sel.surface === 'changes' ? 'sel-menu in-file' : 'sel-menu'}
       role="toolbar"
-      aria-label="Selection actions"
+      aria-label={t('chrome.sel.label')}
       onMouseDown={(e) => e.preventDefault()}
       style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999 }}
     >
       <button
         type="button"
         className={cls('copy')}
-        data-tip="Copy"
+        data-tip={t('common.copy')}
         data-key={keyText({ code: 'KeyC', accel: true })}
         onClick={verb('copy', () => copyText(sel.text))}
       >
         <Copy />
-        {label('copy', 'Copy')}
+        {label('copy', t('common.copy'))}
       </button>
       <button
         type="button"
         className={cls('quote')}
-        onClick={verb('quote', () => (inAside ? quoteInAside(sel.text) : quoteToComposer(sel.text, sel.turn)))}
+        onClick={verb('quote', () => (inAside ? quoteInAside(sel.text) : quoteToComposer(sel.text)))}
       >
         <QuoteMark />
-        {label('quote', 'Quote')}
+        {label('quote', t('chrome.va.quote'))}
       </button>
       {!inAside && (
         <button
           type="button"
           className={cls('ask')}
-          data-tip="Ask in side chat"
+          data-tip={t('chrome.va.aside')}
           {...keyTip('asides')}
           onClick={verb('ask', () => seedAsideAttach(sel.text, sel.message))}
         >
           <AskAside />
-          {label('ask', 'Ask in side chat')}
+          {label('ask', t('chrome.va.aside'))}
         </button>
       )}
     </div>

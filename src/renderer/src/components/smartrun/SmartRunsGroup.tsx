@@ -8,13 +8,16 @@ import { trace } from '../lib/trace'
 import { FactDot } from '../lib/FactDot'
 import { ConfirmSheet } from '../sidebar/FamilySheets'
 import { asksFirst } from './runMeta'
-import { SmartRunRowView } from './SmartRunRowView'
+import { SmartRunMark, SmartRunRowView } from './SmartRunRowView'
+import { GroupHead } from '../dock/terminal/GroupHead'
+import { useT } from '../../i18n'
 
 const log = trace('smartrun')
 
 export { SmartRunMark } from './SmartRunRowView'
 
 export function SmartRunsGroup({ projectId }: { projectId: string }): React.JSX.Element {
+  const t = useT()
   const runs = useStore((s) => s.smartRuns[projectId])
   const folder = useStore((s) => runWorktreeOf(s, s.activeId)?.path)
   const loadSmartRuns = useStore((s) => s.loadSmartRuns)
@@ -29,21 +32,17 @@ export function SmartRunsGroup({ projectId }: { projectId: string }): React.JSX.
   }, [projectId, loadSmartRuns])
 
   const list = inFolder(runs ?? [], folder)
+  const openNew = (): void => {
+    log('newrun.open', { projectId })
+    openNewSmartRun(projectId)
+  }
   return (
-    <div className="srun-group" role="group" aria-label="Smart runs">
-      <div className="t-grp">Smart runs</div>
+    <div className="srun-group" role="group" aria-label={t('composer.run.group')}>
+      <GroupHead icon={<SmartRunMark />} label={t('composer.run.group')} add={{ label: t('composer.run.new'), onClick: openNew }} />
       {list.map((run) => (
         <SmartRunRow key={run.id} run={run} selected={run.id === selectedId} />
       ))}
-      <button
-        className="srun-row new"
-        onClick={() => {
-          log('newrun.open', { projectId })
-          openNewSmartRun(projectId)
-        }}
-      >
-        <span className="np">＋</span>New smart run
-      </button>
+      {list.length === 0 && <div className="grp-empty">{t('composer.run.empty')}</div>}
     </div>
   )
 }
@@ -80,24 +79,25 @@ function SmartRunRow({ run, selected }: { run: SmartRunView; selected: boolean }
 }
 
 function RemoveRunSheet({ run, onClose }: { run: SmartRunView; onClose: () => void }): React.JSX.Element {
+  const t = useT()
   const deleteSmartRun = useStore((s) => s.deleteSmartRun)
   const running = run.status === 'running'
   return (
     <ConfirmSheet
-      label="Remove smart run"
+      label={t('composer.run.removeSheet')}
       className="remove-run"
-      head={`Remove “${run.name}”?`}
+      head={t('composer.run.removeHead', { name: run.name })}
       body={
         running ? (
           <>
-            Running
+            {t('composer.run.state.running')}
             <FactDot />
-            it stops first
+            {t('composer.run.stopsFirst')}
           </>
         ) : undefined
       }
       danger={{
-        label: 'Remove',
+        label: t('common.remove'),
         run: () => deleteSmartRun(run.id)
       }}
       onClose={onClose}

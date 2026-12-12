@@ -4,33 +4,39 @@ import { modelLabelFromRaw } from '@shared/protocol'
 import type { ThreadItem } from '../../../store'
 import type { State } from '../../../store/types'
 import { listedModel } from '../../lib/model-label'
-import { plural } from '../../lib/plural'
+import { getT } from '../../../i18n'
+import { textRecord } from '../../../i18n/lazy'
 
 export type RestoreBlock = NonNullable<RewindFilesPreview['unavailableReason']> | ExternalEngine
 
-export const RESTORE_REASON: Partial<Record<RestoreBlock, string>> = {
-  codex: 'Codex doesn’t keep file checkpoints, so files can’t be restored.',
-  antigravity: 'Antigravity doesn’t keep file checkpoints, so files can’t be restored.',
-  'session-not-live': 'The session couldn’t be reopened, so files can’t be restored.',
-  unclassified: 'Some file changes weren’t recorded, so files can’t be restored.'
-}
+export const RESTORE_REASON: Partial<Record<RestoreBlock, string>> = textRecord({
+  codex: 'thread.rewind.reason.codex',
+  antigravity: 'thread.rewind.reason.antigravity',
+  'session-not-live': 'thread.rewind.reason.notLive',
+  unclassified: 'thread.rewind.reason.unclassified'
+})
 
 export function restoreCounts(files: RewindFilesPreview['files']): { reverted: number; removed: number } {
   const removed = files.filter((f) => f.status === 'removed').length
   return { reverted: files.length - removed, removed }
 }
 
-export const filesLabel = (n: number): string => plural(n, 'file')
+export const filesLabel = (n: number): string => getT()('common.fileCount', { count: n })
 
 export function receiptText(turn: number, restored: { reverted: number; removed: number } | undefined): {
   to: string
   files: string
 } {
-  const to = turn > 0 ? `turn ${turn}` : 'the start'
-  if (!restored) return { to, files: 'files not restored' }
-  const n = restored.reverted + restored.removed
-  const fates = restored.removed ? ` (${restored.reverted} reverted, ${restored.removed} removed)` : ''
-  return { to, files: `restored ${filesLabel(n)}${fates}` }
+  const t = getT()
+  const to = turn > 0 ? t('thread.rewind.toTurn', { turn: String(turn) }) : t('thread.rewind.toStart')
+  if (!restored) return { to, files: t('thread.rewind.notRestored') }
+  const files = filesLabel(restored.reverted + restored.removed)
+  return {
+    to,
+    files: restored.removed
+      ? t('thread.rewind.restoredFates', { files, reverted: restored.reverted, removed: restored.removed })
+      : t('thread.rewind.restored', { files })
+  }
 }
 
 export const turnsBefore = (items: ThreadItem[], idx: number): number =>

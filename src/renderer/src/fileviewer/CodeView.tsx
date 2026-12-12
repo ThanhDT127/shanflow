@@ -7,6 +7,7 @@ import { markLine } from './markLine'
 import { GutterMarks, conflictLines, type GitLines } from './gitMarks'
 import { trace } from '../components/lib/trace'
 import { useMeasuredRowHeight, useRowWindow } from '../components/lib/useRowWindow'
+import { useT } from '../i18n'
 
 const log = trace('fileviewer')
 const MAX_HIGHLIGHT_CHARS = 300_000
@@ -28,6 +29,7 @@ export function CodeView({
   focusLine?: number | undefined
   git?: GitLines | undefined
 }): React.JSX.Element {
+  const t = useT()
   const target = content.line
   const probeRef = useRef<HTMLDivElement>(null)
   const noWindow = useRef<HTMLElement | null>(null)
@@ -78,8 +80,7 @@ export function CodeView({
           <svg fill="none" stroke="currentColor" strokeWidth="1.9" viewBox="0 0 24 24">
             <path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
           </svg>
-          Large file — showing the first {lines.length.toLocaleString()} lines (5 MB preview limit).
-          Open in your editor to see the whole file.
+          {t('files.code.truncated', { count: t.number(lines.length) })}
         </div>
       )}
       <div className={wrap ? 'fv-code wrap' : 'fv-code'}>

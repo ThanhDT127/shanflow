@@ -5,10 +5,12 @@ import { useStore } from '../../store'
 import { sessionStatus } from '../../store/session-status'
 import { liveRunSession } from '../../store/schedule-selectors'
 import { trace } from '../lib/trace'
+import { getT } from '../../i18n'
 import { focusRowOnMount } from './focus'
 import { deadlineTitle, pendingDeadline } from './list-status'
 import type { RunLive } from './run-outcome'
 import { firstLine, onceWords } from './when-words'
+import { whenPhrase } from './when-phrase'
 
 const log = trace('schedules')
 const CLOCK_TICK_MS = 30_000
@@ -24,13 +26,17 @@ export function useClock(): number {
 
 export const isRepeat = (view: ScheduleView): boolean => view.target.kind === 'session'
 
+export const isKept = (view: ScheduleView): boolean => view.target.kind === 'kept-session'
+
+export const inSession = (view: ScheduleView): boolean => view.target.kind !== 'new-session'
+
 export const targetSession = (target: ScheduleTarget): string | undefined =>
   target.kind === 'session' ? target.sessionId : undefined
 
 export const scheduleName = (view: ScheduleView): string => (isRepeat(view) ? firstLine(view.prompt) : view.name)
 
 export const whenSummary = (view: ScheduleView, now: number): string =>
-  view.when.kind === 'once' ? onceWords(view.when.at, now) : view.frequency.summary
+  view.when.kind === 'once' ? onceWords(view.when.at, now) : whenPhrase(view.when)
 
 const WAITING: ReadonlySet<SessionStatus> = new Set(['awaiting-permission', 'awaiting-input'])
 
@@ -80,7 +86,7 @@ function flashHint(hint: string): void {
 async function afterRunNow(id: string, result: RunNowResult, openRun: (view: ScheduleView) => void): Promise<void> {
   if (result.started) return
   log.warn('run-now.not-started', { id, why: result.why.kind })
-  if (result.why.kind === 'error') return flashHint(`Didn’t start: ${result.why.message}`)
+  if (result.why.kind === 'error') return flashHint(getT()('schedules.run.notStarted', { reason: result.why.message }))
   if (result.why.kind !== 'previous-still-running') return
   await useStore.getState().loadSchedules()
   const fresh = useStore.getState().schedules.find((t) => t.id === id)
@@ -108,7 +114,7 @@ export function useScheduleActions(): ScheduleActions {
     edit: (view) => openScheduleForm(draftOf(view), view.id),
     duplicate: (view) => {
       const { id: _id, ...draft } = draftOf(view)
-      openScheduleForm({ ...draft, name: `${view.name} (copy)` })
+      openScheduleForm({ ...draft, name: getT()('schedules.actions.copyName', { name: view.name }) })
     },
     openRepeat: (view) => {
       if (view.target.kind === 'session') openSchedulePopover(view.target.sessionId)

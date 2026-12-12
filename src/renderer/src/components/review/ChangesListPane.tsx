@@ -4,8 +4,11 @@ import { SurfaceHead } from '../lib/placement/SurfaceHead'
 import { ChangesPanel } from '../ChangesPanel'
 import { REVIEW_RUNGS, type ReaderPlacement } from './placement'
 import { useCloseChanges, usePlaceChanges } from './usePlaceChanges'
+import { ChangesWorktree } from './ChangesWorktree'
+import { useT } from '../../i18n'
 
 export function ChangesListPane({ placement }: { placement: ReaderPlacement }): React.JSX.Element {
+  const t = useT()
   const tmOn = useStore((s) => s.tmOn)
   const narrow = placement !== 'full'
   const onPlacement = usePlaceChanges(null)
@@ -14,12 +17,13 @@ export function ChangesListPane({ placement }: { placement: ReaderPlacement }): 
     <>
       <SurfaceHead
         dock
-        title={<span className="chg-title">{tmOn ? 'History' : 'Changes'}</span>}
+        title={<span className="chg-title">{tmOn ? t('review.window.history') : t('review.window.changes')}</span>}
+        meta={<ChangesWorktree />}
         placement={placement}
         allowedModes={narrow ? REVIEW_RUNGS : []}
         onPlacement={onPlacement}
-        switcherLabel="Changes placement"
-        {...(narrow ? { onClose: close, closeTitle: 'Close Changes' } : {})}
+        switcherLabel={t('review.changes.placement')}
+        {...(narrow ? { onClose: close, closeTitle: t('review.changes.close') } : {})}
       />
       <div className="pfacet show">
         <ChangesPanel />

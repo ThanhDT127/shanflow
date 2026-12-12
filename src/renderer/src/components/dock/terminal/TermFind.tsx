@@ -4,6 +4,7 @@ import type { TerminalHandle } from './xtermHandle'
 import type { TermFindResult } from './termSearch'
 import { FileFindBar } from '../../FileFindBar'
 import { focusFindField, useFindTarget } from '../../../shortcuts/findTargets'
+import { useT } from '../../../i18n'
 
 const NONE: TermFindResult = { index: -1, count: 0 }
 
@@ -14,6 +15,7 @@ export function TermFind({
   stage: React.RefObject<HTMLElement | null>
   terminal: () => TerminalHandle | undefined
 }): React.JSX.Element | null {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [found, setFound] = useState(NONE)
@@ -55,7 +57,7 @@ export function TermFind({
   return (
     <div className="term-find" ref={bar}>
       <FileFindBar
-        label="Find in terminal"
+        label={t('files.terminal.find')}
         query={query}
         count={{ cur: found.index + 1, total: found.count }}
         onQuery={(q) => {

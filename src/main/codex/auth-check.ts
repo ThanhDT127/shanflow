@@ -67,7 +67,7 @@ export class CodexAuthCheck implements AuthMonitor, AccountObserver {
       case 'snapshot':
         return this.loginChanged() ? this.shutDown() : Promise.resolve(this.snapshot())
       case 'reread':
-        return this.reread()
+        return this.deps.current() && this.signedInElsewhere() ? this.respawnForNewLogin() : this.reread()
       case 'rebind':
         return this.rebind()
       case 'restart':
@@ -114,6 +114,7 @@ export class CodexAuthCheck implements AuthMonitor, AccountObserver {
   }
 
   public loginReplaced(): void {
+    if (this.deps.current()) this.launchedLogin = this.deps.loginStamp()
     this.availability.loginReplaced()
   }
 
@@ -145,6 +146,11 @@ export class CodexAuthCheck implements AuthMonitor, AccountObserver {
   private signedInElsewhere(): boolean {
     const { state } = this.snapshot()
     return (state === 'signed-out' || state === 'rejected') && this.deps.loginStamp() !== this.launchedLogin
+  }
+
+  private async respawnForNewLogin(): Promise<EngineAuth> {
+    await this.shutDown()
+    return this.deps.current() ? this.snapshot() : this.first()
   }
 
   private shutDown(): Promise<EngineAuth> {

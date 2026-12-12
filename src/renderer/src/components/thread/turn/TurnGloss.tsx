@@ -9,11 +9,12 @@ import { Delta } from '../actions/StatusMarks'
 import { ChangePeek } from './ChangePeek'
 import { turnFiles } from './turnFiles'
 import { useThreadSession } from '../thread-engine'
-import { plural } from '../../lib/plural'
+import { useT } from '../../../i18n'
 
 const PEEK_OPEN_MS = 200
 
 export function TurnGloss({ items }: { items: ThreadItem[] }) {
+  const t = useT()
   const scopeChangesToTurn = useStore((s) => s.scopeChangesToTurn)
   const openTmPointForTurn = useStore((s) => s.openTmPointForTurn)
   const openReview = useStore((s) => s.openReview)
@@ -33,7 +34,7 @@ export function TurnGloss({ items }: { items: ThreadItem[] }) {
   const files = paths.length
   const additions = diffs.reduce((n, d) => n + d.additions, 0)
   const deletions = diffs.reduce((n, d) => n + d.deletions, 0)
-  const count = plural(files, 'file')
+  const count = t('common.fileCount', { count: files })
 
   const anchor = items.find(holdsAnchor)
   const gloss = anchor?.gloss

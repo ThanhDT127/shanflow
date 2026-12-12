@@ -33,6 +33,8 @@ export async function openMcpSession(lease: McpLease, server: AppToolServer): Pr
     mcp.registerTool(def.name, config, async (args, extra) => {
       if (!lease.admits(extra._meta)) return refuse(refusals.child)
       if (!lease.attached()) return refuse(refusals.detached)
+      const early = lease.earlyResult(server.name, def.name, args)
+      if (early) return toolResult(await early)
       return toolResult(await server.call(lease.sessionId, def.name, args, extra.signal))
     })
   }

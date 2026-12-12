@@ -13,5 +13,5 @@ export function withoutHash(url: string): string {
 }
 
 export function loadUrl(page: BrowserPage, to: GuestNav): string {
-  return typeof to === 'object' ? to.url : page.shows.kind === 'unreachable' ? page.shows.url : page.url
+  return typeof to === 'object' ? to.url : page.shows.kind === 'unreachable' || page.shows.kind === 'untrusted' ? page.shows.url : page.url
 }

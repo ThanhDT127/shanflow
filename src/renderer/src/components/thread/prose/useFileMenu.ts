@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { createContext, useState, type ComponentType, type MouseEvent } from 'react'
+import { getT } from '../../../i18n'
 import type { MenuPos } from '../../sidebar/RailMenu'
 
 export interface FileMenuProps {
@@ -10,7 +11,7 @@ export interface FileMenuProps {
 }
 
 export const revealLabel = (): string =>
-  window.api.platform === 'win32' ? 'Show in File Explorer' : 'Reveal in Finder'
+  getT()(window.api.platform === 'win32' ? 'thread.file.showInExplorer' : 'thread.file.revealInFinder')
 
 export const FileLinkMenuContext = createContext<ComponentType<FileMenuProps> | null>(null)
 

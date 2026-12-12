@@ -5,6 +5,7 @@ import { FilterField } from '../../components/lib/FilterField'
 import { relAgo } from '../../components/lib/rel-time'
 import { isComposing } from '../../components/lib/keyboard'
 import { FactDot } from '../../components/lib/FactDot'
+import { useT } from '../../i18n'
 
 const MORE_PX = 120
 
@@ -62,6 +63,7 @@ export function CommitPicker({
   onMore: () => void
   onPick: (c: GitCommit) => void
 }): React.JSX.Element {
+  const t = useT()
   const [query, setQuery] = useState('')
   const [hot, setHot] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)
@@ -103,14 +105,14 @@ export function CommitPicker({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={onKey}
-        placeholder="Find a commit…"
-        aria-label="Find a commit"
+        placeholder={t('review.history.find.placeholder')}
+        aria-label={t('review.history.find.label')}
       />
-      <div className="cp-list" ref={listRef} role="listbox" aria-label="Commits" onScroll={near}>
+      <div className="cp-list" ref={listRef} role="listbox" aria-label={t('review.history.commits')} onScroll={near}>
         {blank ? (
           <div className="cp-none">{empty}</div>
         ) : page.loaded && hits.length === 0 && !page.more ? (
-          <div className="cp-none">No commits match.</div>
+          <div className="cp-none">{t('review.history.noMatch')}</div>
         ) : (
           hits.map((c, i) => (
             <CommitRow
@@ -123,7 +125,7 @@ export function CommitPicker({
             />
           ))
         )}
-        {(page.loading || !page.loaded) && <div className="cp-none">Loading…</div>}
+        {(page.loading || !page.loaded) && <div className="cp-none">{t('common.loading')}</div>}
       </div>
     </div>
   )

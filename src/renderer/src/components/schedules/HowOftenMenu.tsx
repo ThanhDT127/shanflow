@@ -6,7 +6,8 @@ import { useReturnFocus } from './focus'
 import { ChevMark } from './marks'
 import { stepOption } from './RunsInPicker'
 import { menuUnder } from './ScheduleMenu'
-import { CHOICE_GROUPS, offInSession, SESSION_OFF_WHY, type WhenChoice } from './when-form'
+import { useT } from '../../i18n'
+import { CHOICE_GROUPS, offInSession, sessionOffWhy, type WhenChoice } from './when-form'
 
 interface Props {
   choice: WhenChoice | null
@@ -20,9 +21,10 @@ interface ListProps extends Props {
   onClose: () => void
 }
 
-const labelOf = (choice: WhenChoice | null): string => CHOICE_GROUPS.flat().find((c) => c.value === choice)?.label ?? 'How often'
+const labelOf = (choice: WhenChoice | null): string | undefined => CHOICE_GROUPS.flat().find((c) => c.value === choice)?.label
 
 function ChoiceList({ choice, inSession, onPick, pos, trigger, onClose }: ListProps) {
+  const t = useT()
   const ref = useRef<HTMLDivElement>(null)
   useReturnFocus()
   useEffect(() => {
@@ -31,7 +33,7 @@ function ChoiceList({ choice, inSession, onPick, pos, trigger, onClose }: ListPr
   }, [])
   return (
     <RailMenu pos={pos} onClose={onClose} className="sch-menu hpop" menuRef={ref} alsoInside={[trigger]}>
-      <div role="listbox" aria-label="How often" onKeyDown={stepOption}>
+      <div role="listbox" aria-label={t('schedules.how.label')} onKeyDown={stepOption}>
         {CHOICE_GROUPS.map((group, i) => (
           <Fragment key={group[0]?.value}>
             {i > 0 && <div className="rail-div" role="separator" />}
@@ -45,7 +47,7 @@ function ChoiceList({ choice, inSession, onPick, pos, trigger, onClose }: ListPr
                   role="option"
                   aria-selected={on}
                   aria-disabled={off || undefined}
-                  data-tip={off ? SESSION_OFF_WHY : undefined}
+                  data-tip={off ? sessionOffWhy() : undefined}
                   onClick={() => {
                     if (off) return
                     onPick(c.value)
@@ -65,6 +67,7 @@ function ChoiceList({ choice, inSession, onPick, pos, trigger, onClose }: ListPr
 }
 
 export function HowOftenMenu({ choice, inSession, onPick }: Props) {
+  const t = useT()
   const [pos, setPos] = useState<MenuPos | null>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const unpicked = choice === null
@@ -79,12 +82,12 @@ export function HowOftenMenu({ choice, inSession, onPick }: Props) {
         ref={trigger}
         type="button"
         className="pick w-rep"
-        aria-label="How often"
+        aria-label={t('schedules.how.label')}
         aria-haspopup="listbox"
         aria-expanded={!!pos}
         onClick={(e) => setPos(pos ? null : menuUnder(e.currentTarget))}
       >
-        {labelOf(choice)}
+        {labelOf(choice) ?? t('schedules.how.label')}
         <ChevMark />
       </button>
       {pos && <ChoiceList choice={choice} inSession={inSession} onPick={onPick} pos={pos} trigger={trigger} onClose={() => setPos(null)} />}

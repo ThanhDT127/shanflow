@@ -5,10 +5,12 @@ import { isComposing } from '../components/lib/keyboard'
 import { trace } from '../components/lib/trace'
 import { ENTER, ESC, ownKeyTip } from '../components/lib/keyHint'
 import { focusFindField, useFindTarget } from '../shortcuts/findTargets'
+import { useT } from '../i18n'
 
 const log = trace('fileviewer')
 
 export function FindBar({ onClose }: { onClose: () => void }): React.JSX.Element {
+  const t = useT()
   const [query, setQuery] = useState('')
   const [result, setResult] = useState<FindResult | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -80,8 +82,8 @@ export function FindBar({ onClose }: { onClose: () => void }): React.JSX.Element
           ref={inputRef}
           className="fv-find-input"
           type="text"
-          placeholder="Find"
-          aria-label="Find in file"
+          placeholder={t('files.find.placeholder')}
+          aria-label={t('files.find.label')}
           value={query}
           onChange={(e) => search(e.target.value)}
           onKeyDown={onKey}
@@ -89,8 +91,8 @@ export function FindBar({ onClose }: { onClose: () => void }): React.JSX.Element
         {count && <span className="fv-find-count">{count}</span>}
         <button
           className="fv-find-btn"
-          aria-label="Previous match"
-          data-tip="Previous" {...ownKeyTip({ ...ENTER, shift: true })}
+          aria-label={t('files.find.prev.label')}
+          data-tip={t('files.find.prev.tip')} {...ownKeyTip({ ...ENTER, shift: true })}
           onClick={() => step(false)}
         >
           <svg fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
@@ -99,15 +101,15 @@ export function FindBar({ onClose }: { onClose: () => void }): React.JSX.Element
         </button>
         <button
           className="fv-find-btn"
-          aria-label="Next match"
-          data-tip="Next" {...ownKeyTip(ENTER)}
+          aria-label={t('files.find.next.label')}
+          data-tip={t('files.find.next.tip')} {...ownKeyTip(ENTER)}
           onClick={() => step(true)}
         >
           <svg fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
             <path d="m6 9 6 6 6-6" />
           </svg>
         </button>
-        <button className="fv-find-btn" aria-label="Close find" data-tip="Close" {...ownKeyTip(ESC)} onClick={onClose}>
+        <button className="fv-find-btn" aria-label={t('files.find.close.label')} data-tip={t('common.close')} {...ownKeyTip(ESC)} onClick={onClose}>
           <svg fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
             <path d="m6 6 12 12M18 6 6 18" />
           </svg>

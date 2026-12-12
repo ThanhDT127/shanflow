@@ -4,13 +4,15 @@ import type { InAppPlacement, ToolScope, ToolWindowTool } from '@shared/protocol
 import { SurfaceHead, type SurfaceHeadBack } from '../components/lib/placement/SurfaceHead'
 import type { PlacementWaiting } from '../components/lib/placement/PlacementSwitcher'
 import type { PlacementMode } from '../components/lib/placement/mode'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../i18n'
 
-export const TOOL_NAME: Record<ToolWindowTool, string> = {
-  files: 'Files',
-  changes: 'Changes',
-  terminal: 'Terminal',
-  browser: 'Browser',
-  tasks: 'Background tasks'
+const TOOL_NAME: Record<ToolWindowTool, MessageKey> = {
+  files: 'files.title',
+  changes: 'files.tool.changes',
+  terminal: 'files.terminal.title',
+  browser: 'files.browser.title',
+  tasks: 'files.tasks.title'
 }
 
 export function ToolWindowFrame({
@@ -38,6 +40,8 @@ export function ToolWindowFrame({
   beforeBack?: () => Promise<void>
   children: ReactNode
 }): React.JSX.Element {
+  const t = useT()
+  const name = t(TOOL_NAME[tool])
   const toMain = (m: PlacementMode): void => {
     if (m === 'window' || m === 'popover' || m === 'bottom' || !scope) return
     const place = (): void => void window.api.placeTool(tool, scope, m)
@@ -51,7 +55,7 @@ export function ToolWindowFrame({
         title={
           <>
             {lead}
-            <span className="tw-title">{title ?? TOOL_NAME[tool]}</span>
+            <span className="tw-title">{title ?? name}</span>
           </>
         }
         actions={actions}
@@ -59,7 +63,7 @@ export function ToolWindowFrame({
         allowedModes={[...offered, 'window']}
         onPlacement={toMain}
         back={back}
-        switcherLabel={`${TOOL_NAME[tool]} placement`}
+        switcherLabel={t('files.toolPlacement', { tool: name })}
         waiting={waiting}
       />
       <div className="tw-body">{children}</div>

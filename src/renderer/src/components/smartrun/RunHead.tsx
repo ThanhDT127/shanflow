@@ -3,8 +3,9 @@ import type { SmartRunView } from '@shared/protocol'
 import { Facts } from '../lib/FactDot'
 import { stateWord } from './meta'
 import { runDisabledReason, runVerb } from './runMeta'
-import { AddrHost, OpenMark, PENDING_WORD, type RunPending } from './SmartRunRowView'
+import { AddrHost, OpenMark, pendingWord, type RunPending } from './SmartRunRowView'
 import { HEAD_MARK, HeadButton } from '../dock/terminal/ItemHead'
+import { useT } from '../../i18n'
 
 export function RunHeadState({
   run,
@@ -17,13 +18,14 @@ export function RunHeadState({
   className: string
   onOpenAddress: (url: string) => void
 }): React.JSX.Element | null {
-  if (pending) return <span className={className}>{PENDING_WORD[pending]}</span>
+  const t = useT()
+  if (pending) return <span className={className}>{pendingWord(pending)}</span>
   const word = stateWord(run)
   if (!word) return null
   const tone = `${className} ${word.tone}`
   if (word.address)
     return (
-      <button className={`${tone} addr`} data-tip={`Open ${word.address.host}`} onClick={() => onOpenAddress(word.address!.url)}>
+      <button className={`${tone} addr`} data-tip={t('composer.run.openAddress', { host: word.address.host })} onClick={() => onOpenAddress(word.address!.url)}>
         <AddrHost host={word.address.host} />
         <OpenMark />
       </button>
@@ -53,6 +55,7 @@ export function RunHeadButtons({
   runWaiting?: string | undefined
   handlers: RunHeadHandlers
 }): React.JSX.Element {
+  const t = useT()
   const busy = pending != null
   const service = run.service
   const reason = runDisabledReason(run) ?? runWaiting ?? null
@@ -65,16 +68,16 @@ export function RunHeadButtons({
       ) : (
         <>
           {service && service.state !== 'starting' && (
-            <HeadButton label="Restart" disabled={busy} onClick={handlers.onRestart}>
+            <HeadButton label={t('composer.run.restart')} disabled={busy} onClick={handlers.onRestart}>
               {HEAD_MARK.restart}
             </HeadButton>
           )}
-          <HeadButton label="Stop" disabled={busy} onClick={handlers.onStop}>
+          <HeadButton label={t('common.stop')} disabled={busy} onClick={handlers.onStop}>
             {HEAD_MARK.stop}
           </HeadButton>
         </>
       )}
-      <HeadButton label="Edit smart run" last onClick={handlers.onEdit}>
+      <HeadButton label={t('composer.run.edit')} last onClick={handlers.onEdit}>
         {HEAD_MARK.edit}
       </HeadButton>
     </>

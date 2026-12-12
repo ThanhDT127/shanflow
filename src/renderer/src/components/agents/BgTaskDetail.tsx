@@ -13,6 +13,7 @@ import { effortTarget, redirectPrefill, taskLive, type TaskSessionData } from '.
 import { TaskDetailView, type TaskDetailActs } from './TaskDetailView'
 import { useSubAgentEffort } from './useSubAgentEffort'
 import { readTaskOutput } from '../../store/slices/tasks'
+import { useSubAgentRuns } from './useSubAgentRuns'
 
 const NO_ITEMS: ThreadItem[] = []
 const NO_RUNS: Record<string, ThreadItem[]> = {}
@@ -51,7 +52,7 @@ export function BgTaskDetail() {
   const stack = useStore((s) => s.agentStack)
   const supportedModels = useStore((s) => s.supportedModels)
   const thread = useStore(useShallow((s) => detailItems(activeId ? s.threads[activeId] : undefined)))
-  const runs = useRuns(thread, useStore((s) => (activeId ? s.subAgentRuns[activeId] : undefined)) ?? NO_RUNS)
+  const runs = useRuns(thread, useSubAgentRuns(activeId) ?? NO_RUNS)
   const meta = useStore((s) => (activeId ? s.subAgentMeta[activeId] : undefined)) ?? NO_META
   const tasks = useStore((s) => (activeId ? s.tasks[activeId] : undefined))
   const localRunning = useStore((s) => turnRunning(s, activeId))

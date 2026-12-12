@@ -1,8 +1,13 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useState } from 'react'
 import type { McpConfigScope } from '@shared/protocol'
+import { useT } from '../../i18n'
+import { richT } from '../../i18n/rich'
 import { WHO } from './mcp-form-config'
 import { McpRemoveSheet } from './McpRemoveSheet'
+import { Button } from '../controls'
+
+const ENV_REF = '${NAME}'
 
 export function McpScopeField({
   scope,
@@ -13,18 +18,19 @@ export function McpScopeField({
   fixed: boolean
   onChange: (scope: McpConfigScope) => void
 }) {
+  const t = useT()
   return (
     <div className="mcp-field">
-      <span className="mcp-flabel">Who it’s for</span>
+      <span className="mcp-flabel">{t('settings.mcp.form.who')}</span>
       {fixed ? (
         WHO.filter(([value]) => value === scope).map(([value, label, gloss]) => (
           <div className="mcp-fixed-scope" key={value}>
-            {label}
-            <span>{gloss}</span>
+            {t(label)}
+            <span>{t(gloss)}</span>
           </div>
         ))
       ) : (
-        <div className="mcp-scopes" role="radiogroup" aria-label="Who it’s for">
+        <div className="mcp-scopes" role="radiogroup" aria-label={t('settings.mcp.form.who')}>
           {WHO.map(([value, label, gloss]) => (
             <button
               key={value}
@@ -36,8 +42,8 @@ export function McpScopeField({
             >
               <span className="rd" />
               <span>
-                {label}
-                <span className="g">{gloss}</span>
+                {t(label)}
+                <span className="g">{t(gloss)}</span>
               </span>
             </button>
           ))}
@@ -50,8 +56,8 @@ export function McpScopeField({
             <path d="M5 6.5V5a3 3 0 016 0v1.5" />
           </svg>
           <p>
-            <b>Keep secrets in environment variables.</b> Reference them as <b>{'${NAME}'}</b>. <code>.mcp.json</code> is
-            a file in your repo, and a pasted token would be committed with it.
+            <b>{t('settings.mcp.form.secretsHead')}</b>{' '}
+            {richT(t, 'settings.mcp.form.secretsBody', { name: <b>{ENV_REF}</b>, file: <code>.mcp.json</code> })}
           </p>
         </div>
       )}
@@ -62,6 +68,7 @@ export function McpScopeField({
 export function McpFormRemove({ name, scope, onRemove }: { name: string; scope: McpConfigScope; onRemove: () => Promise<void> }) {
   const [confirming, setConfirming] = useState(false)
   const [failed, setFailed] = useState(false)
+  const t = useT()
   const remove = (): void => {
     setFailed(false)
     onRemove().catch(() => setFailed(true))
@@ -70,13 +77,15 @@ export function McpFormRemove({ name, scope, onRemove }: { name: string; scope: 
     <>
       {failed && (
         <span className="mcp-bad" role="alert">
-          Couldn’t remove it.
+          {t('settings.mcp.form.removeFailed')}
         </span>
       )}
-      <button type="button" className="btn danger mcp-rm" onClick={() => setConfirming(true)}>
-        Remove…
-      </button>
-      {confirming && <McpRemoveSheet name={name} scope={scope} onRemove={remove} onClose={() => setConfirming(false)} />}
+      <Button variant="danger" className="mcp-rm" onClick={() => setConfirming(true)}>
+        {t('settings.project.remove.button')}
+      </Button>
+      {confirming && (
+        <McpRemoveSheet name={name} scope={scope} onRemove={remove} onClose={() => setConfirming(false)} />
+      )}
     </>
   )
 }

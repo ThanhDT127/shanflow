@@ -347,6 +347,21 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.bt-what b:has(> .sa-eng) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.bt-what b > .sa-nm {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bt-what b > .sa-eng {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
 .bt-what b.mono,
 .bt-what > span .mono {
   font-family: var(--font-mono);
@@ -529,6 +544,12 @@
   font-weight: var(--fw-semibold);
   line-height: var(--lh-tight);
   color: var(--text);
+}
+.bt-title .sa-eng {
+  width: 13px;
+  height: 13px;
+  margin-left: 5px;
+  vertical-align: -1px;
 }
 .bt-title.mono {
   font-family: var(--font-mono);

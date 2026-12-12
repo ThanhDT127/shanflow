@@ -2,8 +2,10 @@
 import { memo } from 'react'
 import { useCopyFeedback } from '../../lib/clipboard'
 import type { Seam } from './seam'
+import { useT } from '../../../i18n'
 
 export const SeamLine = memo(function SeamLine({ word, path, name }: Seam) {
+  const t = useT()
   const caption = (shown?: string) => (
     <span className="cm-t">
       <span className="cm-w">{word}</span>
@@ -15,7 +17,7 @@ export const SeamLine = memo(function SeamLine({ word, path, name }: Seam) {
       )}
     </span>
   )
-  if (path) return <CopyPath path={path} caption={(copied) => caption(copied ? 'Copied' : name)} />
+  if (path) return <CopyPath path={path} caption={(copied) => caption(copied ? t('common.copied') : name)} />
   return (
     <div className="compact-mark is-plain is-scope" role="separator">
       {caption(name)}

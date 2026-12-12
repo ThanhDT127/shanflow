@@ -6,6 +6,8 @@ import { useNow } from '../lib/useNow'
 import { FactDot, Facts } from '../lib/FactDot'
 import { workflowAnchorView, type WfChip } from '../../tasks/workflow-anchor'
 import type { PhaseFill } from '../../tasks/workflow-progress'
+import { useT } from '../../i18n'
+import { NODE, withNodes } from '../../i18n/rich'
 
 export function WorkflowGlyph() {
   return (
@@ -56,6 +58,7 @@ export function WorkflowCard({
   launchError?: string | undefined
   onOpen: () => void
 }) {
+  const t = useT()
   const now = useNow(isTaskRunning(task))
   const view = workflowAnchorView(task, plan, now, { gate, launchError })
 
@@ -64,7 +67,7 @@ export function WorkflowCard({
       className={`wf-card c-${view.state}`}
       role="button"
       tabIndex={0}
-      aria-label={`Open the ${view.name} workflow`}
+      aria-label={t('schedules.wf.openWorkflow', { name: view.name })}
       onClick={onOpen}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -82,21 +85,20 @@ export function WorkflowCard({
             <b>{view.name}</b>
             <span className="desc">
               <FactDot />
-              workflow
+              {t('schedules.wf.workflowWord')}
             </span>
           </span>
           {view.chip ? (
             <WfChipView chip={view.chip} />
           ) : (
-            <span className="wf-spawning">spawning…</span>
+            <span className="wf-spawning">{t('schedules.wf.spawning')}</span>
           )}
         </span>
         <span className="wf-sub">
           <Pmeter fills={view.fills} />
           {view.state === 'asks' ? (
             <span className="txt">
-              {view.agentName ? <b>{view.agentName}</b> : 'An agent'} needs you to review a permission
-              — open the run.
+              {view.agentName ? withNodes(t('schedules.wf.asksNamed', { agent: NODE[0] }), <b>{view.agentName}</b>) : t('schedules.wf.asksAnon')}
             </span>
           ) : (
             view.tail && (

@@ -2,13 +2,14 @@
 import { useEffect, useState } from 'react'
 import { sessionRoot, type BranchInfo, type CodeReviewTarget, type GitCommit } from '@shared/protocol'
 import { useStore } from '../../store'
+import { useT } from '../../i18n'
 
 export const COMMITS = 5
 const MAX_BRANCHES = 10
 
 export interface Targets {
   base: string
-  branches: { name: string; tag?: string }[]
+  branches: { name: string; tag?: 'current' | 'fetched' }[]
   commits: GitCommit[]
   more: boolean
 }
@@ -17,9 +18,9 @@ function branchRows(all: BranchInfo[], current: string | null): Targets['branche
   const base = all.find((b) => b.isDefault)?.name
   const rest = all.filter((b) => b.name !== base && b.name !== current)
   const rows = [
-    ...(current && current !== base ? [{ name: current, tag: 'current' }] : []),
+    ...(current && current !== base ? [{ name: current, tag: 'current' as const }] : []),
     ...rest.filter((b) => !b.remote).map((b) => ({ name: b.name })),
-    ...rest.filter((b) => b.remote).map((b) => ({ name: b.name, tag: 'fetched' }))
+    ...rest.filter((b) => b.remote).map((b) => ({ name: b.name, tag: 'fetched' as const }))
   ]
   return rows.slice(0, MAX_BRANCHES)
 }
@@ -61,13 +62,14 @@ export function ReviewTargetItems({
   onMore: () => void
 }) {
   const commits = targets.commits.slice(0, shown)
+  const t = useT()
   return (
     <>
       <button type="button" role="menuitem" className="cr-mi" onClick={() => onPick({ kind: 'uncommitted' })}>
-        <span className="cr-mi-t">Uncommitted changes</span>
-        {files > 0 && <span className="cr-mi-d">{files === 1 ? '1 file' : `${files} files`}</span>}
+        <span className="cr-mi-t">{t('composer.review.uncommitted')}</span>
+        {files > 0 && <span className="cr-mi-d">{t('common.fileCount', { count: files })}</span>}
       </button>
-      {targets.branches.length > 0 && <div className="cr-mh">A branch · against {targets.base}</div>}
+      {targets.branches.length > 0 && <div className="cr-mh">{t('composer.review.branch', { base: targets.base })}</div>}
       {targets.branches.map((b) => (
         <button
           key={b.name}
@@ -77,10 +79,10 @@ export function ReviewTargetItems({
           onClick={() => onPick({ kind: 'branch', branch: b.name, base: targets.base })}
         >
           <span className="cr-mi-t">{b.name}</span>
-          {b.tag && <span className="cr-mi-d">{b.tag}</span>}
+          {b.tag && <span className="cr-mi-d">{t(b.tag === 'current' ? 'composer.review.current' : 'composer.review.fetched')}</span>}
         </button>
       ))}
-      {commits.length > 0 && <div className="cr-mh">A commit</div>}
+      {commits.length > 0 && <div className="cr-mh">{t('composer.review.commit')}</div>}
       {commits.map((c) => (
         <button
           key={c.hash}
@@ -95,7 +97,7 @@ export function ReviewTargetItems({
       ))}
       {(targets.commits.length > shown || targets.more) && (
         <button type="button" role="menuitem" className="cr-mi more" onClick={onMore}>
-          More…
+          {t('composer.review.more')}
         </button>
       )}
     </>

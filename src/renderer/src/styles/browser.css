@@ -90,6 +90,9 @@ body.panel-dragging .brw-host webview {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.ts-sw .bw-title {
+  font-weight: var(--fw-regular);
+}
 .bw-body {
   flex: 1;
   min-height: 0;
@@ -146,7 +149,7 @@ body.panel-dragging .brw-host webview {
 .pl-row:hover {
   background: var(--surface-hover);
 }
-.bw-col .pl-row.on {
+.pl-row.on {
   background: var(--surface-selected);
 }
 .pl-row .mk {

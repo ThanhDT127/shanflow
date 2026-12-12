@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { HistoryPage, PlanStep, ReplayedWork } from '@shared/protocol'
+import type { HistoryPage, PlanStep, ReplayedWork, SessionTask } from '@shared/protocol'
+import { isWrapUp } from '@shared/tool-kind'
+import { isTaskLive } from '../tasks/task-status'
 import { historyToThreadItems } from '../thread/history-items'
 import type { CompactMeta, ThreadItem } from './types'
 import { nextId } from './ids'
@@ -156,8 +158,31 @@ export function latestPlanItem(items: ThreadItem[], waiting = false): PlanItem |
 
 const ticked = (p: PlanStep): PlanStep => (p.status === 'in-progress' ? { ...p, status: 'done' } : p)
 
-export function endPlans(items: ThreadItem[], running: boolean): ThreadItem[] {
-  const last = running ? items.findLastIndex((it) => it.role === 'plan') : -1
+function wrappedUp(items: ThreadItem[], plan: number): boolean {
+  for (let i = plan + 1; i < items.length; i++) {
+    const it = items[i]!
+    if (opensPlanTurn(it)) return false
+    if (it.role === 'action' && isWrapUp(it.card.tool)) return true
+  }
+  return false
+}
+
+const endsOnItsOwn = (t: SessionTask): boolean =>
+  t.taskType === 'local_agent' || t.taskType === 'local_workflow' || t.taskType === 'remote_agent'
+
+export function planWaitsOnTask(items: ThreadItem[], tasks: Record<string, SessionTask> | undefined): boolean {
+  const running = Object.values(tasks ?? {}).filter((t) => t.isBackgrounded && isTaskLive(t))
+  if (!running.length) return false
+  const plan = items.findLastIndex((it) => it.role === 'plan')
+  if (plan < 0) return false
+  const goesOn = (items[plan] as PlanItem).steps.some((p) => p.status === 'pending')
+  const holding = !goesOn && wrappedUp(items, plan) ? running.filter(endsOnItsOwn) : running
+  const live = new Set(holding.map((t) => t.toolUseId))
+  return items.some((it, i) => i > plan && it.role === 'action' && live.has(it.id))
+}
+
+export function endPlans(items: ThreadItem[], keepNewest: boolean): ThreadItem[] {
+  const last = keepNewest ? items.findLastIndex((it) => it.role === 'plan') : -1
   let out: ThreadItem[] | undefined
   items.forEach((it, i) => {
     if (it.role !== 'plan' || i === last || !it.steps.some((p) => p.status === 'in-progress')) return
@@ -168,3 +193,28 @@ export function endPlans(items: ThreadItem[], running: boolean): ThreadItem[] {
 }
 
 export const latestPlan = (items: ThreadItem[]): PlanStep[] | undefined => latestPlanItem(items)?.steps
+
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => sameValue(v, b[i]))
+  }
+  const ra = a as Record<string, unknown>
+  const rb = b as Record<string, unknown>
+  const keys = (r: Record<string, unknown>): string[] => Object.keys(r).filter((k) => r[k] !== undefined)
+  const ka = keys(ra)
+  return ka.length === keys(rb).length && ka.every((k) => sameValue(ra[k], rb[k]))
+}
+
+export function keepUnchanged(next: ThreadItem[], prev: ThreadItem[]): ThreadItem[] {
+  const shown = new Map(prev.map((it) => [`${it.role} ${it.id}`, it]))
+  let changed = next.length !== prev.length
+  const out = next.map((it, i) => {
+    const old = shown.get(`${it.role} ${it.id}`)
+    const kept = old && sameValue(old, it) ? old : it
+    if (kept !== prev[i]) changed = true
+    return kept
+  })
+  return changed ? out : prev
+}

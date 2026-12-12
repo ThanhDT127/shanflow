@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { OptionOverrides, OptionPatch, PaletteItem, PluginRoster, SkillUse } from '@shared/protocol'
-import { relTime } from '../components/lib/rel-time'
+import { isJustNow, relTime } from '../components/lib/rel-time'
 import type { SkillInfo } from './types'
+import { getT } from '../i18n'
 
 export function skillsOf(overrides: OptionOverrides | undefined): string[] | undefined {
   return overrides?.skills
@@ -67,7 +68,8 @@ export function skillUse(usage: Record<string, SkillUse>, name: string): SkillUs
 }
 
 export function doctorLine(use: SkillUse | undefined, tokens: number | undefined, now = Date.now()): string {
-  const ago = use && relTime(use.lastUsedAt, now)
-  const runs = use?.usageCount ? `${use.usageCount} ${use.usageCount === 1 ? 'use' : 'uses'}, last ${ago === 'now' ? 'just now' : `${ago} ago`}` : 'never used'
-  return tokens === undefined ? runs : `${runs} · ~${tokens} tokens a turn`
+  const t = getT()
+  const ago = use && (isJustNow(use.lastUsedAt, now) ? t('chrome.time.justNow') : t('chrome.time.ago', { time: relTime(use.lastUsedAt, now) }))
+  const runs = use?.usageCount ? t('chrome.skills.uses', { count: use.usageCount, ago: ago ?? '' }) : t('chrome.skills.neverUsed')
+  return tokens === undefined ? runs : t('chrome.skills.tokensATurn', { runs, tokens })
 }

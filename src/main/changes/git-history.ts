@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { BranchChanges, ChangesSummary, ChangeType, FileChange, GitCommit, GitLogPage } from '@shared/protocol'
 import { clog, git, isGitRepo, repoPathOf } from './git-exec'
-import { fileChangeOf } from './diff-parse'
+import { DIFF, fileChangeOf } from './diff-parse'
 
 export const LOG_PAGE = 50
 const EMPTY_TREE: Record<string, string> = {
@@ -127,10 +127,10 @@ export async function commitChanges(cwd: string, hash: string): Promise<ChangesS
 async function rangeChanges(cwd: string, from: string, to: string): Promise<ChangesSummary> {
   try {
     const entries = parseNameStatus(await git(cwd, [...QP, 'diff', '--name-status', '-z', '-M', from, to]))
-    const byPath = chunksByPath(await git(cwd, [...QP, 'diff', '-M', from, to]))
+    const byPath = chunksByPath(await git(cwd, [...QP, ...DIFF, '-M', from, to]))
     const files: FileChange[] = []
     for (const e of entries) {
-      const one = byPath.get(e.path) ?? (await git(cwd, [...QP, 'diff', '-M', from, to, '--', ...(e.oldPath ? [e.oldPath] : []), e.path]).catch(() => ''))
+      const one = byPath.get(e.path) ?? (await git(cwd, [...QP, ...DIFF, '-M', from, to, '--', ...(e.oldPath ? [e.oldPath] : []), e.path]).catch(() => ''))
       files.push(fileChangeOf(e.path, changeTypeOf(e.letter), one, e.oldPath))
     }
     return summaryOf(files)

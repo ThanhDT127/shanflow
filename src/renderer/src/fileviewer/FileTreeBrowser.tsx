@@ -7,6 +7,7 @@ import { trace } from '../components/lib/trace'
 import { FileTree } from './FileTree'
 import { filterFromPaths, type TreeFilterResult } from './treeFilter'
 import { useFileTree } from './useFileTree'
+import { useT } from '../i18n'
 
 const log = trace('fileviewer')
 
@@ -71,7 +72,7 @@ function useTreeFind(root: string | undefined) {
 
   const [filter, setFilter] = useState<TreeFilterResult | null>(null)
   useEffect(() => {
-    if (!open || !root || !query.trim()) {
+    if (!open || !root || query.trim().length < 2) {
       setFilter(null)
       return
     }
@@ -133,6 +134,7 @@ export function FileTreeBrowser({
   onCompare?: ((path: string, branch: string) => void) | undefined
   onHistory?: ((path: string, commit: GitCommit) => void) | undefined
 }): React.JSX.Element {
+  const t = useT()
   const git = useIsGit(root)
   const [view, setView] = useState<'folder' | 'flat'>(() => readView(root))
 
@@ -174,12 +176,12 @@ export function FileTreeBrowser({
   return (
     <>
       <div className="fvr-controls">
-        <div className="seg fvr-view" role="group" aria-label="Tree view mode">
+        <div className="seg fvr-view" role="group" aria-label={t('files.tree.viewMode')}>
           <button
             className={view === 'folder' ? 'active' : ''}
             aria-pressed={view === 'folder'}
-            data-tip="Folder tree"
-            aria-label="Folder tree"
+            data-tip={t('files.tree.folderView')}
+            aria-label={t('files.tree.folderView')}
             onClick={() => pickView('folder')}
           >
             <FolderGlyph />
@@ -187,8 +189,8 @@ export function FileTreeBrowser({
           <button
             className={view === 'flat' ? 'active' : ''}
             aria-pressed={view === 'flat'}
-            data-tip="Flat list"
-            aria-label="Flat list"
+            data-tip={t('files.tree.flatView')}
+            aria-label={t('files.tree.flatView')}
             onClick={() => pickView('flat')}
           >
             <FlatGlyph />
@@ -199,8 +201,8 @@ export function FileTreeBrowser({
             icon
             className="fvr-filter"
             value={find.query}
-            placeholder="Filter by name…"
-            aria-label="Filter files and folders by name"
+            placeholder={t('files.tree.filter.placeholder')}
+            aria-label={t('files.tree.filter.label')}
             autoFocus
             onChange={(e) => find.setQuery(e.target.value)}
             onClear={() => find.close(true)}
@@ -217,8 +219,8 @@ export function FileTreeBrowser({
             <button
               ref={find.btn}
               className="fvr-icon fvr-filter-btn"
-              data-tip="Filter by name"
-              aria-label="Filter files and folders by name"
+              data-tip={t('files.tree.filter.tip')}
+              aria-label={t('files.tree.filter.label')}
               onClick={find.openField}
             >
               <FilterGlyph />
@@ -228,8 +230,8 @@ export function FileTreeBrowser({
               <>
                 <button
                   className="fvr-icon fvr-collapse"
-                  data-tip="Collapse"
-                  aria-label="Collapse"
+                  data-tip={t('files.tree.collapse')}
+                  aria-label={t('files.tree.collapse')}
                   disabled={allCollapsed}
                   onClick={tree.collapseStep}
                 >
@@ -237,8 +239,8 @@ export function FileTreeBrowser({
                 </button>
                 <button
                   className="fvr-icon fvr-expand"
-                  data-tip="Expand"
-                  aria-label="Expand"
+                  data-tip={t('files.tree.expand')}
+                  aria-label={t('files.tree.expand')}
                   disabled={!tree.canExpand}
                   onClick={tree.expandStep}
                 >
@@ -249,7 +251,7 @@ export function FileTreeBrowser({
           </div>
         )}
       </div>
-      {filter && !filter.any && <div className="fvr-none">No files or folders match.</div>}
+      {filter && !filter.any && <div className="fvr-none">{t('files.tree.filter.none')}</div>}
       <FileTree
         tree={tree}
         view={view}

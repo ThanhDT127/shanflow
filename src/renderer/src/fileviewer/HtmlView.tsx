@@ -8,6 +8,7 @@ import { htmlNeedsMultiFile } from './htmlDeps'
 import { CodeView } from './CodeView'
 import type { GitLines } from './gitMarks'
 import { PopOut } from '../components/icons'
+import { useT } from '../i18n'
 
 const log = trace('fileviewer')
 
@@ -30,6 +31,7 @@ export function HtmlView({
   onOpenWindow?: (() => void) | undefined
   git?: GitLines | undefined
 }): React.JSX.Element {
+  const t = useT()
   const [demoUrl, setDemoUrl] = useState<string | null>(null)
   useEffect(() => {
     log('html-render', { mode: preview ? 'preview' : 'code', canWebview })
@@ -66,14 +68,11 @@ export function HtmlView({
     return (
       <div className="fv-html">
         <div className="fv-html-winonly">
-          <div className="wt">Open in window to preview</div>
-          <div className="ws">
-            This page loads other files from its folder — the inline preview can’t resolve them. The file
-            viewer window renders it fully, contained (no network).
-          </div>
+          <div className="wt">{t('files.html.winOnly.title')}</div>
+          <div className="ws">{t('files.html.winOnly.body')}</div>
           {onOpenWindow && (
             <button type="button" className="fv-notice-act" onClick={onOpenWindow}>
-              <PopOut /> Open in window
+              <PopOut /> {t('files.quick.openWindow.tip')}
             </button>
           )}
         </div>
@@ -83,7 +82,7 @@ export function HtmlView({
   const doc = buildSandboxedSrcDoc(content.text ?? '', { scripts: true })
   return (
     <div className="fv-html">
-      <iframe className="fv-html-preview" title="HTML preview" srcDoc={doc.srcDoc} sandbox={doc.sandbox} />
+      <iframe className="fv-html-preview" title={t('files.html.preview')} srcDoc={doc.srcDoc} sandbox={doc.sandbox} />
     </div>
   )
 }

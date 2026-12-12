@@ -7,10 +7,12 @@ export interface TreeFilterResult {
   any: boolean
 }
 
+const MAX_MATCHES = 500
+
 export function filterFromPaths(paths: readonly string[]): TreeFilterResult {
   const dirs = new Set<string>()
   const files = new Set<string>()
-  for (const p of paths) {
+  for (const p of paths.slice(0, MAX_MATCHES)) {
     files.add(p)
     const segs = p.split('/')
     segs.pop()

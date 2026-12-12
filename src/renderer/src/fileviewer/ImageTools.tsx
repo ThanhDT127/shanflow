@@ -7,15 +7,17 @@ import { useCopyImage } from './ImageView'
 import { baseName } from './FileBody'
 import { diagramPng, downloadUrl } from './download'
 import type { ImageZoom } from './useImageZoom'
+import { useT } from '../i18n'
 
 const log = trace('fileviewer')
 
 export function ImageTools({ content, zoom }: { content: FileContent; zoom: ImageZoom }): React.JSX.Element {
   const { copied, copy } = useCopyImage(content)
-  const zoomName = zoom.atFit ? 'Actual size' : 'Fit'
+  const t = useT()
+  const zoomName = zoom.atFit ? t('files.image.actualSize') : t('files.image.fit')
   return (
     <>
-      <button className="qv-ico" data-tip={copied ? 'Copied' : 'Copy image'} aria-label={copied ? 'Copied' : 'Copy image'} onClick={copy}>
+      <button className="qv-ico" data-tip={copied ? t('common.copied') : t('files.image.copy')} aria-label={copied ? t('common.copied') : t('files.image.copy')} onClick={copy}>
         {copied ? <CopiedImage /> : <CopyImage />}
       </button>
       <DownloadButton onClick={() => content.dataUrl && downloadUrl(content.dataUrl, baseName(content.path))} />
@@ -38,8 +40,9 @@ export function ImageTools({ content, zoom }: { content: FileContent; zoom: Imag
 }
 
 function DownloadButton({ onClick }: { onClick: () => void }): React.JSX.Element {
+  const t = useT()
   return (
-    <button className="qv-ico" data-tip="Download" aria-label="Download" onClick={onClick}>
+    <button className="qv-ico" data-tip={t('files.image.download')} aria-label={t('files.image.download')} onClick={onClick}>
       <Download />
     </button>
   )

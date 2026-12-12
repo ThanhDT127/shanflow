@@ -3,11 +3,13 @@ import { trace } from '../../components/lib/trace'
 import { holdsAnchor } from '../turn-settle'
 import type { EventHandlers } from './kit'
 import { turnRunning } from '../session-status'
+import { takeOwnTurnEnd } from '../history-merge'
 
 const log = trace('store')
 
 export const TRANSCRIPT_SETTLE_MS = 800
 const reloadSettleTimers = new Map<string, ReturnType<typeof setTimeout>>()
+const tailOnly = new Set<string>()
 
 export const sessionsEvents: EventHandlers<
   'presence' | 'sessions.refreshed' | 'transcript.changed' | 'attention.open' | 'changePoint.gloss'
@@ -26,15 +28,18 @@ export const sessionsEvents: EventHandlers<
     const sess = get().sessions.find((x) => x.agentSessionId === e.agentSessionId)
     if (!sess) return
     const sid = sess.id
+    if (takeOwnTurnEnd(sid)) tailOnly.add(sid)
     clearTimeout(reloadSettleTimers.get(sid))
     reloadSettleTimers.set(
       sid,
       setTimeout(() => {
         reloadSettleTimers.delete(sid)
+        const tail = tailOnly.delete(sid)
         const s = get()
         if (sid === s.activeId && !turnRunning(s, sid)) {
-          log('transcript.changed', { sid, reload: true })
-          get().reloadHistory(sid)
+          log('transcript.changed', { sid, reload: true, tail })
+          if (tail && s.historyState[sid] === 'loaded') void get().reloadHistory(sid, { tail: true })
+          else get().reloadHistory(sid)
         }
       }, TRANSCRIPT_SETTLE_MS)
     )

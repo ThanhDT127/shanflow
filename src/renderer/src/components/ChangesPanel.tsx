@@ -23,6 +23,7 @@ import { useLatestFindings, type LatestFindings } from './review/findings/useFin
 import { shownDiff } from '../review/history/historyModel'
 import { useCommitDock } from './review/useCommitDock'
 import { CommitFoot } from './review/CommitFoot'
+import { useT } from '../i18n'
 
 function PanelHead({ rx }: { rx: DockHeadVM }): React.JSX.Element | null {
   return rx.changes?.isGit || rx.worktree != null ? <DockHead rx={rx} /> : null
@@ -37,12 +38,14 @@ function useFacetCommitPick(
   const included = useStore((s) => s.reviewVcs.included)
   const leftOutChanges = useStore((s) => s.reviewVcs.leftOutChanges)
   const toggle = useStore((s) => s.toggleReviewInclude)
+  const exclude = useStore((s) => s.excludeReviewFiles)
   const setAll = useStore((s) => s.setAllReviewIncluded)
   const track = useStore((s) => s.trackReviewFiles)
   if (!commitOpen || branchScoped || !vcs?.git) return null
   return {
     included,
     onToggle: toggle,
+    exclude,
     partial: (p) => (leftOutChanges[p]?.length ?? 0) > 0,
     setAll,
     onTrack: (p) => {
@@ -90,12 +93,13 @@ function EmptyList(props: {
   onOffer: (base: string) => void
 }): React.JSX.Element {
   const { message, quiet, offer, onOffer } = props
+  const t = useT()
   return (
     <div className="flist">
       {!quiet && <div className="empty">{message}</div>}
       {offer && (
         <button className="scope-more" onClick={() => onOffer(offer.base)}>
-          Show everything {offer.branch} changed vs {offer.base}
+          {t('chrome.changes.showEverything', { branch: offer.branch, base: offer.base })}
         </button>
       )}
     </div>
@@ -109,6 +113,7 @@ function PanelFoot(props: {
   onCommit: () => void
 }): React.JSX.Element | null {
   const { dock, activeId, listed, onCommit } = props
+  const t = useT()
   if (dock.readOnly) return null
   if (dock.worktree != null && activeId != null)
     return (
@@ -120,9 +125,8 @@ function PanelFoot(props: {
   return (
     <PanelIntegrate
       vcs={dock.vcs}
-      turnRunning={dock.turnRunning}
       pushBusy={dock.push.busy}
-      commitBlocked={dock.branchScoped && !dock.changes?.files.length ? 'Nothing to commit' : undefined}
+      commitBlocked={dock.branchScoped && !dock.changes?.files.length ? t('chrome.changes.nothingToCommit') : undefined}
       onCommit={onCommit}
       onOpenPr={() => dock.openReview('commit')}
       onPush={dock.push.push}
@@ -157,6 +161,7 @@ export function ChangesPanel(): React.JSX.Element {
   const activeId = useStore((s) => s.activeId)
   const changesScope = useStore((s) => s.changesScope)
   const clearChangesScope = useStore((s) => s.clearChangesScope)
+  const t = useT()
   const saveRecapMode = useStore((s) => s.saveReviewRecapMode)
   const watchSessionChanges = useStore((s) => s.watchSessionChanges)
   const unwatchSessionChanges = useStore((s) => s.unwatchSessionChanges)
@@ -201,7 +206,7 @@ export function ChangesPanel(): React.JSX.Element {
 
   const pushAsk = (
     <Fragment key="push-ask">
-      <PushAskConfirm sessionId={activeId} turnRunning={dock.turnRunning} busy={dock.push.busy} onPush={dock.push.push} />
+      <PushAskConfirm sessionId={activeId} busy={dock.push.busy} onPush={dock.push.push} />
       {dock.push.failure && (
         <div className="pi-fail">
           <PushFailure flow={dock.push} />
@@ -262,12 +267,8 @@ export function ChangesPanel(): React.JSX.Element {
       )}
       <FacetRowMenu menu={treeMenu} onClose={() => setTreeMenu(null)} />
       {hiddenByScope > 0 && (
-        <button
-          className="scope-more"
-          onClick={clearChangesScope}
-          data-tip="Scoped to files this turn edited"
-        >
-          +{hiddenByScope} more changed this session — show all
+        <button className="scope-more" onClick={clearChangesScope} data-tip={t('chrome.changes.scopedTip')}>
+          {t('chrome.changes.moreChanged', { n: hiddenByScope })}
         </button>
       )}
       {commitBoxOpen ? (

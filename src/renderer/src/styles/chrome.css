@@ -23,6 +23,9 @@
   gap: 4px;
   padding-left: 78px;
 }
+.tb-left > * {
+  -webkit-app-region: no-drag;
+}
 .titlebar.win .tb-left {
   padding-left: 8px;
 }
@@ -189,17 +192,53 @@
     transform: rotate(360deg);
   }
 }
-.tb-update .ext {
-  width: 10px;
-  height: 10px;
-  fill: none;
-  stroke: var(--text-3);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.sheet-actions a.btn {
+  text-decoration: none;
 }
-.tb-update:hover .ext {
-  stroke: var(--text-2);
+.upd-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+}
+.upd-bar {
+  position: relative;
+  flex: 1;
+  min-width: 300px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--card-2);
+  overflow: hidden;
+}
+.upd-bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--text-2);
+  transition: width 0.2s linear;
+}
+.upd-bar.busy > span {
+  width: 30%;
+  animation: upd-run 1.4s ease-in-out infinite;
+}
+@keyframes upd-run {
+  from {
+    left: -30%;
+  }
+  to {
+    left: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .upd-bar.busy > span {
+    animation: none;
+    left: 35%;
+  }
+}
+.upd-pct {
+  min-width: 4ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 .tb-nav {
   display: inline-flex;
@@ -887,20 +926,6 @@
 }
 .sk-row.is-off .mcp-type {
   opacity: 0.55;
-}
-.sk-row .setting-toggle {
-  width: 34px;
-  height: 20px;
-  flex: none;
-}
-.sk-row .setting-toggle i {
-  width: 15px;
-  height: 15px;
-  top: 2px;
-  left: 2px;
-}
-.sk-row .setting-toggle.on i {
-  transform: translateX(14px);
 }
 .skill-focus-lbl {
   display: inline-flex;

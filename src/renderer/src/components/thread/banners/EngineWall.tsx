@@ -4,9 +4,10 @@ import type { EngineAuth, ExternalEngine } from '@shared/protocol'
 import { agyBannerFor } from '../../engines/engine-words'
 import { useStore } from '../../../store'
 import { codexKeyTurnedDown, liveSignInCard, signInCardKind } from '../../../store/sign-in-state'
-import { BUTTON, KEY_REJECTED_BANNER, USE_ANOTHER_KEY, bannerFor, type EngineBanner } from '../../engines/engine-copy'
+import { BUTTON, CODEX_NOTE, KEY_REJECTED_BANNER, bannerFor, type EngineBanner } from '../../engines/engine-copy'
 import { EngineCopy, useCheckAgain, useEngineRecheck } from '../../newsession/EngineNotice'
 import { ComposeBanner, type BannerAction } from './ComposeBanner'
+import { useT } from '../../../i18n'
 
 const signsIn = (banner: EngineBanner): boolean => banner.action === 'signIn' || banner.action === 'newKey'
 
@@ -31,6 +32,7 @@ export function EngineWall({ sessionId, engine }: { sessionId: string; engine: E
 }
 
 function useWallAction(engine: ExternalEngine): (action: EngineBanner['action']) => BannerAction {
+  const t = useT()
   const checking = useStore((s) => s.engineChecking)
   const openSettings = useStore((s) => s.openSettings)
   const openSignIn = useStore((s) => s.openSignIn)
@@ -43,9 +45,9 @@ function useWallAction(engine: ExternalEngine): (action: EngineBanner['action'])
       case 'check':
         return { label: checking ? BUTTON.checking : BUTTON.check, onClick: checkAgain }
       case 'signIn':
-        return { label: missing ? 'Set up…' : 'Sign in', onClick: () => openSignIn('thread', { engine }) }
+        return { label: t(missing ? 'thread.wall.setUp' : 'thread.report.signIn'), onClick: () => openSignIn('thread', { engine }) }
       case 'newKey':
-        return { label: USE_ANOTHER_KEY, onClick: () => openSignIn('thread', { engine: 'codex', tab: 'apiKey' }) }
+        return { label: CODEX_NOTE.useAnotherKey, onClick: () => openSignIn('thread', { engine: 'codex', tab: 'apiKey' }) }
     }
   }
 }

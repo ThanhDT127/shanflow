@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { asGroupId, type ProjectId, type Session, type SessionId } from '@shared/protocol'
+import { asGroupId, type GroupId, type ProjectId, type Session, type SessionId } from '@shared/protocol'
 import { useStore } from '../../store'
 import type { Reorder, RowDnd } from './SessionRow'
 import {
@@ -14,6 +14,7 @@ import {
   endSessionDrag,
   MAIN_CHECKOUT
 } from './reorder'
+import { selectedRows } from '../../store/slices/row-select'
 import { trace } from '../lib/trace'
 
 const log = trace('sidebar')
@@ -112,10 +113,29 @@ export function useSessionDnD({
     const dragged = draggedOf(dragId)
     return !!dragged && live.current.placeOf(dragged) === live.current.placeOf(s)
   }
-  const placeTop = (id: string, overId: string, after: boolean): void => {
-    const dragged = draggedOf(id)
-    if (dragged?.groupId) assignSessionToGroup(dragged.id, null)
-    const order = dropGroupOrder(live.current.topIds, id, overId, after)
+  const movingOf = (id: string): Session[] => {
+    const sel = selectedRows(useStore.getState())
+    const ids = sel.length > 1 && sel.some((x) => x.id === id) ? sel.map((x) => x.id) : [id]
+    const order = live.current.projSessions.map((x) => x.id)
+    return live.current.sessions.filter((x) => ids.includes(x.id)).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
+  }
+  const groupable = (id: string): Session[] => movingOf(id).filter((x) => live.current.placeOf(x) === MAIN_CHECKOUT)
+  const doneWith = (moved: readonly unknown[]): void => {
+    if (moved.length > 1) useStore.getState().setRowSel(null)
+  }
+  const regroup = (moving: readonly Session[], groupId: GroupId | null): void => {
+    for (const x of moving) {
+      if ((x.groupId ?? null) === groupId) continue
+      log('dnd-assign', { sessionId: x.id, groupId })
+      assignSessionToGroup(x.id, groupId)
+    }
+  }
+  const placeTop = (ids: string[], overId: string, after: boolean): void => {
+    for (const id of ids) {
+      const dragged = draggedOf(id)
+      if (dragged?.groupId) assignSessionToGroup(dragged.id, null)
+    }
+    const order = dropGroupOrder(live.current.topIds, ids, overId, after)
     log('dnd-drop', { kind: 'top', projectId, ids: order })
     arrangeTop(projectId, order)
   }
@@ -134,7 +154,7 @@ export function useSessionDnD({
         const lead = gdrag ?? drag
         if (!lead || !(gdrag ? isTop(s) : samePlace(lead.id, s))) return
         e.stopPropagation()
-        if (lead.id === s.id) return
+        if (lead.id === s.id || (!gdrag && movingOf(lead.id).some((x) => x.id === s.id))) return
         e.preventDefault()
         aim(lead, !!gdrag, s.id, lowerHalf(e))
       },
@@ -144,23 +164,23 @@ export function useSessionDnD({
         if (!lead || lead.id === s.id || !(gdrag ? isTop(s) : samePlace(lead.id, s))) return
         e.preventDefault()
         e.stopPropagation()
-        if (gdrag || isTop(s)) placeTop(lead.id, s.id, lead.after)
+        const place = live.current.placeOf(s)
+        const moving = gdrag ? [] : movingOf(lead.id).filter((x) => live.current.placeOf(x) === place)
+        if (moving.some((x) => x.id === s.id)) return
+        if (gdrag) placeTop([lead.id], s.id, lead.after)
+        else if (isTop(s)) placeTop(groupable(lead.id).map((x) => x.id), s.id, lead.after)
         else {
-          const dragged = draggedOf(lead.id)
-          const targetGroup = s.groupId ?? null
-          if (dragged && live.current.placeOf(dragged) === MAIN_CHECKOUT && (dragged.groupId ?? null) !== targetGroup) {
-            log('dnd-assign', { sessionId: lead.id, groupId: targetGroup })
-            assignSessionToGroup(dragged.id, targetGroup)
-          }
-          const order = dropOrder(projSessions, lead.id as SessionId, s.id, lead.after)
+          if (place === MAIN_CHECKOUT) regroup(moving, s.groupId ?? null)
+          const order = dropOrder(projSessions, moving.map((x) => x.id), s.id, lead.after)
           log('dnd-drop', { kind: 'session', projectId, ids: order })
           reorderSessions(projectId, order)
         }
+        doneWith(moving)
         endDrags()
       },
       end: () => setDrag(null)
     }),
-    [manual, projectId, assignSessionToGroup, reorderSessions, arrangeTop]
+    [manual, projectId, reorderSessions, arrangeTop]
   )
 
   const lineOf = (o: Over | null, id: string): Line => (o?.overId === id ? (o.after ? ' drop-after' : ' drop-before') : '')
@@ -181,11 +201,13 @@ export function useSessionDnD({
       setDrag(null)
       const payload = payloadFor(e)
       if (!payload || payload.from !== projectId) return
-      const cur = sessions.find((s) => s.id === payload.id)
-      if (cur?.groupId && placeOf(cur) === MAIN_CHECKOUT) {
-        log('dnd-drop', { kind: 'ungroup', sessionId: payload.id })
-        assignSessionToGroup(payload.id, null)
+      const moving = groupable(payload.id)
+      for (const x of moving) {
+        if (!x.groupId) continue
+        log('dnd-drop', { kind: 'ungroup', sessionId: x.id })
+        assignSessionToGroup(x.id, null)
       }
+      doneWith(moving)
     }
   }
 
@@ -224,11 +246,13 @@ export function useSessionDnD({
       e.stopPropagation()
       setGroupOver(null)
       const payload = payloadFor(e)
-      const cur = payload && sessions.find((s) => s.id === payload.id)
-      if (payload && payload.from === projectId && cur && placeOf(cur) === MAIN_CHECKOUT) {
-        log('dnd-drop', { kind: 'assignToGroup', sessionId: payload.id, groupId })
-        assignSessionToGroup(payload.id, asGroupId(groupId))
+      const moving = payload && payload.from === projectId ? groupable(payload.id) : []
+      for (const x of moving) {
+        if (x.groupId === groupId) continue
+        log('dnd-drop', { kind: 'assignToGroup', sessionId: x.id, groupId })
+        assignSessionToGroup(x.id, asGroupId(groupId))
       }
+      doneWith(moving)
       setDrag(null)
     },
     onBandDragOver: (e) => {
@@ -248,7 +272,8 @@ export function useSessionDnD({
       const payload = isBand ? groupPayloadFor(e) : payloadFor(e)
       const dragged = !isBand && draggedOf(lead.id)
       const fits = isBand || (dragged && placeOf(dragged) === MAIN_CHECKOUT)
-      if (payload && payload.from === projectId && payload.id !== groupId && fits) placeTop(lead.id, groupId, lead.after)
+      if (payload && payload.from === projectId && payload.id !== groupId && fits)
+        placeTop(isBand ? [lead.id] : groupable(lead.id).map((x) => x.id), groupId, lead.after)
       endDrags()
     }
   })

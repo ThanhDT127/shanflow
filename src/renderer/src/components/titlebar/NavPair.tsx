@@ -2,6 +2,7 @@
 import { useStore } from '../../store'
 import { canStepPlace, stepPlace } from '../../place-nav'
 import { keyTip } from '../lib/chords'
+import { useT } from '../../i18n'
 
 const Chevron = ({ d }: { d: string }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -12,12 +13,13 @@ const Chevron = ({ d }: { d: string }) => (
 export function NavPair() {
   const back = useStore((s) => canStepPlace(s, -1))
   const forward = useStore((s) => canStepPlace(s, 1))
+  const t = useT()
   return (
     <span className="tb-nav">
       <button
         className="tb-btn"
-        aria-label="Back"
-        data-tip="Back"
+        aria-label={t('common.back')}
+        data-tip={t('common.back')}
         {...keyTip('browserBack')}
         disabled={!back}
         onClick={() => stepPlace(useStore.getState(), -1)}
@@ -26,8 +28,8 @@ export function NavPair() {
       </button>
       <button
         className="tb-btn"
-        aria-label="Forward"
-        data-tip="Forward"
+        aria-label={t('chrome.nav.forward')}
+        data-tip={t('chrome.nav.forward')}
         {...keyTip('browserForward')}
         disabled={!forward}
         onClick={() => stepPlace(useStore.getState(), 1)}

@@ -17,7 +17,8 @@ function isWhen(when: unknown): boolean {
 
 function isTarget(target: unknown): boolean {
   if (!isObject(target)) return false
-  return target.kind === 'new-session' || (target.kind === 'session' && typeof target.sessionId === 'string')
+  if (target.kind === 'new-session' || target.kind === 'kept-session') return true
+  return target.kind === 'session' && typeof target.sessionId === 'string'
 }
 
 function isTask(value: unknown): value is ScheduledTask {

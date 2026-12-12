@@ -2,6 +2,7 @@
 import type { ChangeKind } from './model'
 import type { FindingTick } from './findings'
 import { bandPath, spanY, type Span, type Tops } from './geometry'
+import { getT } from '../../i18n'
 
 export interface DrawChange {
   kind: ChangeKind
@@ -41,6 +42,7 @@ export function drawStrip(
   changes: DrawChange[],
   side: { tops: Tops; spans: Span[]; cur: number; ticks?: FindingTick[] | undefined }
 ): void {
+  const tr = getT()
   const cur = side.cur
   const H = ov.clientHeight
   const total = Math.max(side.tops[side.tops.length - 1]!, pane.clientHeight, 1)
@@ -55,11 +57,11 @@ export function drawStrip(
     if (!sp) return
     const [y0, y1] = spanY(side.tops, sp)
     const cls = `${c.kind}${i === cur ? ' cur' : ''}${c.out ? ' left-out' : ''}${y1 === y0 ? ' z' : ''}`
-    s += `<i class="${cls}" data-go="${i}" data-tip="Change ${i + 1}" style="top:${(y0 / total) * H}px;height:${((y1 - y0) / total) * H}px"></i>`
+    s += `<i class="${cls}" data-go="${i}" data-tip="${tr('review.strip.change', { n: i + 1 })}" style="top:${(y0 / total) * H}px;height:${((y1 - y0) / total) * H}px"></i>`
   })
   for (const t of side.ticks ?? []) {
     const y = ((side.tops[t.row] ?? 0) / total) * H
-    s += `<b class="crc-tick${t.cur ? ' cur' : ''}" data-find="${t.id}" data-tip="Finding ${t.n}" style="top:${y}px"></b>`
+    s += `<b class="crc-tick${t.cur ? ' cur' : ''}" data-find="${t.id}" data-tip="${tr('review.strip.finding', { n: t.n })}" style="top:${y}px"></b>`
   }
   ov.innerHTML = s
 }

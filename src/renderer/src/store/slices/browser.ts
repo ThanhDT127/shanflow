@@ -26,10 +26,7 @@ export interface BrowserSlice {
 
 export type BrowserPlacement = InAppPlacement | 'popover'
 
-function revealBrowser(s: State): void {
-  if (s.placements.browser === 'float') s.placeBrowser('float')
-  else s.revealFacet('browser')
-}
+const revealBrowser = (s: State): void => s.summonTool('browser')
 
 export const createBrowserSlice: Slice<BrowserSlice> = (set, get) => ({
   browserFull: false,
@@ -43,12 +40,13 @@ export const createBrowserSlice: Slice<BrowserSlice> = (set, get) => ({
   },
   toggleBrowser: () => {
     const s = get()
-    if (s.browserFull || s.browserFloat) s.closeBrowser()
-    else if (s.placements.browser === 'float' && !browserOnScreen(s)) s.placeBrowser('float')
-    else if (s.placements.browser === 'full' && !browserOnScreen(s)) {
-      s.setPanelFacet('browser')
-      s.setBrowserFull(true)
-    } else s.showFacet('browser')
+    const on = browserOnScreen(s)
+    if (s.sideHidden && !s.browserFull) {
+      s.showSide()
+      if (on) return
+    }
+    if (on) s.closeBrowser()
+    else revealBrowser(s)
   },
   closeBrowser: () => {
     const s = get()
@@ -119,7 +117,8 @@ function revealPage(s: State, e: EventOf<'browser.reveal'>): void {
   }
   if (!sideFree(s)) return
   if (!s.browserPop) s.showBrowserPage(e.sessionId, e.pageId)
-  revealBrowser(s)
+  if (s.placements.browser === 'full') s.revealFacet('browser')
+  else revealBrowser(s)
 }
 
 export function inWindow(s: Pick<State, 'toolWindows'>, sessionId: string): boolean {

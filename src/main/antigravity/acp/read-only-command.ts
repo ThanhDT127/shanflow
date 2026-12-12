@@ -25,7 +25,7 @@ function reads(words: Word[], inside: (path: string) => boolean): boolean {
   const [name, ...args] = words.map((w) => w.text)
   if (!name || !READERS.has(name)) return false
   if (name === 'git' && !GIT_READS.has(args[0] ?? '')) return false
-  if (name === 'sed' && !(args[0] === '-n' && /^\d+(,\d+)?p$/.test(args[1] ?? ''))) return false
+  if (name === 'sed' && !(args[0] === '-n' && /^\d+(,\d+)?p$/.test(args[1] ?? '') && !args.slice(2).some((a) => a.startsWith('-')))) return false
   const banned = RUNS_OR_WRITES[name]
   if (banned && args.some((a) => banned.test(a))) return false
   if (words.some((w) => DOT_GLOB.test(w.glob))) return false

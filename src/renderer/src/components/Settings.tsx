@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
 import type { SettingsScope, SettingsTab } from '../store/types'
 import { trace } from './lib/trace'
@@ -24,6 +24,8 @@ import { ProjectSkillsPanel } from './settings/ProjectSkillsPanel'
 import { ProjectArchivedPanel } from './settings/ProjectArchivedPanel'
 import { BrowserSettingsPanel } from './settings/BrowserSettingsPanel'
 import { onFilterEscape } from './lib/overlay/escape'
+import { useT } from '../i18n'
+import { TEST_IDS } from '../testids'
 
 const log = trace('settings')
 
@@ -114,6 +116,7 @@ export function Settings() {
     main.scrollTop = 0
   }, [query, activeTab, scope, open])
 
+  const t = useT()
   if (!open) return null
 
   const show = (t: SettingsTab): void => {
@@ -132,11 +135,11 @@ export function Settings() {
     show(t)
   }
 
-  const appTabs = APP_TABS.filter((t) => (t === 'privacy' ? usageData : t === 'antigravity' ? agyReported : true))
+  const appTabs = APP_TABS.filter((tab) => (tab === 'privacy' ? usageData : tab === 'antigravity' ? agyReported : true))
   const tabs = scope === 'app' ? appTabs : PROJECT_TABS
 
   const pane = (id: SettingsTab, children: React.JSX.Element): React.JSX.Element => (
-    <div key={id} className="pane" data-pane={id} hidden={id !== activeTab}>
+    <div key={id} className="pane" data-pane={id} data-testid={TEST_IDS.settingsPane} hidden={id !== activeTab}>
       <div className="pane-title lbl">{TAB_TITLE[id]}</div>
       {children}
     </div>
@@ -144,23 +147,24 @@ export function Settings() {
 
   return (
     <ModalShell
-      label={`Settings — ${scope} scope`}
+      label={t('chrome.settings.label', { scope })}
       onScrimClick={close}
       modalClass={`settings-modal${query.trim() ? ' searching' : ''}`}
+      testId={TEST_IDS.settingsModal}
     >
       <div className="modal-head">
-        <b>Settings</b>
-        <div className="seg scope-seg" role="group" aria-label="Settings scope">
+        <b>{t('chrome.palette.settings')}</b>
+        <div className="seg scope-seg" role="group" aria-label={t('chrome.settings.scope')}>
           <button className={scope === 'app' ? 'on' : ''} onClick={() => goScope('app')}>
-            App
+            {t('chrome.settings.app')}
           </button>
           <button
             className={scope === 'project' ? 'on' : ''}
             disabled={!project}
-            data-tip={project ? undefined : 'No project open'}
+            data-tip={project ? undefined : t('chrome.settings.noProject')}
             onClick={() => goScope('project')}
           >
-            Project
+            {t('chrome.newSession.project')}
           </button>
         </div>
         {scope === 'project' && project && (
@@ -168,17 +172,17 @@ export function Settings() {
             {project.name}
           </span>
         )}
-        <button className="x-btn" aria-label="Close" data-tip="Close" onClick={close}>
+        <button className="x-btn" aria-label={t('common.close')} data-tip={t('common.close')} onClick={close}>
           ✕
         </button>
       </div>
 
       <div className="modal-body">
-        <nav className="modal-nav">
+        <nav className="modal-nav" data-testid={TEST_IDS.settingsNav}>
           <FilterField
             className="nav-search"
-            placeholder="Search settings"
-            aria-label={`Search ${scope} settings`}
+            placeholder={t('chrome.settings.search')}
+            aria-label={t('chrome.settings.searchScope', { scope })}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onFilterEscape(query, () => setQuery(''))}
@@ -187,33 +191,36 @@ export function Settings() {
         </nav>
 
         <div className="modal-main" ref={mainRef}>
-          {scope === 'app' && (
-            <>
-              {pane('general', <GeneralPanel />)}
-              {usageData && pane('privacy', <PrivacyPanel status={usageData} />)}
-              {pane('engines', <EnginesListPanel onOpen={goTab} active={activeTab === 'engines'} />)}
-              {pane('claude', <ClaudePanel project={project} active={activeTab === 'claude'} />)}
-              {pane('codex', <CodexPanel project={project} active={activeTab === 'codex'} />)}
-              {agyReported && pane('antigravity', <AntigravityPanel active={activeTab === 'antigravity'} />)}
-              {pane('permissions', <PermissionsPanel />)}
-              {pane('skillsapp', <AppSkillsPanel project={project} active={activeTab === 'skillsapp'} />)}
-              {pane('shortcuts', <ShortcutsPanel active={activeTab === 'shortcuts'} />)}
-            </>
-          )}
-          {scope === 'project' && project && (
-            <>
-              {pane('project', <ProjectGeneralPanel project={project} />)}
-              {pane('projpermissions', <ProjectPermissionsPanel project={project} />)}
-              {pane('projinstructions', <InstructionsPanel project={project} />)}
-              {pane('projtools', <ProjectToolsPanel project={project} active={activeTab === 'projtools'} />)}
-              {pane('skillsproj', <ProjectSkillsPanel project={project} />)}
-              {pane('browserproj', <BrowserSettingsPanel project={project} />)}
-              {pane('archivedproj', <ProjectArchivedPanel project={project} />)}
-            </>
-          )}
+          {}
+          <Fragment key={t.locale}>
+            {scope === 'app' && (
+              <>
+                {pane('general', <GeneralPanel />)}
+                {usageData && pane('privacy', <PrivacyPanel status={usageData} />)}
+                {pane('engines', <EnginesListPanel onOpen={goTab} active={activeTab === 'engines'} />)}
+                {pane('claude', <ClaudePanel project={project} active={activeTab === 'claude'} />)}
+                {pane('codex', <CodexPanel project={project} active={activeTab === 'codex'} />)}
+                {agyReported && pane('antigravity', <AntigravityPanel active={activeTab === 'antigravity'} />)}
+                {pane('permissions', <PermissionsPanel />)}
+                {pane('skillsapp', <AppSkillsPanel project={project} active={activeTab === 'skillsapp'} />)}
+                {pane('shortcuts', <ShortcutsPanel active={activeTab === 'shortcuts'} />)}
+              </>
+            )}
+            {scope === 'project' && project && (
+              <>
+                {pane('project', <ProjectGeneralPanel project={project} />)}
+                {pane('projpermissions', <ProjectPermissionsPanel project={project} />)}
+                {pane('projinstructions', <InstructionsPanel project={project} />)}
+                {pane('projtools', <ProjectToolsPanel project={project} active={activeTab === 'projtools'} />)}
+                {pane('skillsproj', <ProjectSkillsPanel project={project} />)}
+                {pane('browserproj', <BrowserSettingsPanel project={project} />)}
+                {pane('archivedproj', <ProjectArchivedPanel project={project} />)}
+              </>
+            )}
+          </Fragment>
           {noHits && (
             <div className="no-hits">
-              No settings match “{query.trim()}” in this scope — try another scope.
+              {t('chrome.settings.noHits', { query: query.trim() })}
             </div>
           )}
         </div>

@@ -91,6 +91,7 @@ export interface ReviewVM extends DockHeadVM {
   openReviewWindow: () => void
   setAllIncluded: (all: boolean) => void
   toggleInclude: (path: string) => void
+  excludeFiles: (paths: string[]) => void
   trackFiles: (paths: string[]) => void
   toggleChange: (path: string, index: number, total: number) => void
   openFile?: ((path: string, line: number) => void) | undefined

@@ -11,6 +11,7 @@ export interface ExternalTranscripts {
   latestUsage(agentSessionId: string): Promise<UsageSnapshot | null>
   forkBefore?(agentSessionId: string, anchor: string | undefined): Promise<ForkFate>
   rewindBefore?(agentSessionId: string, anchor: string): Promise<RewindFate>
+  discoverLocal?(projectPath: string): ExternalSession[]
   discoverExternal?(projectPath: string, opts: { mayStart: boolean }): Promise<ExternalSession[] | null>
   watchExternal?(onSession: (agentSessionId: string, cwd: string) => void): () => void
 }

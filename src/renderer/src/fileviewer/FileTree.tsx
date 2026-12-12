@@ -8,6 +8,7 @@ import { isCmdOrCtrl } from '../components/lib/keyboard'
 import { TreeRowMenu, useRowMenu, type TreeMenuActs } from './TreeRowMenu'
 import { flatFiles, type TreeFilterResult } from './treeFilter'
 import type { FileTreeModel } from './useFileTree'
+import { useT } from '../i18n'
 
 const Chevron = (): React.JSX.Element => (
   <svg className="chev" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -46,6 +47,7 @@ export function FileTree({
   view?: 'folder' | 'flat'
   filter?: TreeFilterResult | null
 }): React.JSX.Element {
+  const t = useT()
   const railRef = useRef<HTMLDivElement>(null)
   const { menu, close: closeMenu, onContextMenu: onCtxMenu, onMenuKey } = useRowMenu()
   const gitFile = useGitFiles()
@@ -68,7 +70,7 @@ export function FileTree({
     <div
       className="fvr-body"
       role="tree"
-      aria-label="Files"
+      aria-label={t('files.tree.label')}
       ref={railRef}
       onKeyDown={onRailKey}
       onContextMenu={onCtxMenu}

@@ -8,6 +8,7 @@ import { trace } from '../../components/lib/trace'
 import { chordLabel } from '../../components/lib/chords'
 import { runCommand } from '../../shortcuts/router'
 import type { EventHandlers, Slice, StoreGet, StoreSet } from './kit'
+import { getT } from '../../i18n'
 
 const api = window.api
 const log = trace('store')
@@ -121,7 +122,7 @@ function hintAndEscStop(set: StoreSet, get: StoreGet): Pick<ShellSlice, 'flashHi
 export const createShellSlice: Slice<ShellSlice> = (set, get) => ({
   sidebarOpen: localStorage.getItem('sidebarOpen') !== 'false',
   panelFacet: 'changes',
-  dockCollapsed: localStorage.getItem('dockCollapsed') === 'true',
+  dockCollapsed: localStorage.getItem('dockCollapsed') !== 'false',
   magnify: null,
   magnifySizeIdx: 1,
   settingsOpen: false,
@@ -236,7 +237,7 @@ export const createShellSlice: Slice<ShellSlice> = (set, get) => ({
     log('chord', { chord: '⌘W', action: 'noSurface' })
     if (!localStorage.getItem('cmdWHintShown')) {
       localStorage.setItem('cmdWHintShown', '1')
-      s.flashHint(`${chordLabel('close')} closes panels. Quit is ${chordLabel('quit')}.`, 4000)
+      s.flashHint(getT()('chrome.hint.cmdW', { close: chordLabel('close'), quit: chordLabel('quit') }), 4000)
     }
   },
 

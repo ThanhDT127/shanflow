@@ -3,6 +3,7 @@ import type { ChangeType, DiffLine } from '@shared/protocol'
 import { pathInProject } from '../../platform/project-path'
 import { logger } from '../../platform/logger'
 import { diffFromToolUse } from '../../history/history-diff'
+import { isTaskNotification } from '../../transcript'
 import type { TurnChangeFile, TurnChangePoint } from '../types'
 import type { SdkMessage } from '../messages'
 
@@ -90,6 +91,7 @@ export class ChangePointTracker {
   private readonly pending = new Map<string, { name: string; input: Record<string, unknown> }>()
   private checkpointUuid: string | undefined
   private prompt = ''
+  private wake: { uuid: string; prompt: string } | undefined
   private files = new Map<string, TurnChangeFile>()
 
   public constructor(private readonly deps: CheckpointDeps) {}
@@ -119,8 +121,12 @@ export class ChangePointTracker {
 
   private onUser(msg: SdkMessage & UserFrame): void {
     if (isPromptReplay(msg)) {
-      if (!this.checkpointUuid && msg.uuid) this.checkpointUuid = msg.uuid
-      if (!this.prompt) this.prompt = textOf(msg.message?.content).trim()
+      const text = textOf(msg.message?.content).trim()
+      if (isTaskNotification(text)) this.wake ??= msg.uuid ? { uuid: msg.uuid, prompt: text } : undefined
+      else {
+        if (!this.checkpointUuid && msg.uuid) this.checkpointUuid = msg.uuid
+        if (!this.prompt) this.prompt = text
+      }
       return
     }
     if (msg.isReplay) return
@@ -161,9 +167,10 @@ export class ChangePointTracker {
   private flush(): void {
     this.pending.clear()
     const files = [...this.files.values()]
-    const point: TurnChangePoint = { checkpointUuid: this.checkpointUuid, prompt: this.prompt, files }
+    const point: TurnChangePoint = { checkpointUuid: this.checkpointUuid ?? this.wake?.uuid, prompt: this.prompt || (this.wake?.prompt ?? ''), files }
     this.checkpointUuid = undefined
     this.prompt = ''
+    this.wake = undefined
     this.files = new Map()
     if (point.checkpointUuid) this.deps.onAnchor?.(point.checkpointUuid)
     if (files.length) this.deps.onPoint(point)

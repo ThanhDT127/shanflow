@@ -14,6 +14,8 @@ import {
   type PhaseFill
 } from '../../tasks/workflow-progress'
 import { isTaskLive } from '../../tasks/task-status'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../../i18n'
 
 const ChevronGlyph = () => (
   <svg viewBox="0 0 24 24">
@@ -21,13 +23,13 @@ const ChevronGlyph = () => (
   </svg>
 )
 
-const SPLIT_WORD: Record<AgentRowStatus, string> = {
-  done: 'done',
-  run: 'running',
-  queue: 'queued',
-  fail: 'failed',
-  skip: 'skipped',
-  stop: 'stopped'
+const SPLIT_WORD: Record<AgentRowStatus, MessageKey> = {
+  done: 'schedules.wf.split.done',
+  run: 'schedules.wf.split.run',
+  queue: 'schedules.wf.split.queue',
+  fail: 'schedules.wf.split.fail',
+  skip: 'schedules.wf.split.skip',
+  stop: 'schedules.wf.split.stop'
 }
 
 function PhaseSplit({
@@ -37,6 +39,7 @@ function PhaseSplit({
   agents: readonly WorkflowAgentProgress[]
   workflowLive: boolean
 }) {
+  const t = useT()
   const count = new Map<AgentRowStatus, number>()
   for (const a of agents) {
     const st = workflowAgentRowStatus(a, workflowLive)
@@ -50,9 +53,7 @@ function PhaseSplit({
       {parts.map((st, i) => (
         <Fragment key={st}>
           {i > 0 && <FactDot />}
-          <span>
-            {count.get(st) ?? 0} {SPLIT_WORD[st]}
-          </span>
+          <span>{t(SPLIT_WORD[st], { count: count.get(st) ?? 0 })}</span>
         </Fragment>
       ))}
     </span>
@@ -68,10 +69,11 @@ function PhaseMeta({
   agents: readonly WorkflowAgentProgress[]
   workflowLive: boolean
 }) {
+  const t = useT()
   if (agents.length === 0)
     return fill === 'todo' ? (
       <span className="ph-meta">
-        <span className="waiting">Not reached</span>
+        <span className="waiting">{t('schedules.wf.notReached')}</span>
       </span>
     ) : null
   if (fill === 'live')
@@ -84,8 +86,8 @@ function PhaseMeta({
   const tokens = agents.reduce((sum, a) => sum + (a.tokens ?? 0), 0)
   return (
     <span className="ph-meta">
-      <span className="m">{agents.length === 1 ? '1 agent' : `${agents.length} agents`}</span>
-      {failed > 0 && <span className="m">{failed} failed</span>}
+      <span className="m">{t('schedules.wf.agents', { count: agents.length })}</span>
+      {failed > 0 && <span className="m">{t('schedules.wf.split.fail', { count: failed })}</span>}
       {tokens > 0 && <span className="m">{tokensShort(tokens)}</span>}
     </span>
   )

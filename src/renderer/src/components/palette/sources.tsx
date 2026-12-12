@@ -5,6 +5,8 @@ import { effectiveStatus, rosterGlyph, sessionAsks } from '../lib/presence'
 import { resolveViewerPath } from '../lib/viewerPath'
 import { gitClass, gitMarkOf, gitTip } from '../lib/gitStatus'
 import type { FileChange } from '@shared/protocol'
+import type { MessageKey } from '@shared/i18n'
+import { getT } from '../../i18n'
 import { recentAge, recentRows, recentTip, type RecentRow } from '../titlebar/recent-roster'
 import { WsTile } from '../titlebar/ws-tile'
 import { chordLabel } from '../lib/chords'
@@ -16,7 +18,7 @@ import { linkFolders } from '../lib/openFile'
 
 type AppState = ReturnType<typeof useStore.getState>
 
-const NEED: Partial<Record<string, string>> = { 'awaiting-permission': 'a permission', 'awaiting-input': 'a question' }
+const NEED: Partial<Record<string, MessageKey>> = { 'awaiting-permission': 'chrome.palette.needPermission', 'awaiting-input': 'chrome.palette.needQuestion' }
 
 export function sessionSources(s: AppState, now: number): { waiting: Row[]; recent: Row[] } {
   const statuses = shownStatuses(s)
@@ -40,7 +42,7 @@ export function sessionSources(s: AppState, now: number): { waiting: Row[]; rece
       label: r.title,
       glyph: rosterGlyph(r.status, r.unseen, r.offline),
       also: s.projects.find((p) => p.id === session.projectId)?.name,
-      tip: need ? `Needs you — ${need} · ${recentAge(r.since, now)}` : recentTip(r),
+      tip: need ? getT()('chrome.palette.needsYou', { need: getT()(need), age: recentAge(r.since, now) }) : recentTip(r),
       run: () => openRevealed(r.id)
     }
   }

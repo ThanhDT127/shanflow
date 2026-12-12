@@ -2,6 +2,7 @@
 import type { TimelinePoint, TimelinePointFile } from './contract'
 import { GitWord, gitClass, gitMarkOf } from '../../components/lib/gitStatus'
 import { dirLabel } from '../reader/ReaderBar'
+import { useT } from '../../i18n'
 
 export function shownFile(point: TimelinePoint, pick: { pointId: string; path: string } | null): string | null {
   return pick?.pointId === point.pointId ? pick.path : (point.files[0]?.path ?? null)
@@ -18,8 +19,9 @@ export function PointFiles({
   onOpen: (path: string) => void
   onKey: (e: React.KeyboardEvent<HTMLElement>, open: () => void) => void
 }): React.JSX.Element {
+  const t = useT()
   return (
-    <div className="tp-files" role="group" aria-label="Files in this point">
+    <div className="tp-files" role="group" aria-label={t('review.tm.pointFiles')}>
       {files.map((f) => {
         const on = f.path === shownPath
         const mark = gitMarkOf(f)
@@ -40,8 +42,8 @@ export function PointFiles({
             <span className={mark ? `path ${gitClass(mark)}` : 'path'}>{f.fileName}</span>
             <GitWord mark={mark} />
             {f.outside && (
-              <span className="fk" data-tip="Outside the project">
-                outside
+              <span className="fk" data-tip={t('review.file.outsideTip')}>
+                {t('review.file.outside')}
               </span>
             )}
             {dir && <span className="fd">{dir}</span>}

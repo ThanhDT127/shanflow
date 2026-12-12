@@ -53,23 +53,33 @@ function readLoginShellEnv(): Promise<NodeJS.ProcessEnv> {
       return resolve(process.env)
     }
 
-    const timer = setTimeout(() => child.kill('SIGKILL'), RESOLVE_TIMEOUT_MS)
+    let done = false
+    const settle = (env: NodeJS.ProcessEnv, warning?: string): void => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      child.kill('SIGKILL')
+      if (warning) slog.warn(warning)
+      resolve(env)
+    }
+    const dumpedOrNothing = (): void => {
+      const dumped = parseEnvDump(out)
+      if (Object.keys(dumped).length) settle({ ...process.env, ...dumped })
+    }
+    const timer = setTimeout(() => {
+      dumpedOrNothing()
+      settle(process.env, 'login-shell env read timed out, using process.env')
+    }, RESOLVE_TIMEOUT_MS)
     timer.unref()
     child.stdout?.on('data', (d: Buffer) => {
       out += d.toString()
       if (out.length > MAX_DUMP) child.kill('SIGKILL')
+      else if (out.endsWith(MARK) && out.indexOf(MARK) < out.length - MARK.length) dumpedOrNothing()
     })
-    child.on('error', (e) => {
-      clearTimeout(timer)
-      slog.warn(`login-shell env resolve errored, using process.env: ${e.message}`)
-      resolve(process.env)
-    })
+    child.on('error', (e) => settle(process.env, `login-shell env resolve errored, using process.env: ${e.message}`))
     child.on('close', () => {
-      clearTimeout(timer)
-      const dumped = parseEnvDump(out)
-      if (Object.keys(dumped).length) return resolve({ ...process.env, ...dumped })
-      slog.warn('login-shell env read gave nothing (timed out?), using process.env')
-      resolve(process.env)
+      dumpedOrNothing()
+      settle(process.env, 'login-shell env read gave nothing, using process.env')
     })
   })
 }

@@ -14,6 +14,7 @@ import { copyText } from '../../lib/clipboard'
 import { trace } from '../../lib/trace'
 import { keyTip, keyText, platform } from '../../lib/chords'
 import { chordsFor, shortcut } from '@shared/shortcuts/registry'
+import { useT } from '../../../i18n'
 
 const log = trace('thread')
 
@@ -67,6 +68,7 @@ export function MagnifySheet() {
 }
 
 function Sheet({ sessionId, who, text, id }: Magnified) {
+  const t = useT()
   const sizeIdx = useStore((s) => s.magnifySizeIdx)
   const stepMagnify = useStore((s) => s.stepMagnify)
   const openMagnify = useStore((s) => s.openMagnify)
@@ -131,52 +133,52 @@ function Sheet({ sessionId, who, text, id }: Magnified) {
         ref={sheetRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Magnified message"
+        aria-label={t('thread.magnify.label')}
         tabIndex={-1}
         onKeyDown={onKeyDown}
       >
         <div className="mag-h">
           <span className="mag-who">
-            {who === 'user' ? 'Your prompt' : who === 'aside' ? 'Side chat answer' : ANSWER_LABEL[engine]}
+            {who === 'user' ? t('thread.magnify.yourPrompt') : who === 'aside' ? t('thread.magnify.asideAnswer') : ANSWER_LABEL[engine]}
           </span>
           <ViewActionBar
             va={va}
             verbs={[
-              { verb: 'copy', title: 'Copy', run: copyText },
-              { verb: 'quote', title: 'Quote', run: (p) => quoteToComposer(p) },
+              { verb: 'copy', title: t('common.copy'), run: copyText },
+              { verb: 'quote', title: t('thread.magnify.quote'), run: (p) => quoteToComposer(p) },
               {
                 verb: 'aside',
-                title: 'Ask in side chat',
+                title: t('thread.magnify.askAside'),
                 run: seedAsideAttach
               }
             ]}
-            srcTitle="Include source"
+            srcTitle={t('thread.magnify.includeSource')}
           />
-          <div className="vm vm-seg" role="group" aria-label="Placement">
+          <div className="vm vm-seg" role="group" aria-label={t('thread.magnify.placement')}>
             <button
               className={`vm-rung${full ? '' : ' active'}`}
               aria-pressed={!full}
               onClick={() => setFull(false)}
-              data-tip="Centered sheet"
+              data-tip={t('thread.magnify.centered')}
             >
-              Float
+              {t('thread.magnify.float')}
             </button>
             <button
               className={`vm-rung${full ? ' active' : ''}`}
               aria-pressed={full}
               onClick={() => setFull(true)}
-              data-tip="Full width"
+              data-tip={t('thread.magnify.fullWidth')}
             >
-              Full
+              {t('thread.magnify.full')}
             </button>
           </div>
-          <div className="mag-size" role="group" aria-label="Reading text size">
+          <div className="mag-size" role="group" aria-label={t('thread.magnify.textSize')}>
             <button
               className="mag-step sm"
               disabled={sizeIdx === 0}
               onClick={() => stepMagnify(-1)}
-              aria-label="Smaller text"
-              data-tip="Smaller text"
+              aria-label={t('thread.magnify.smaller')}
+              data-tip={t('thread.magnify.smaller')}
               data-key={sizeKeys()[1]}
             >
               A
@@ -185,14 +187,14 @@ function Sheet({ sessionId, who, text, id }: Magnified) {
               className="mag-step lg"
               disabled={sizeIdx === MAGNIFY_SIZES.length - 1}
               onClick={() => stepMagnify(1)}
-              aria-label="Larger text"
-              data-tip="Larger text"
+              aria-label={t('thread.magnify.larger')}
+              data-tip={t('thread.magnify.larger')}
               data-key={sizeKeys()[0]}
             >
               A
             </button>
           </div>
-          <button className="mag-x" onClick={closeMagnify} aria-label="Close" data-tip="Close" {...keyTip('dismiss')}>
+          <button className="mag-x" onClick={closeMagnify} aria-label={t('common.close')} data-tip={t('common.close')} {...keyTip('dismiss')}>
             <Close />
           </button>
         </div>

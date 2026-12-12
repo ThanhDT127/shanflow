@@ -1,10 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { TerminalInfo } from '@shared/protocol'
 import { RenameableName } from '../../lib/RenameableName'
-import { TerminalToolGlyph } from '../../icons'
 import { RowTrash } from '../../lib/RowTrash'
+import { RowState, type RowMark } from './RowState'
 import type { ShellState } from './shellState'
+import { exitLabel } from './termHosts'
 import { WorktreeTag } from './WorktreeTag'
+import { useT } from '../../../i18n'
 
 export function TermRow({
   info,
@@ -23,31 +25,40 @@ export function TermRow({
   onRemove?: (() => void) | undefined
   by?: string | undefined
 }): React.JSX.Element {
+  const t = useT()
+  const code = info.exit?.code ?? null
   return (
     <div
       className={`term-row ${state}${selected ? ' sel' : ''}`}
       role="button"
       tabIndex={0}
       aria-current={selected || undefined}
+      data-tip={state === 'exited' ? exitLabel(code) : undefined}
       onClick={onOpen}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') onOpen()
       }}
     >
-      <span className={`t-ic${state === 'running' ? ' live' : ''}`} aria-hidden="true">
-        <TerminalToolGlyph />
-      </span>
+      <RowState mark={shellMark(state, code)} />
       <RenameableName
         name={info.name}
-        editTitle="Rename terminal"
+        editTitle={t('files.terminal.rename')}
         onCommit={onRename}
         after={<WorktreeTag name={info.worktree} bare={info.worktree === info.name} />}
       />
       <span className="rt">
-        {info.openedByAgent && by && <span className="t-by">by {by}</span>}
-        {state !== 'quiet' && <span className={`tstate ${state}`}>{state}</span>}
+        {info.openedByAgent && by && <span className="t-by">{t('files.terminal.by', { engine: by })}</span>}
+        {state === 'exited' && (
+          <span className="tstate">{code == null ? t('files.terminal.exited') : t('files.terminal.exit', { code: String(code) })}</span>
+        )}
       </span>
-      {onRemove && <RowTrash title={state === 'exited' ? 'Remove' : 'Kill shell'} onRemove={onRemove} />}
+      {onRemove && <RowTrash title={state === 'exited' ? t('common.remove') : t('files.terminal.kill.tip')} onRemove={onRemove} />}
     </div>
   )
+}
+
+function shellMark(state: ShellState, code: number | null): RowMark {
+  if (state === 'running') return 'run'
+  if (state === 'idle') return 'idle'
+  return code ? 'fail' : 'ok'
 }

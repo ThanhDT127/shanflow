@@ -81,12 +81,14 @@ export class SessionScheduleLauncher implements ScheduleLauncher {
     const isolation = await this.isolationFor(task)
     const setup = { engine: task.engine ?? 'claude', options: taskOptions(task) }
     const session = await this.deps.lifecycle.createSession(task.projectId, task.name, isolation, setup)
-    session.scheduledRun = { taskId: task.id, runId: run.id }
+    const kept = task.target.kind === 'kept-session'
+    if (!kept) session.scheduledRun = { taskId: task.id, runId: run.id }
     this.deps.ports.sessionStore.upsertSession(session)
     this.deps.emit({ type: 'sessions.refreshed' })
-    this.announce(session.id, task, run, false)
+    this.announce(session.id, task, run, kept)
     this.deps.unattended.mark(session.id)
-    this.deps.engine.runTurn(session.id, sendsUnframed(task.prompt) ? task.prompt.trim() : buildRunFrame(task, run), {})
+    const frame = kept ? buildRepeatFrame(task, run, 1) : buildRunFrame(task, run)
+    this.deps.engine.runTurn(session.id, sendsUnframed(task.prompt) ? task.prompt.trim() : frame, {})
     this.deps.ports.usage?.count('schedule.ran')
     return session.id
   }
@@ -160,7 +162,7 @@ export class SessionScheduleLauncher implements ScheduleLauncher {
   }
 
   private async isolationFor(task: ScheduledTask): Promise<IsolationSetup | undefined> {
-    if (task.target.kind !== 'new-session' || !task.target.worktree) return undefined
+    if (task.target.kind === 'session' || !task.target.worktree) return undefined
     const project = this.deps.ports.projectStore.getProject(task.projectId)
     if (!project) return undefined
     const setup = await this.deps.worktrees.setup(project)

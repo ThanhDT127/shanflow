@@ -32,6 +32,10 @@ export class IdleShutdown {
     this.schedule(this.thresholdMs)
   }
 
+  public active(): void {
+    this.lastMs = this.now()
+  }
+
   public arm(): void {
     if (this.timer === undefined) this.schedule(this.thresholdMs)
   }

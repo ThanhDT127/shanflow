@@ -4,6 +4,7 @@ import { useStore, type ThreadItem } from '../../../store'
 import { prefersReducedMotion, steerTraitsOf } from '../../../store/helpers'
 import { Check, Clock, SendNow, TakeBack } from '../../icons'
 import { trace } from '../../lib/trace'
+import { useT } from '../../../i18n'
 
 const log = trace('steer')
 
@@ -12,7 +13,6 @@ const isInFlight = (it: ThreadItem): it is UserItem => it.role === 'user' && !!i
 
 const RECEIPT_DWELL_MS = 1600
 const OUT_MS = 320
-const WAITS = 'Sends at Claude’s next pause'
 
 export function SteerFloat({ sessionId }: { sessionId: string }) {
   const items = useStore((s) => s.threads[sessionId])
@@ -55,6 +55,7 @@ interface FloatItemProps {
 }
 
 function FloatItem({ sessionId, item, tools, sending, onSendNow }: FloatItemProps) {
+  const t = useT()
   const finishSteerFold = useStore((s) => s.finishSteerFold)
   const takeBackSteer = useStore((s) => s.takeBackSteer)
   const [phase, setPhase] = useState<'enter' | 'in' | 'out'>('enter')
@@ -95,15 +96,24 @@ function FloatItem({ sessionId, item, tools, sending, onSendNow }: FloatItemProp
     <div className={`sf-item${phase === 'in' ? ' in' : phase === 'out' ? ' out' : ''}`}>
       <div className="sf-text">{item.text}</div>
       <div className="sf-line">
-        <span className="sf-wait" role="img" aria-label={taken ? 'Taken' : WAITS} data-tip={taken ? undefined : WAITS}>
+        <span
+          className="sf-wait"
+          role="img"
+          aria-label={taken ? t('thread.steer.taken') : t('thread.steer.waits')}
+          data-tip={taken ? undefined : t('thread.steer.waits')}
+        >
           {taken ? <Check /> : <Clock />}
         </span>
         {tools && (
           <span className={`sf-tools${live ? '' : ' spent'}`}>
-            <button aria-label="Send now" data-tip="Send now" onClick={onSendNow}>
+            <button aria-label={t('thread.steer.sendNow')} data-tip={t('thread.steer.sendNow')} onClick={onSendNow}>
               <SendNow />
             </button>
-            <button aria-label="Take back" data-tip={item.from ? 'Back to the queue' : 'Take back'} onClick={() => void takeBack()}>
+            <button
+              aria-label={t('thread.steer.takeBack')}
+              data-tip={t(item.from ? 'thread.steer.backToQueue' : 'thread.steer.takeBack')}
+              onClick={() => void takeBack()}
+            >
               <TakeBack />
             </button>
           </span>

@@ -63,7 +63,7 @@ export class MessageHub {
   private starter?: TurnStarter
   private spawner?: SessionStarts
 
-  constructor(
+  public constructor(
     private emit: (event: AgentEvent) => void,
     private ports: MessageHubPorts,
     private messaging: MessagingBroker,
@@ -148,7 +148,7 @@ export class MessageHub {
     this.reports.dropRows(parentId, childId)
   }
 
-  dropSession(sessionId: string): void {
+  public dropSession(sessionId: string): void {
     this.prompted.delete(sessionId)
     this.reports.dropSession(sessionId)
     this.inbox.drop(sessionId)
@@ -157,20 +157,20 @@ export class MessageHub {
     this.delivery.dropSession(sessionId)
   }
 
-  listSessionsForAgent(fromSessionId: string, query?: string): AgentSessionRow[] {
+  public listSessionsForAgent(fromSessionId: string, query?: string): AgentSessionRow[] {
     return this.sends.listSessionsForAgent(fromSessionId, query)
   }
 
-  sendMessage(fromSessionId: string, target: string, body: string, options?: PeerSendOptions): Promise<string> {
+  public sendMessage(fromSessionId: string, target: string, body: string, options?: PeerSendOptions): Promise<string> {
     return this.sends.sendMessage(fromSessionId, target, body, options)
   }
 
-  flushQueue(sessionId: string): void {
+  public flushQueue(sessionId: string): void {
     this.reports.showHeld(sessionId)
     this.delivery.flush(sessionId)
   }
 
-  enqueuePrompt(
+  public enqueuePrompt(
     sessionId: string,
     item: {
       clientMsgId: string
@@ -193,11 +193,11 @@ export class MessageHub {
     this.delivery.requeueTakenBack(sessionId, clientMsgId)
   }
 
-  removeQueued(sessionId: string, clientMsgId: string): void {
+  public removeQueued(sessionId: string, clientMsgId: string): void {
     this.queue.removeOwn(sessionId, clientMsgId)
   }
 
-  sendQueuedNow(sessionId: string, clientMsgId: string): void {
+  public sendQueuedNow(sessionId: string, clientMsgId: string): void {
     const row = this.queue.ownItem(sessionId, clientMsgId)
     if (row && isBareCommand(row.text) && this.host.liveRun(sessionId)) return
     this.queue.takeOwn(sessionId, clientMsgId, (item) => this.delivery.deliverOwn(sessionId, item))
@@ -207,11 +207,11 @@ export class MessageHub {
     this.delivery.deliverOwn(sessionId, this.queue.stamp({ clientMsgId: randomUUID(), text, answer }))
   }
 
-  async deliverInbound(sessionId: string, sendId: string): Promise<void> {
+  public async deliverInbound(sessionId: string, sendId: string): Promise<void> {
     await this.delivery.deliver(sessionId, sendId)
   }
 
-  pendingCount(): number {
+  public pendingCount(): number {
     return this.queue.pendingCount()
   }
 
@@ -219,7 +219,7 @@ export class MessageHub {
     return this.queue.queuedSessionIds()
   }
 
-  reorderQueue(sessionId: string, orderedIds: string[]): void {
+  public reorderQueue(sessionId: string, orderedIds: string[]): void {
     this.queue.reorder(sessionId, orderedIds)
   }
 
@@ -234,14 +234,14 @@ export class MessageHub {
     this.loop.onUserPrompt(sessionId)
   }
 
-  retractSend(sendId: string): boolean {
+  public retractSend(sendId: string): boolean {
     const targetId = this.queue.retract(sendId, (tid, msg) => this.inbox.unbump(tid, msg.fromId))
     if (targetId === undefined) return false
     dlog.info(`[${targetId.slice(0, 8)}] inbound retracted by sender (was parked)`)
     return true
   }
 
-  async declineInbound(sessionId: string, sendId: string): Promise<void> {
+  public async declineInbound(sessionId: string, sendId: string): Promise<void> {
     this.queue.removeInbound(sessionId, sendId, (msg) => this.declineMessage(sessionId, msg))
   }
 
@@ -249,7 +249,7 @@ export class MessageHub {
     this.queue.refreshHold(sessionId)
   }
 
-  setQueuePaused(sessionId: string, paused: boolean): void {
+  public setQueuePaused(sessionId: string, paused: boolean): void {
     if (!paused) this.host.liftStop(sessionId)
     this.queue.setPaused(sessionId, paused, () => this.flushQueue(sessionId))
   }
@@ -270,15 +270,15 @@ export class MessageHub {
     this.emit({ type: 'message.declined', sessionId: msg.fromId, sendId: msg.sendId })
   }
 
-  markRead(sessionId: string, peerId?: string): void {
+  public markRead(sessionId: string, peerId?: string): void {
     this.inbox.markRead(sessionId, peerId)
   }
 
-  getChatHistory(sessionId: string, peerId: string): ChatMessage[] {
+  public getChatHistory(sessionId: string, peerId: string): ChatMessage[] {
     return this.conversations.getChatHistory(sessionId, peerId)
   }
 
-  listConversations(sessionId: string): ConversationSummary[] {
+  public listConversations(sessionId: string): ConversationSummary[] {
     return this.conversations.listConversations(sessionId)
   }
 }

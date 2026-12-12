@@ -6,12 +6,14 @@ import { RefGlyph } from '../../composer/RefPeek'
 import { frefShown } from '../../composer/folder-name'
 import { activateProps, type ActivateEvent } from '../../lib/activate'
 import { splitName } from '../../lib/uniqueSuffix'
+import { useT } from '../../../i18n'
 
 export function RefBox({ block, onOpen }: { block: ComposerBlock; onOpen?: ((e: ActivateEvent) => void) | undefined }) {
+  const t = useT()
   const { glyph, slot, slotKind, count } = refLabel(block)
   const act = onOpen && {
     ...activateProps(onOpen, 'button'),
-    'data-tip': block.kind === 'media' ? 'Open image' : 'Open pasted text'
+    'data-tip': t(block.kind === 'media' ? 'thread.ref.openImage' : 'thread.ref.openPasted')
   }
   return (
     <span className="iref" {...act}>

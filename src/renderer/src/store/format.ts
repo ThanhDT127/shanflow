@@ -2,20 +2,23 @@
 import type { PromptImage } from '@shared/protocol'
 import { formatClock } from '@shared/schedule-time'
 import { relTime } from '../components/lib/rel-time'
-export { relTime, relAgo } from '../components/lib/rel-time'
+import { getT } from '../i18n'
+export { relTime, relAgo, isJustNow } from '../components/lib/rel-time'
 
 export function relShort(ts: number, now = Date.now()): string {
   const s = Math.floor((now - ts) / 1000)
-  if (s < 60) return `${Math.max(1, s)}s`
+  const t = getT()
+  if (s < 60) return t('chrome.time.seconds', { n: Math.max(1, s) })
   if (s < 3600) {
     const r = s % 60
-    return r ? `${Math.floor(s / 60)}m ${r}s` : `${Math.floor(s / 60)}m`
+    const m = Math.floor(s / 60)
+    return r ? t('chrome.time.minutesSeconds', { m, s: r }) : t('chrome.time.minutes', { n: m })
   }
   return relTime(ts, now)
 }
 
 export function absoluteTime(ts: number): string {
-  const date = new Date(ts).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+  const date = getT().date(ts, { weekday: 'short', month: 'short', day: 'numeric' })
   return `${date} · ${formatClock(ts)}`
 }
 

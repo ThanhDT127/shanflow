@@ -10,6 +10,7 @@ import { isComposing } from '../lib/keyboard'
 import { ENTER, ESC, ownKeyTip } from '../lib/keyHint'
 import { focusFindField, useFindTarget } from '../../shortcuts/findTargets'
 import { browserFocused } from './browserFocus'
+import { useT } from '../../i18n'
 
 export function FindBar({ page, slot }: { page: BrowserPage; slot: Size | null }): React.JSX.Element | null {
   const on = useStore((s) => s.browserFindOn === page.id)
@@ -31,6 +32,7 @@ function rereadScroll(page: BrowserPage): void {
 }
 
 function FindField({ page, slot }: { page: BrowserPage; slot: Size | null }): React.JSX.Element {
+  const t = useT()
   const close = useStore((s) => s.closeBrowserFind)
   const findIn = useStore((s) => s.findInBrowserPage)
   const [text, setText] = useState('')
@@ -62,14 +64,14 @@ function FindField({ page, slot }: { page: BrowserPage; slot: Size | null }): Re
   const none = found?.matches === 0
   const place = slot && bar.current ? findBarPlace(found?.box, { page, slot, bar: layoutRect(bar.current), appZoom: docZoom() }) : null
   return (
-    <div className="bw-find" style={place ? { ...place, ...('left' in place ? { right: 'auto' } : {}) } : undefined} ref={bar} role="search" aria-label="Find in page">
+    <div className="bw-find" style={place ? { ...place, ...('left' in place ? { right: 'auto' } : {}) } : undefined} ref={bar} role="search" aria-label={t('files.browser.find')}>
       <input
         ref={input}
         value={text}
-        placeholder="Find in page"
+        placeholder={t('files.browser.find')}
         spellCheck={false}
         autoComplete="off"
-        aria-label="Find in page"
+        aria-label={t('files.browser.find')}
         onChange={(e) => {
           setText(e.target.value)
           find(e.target.value, 'new')
@@ -87,19 +89,19 @@ function FindField({ page, slot }: { page: BrowserPage; slot: Size | null }): Re
         }}
       />
       <span className={`n${none ? ' none' : ''}`} aria-live="polite">
-        {found && (none ? 'None' : `${found.active} of ${found.matches}`)}
+        {found && (none ? t('files.browser.findNone') : t('files.browser.findCount', { active: found.active, total: found.matches }))}
       </span>
-      <button className="ico-btn" data-tip="Previous" {...ownKeyTip({ ...ENTER, shift: true })} aria-label="Previous match" onClick={step('prev')}>
+      <button className="ico-btn" data-tip={t('files.find.prev.tip')} {...ownKeyTip({ ...ENTER, shift: true })} aria-label={t('files.find.prev.label')} onClick={step('prev')}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="m18 15-6-6-6 6" />
         </svg>
       </button>
-      <button className="ico-btn" data-tip="Next" {...ownKeyTip(ENTER)} aria-label="Next match" onClick={step('next')}>
+      <button className="ico-btn" data-tip={t('files.find.next.tip')} {...ownKeyTip(ENTER)} aria-label={t('files.find.next.label')} onClick={step('next')}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="m6 9 6 6 6-6" />
         </svg>
       </button>
-      <button className="ico-btn" data-tip="Close" {...ownKeyTip(ESC)} aria-label="Close find" onClick={close}>
+      <button className="ico-btn" data-tip={t('common.close')} {...ownKeyTip(ESC)} aria-label={t('files.find.close.label')} onClick={close}>
         <CloseGlyph />
       </button>
     </div>

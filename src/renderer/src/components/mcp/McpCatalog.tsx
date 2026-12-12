@@ -2,12 +2,14 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import type { McpCatalogEntry } from '@shared/protocol'
+import { useT } from '../../i18n'
 import { FilterField } from '../lib/FilterField'
 import { trace } from '../lib/trace'
 import { configFromEntry } from './mcp-form-config'
 import { isComposing } from '../lib/keyboard'
 import { onFilterEscape } from '../lib/overlay/escape'
 import { McpAckSheet } from './McpAckSheet'
+import { Button } from '../controls'
 
 const api = window.api
 const log = trace('mcp')
@@ -36,6 +38,7 @@ export const McpCatalog = forwardRef<
   const [pendingAck, setPendingAck] = useState<McpCatalogEntry | null>(null)
   const [ackRemember, setAckRemember] = useState(false)
   const pendingRef = useRef<McpCatalogEntry | null>(null)
+  const t = useT()
   pendingRef.current = pendingAck
 
   useEffect(() => {
@@ -97,7 +100,7 @@ export const McpCatalog = forwardRef<
             <svg fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
               <path d="M20 6 9 17l-5-5" />
             </svg>
-            Official
+            {t('settings.mcp.cat.official')}
           </span>
         ) : (
           <span className="mcp-badge community">
@@ -106,7 +109,7 @@ export const McpCatalog = forwardRef<
               <circle cx="9" cy="7" r="4" />
               <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
             </svg>
-            Community
+            {t('settings.mcp.cat.community')}
           </span>
         )}
         <span className="mcp-type">{e.transport}</span>
@@ -124,17 +127,17 @@ export const McpCatalog = forwardRef<
             <svg fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
               <path d="M20 6 9 17l-5-5" />
             </svg>
-            Installed
+            {t('settings.plugins.installed')}
           </span>
         ) : (
-          <button className="btn primary mcp-cat-install" onClick={() => tryInstall(e)}>
+          <Button variant="primary" className="mcp-cat-install" onClick={() => tryInstall(e)}>
             {e.secret && (
               <svg fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                 <path d="M21 2l-2 2m-7.6 7.6a5 5 0 1 1-7 7 5 5 0 0 1 7-7zm0 0L15 8m0 0 3 3 3-3-3-3" />
               </svg>
             )}
-            Install
-          </button>
+            {t('settings.plugins.install.go')}
+          </Button>
         )}
       </div>
     </div>
@@ -145,7 +148,7 @@ export const McpCatalog = forwardRef<
       <FilterField
         icon
         className="mcp-search"
-        placeholder="Search servers — GitHub, Postgres, Slack…"
+        placeholder={t('settings.mcp.cat.search')}
         autoFocus
         value={search}
         onChange={(e) => onSearch(e.target.value)}
@@ -161,10 +164,10 @@ export const McpCatalog = forwardRef<
           <svg className="mcp-pin" fill="currentColor" viewBox="0 0 24 24">
             <path d="M12 2l2.9 6.3 6.9.7-5.1 4.6 1.4 6.8L12 17.8 5.9 20.4l1.4-6.8L2.2 9l6.9-.7z" />
           </svg>
-          Featured
+          {t('settings.mcp.cat.featured')}
         </div>
         {filteredCatalog.length === 0 ? (
-          <div className="mcp-cat-empty">No servers match your search.</div>
+          <div className="mcp-cat-empty">{t('settings.mcp.cat.noMatch')}</div>
         ) : (
           <div className="mcp-cat-grid">{filteredCatalog.map(catCard)}</div>
         )}

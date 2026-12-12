@@ -167,7 +167,7 @@
   min-width: 2ch;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-weight: var(--fw-semibold);
+  font-weight: var(--fw-medium);
   font-size: var(--fs-ui);
   color: var(--text);
   white-space: nowrap;

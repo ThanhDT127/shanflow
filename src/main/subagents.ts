@@ -1,10 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { app } from 'electron'
 import { join } from 'path'
-import { existsSync, mkdirSync, rmSync, statSync } from 'fs'
+import { closeSync, existsSync, mkdirSync, openSync, readSync, rmSync, statSync, type Stats } from 'fs'
 import { appendFile, readdir, stat } from 'fs/promises'
 import type { HistoryItem, SubAgentMeta } from '@shared/protocol'
-import { readTranscript } from './history/history'
 import { MAX_READ_BYTES, readTrailing } from './transcript'
 import { atomicWriteSync } from './platform/atomic-write'
 import { SubAgentSidecarParser, type SubAgentSidecar } from './history/subagent-transcripts'
@@ -72,13 +71,41 @@ export async function trimSubAgentSidecars(): Promise<void> {
 }
 
 interface CachedSidecar extends SubAgentSidecar {
-  size: number
-  mtimeMs: number
+  end: number
+  ino: number
   parser: SubAgentSidecarParser
 }
 
 const MAX_CACHED = 4
 const cache = new Map<string, CachedSidecar>()
+
+function readLines(f: string, from: number, to: number): { text: string; end: number } {
+  const start = Math.max(from, to - MAX_READ_BYTES)
+  const buf = Buffer.allocUnsafe(to - start)
+  const fd = openSync(f, 'r')
+  let got: Buffer
+  try {
+    got = buf.subarray(0, readSync(fd, buf, 0, buf.length, start))
+  } finally {
+    closeSync(fd)
+  }
+  const last = got.lastIndexOf(0x0a) + 1
+  const first = start > from ? got.indexOf(0x0a) + 1 : 0
+  return { text: got.toString('utf8', first, last), end: start + last }
+}
+
+function refreshed(f: string, st: Stats, entry: CachedSidecar | undefined): CachedSidecar {
+  if (entry && entry.ino === st.ino && st.size >= entry.end && st.size - entry.end <= MAX_READ_BYTES) {
+    if (st.size === entry.end) return entry
+    void trimIfLarge(f, st.size)
+    const { text, end } = readLines(f, entry.end, st.size)
+    return end > entry.end ? { ...entry.parser.append(text), end, ino: st.ino, parser: entry.parser } : entry
+  }
+  void trimIfLarge(f, st.size)
+  const parser = entry?.parser ?? new SubAgentSidecarParser()
+  const { text, end } = readLines(f, 0, st.size)
+  return { ...parser.parse(text), end, ino: st.ino, parser }
+}
 
 function readSidecar(agentSessionId: string): SubAgentSidecar | undefined {
   if (!agentSessionId) return undefined
@@ -86,13 +113,8 @@ function readSidecar(agentSessionId: string): SubAgentSidecar | undefined {
   try {
     const st = statSync(f, { throwIfNoEntry: false })
     if (!st) return undefined
-    let entry = cache.get(f)
+    const entry = refreshed(f, st, cache.get(f))
     cache.delete(f)
-    if (!entry || entry.size !== st.size || entry.mtimeMs !== st.mtimeMs) {
-      const parser = entry?.parser ?? new SubAgentSidecarParser()
-      entry = { ...parser.parse(readTranscript(f)), size: st.size, mtimeMs: st.mtimeMs, parser }
-      void trimIfLarge(f, st.size)
-    }
     cache.set(f, entry)
     for (const k of cache.keys()) {
       if (cache.size <= MAX_CACHED) break

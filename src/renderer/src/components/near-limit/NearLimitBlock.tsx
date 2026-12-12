@@ -7,6 +7,8 @@ import { useStore } from '../../store'
 import { nearLimitAgeTip, nearLimitListed, nearLimitStale, type NearLimitRow } from '../lib/near-limit'
 import { NearLimitList } from './NearLimitList'
 import { useNamedEngine, useNearLimitRows } from './useNearLimitRows'
+import { useT } from '../../i18n'
+import { Button } from '../controls'
 
 interface BlockProps {
   engine: AgentEngine
@@ -21,6 +23,7 @@ export function NearLimitBlock({ engine, windows, now, onOutcome, onLeave }: Blo
   const rows = useNearLimitRows(engine, stopped)
   const named = useNamedEngine(engine)
   const stop = useStore((s) => s.stopForPlanLimit)
+  const t = useT()
   const keepRef = useRef<HTMLButtonElement>(null)
 
   const answered = stopped.size > 0
@@ -36,15 +39,14 @@ export function NearLimitBlock({ engine, windows, now, onOutcome, onLeave }: Blo
       <NearLimitWindows windows={windows} now={now} engine={named} />
       <NearLimitList rows={listed} stopped={stopped} onStop={onStop} onOutcome={onOutcome} now={now} engine={named} />
       <div className="sheet-actions">
-        <button
+        <Button
+          className="nl-keep"
           ref={keepRef}
-          type="button"
-          className="btn nl-keep"
           data-tip={answered ? undefined : nearLimitKeepTip(windows)}
           onClick={onLeave}
         >
-          {answered ? 'Done' : 'Keep going'}
-        </button>
+          {answered ? t('common.done') : t('chrome.nl.keepGoing')}
+        </Button>
       </div>
     </div>
   )
@@ -57,6 +59,7 @@ function nextAnswer(button: HTMLButtonElement, wayOut: HTMLElement | null): HTML
 }
 
 function NearLimitWindows({ windows, now, engine }: { windows: NearLimitWarning[]; now: number; engine: AgentEngine | undefined }) {
+  const t = useT()
   return (
     <div className="nl-wins">
       {windows.map((w) => {
@@ -72,7 +75,7 @@ function NearLimitWindows({ windows, now, engine }: { windows: NearLimitWarning[
                 <>
                   {' '}
                   <span className="nl-age" data-tip={nearLimitAgeTip(w, now)}>
-                    (last reading)
+                    {t('chrome.nl.lastReading')}
                   </span>
                 </>
               )}

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { PlanUsageSample } from '@shared/protocol'
 import { WeekCurve } from './WeekCurve'
+import { useT } from '../../i18n'
 import { fmtResetAt, severity, weeklyBucket, type EnginePlan, type PlanLimit } from './plan-engines'
 
 const CARD_SEVERITY = { '': '', warn: ' hot', crit: ' reached' } as const
@@ -47,17 +48,18 @@ function PlanPanel({
   history: PlanUsageSample[]
   curve: boolean
 }): React.JSX.Element {
+  const t = useT()
   const weekly = reading.weekly
   return (
     <div className="pu-panel">
       <div className="pu-reading">
         <div className="pu-hero">
           <span className="num">{weekly ? `${Math.round(weekly.used)}%` : '—'}</span>
-          <span className="of">of the weekly limit</span>
+          <span className="of">{t('schedules.insights.plan.ofWeekly')}</span>
         </div>
         {weekly?.resetsAt && (
           <div className="pu-read2">
-            Resets <span className="reset">{fmtResetAt(weekly.resetsAt)}</span>
+            {t('schedules.insights.plan.resets')} <span className="reset">{fmtResetAt(weekly.resetsAt)}</span>
           </div>
         )}
         {weekly && (
@@ -66,7 +68,7 @@ function PlanPanel({
               <path d="M8 1L1 14h14L8 1z" />
               <path d="M8 6v3.5M8 11.6v.1" />
             </svg>
-            Limit reached
+            {t('schedules.insights.plan.reached')}
           </div>
         )}
         <div className="pu-subs">
@@ -95,20 +97,21 @@ export function PlanCard({
   mark?: React.ReactNode
   lines?: React.ReactNode
 }): React.JSX.Element {
+  const t = useT()
   const hot = !lines && reading?.weekly ? CARD_SEVERITY[severity(reading.weekly.used)] : ''
 
   return (
     <div className={`card plan solo${hot}`}>
       <div className="card-top">
         {mark}
-        <span className="lbl">Plan usage</span>
-        <span className="free-tag">Included</span>
+        <span className="lbl">{t('schedules.insights.plan.title')}</span>
+        <span className="free-tag">{t('schedules.insights.plan.included')}</span>
       </div>
 
       {lines ??
         (!reading ? (
           ready ? (
-            <div className="early-line">Appears after your first session</div>
+            <div className="early-line">{t('schedules.insights.plan.early')}</div>
           ) : (
             <PlanSkeleton />
           )

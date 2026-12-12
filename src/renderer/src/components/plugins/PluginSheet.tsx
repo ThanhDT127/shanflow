@@ -1,11 +1,13 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { Fragment, useId, useRef } from 'react'
 import type { AgentEngine, PluginOffer, PluginView } from '@shared/protocol'
-import { keyText } from '../lib/chords'
+import { getT, useT } from '../../i18n'
 import { FactDot } from '../lib/FactDot'
 import { onEscape } from '../lib/overlay/escape'
 import { useConfirmKeys } from '../lib/overlay/useConfirmKeys'
+import { richT } from '../../i18n/rich'
 import { bringsSentence, countsOf, plural } from './plugin-copy'
+import { Button } from '../controls'
 
 export interface PluginAsk {
   title: string
@@ -18,7 +20,7 @@ export interface PluginAsk {
 
 const from = (marketplace: string, ...rest: string[]): React.ReactNode => (
   <>
-    From <b>{marketplace}</b>
+    {richT(getT(), 'settings.plugins.fromMarket', { marketplace: <b>{marketplace}</b> })}
     {rest.filter(Boolean).map((s, i) => (
       <Fragment key={i}>
         <FactDot />
@@ -30,22 +32,38 @@ const from = (marketplace: string, ...rest: string[]): React.ReactNode => (
 
 export function installAsk(engine: AgentEngine, o: PluginOffer, run: () => void): PluginAsk {
   const parts = o.parts ?? []
-  const runs = engine === 'codex' && parts.some((p) => p.kind === 'hooks') ? 'its hooks and code run on this computer as you' : 'its code runs on this computer as you'
+  const t = getT()
+  const runs = t(engine === 'codex' && parts.some((p) => p.kind === 'hooks') ? 'settings.plugins.install.hooksRun' : 'settings.plugins.install.codeRuns')
   const brings = countsOf(parts).map(({ kind, n }) => plural(n, kind)).join(', ')
-  return { title: `Install “${o.name}”?`, facts: from(o.marketplace, brings, runs), go: 'Install', tip: 'New sessions get it', run }
+  return {
+    title: t('settings.plugins.install.title', { name: o.name }),
+    facts: from(o.marketplace, brings, runs),
+    go: t('settings.plugins.install.go'),
+    tip: t('settings.plugins.install.tip'),
+    run
+  }
 }
 
 export function trustAsk(p: PluginView, run: () => void): PluginAsk {
+  const t = getT()
   const hooks = plural(p.parts.filter((x) => x.kind === 'hooks').length, 'hooks')
-  return { title: `Trust the hooks in “${p.name}”?`, facts: from(p.marketplace, hooks, 'they run on this computer as you'), go: 'Trust', tip: 'New sessions run them', run }
+  return {
+    title: t('settings.plugins.trust.title', { name: p.name }),
+    facts: from(p.marketplace, hooks, t('settings.plugins.trust.runs')),
+    go: t('settings.plugins.trust.go'),
+    tip: t('settings.plugins.trust.tip'),
+    run
+  }
 }
 
 export function uninstallAsk(p: PluginView, run: () => void): PluginAsk {
+  const t = getT()
+  const what = bringsSentence(p.parts)
   return {
-    title: `Uninstall “${p.name}”?`,
-    facts: `Removes ${bringsSentence(p.parts) || 'it'} from new sessions`,
-    go: 'Uninstall',
-    tip: 'Open sessions keep it',
+    title: t('settings.plugins.uninstall.title', { name: p.name }),
+    facts: what ? t('settings.plugins.uninstall.facts', { what }) : t('settings.plugins.uninstall.factsIt'),
+    go: t('settings.plugins.uninstall.go'),
+    tip: t('settings.plugins.uninstall.tip'),
     danger: true,
     run
   }
@@ -54,6 +72,7 @@ export function uninstallAsk(p: PluginView, run: () => void): PluginAsk {
 export function PluginSheet({ ask, onCancel }: { ask: PluginAsk; onCancel(): void }) {
   const ref = useRef<HTMLDivElement>(null)
   const factsId = useId()
+  const t = useT()
   useConfirmKeys(ref, true)
   return (
     <div className="exit-scrim" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
@@ -74,12 +93,12 @@ export function PluginSheet({ ask, onCancel }: { ask: PluginAsk; onCancel(): voi
           {ask.facts}
         </div>
         <div className="sheet-actions">
-          <button type="button" className="btn default" autoFocus onClick={onCancel}>
-            Cancel <span className="key">{keyText({ key: 'Escape' })}</span>
-          </button>
-          <button type="button" className={ask.danger ? 'btn danger' : 'btn'} data-tip={ask.tip} onClick={ask.run}>
+          <Button variant="default" keys={{ key: 'Escape' }} autoFocus onClick={onCancel}>
+            {t('common.cancel')}
+          </Button>
+          <Button variant={ask.danger ? 'danger' : 'secondary'} tip={ask.tip} onClick={ask.run}>
             {ask.go}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentQuestion } from '@shared/protocol'
+import { useT } from '../../../i18n'
 import { IconCopyButton } from '../prose/CopyButton'
 import { PromptTime } from '../turn/PromptTime'
 
@@ -12,6 +13,7 @@ export function AnswerCard({
   answers: string[][]
   at?: number | undefined
 }) {
+  const t = useT()
   const pairs = questions.map((q, i) => ({ q: q.question, a: (answers[i] ?? []).join(', ') }))
   return (
     <div className="answer-turn">
@@ -33,8 +35,8 @@ export function AnswerCard({
           <span className="ta-group">
             <IconCopyButton
               className="ta-btn"
-              label="Copy answer"
-              tip="Copy answer"
+              label={t('thread.question.copyAnswer')}
+              tip={t('thread.question.copyAnswer')}
               getText={() => pairs.map((p) => `${p.q}\n${p.a}`).join('\n\n')}
             />
           </span>

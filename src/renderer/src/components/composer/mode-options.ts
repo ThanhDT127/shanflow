@@ -1,6 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentEngine, PermissionMode } from '@shared/protocol'
 import { capsOf, planAllowed } from '@shared/engines'
+import type { MessageKey } from '@shared/i18n'
+import { getT } from '../../i18n'
+import { withText } from '../../i18n/lazy'
 
 export interface ModeMarker {
   label: string
@@ -16,53 +19,29 @@ export interface ModeOption {
   marker?: ModeMarker
 }
 
-export const MODES: ModeOption[] = [
-  { value: 'plan', label: 'Plan mode', short: 'Plan', desc: 'touches nothing until you approve its plan' },
-  { value: 'default', label: 'Ask permissions', short: 'Ask', desc: 'asks before every action' },
-  {
-    value: 'acceptEdits',
-    label: 'Accept edits',
-    short: 'Accept edits',
-    desc: 'edits proceed; everything else still asks'
-  },
-  {
-    value: 'auto',
-    label: 'Auto',
-    short: 'Auto',
-    desc: 'routine requests auto-approve; risky ones still ask'
-  },
-  {
-    value: 'bypass',
-    label: 'Bypass permissions',
-    short: 'Bypass',
-    desc: 'prompts for nothing.',
-    danger: true
-  }
-]
+const mode = (value: PermissionMode, desc: MessageKey = `composer.mode.${value}.desc`, extra: Partial<ModeOption> = {}): ModeOption =>
+  withText({ value, ...extra }, { label: `composer.mode.${value}.label`, short: `composer.mode.${value}.short`, desc })
 
-const CODEX_DESC: Partial<Record<PermissionMode, string>> = {
-  default: 'Read-only — edits and anything outside the sandbox ask',
-  acceptEdits: 'Edits and commands here proceed; the rest still asks',
-  auto: 'Codex’s reviewer approves or blocks risky calls — nothing asks you',
-  bypass: 'Prompts for nothing'
+const ALL_MODES: PermissionMode[] = ['plan', 'default', 'acceptEdits', 'auto', 'bypass']
+
+export const MODES: ModeOption[] = ALL_MODES.map((m) => mode(m, undefined, m === 'bypass' ? { danger: true } : {}))
+
+const CODEX_DESC: Partial<Record<PermissionMode, MessageKey>> = {
+  default: 'composer.mode.default.codexDesc',
+  acceptEdits: 'composer.mode.acceptEdits.codexDesc',
+  auto: 'composer.mode.auto.codexDesc',
+  bypass: 'composer.mode.bypass.codexDesc'
 }
 
-const UNSANDBOXED: ModeMarker = {
-  label: 'Unsandboxed',
-  tip: 'No sandbox: full file and network access'
-}
+const UNSANDBOXED: ModeMarker = withText({}, { label: 'composer.mode.unsandboxed.label', tip: 'composer.mode.unsandboxed.tip' })
 
-const CODEX_MODES: ModeOption[] = MODES.filter((m) => m.value !== 'plan').map((m) => ({
-  ...m,
-  desc: CODEX_DESC[m.value] ?? m.desc,
-  ...(m.value === 'bypass' ? { marker: UNSANDBOXED } : {})
-}))
+const CODEX_MODES: ModeOption[] = ALL_MODES.filter((m) => m !== 'plan').map((m) =>
+  mode(m, CODEX_DESC[m], m === 'bypass' ? { danger: true, marker: UNSANDBOXED } : {})
+)
 
-const AGY_DESC: Partial<Record<PermissionMode, string>> = {
-  auto: 'Edits, commands and web proceed; other tools still ask'
-}
-
-const AGY_MODES: ModeOption[] = MODES.map((m) => ({ ...m, desc: AGY_DESC[m.value] ?? m.desc }))
+const AGY_MODES: ModeOption[] = ALL_MODES.map((m) =>
+  mode(m, m === 'auto' ? 'composer.mode.auto.agyDesc' : undefined, m === 'bypass' ? { danger: true } : {})
+)
 
 const ENGINE_MODES: Record<AgentEngine, ModeOption[]> = { claude: MODES, codex: CODEX_MODES, antigravity: AGY_MODES }
 
@@ -75,9 +54,9 @@ export function appliesNextTurn(engine: AgentEngine, from: PermissionMode, to: P
   return from !== to && !capsOf(engine).liveMode
 }
 
-export const NEXT_TURN: ModeMarker = { label: 'Next turn', tip: 'Applies next turn' }
+export const NEXT_TURN: ModeMarker = withText({}, { label: 'composer.mode.nextTurn.label', tip: 'composer.mode.nextTurn.tip' })
 
-export const REVIEW_LOCK_TEACH = 'Review session is read-only'
+export const reviewLockTeach = (): string => getT()('composer.mode.reviewLock')
 
 export function shownMode(engine: AgentEngine, mode: PermissionMode): PermissionMode {
   return mode === 'plan' && !planAllowed(engine) ? 'default' : mode

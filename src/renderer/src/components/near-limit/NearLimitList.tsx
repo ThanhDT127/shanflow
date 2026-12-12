@@ -9,6 +9,8 @@ import { StatusGlyph } from '../lib/StatusGlyph'
 import { Facts } from '../lib/FactDot'
 import { effectiveStatus, rosterGlyph, type RosterGlyph } from '../lib/presence'
 import { nearLimitSessionState, nearLimitStopped, nearLimitStopTip, type NearLimitListing, type NearLimitRow } from '../lib/near-limit'
+import { getT, useT } from '../../i18n'
+import { Button } from '../controls'
 
 interface ListProps {
   rows: NearLimitListing[]
@@ -22,6 +24,7 @@ interface ListProps {
 export function NearLimitList(props: ListProps) {
   const ref = useRef<HTMLUListElement>(null)
   const [more, setMore] = useState(false)
+  const t = useT()
   const measure = (): void => {
     const el = ref.current
     if (el) setMore(el.scrollTop + el.clientHeight < el.scrollHeight - 2)
@@ -30,12 +33,12 @@ export function NearLimitList(props: ListProps) {
 
   if (props.rows.length === 0) return null
   return (
-    <ul ref={ref} className={`nl-sess${more ? ' more' : ''}`} aria-label="Your live sessions" onScroll={measure}>
+    <ul ref={ref} className={`nl-sess${more ? ' more' : ''}`} aria-label={t('chrome.nl.liveSessions')} onScroll={measure}>
       {props.rows.map((row, i) => (
         <Fragment key={row.sessionId}>
           {row.cold && !props.rows[i - 1]?.cold && (
-            <li className="grp" data-tip="Cheaper to wait">
-              Cold
+            <li className="grp" data-tip={t('chrome.nl.cheaperToWait')}>
+              {t('chrome.nl.cold')}
             </li>
           )}
           <NearLimitListRow row={row} {...props} />
@@ -60,7 +63,7 @@ function useRowSession(
   })
   const state = nearLimitSessionState(row, session?.lastActiveAt ?? now, now)
   const where = project ? `${state} — ${project.name}` : state
-  return { name: session?.title || 'Untitled session', tip: engine ? `${where} · ${ENGINE_NAME[engine]}` : where, glyph }
+  return { name: session?.title || getT()('chrome.untitledSession'), tip: engine ? `${where} · ${ENGINE_NAME[engine]}` : where, glyph }
 }
 
 function RowName({ name, engine }: { name: string; engine: AgentEngine | undefined }) {
@@ -76,10 +79,11 @@ function RowName({ name, engine }: { name: string; engine: AgentEngine | undefin
 function NearLimitListRow({ row, stopped, onStop, onOutcome, now, engine }: ListProps & { row: NearLimitListing }) {
   const { name, tip, glyph } = useRowSession(row, now, engine)
   const [settled, setSettled] = useState(false)
+  const t = useT()
   const stopping = stopped.has(row.sessionId) && !settled
   if (stopping && !row.live) setSettled(true)
   useEffect(() => {
-    if (settled) onOutcome(`${name}: stopped.`)
+    if (settled) onOutcome(getT()('chrome.nl.outcomeStopped', { name }))
   }, [settled])
 
   const stop = (button: HTMLButtonElement): void => {
@@ -100,15 +104,15 @@ function NearLimitListRow({ row, stopped, onStop, onOutcome, now, engine }: List
         ) : (
           row.live &&
           row.actions.includes('stop') && (
-            <button
-              type="button"
-              className="btn stops"
-              aria-label={`Stop ${name}`}
+            <Button
+              small
+              className="stops"
+              aria-label={t('chrome.nl.stopName', { name })}
               data-tip={nearLimitStopTip(row)}
               onClick={(e) => stop(e.currentTarget)}
             >
-              Stop
-            </button>
+              {t('common.stop')}
+            </Button>
           )
         )}
       </span>
@@ -117,11 +121,12 @@ function NearLimitListRow({ row, stopped, onStop, onOutcome, now, engine }: List
 }
 
 function StopOutcome({ held, settled }: { held: number; settled: boolean }) {
+  const t = useT()
   if (!settled)
     return (
       <span className="res">
         <span className="spin" />
-        stopping…
+        {t('chrome.quit.stopping')}
       </span>
     )
   const { words, tip } = nearLimitStopped(held)

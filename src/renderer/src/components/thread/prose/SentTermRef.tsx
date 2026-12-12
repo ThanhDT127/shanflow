@@ -3,15 +3,17 @@ import type { TerminalOutputPart } from '@shared/protocol'
 import { activateProps } from '../../lib/activate'
 import { openInlineFromEvent } from '../../lib/openFile'
 import { terminalDoc } from './inlineDoc'
+import { useT } from '../../../i18n'
 
 export function SentTermRef({ part }: { part: TerminalOutputPart }) {
+  const t = useT()
   const open = (e: { metaKey: boolean; ctrlKey: boolean }): void =>
     openInlineFromEvent(e, `${part.name}.log`, terminalDoc(part))
   return (
     <span
       className="tref"
       {...activateProps(open, 'button')}
-      data-tip={part.excerpt ? 'Open sent output' : 'No output sent'}
+      data-tip={t(part.excerpt ? 'thread.term.openSent' : 'thread.term.noneSent')}
     >
       <span className="g">&gt;_</span>
       <span className="nm">{part.name}</span>

@@ -1,4 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { useT } from '../../i18n'
+
 const SK_BAR_HEIGHTS = [42, 63, 55, 70, 48, 28, 80, 58, 66, 44, 74, 50, 61, 86]
 const SK_STATS: [number, number, number][] = [
   [46, 78, 108],
@@ -18,8 +20,9 @@ function SkRows({ count }: { count: number }): React.JSX.Element {
 }
 
 export function LoadingSkeleton(): React.JSX.Element {
+  const t = useT()
   return (
-    <div className="ins-skel" role="status" aria-label="Computing insights from your transcripts">
+    <div className="ins-skel" role="status" aria-label={t('schedules.insights.computing')}>
       <div className="sk-div">
         <span className="sk" style={{ width: 56, height: 11 }} />
         <span className="rule" />
@@ -56,6 +59,7 @@ export function LoadingSkeleton(): React.JSX.Element {
 }
 
 export function EarlyPanel(): React.JSX.Element {
+  const t = useT()
   return (
     <div className="early-panel">
       <svg viewBox="0 0 16 16" strokeWidth={1.3}>
@@ -63,7 +67,7 @@ export function EarlyPanel(): React.JSX.Element {
         <path d="M8 5v3l2 1.3" />
       </svg>
       <span>
-        <b>Insights fill in as you work</b>
+        <b>{t('schedules.insights.early')}</b>
       </span>
     </div>
   )

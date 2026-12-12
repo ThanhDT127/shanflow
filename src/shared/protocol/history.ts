@@ -162,6 +162,8 @@ export type TaskEvent =
       commandGloss?: string
       agentPath?: string
       startedAt?: number
+      model?: ModelId
+      engine?: AgentEngine
     })
   | (BaseEvent & { type: 'task.updated'; taskId: string; patch: TaskPatch })
   | (BaseEvent & {

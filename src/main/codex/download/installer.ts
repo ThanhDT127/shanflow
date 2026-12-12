@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { extract } from 'tar'
 import { logger } from '../../platform/logger'
 import { fetchVerified, renameRetrying, type FetchLike } from '../../platform/verified-download'
+import { BadVersions } from './bad-versions'
 import { codexPackageFor, type CodexPackage } from './pin'
 
 export type { DownloadFailure, FetchLike } from '../../platform/verified-download'
@@ -30,13 +31,21 @@ const VENDOR = /^package\/vendor\/[^/]+\//
 const STAGING = '.staging-'
 const SHA512 = 'sha512-'
 
+export interface CodexCopy {
+  name: string
+  path: string
+  version: string | undefined
+}
+
 export class CodexDownloads {
   public readonly pkg: CodexPackage | undefined
+  public readonly bad: BadVersions
   private running: Promise<void> | undefined
   private abort: AbortController | undefined
 
   public constructor(private readonly deps: CodexDownloadDeps) {
     this.pkg = deps.pkg ?? codexPackageFor(deps.platform ?? process.platform, deps.arch ?? process.arch)
+    this.bad = new BadVersions(join(deps.root, 'bad-versions.json'))
     void this.prune((name) => name.startsWith('.'))
   }
 
@@ -51,19 +60,29 @@ export class CodexDownloads {
 
   public binaries(): string[] {
     const pinned = this.pkg?.name
-    return this.folders()
-      .sort((a, b) => Number(b === pinned) - Number(a === pinned))
-      .map((name) => entrypoint(join(this.deps.root, name), this.deps.platform ?? process.platform))
-      .filter((path) => existsSync(path))
+    return this.copies()
+      .filter((copy) => copy.version === undefined || !this.bad.has(copy.version))
+      .sort((a, b) => Number(b.name === pinned) - Number(a.name === pinned))
+      .map((copy) => copy.path)
   }
 
-  public install(progress: DownloadProgress): Promise<void> {
-    this.running ??= this.download(progress).finally(() => (this.running = undefined))
+  public copies(): CodexCopy[] {
+    const platform = this.deps.platform ?? process.platform
+    return this.folders()
+      .map((name) => ({ name, ...codexLayout(join(this.deps.root, name), platform) }))
+      .filter((copy) => existsSync(copy.path))
+  }
+
+  public install(progress: DownloadProgress, pkg: CodexPackage | undefined = this.pkg): Promise<void> {
+    this.running ??= this.download(progress, pkg, pkg === this.pkg).finally(() => (this.running = undefined))
     return this.running
   }
 
-  private async download(progress: DownloadProgress): Promise<void> {
-    const pkg = this.pkg
+  public removeExcept(keep: ReadonlySet<string>): Promise<void> {
+    return this.prune((name) => !name.startsWith('.') && !keep.has(name))
+  }
+
+  private async download(progress: DownloadProgress, pkg: CodexPackage | undefined, replaceOthers: boolean): Promise<void> {
     if (!pkg) throw new Error('There’s no Codex download for this computer.')
     const staging = join(this.deps.root, `${STAGING}${pkg.name}`)
     const out = join(staging, 'out')
@@ -83,7 +102,7 @@ export class CodexDownloads {
         throw err
       })
       log.info(`downloaded Codex ${pkg.name} into ${final}`)
-      await this.prune((name) => name !== pkg.name)
+      if (replaceOthers) await this.prune((name) => name !== pkg.name)
     } finally {
       await rm(staging, { recursive: true, force: true }).catch(() => undefined)
     }
@@ -114,11 +133,13 @@ export class CodexDownloads {
   }
 }
 
-function entrypoint(folder: string, platform: string): string {
+export function codexLayout(folder: string, platform: string): Omit<CodexCopy, 'name'> {
+  const usual = join(folder, 'bin', platform === 'win32' ? 'codex.exe' : 'codex')
   try {
-    const { entrypoint: named } = JSON.parse(readFileSync(join(folder, 'codex-package.json'), 'utf8')) as { entrypoint?: unknown }
-    if (typeof named === 'string' && named !== '' && !named.includes('..')) return join(folder, named)
+    const { entrypoint, version } = JSON.parse(readFileSync(join(folder, 'codex-package.json'), 'utf8')) as Record<string, unknown>
+    const named = typeof entrypoint === 'string' && entrypoint !== '' && !entrypoint.includes('..')
+    return { path: named ? join(folder, entrypoint) : usual, version: typeof version === 'string' && version !== '' ? version : undefined }
   } catch {
+    return { path: usual, version: undefined }
   }
-  return join(folder, 'bin', platform === 'win32' ? 'codex.exe' : 'codex')
 }

@@ -18,5 +18,6 @@ export const SHARED_TOOL_WINDOW_COMMANDS: readonly CommandName[] = [
   'placeTool',
   'pressToolWindow',
   'toMainWindow',
-  'getSettings'
+  'getSettings',
+  'getLocale'
 ]

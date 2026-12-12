@@ -17,6 +17,7 @@ const LOOP_PROMPT = "The prompt can't be a /loop: a schedule repeats already."
 const SESSION_GONE = 'That session is gone.'
 const PROJECT_GONE = 'That project is gone.'
 const REPEAT_IN_BYPASS = 'Only the user can set up a repeat here (/loop).'
+const SESSION_MADE = 'That schedule has made its session since you opened it. Open it again to edit it.'
 const ENDS_FIRST = "A schedule in a session ends after 7 days, and this one wouldn't run before then."
 
 const LOOP_COMMAND = /^\s*\/loop(\s|$)/
@@ -26,16 +27,25 @@ export function planSave(draft: ScheduleDraft, source: SaveSource, ctx: PlanCont
   const problem = problemOf(draft) ?? (rescheduled ? validateWhen(draft.when, ctx.now) : null)
   if (problem) throw new ScheduleError(problem, 'invalid')
   const common = commonFields(draft, source, ctx, rescheduled)
-  if (draft.target.kind !== 'session') return newSessionPlan(common, draft, source, ctx)
-  const task = repeatTask(common, draft.target.sessionId, source, ctx)
-  if (rescheduled && source !== 'loop' && !runsBeforeEnd(task)) throw new ScheduleError(ENDS_FIRST, 'invalid')
-  return { task, before: ctx.before, bypassDropped: false }
+  if (draft.target.kind === 'new-session') return newSessionPlan(common, draft, source, ctx)
+  if (draft.target.kind === 'kept-session' && ctx.before?.target.kind === 'session') throw new ScheduleError(SESSION_MADE, 'invalid')
+  const plan =
+    draft.target.kind === 'kept-session'
+      ? keptSessionPlan(common, draft, source, ctx)
+      : { task: repeatTask(common, draft.target.sessionId, source, ctx), before: ctx.before, bypassDropped: false }
+  if (rescheduled && source !== 'loop' && !runsBeforeEnd(plan.task)) throw new ScheduleError(ENDS_FIRST, 'invalid')
+  return plan
+}
+
+function keptSessionPlan(common: ScheduledTask, draft: ScheduleDraft, source: SaveSource, ctx: PlanContext): SavePlan {
+  const plan = newSessionPlan(common, draft, source, ctx)
+  return { ...plan, task: { ...plan.task, expiresAt: ctx.before?.expiresAt ?? ctx.now + REPEAT_LIFETIME_MS } }
 }
 
 function problemOf(draft: ScheduleDraft): string | null {
   if (!draft.prompt.trim()) return EMPTY_PROMPT
   if (LOOP_COMMAND.test(draft.prompt)) return LOOP_PROMPT
-  return draft.target.kind === 'new-session' && !draft.name.trim() ? NO_NAME : null
+  return draft.target.kind !== 'session' && !draft.name.trim() ? NO_NAME : null
 }
 
 function commonFields(draft: ScheduleDraft, source: SaveSource, ctx: PlanContext, rescheduled: boolean): ScheduledTask {

@@ -6,6 +6,8 @@ import { TerminalToolGlyph } from '../icons'
 import { SmartRunMark } from '../smartrun/SmartRunRowView'
 import { trace } from '../lib/trace'
 import { processRowText } from './quit-process'
+import { useT } from '../../i18n'
+import { Button } from '../controls'
 
 const log = trace('quit')
 
@@ -52,6 +54,7 @@ function useOwner(p: QuitProcess): { session?: string; project?: string } {
 
 export function QuitProcessRow({ process }: { process: QuitProcess }) {
   const text = processRowText(process, useOwner(process))
+  const t = useT()
   return (
     <li className="proc">
       <span className="gl">{process.kind === 'run' ? <SmartRunMark className="run" /> : <TerminalToolGlyph />}</span>
@@ -61,15 +64,14 @@ export function QuitProcessRow({ process }: { process: QuitProcess }) {
       {text.where && <span className="sz">{text.where}</span>}
       <span className="acts">
         {text.show !== undefined && (
-          <button
-            type="button"
-            className="btn show"
-            aria-label={`Show ${text.show}`}
-            data-tip="Opens it and cancels quitting"
+          <Button
+            className="show"
+            aria-label={t('chrome.quit.showName', { name: text.show })}
+            data-tip={t('chrome.quit.showTip')}
             onClick={() => void showProcess(process)}
           >
-            Show
-          </button>
+            {t('chrome.quit.show')}
+          </Button>
         )}
       </span>
     </li>

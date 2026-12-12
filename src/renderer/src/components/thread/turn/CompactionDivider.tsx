@@ -7,28 +7,28 @@ import { Crest } from '../actions/Crest'
 import { MarkdownText } from '../MarkdownText'
 import { ForkButton } from './ForkChooser'
 import { usage } from '../../../usage'
+import type { MessageKey } from '@shared/i18n'
+import { getT, useT } from '../../../i18n'
 
 type Initiator = NonNullable<CompactMeta['initiator']>
 
-const LINE: Record<Initiator, { word: string; tip?: string }> = {
-  manual: { word: 'Compacted', tip: 'Compacted by you' },
-  'auto-cap': { word: 'Auto-compacted', tip: 'Hit your auto-compact threshold' },
-  'auto-window': { word: 'Auto-compacted', tip: 'Context window was full' },
-  'auto-ttl': {
-    word: 'Auto-compacted while idle',
-    tip: 'Before the cache expired'
-  },
-  'auto-fill': { word: 'Auto-compacted while idle', tip: 'Context was nearly full' },
-  auto: { word: 'Auto-compacted' }
+const LINE: Record<Initiator, { word: MessageKey; tip?: MessageKey }> = {
+  manual: { word: 'thread.compact.compacted', tip: 'thread.compact.byYou' },
+  'auto-cap': { word: 'thread.compact.auto', tip: 'thread.compact.hitThreshold' },
+  'auto-window': { word: 'thread.compact.auto', tip: 'thread.compact.windowFull' },
+  'auto-ttl': { word: 'thread.compact.autoIdle', tip: 'thread.compact.beforeExpiry' },
+  'auto-fill': { word: 'thread.compact.autoIdle', tip: 'thread.compact.nearlyFull' },
+  auto: { word: 'thread.compact.auto' }
 }
 
-const REOPENED = { word: 'Compacted', tip: 'Cause not saved' }
+const REOPENED: { word: MessageKey; tip: MessageKey } = { word: 'thread.compact.compacted', tip: 'thread.compact.causeNotSaved' }
 
 export function compactLine(c?: CompactMeta): { word: string; tip?: string | undefined; sizes?: [string, string] | undefined } {
+  const t = getT()
   const { word, tip } = c?.initiator ? LINE[c.initiator] : REOPENED
   const sizes: [string, string] | undefined =
     c?.preTokens != null && c.postTokens != null ? [fmtBurn(c.preTokens), fmtBurn(c.postTokens)] : undefined
-  return { word, tip, sizes }
+  return { word: t(word), tip: tip && t(tip), sizes }
 }
 
 export function compactSummaryBody(text: string): string {
@@ -60,6 +60,7 @@ export function CompactionDivider({
   text: string
   forkBefore?: string | null | undefined
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [all, setAll] = useState(false)
   const hovered = useRef(false)
@@ -108,7 +109,7 @@ export function CompactionDivider({
         <div className={`cm-row${open ? ' is-open' : ''}`}>
           <span className="cm-twin" />
           {mark}
-          <ForkButton before={forkBefore} anchorId="compaction-line" label="Fork from the summary" tip="Fork from summary" />
+          <ForkButton before={forkBefore} anchorId="compaction-line" label={t('thread.compact.forkLabel')} tip={t('thread.compact.forkTip')} />
         </div>
       )}
       {summary && open && (
@@ -118,10 +119,10 @@ export function CompactionDivider({
           </div>
           <div className="cs-acts">
             <button type="button" onClick={() => setAll((a) => !a)}>
-              {all ? 'Show less' : 'Show all'}
+              {t(all ? 'common.showLess' : 'thread.compact.showAll')}
             </button>
-            <button type="button" data-tip="Copy summary" onClick={copy}>
-              {copied ? 'Copied' : 'Copy'}
+            <button type="button" data-tip={t('thread.compact.copySummary')} onClick={copy}>
+              {t(copied ? 'common.copied' : 'common.copy')}
             </button>
           </div>
         </div>
@@ -131,10 +132,11 @@ export function CompactionDivider({
 }
 
 export function LiveCompactionDivider() {
+  const t = useT()
   return (
     <div className="compact-mark is-live" role="status">
       <span className="cm-t">
-        <Crest text="Compacting…" active className="cm-w" />
+        <Crest text={t('thread.compact.compacting')} active className="cm-w" />
       </span>
     </div>
   )

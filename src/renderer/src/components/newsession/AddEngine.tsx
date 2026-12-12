@@ -6,8 +6,8 @@ import { ENGINE_MARK } from '../icons'
 import { ENGINE_NEEDS, STATUS_WORD } from '../engines/engine-copy'
 import { usePopFit } from './pop-fit'
 import './setup-strip.css'
+import { useT } from '../../i18n'
 
-const ADD = 'Add an engine'
 
 interface Props {
   missing: AgentEngine[]
@@ -20,6 +20,8 @@ export function AddEngine({ missing, onAdd }: Props) {
   const plus = useRef<HTMLButtonElement>(null)
   const pop = useRef<HTMLDivElement>(null)
   const byKey = useRef(false)
+  const t = useT()
+  const add = t('chrome.addEngine.title')
   const items = (): HTMLElement[] => [...wrap.current!.querySelectorAll<HTMLElement>('.eng-pop .m-row')]
 
   const fit = usePopFit(pop, open)
@@ -61,8 +63,8 @@ export function AddEngine({ missing, onAdd }: Props) {
         ref={plus}
         type="button"
         className="eng-add"
-        aria-label={ADD}
-        data-tip={open ? undefined : ADD}
+        aria-label={add}
+        data-tip={open ? undefined : add}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={(e) => {
@@ -75,12 +77,12 @@ export function AddEngine({ missing, onAdd }: Props) {
         </svg>
       </button>
       {open && (
-        <div ref={pop} className={`ctl-pop pick-pop eng-pop open ${fit.className}`} style={fit.style} role="menu" aria-label={ADD}>
-          <div className="bp-lbl">{ADD}</div>
+        <div ref={pop} className={`ctl-pop pick-pop eng-pop open ${fit.className}`} style={fit.style} role="menu" aria-label={add}>
+          <div className="bp-lbl">{add}</div>
           {missing.map((engine) => {
             const Mark = ENGINE_MARK[engine]
             return (
-              <button key={engine} type="button" className="m-row" role="menuitem" aria-label={`Add ${ENGINE_NAME[engine]}`} onClick={() => pick(engine)}>
+              <button key={engine} type="button" className="m-row" role="menuitem" aria-label={t('chrome.addEngine.add', { engine: ENGINE_NAME[engine] })} onClick={() => pick(engine)}>
                 <span className="nm">
                   <Mark className="mk" aria-hidden="true" />
                   {ENGINE_NAME[engine]}

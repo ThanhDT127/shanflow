@@ -3,7 +3,8 @@ import type { AgentEngine, NearLimitSessionRow, NearLimitWarning, QueueItemView,
 import { nearLimitLine } from '@shared/near-limit'
 import { sessionEngine } from '@shared/codex'
 import type { SessionTask } from '../../store/types'
-import { relTime } from '../../store/format'
+import { isJustNow, relTime } from '../../store/format'
+import { getT } from '../../i18n'
 import { liveBackgroundTasks } from './presence'
 
 const RECENT_READING_MS = 2 * 60_000
@@ -13,18 +14,20 @@ export function nearLimitStale(w: NearLimitWarning, now: number): boolean {
 }
 
 export function nearLimitAgeTip(w: NearLimitWarning, now: number): string {
-  return w.readAt === undefined ? 'Reading age unknown' : `Read ${relTime(w.readAt, now)} ago`
+  return w.readAt === undefined ? getT()('chrome.nl.ageUnknown') : getT()('chrome.nl.readAgo', { ago: relTime(w.readAt, now) })
 }
 
 export function nearLimitLive(w: NearLimitWarning, now: number): boolean {
   return !w.resetsAt || Date.parse(w.resetsAt) > now
 }
 
-const plural = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? '' : 's'}`
 
 export function nearLimitArrival(ws: readonly NearLimitWarning[], running: number, now: number, engine?: string): string {
   const lines = ws.map((w) => nearLimitLine(w, now, engine))
-  return `Plan limit: ${lines.join(' ')}${running ? ` ${plural(running, 'session')} running.` : ''}`
+  const t = getT()
+  return running
+    ? t('chrome.nl.arrivalRunning', { lines: lines.join(' '), count: running })
+    : t('chrome.nl.arrival', { lines: lines.join(' ') })
 }
 
 export function spendsNearLimit(sessions: readonly Session[], sessionId: string, engine?: AgentEngine): boolean {
@@ -97,20 +100,25 @@ export function nearLimitOrder(prev: readonly string[], rows: readonly NearLimit
 }
 
 export function nearLimitSessionState(r: NearLimitListing, idleSince: number, now: number): string {
-  if (r.waiting) return 'Waiting on you'
-  if (r.turn) return `Running${r.tasks ? ` · ${plural(r.tasks, 'task')}` : r.queued ? ` · ${r.queued} queued` : ''}`
-  if (r.tasks) return plural(r.tasks, 'background task')
-  const idle = relTime(idleSince, now)
-  const warmth = r.listWhenIdle ? ` · ${r.cold ? 'cold' : 'warm'}` : ''
-  return `Idle${idle === 'now' ? '' : ` ${idle}`}${warmth}`
+  const t = getT()
+  if (r.waiting) return t('chrome.workspace.waitingTip')
+  if (r.turn) {
+    if (r.tasks) return t('chrome.nl.runningTasks', { count: r.tasks })
+    return r.queued ? t('chrome.nl.runningQueued', { n: r.queued }) : t('chrome.recent.running')
+  }
+  if (r.tasks) return t('chrome.nl.backgroundTasks', { count: r.tasks })
+  const idle = isJustNow(idleSince, now) ? t('chrome.recent.idle') : t('chrome.nl.idleFor', { idle: relTime(idleSince, now) })
+  return r.listWhenIdle ? t(r.cold ? 'chrome.nl.idleCold' : 'chrome.nl.idleWarm', { idle }) : idle
 }
 
 export function nearLimitStopTip(r: NearLimitRow): string {
-  const ends = [r.turn && 'turn', r.tasks && plural(r.tasks, 'task')].filter(Boolean).join(', ')
-  return `Ends ${ends}${r.queued ? `, holds ${r.queued} queued` : ''}`
+  const t = getT()
+  const ends = [r.turn && t('chrome.nl.turn'), r.tasks && t('chrome.nl.tasks', { count: r.tasks })].filter(Boolean).join(', ')
+  return r.queued ? t('chrome.nl.endsHolds', { ends, n: r.queued }) : t('chrome.nl.ends', { ends })
 }
 
 export function nearLimitStopped(held: number): { words: string; tip: string } {
-  if (!held) return { words: 'stopped', tip: '' }
-  return { words: `stopped · ${held} queued`, tip: `${plural(held, 'prompt')} held` }
+  const t = getT()
+  if (!held) return { words: t('chrome.nest.stopped'), tip: '' }
+  return { words: t('chrome.nl.stoppedQueued', { n: held }), tip: t('chrome.nl.promptsHeld', { count: held }) }
 }

@@ -11,6 +11,7 @@ import { trace } from '../lib/trace'
 import { chordAria, chordLabel } from '../lib/chords'
 import { RemoveWorkspaceSheet, WorkspaceActions } from './WorkspaceActions'
 import { WsMark, WsTile, wsColor } from './ws-tile'
+import { useT } from '../../i18n'
 
 const log = trace('app')
 
@@ -68,6 +69,7 @@ function WorkspaceRow({
   onActions: (pos: MenuPos, beside: boolean) => void
   onRenamed: (name: string | null) => void
 }) {
+  const t = useT()
   if (editing)
     return (
       <div className="ws-item editing">
@@ -89,14 +91,14 @@ function WorkspaceRow({
         <span className="wsn">{ws.name}</span>
         {!!marks?.unread && <span className="inbox">{marks.unread}</span>}
         {marks?.waiting && (
-          <span className="attn-dot" role="img" aria-label="A session here is waiting on you" data-tip="Waiting on you" />
+          <span className="attn-dot" role="img" aria-label={t('chrome.workspace.waitingHere')} data-tip={t('chrome.workspace.waitingTip')} />
         )}
       </button>
       <button
         type="button"
         className="ws-more"
-        aria-label={`Actions for ${ws.name}`}
-        data-tip="Actions"
+        aria-label={t('chrome.workspace.actionsFor', { name: ws.name })}
+        data-tip={t('chrome.palette.scope.actions')}
         onClick={(e) => {
           const row = e.currentTarget.closest('.ws-item')!.getBoundingClientRect()
           const list = e.currentTarget.closest('.ws-menu')!.getBoundingClientRect()
@@ -122,6 +124,7 @@ export function WorkspaceSwitch() {
   const [removing, setRemoving] = useState<Workspace | null>(null)
   const tileRef = useRef<HTMLButtonElement>(null)
   const actionsRef = useRef<HTMLDivElement>(null)
+  const t = useT()
 
   if (!workspaces.length) return null
   const active = workspaces.find((w) => w.id === activeId) ?? workspaces[0]!
@@ -143,7 +146,7 @@ export function WorkspaceSwitch() {
   }
   async function newWorkspace(): Promise<void> {
     log('workspace-create')
-    await createWorkspace('New workspace')
+    await createWorkspace(t('chrome.workspace.newName'))
     setEditingId(useStore.getState().activeWorkspaceId)
   }
 
@@ -155,8 +158,8 @@ export function WorkspaceSwitch() {
         style={wsColor(active)}
         aria-haspopup="menu"
         aria-expanded={!!listAt}
-        aria-label={`Workspace: ${active.name}.${waitingIn ? ` A session in ${waitingIn.name} is waiting on you.` : ''}`}
-        data-tip={`Workspace: ${active.name}`}
+        aria-label={waitingIn ? t('chrome.workspace.switchWaiting', { name: active.name, other: waitingIn.name }) : t('chrome.workspace.switchLabel', { name: active.name })}
+        data-tip={t('chrome.workspace.switchTip', { name: active.name })}
         data-key={`${chordLabel('workspace.prev')} ${chordLabel('workspace.next')}`}
         aria-keyshortcuts={`${chordAria('workspace.prev')} ${chordAria('workspace.next')}`}
         onClick={() => (listAt ? closeList() : openList())}
@@ -170,7 +173,7 @@ export function WorkspaceSwitch() {
       </button>
       {listAt && (
         <RailMenu pos={listAt} onClose={closeList} className="ctx-menu ws-menu" alsoInside={[tileRef, actionsRef]}>
-          <div role="menu" aria-label="Workspaces">
+          <div role="menu" aria-label={t('chrome.palette.group.workspaces')}>
             {workspaces.map((ws) => (
               <WorkspaceRow
                 key={ws.id}
@@ -193,7 +196,7 @@ export function WorkspaceSwitch() {
             ))}
             <div className="rail-div" />
             <button role="menuitem" className="ws-new" onClick={() => void newWorkspace()}>
-              <Plus /> New workspace…
+              <Plus /> {t('chrome.workspace.new')}
             </button>
           </div>
         </RailMenu>

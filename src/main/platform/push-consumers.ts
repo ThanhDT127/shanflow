@@ -6,23 +6,23 @@ import type { TimelinePushBody } from '../session/timeline-coordinator'
 export class TimelineConsumers {
   private readonly consumers = new Map<WebContents, string>()
 
-  constructor(
+  public constructor(
     private readonly deps: {
       sessionProjectId(sessionId: string): string | undefined
       resyncCheckpoint(projectId: string, files: string[]): void
     }
   ) {}
 
-  register(wc: WebContents, sessionId: string): void {
+  public register(wc: WebContents, sessionId: string): void {
     if (!this.consumers.has(wc)) wc.once('destroyed', () => this.consumers.delete(wc))
     this.consumers.set(wc, sessionId)
   }
 
-  unregister(wc: WebContents): void {
+  public unregister(wc: WebContents): void {
     this.consumers.delete(wc)
   }
 
-  push(projectId: string, body: TimelinePushBody): void {
+  public push(projectId: string, body: TimelinePushBody): void {
     if (body.kind === 'append' && body.point.sessionId !== '') {
       this.deps.resyncCheckpoint(projectId, body.point.files.map((f) => f.path))
     }

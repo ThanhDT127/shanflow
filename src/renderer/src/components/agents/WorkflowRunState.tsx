@@ -4,6 +4,7 @@ import { taskOutcome, taskStalled } from '../../tasks/task-status'
 import { assertNever } from '../lib/assertNever'
 import { EqBars } from './bgGlyphs'
 import { CheckGlyph, RingGlyph } from './PhaseAgents'
+import { getT } from '../../i18n'
 
 export type RunSt = 'run' | 'stall' | 'pause' | 'done' | 'stop' | 'fail' | 'wait'
 
@@ -18,21 +19,22 @@ export function runReading(
   waiting: boolean,
   launchFailed = false
 ): RunReading {
-  if (waiting) return { st: 'wait', word: 'Waiting for you' }
-  if (launchFailed) return { st: 'fail', word: 'Failed' }
-  if (!task) return { st: 'run', word: 'Running' }
+  const t = getT()
+  if (waiting) return { st: 'wait', word: t('schedules.wf.waiting') }
+  if (launchFailed) return { st: 'fail', word: t('schedules.run.failed') }
+  if (!task) return { st: 'run', word: t('schedules.run.running') }
   const outcome = taskOutcome(task)
   switch (outcome) {
     case 'running':
-      return taskStalled(task, now) ? { st: 'stall', word: 'Stalled' } : { st: 'run', word: 'Running' }
+      return taskStalled(task, now) ? { st: 'stall', word: t('schedules.bg.state.stalled') } : { st: 'run', word: t('schedules.run.running') }
     case 'paused':
-      return { st: 'pause', word: 'Paused' }
+      return { st: 'pause', word: t('schedules.view.paused') }
     case 'completed':
-      return { st: 'done', word: 'Done' }
+      return { st: 'done', word: t('common.done') }
     case 'failed':
-      return { st: 'fail', word: 'Failed' }
+      return { st: 'fail', word: t('schedules.run.failed') }
     case 'stopped':
-      return { st: 'stop', word: 'Stopped' }
+      return { st: 'stop', word: t('schedules.run.stopped') }
     default:
       return assertNever(outcome)
   }

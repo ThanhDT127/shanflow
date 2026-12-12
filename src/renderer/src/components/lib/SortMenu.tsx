@@ -5,11 +5,13 @@ import type { SessionSort } from '@shared/protocol'
 import { useAppPopover } from './overlay/useAppPopover'
 import { closeToButton, menuButtonKeys, useKeyOpened } from './menu-nav'
 import { Sort, Check } from '../icons'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../../i18n'
 
-const OPTIONS: { value: SessionSort; label: string }[] = [
-  { value: 'time', label: 'Date' },
-  { value: 'alpha', label: 'Alphabetical' },
-  { value: 'none', label: 'None' }
+const OPTIONS: { value: SessionSort; label: MessageKey }[] = [
+  { value: 'time', label: 'chrome.sort.date' },
+  { value: 'alpha', label: 'chrome.sort.alpha' },
+  { value: 'none', label: 'chrome.sort.none' }
 ]
 
 export function SortMenu({
@@ -28,14 +30,15 @@ export function SortMenu({
   const menuRef = useRef<HTMLDivElement>(null)
   const markKey = useKeyOpened(open, menuRef)
   const closeBack = (): void => closeToButton(menuRef.current, btnRef.current, close)
+  const t = useT()
 
   return (
     <span className="sort-wrap" ref={ref}>
       <button
         ref={btnRef}
         className="lbl-act"
-        data-tip="Sort"
-        aria-label="Sort"
+        data-tip={t('chrome.sort.label')}
+        aria-label={t('chrome.sort.label')}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={(e) => {
@@ -51,7 +54,7 @@ export function SortMenu({
           ref={menuRef}
           className="menu sort-menu"
           role="menu"
-          aria-label="Sort"
+          aria-label={t('chrome.sort.label')}
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => menuButtonKeys(e, menuRef.current!, closeBack)}
         >
@@ -67,7 +70,7 @@ export function SortMenu({
               }}
             >
               <span className="sort-check">{o.value === sort && <Check />}</span>
-              {o.label}
+              {t(o.label)}
             </button>
           ))}
         </div>

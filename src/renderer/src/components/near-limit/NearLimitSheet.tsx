@@ -14,6 +14,7 @@ import { onEscape } from '../lib/overlay/escape'
 import { Close } from '../icons'
 import { NearLimitBlock } from './NearLimitBlock'
 import { useNearLimitRoster } from './useNearLimitRows'
+import { useT } from '../../i18n'
 
 export const ENGINE_ORDER: readonly AgentEngine[] = ['claude', 'codex']
 
@@ -77,6 +78,7 @@ function SheetShell({ blocks, now, sayFor }: ShellProps) {
   const keepGoing = useStore((s) => s.keepGoingNearLimit)
   const [settling, setSettling] = useState(true)
   const titleId = useId()
+  const t = useT()
   const sheetRef = useRef<HTMLElement>(null)
   const returnTo = useRef<HTMLElement | null>(null)
   useConfirmKeys(sheetRef, false)
@@ -116,7 +118,7 @@ function SheetShell({ blocks, now, sayFor }: ShellProps) {
       <div className="sheet-head">
         <b id={titleId}>{nearLimitTitle(all)}</b>
         {blocks.length > 1 && (
-          <button type="button" className="nl-close" aria-label="Close" data-tip="Close" onClick={() => leave()}>
+          <button type="button" className="nl-close" aria-label={t('common.close')} data-tip={t('common.close')} onClick={() => leave()}>
             <Close aria-hidden="true" />
           </button>
         )}

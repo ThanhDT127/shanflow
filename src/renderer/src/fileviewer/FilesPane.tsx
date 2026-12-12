@@ -8,6 +8,7 @@ import { escHeldElsewhere } from '../components/review/reviewEsc'
 import { GlanceReader } from './GlanceReader'
 import { FilesCompareReader } from './FilesCompare'
 import { FILES_RUNGS, useFilesPlacement } from './filesPlacement'
+import { useT } from '../i18n'
 
 export function FilesFileReader({
   placement,
@@ -57,18 +58,19 @@ export function FilesPane({ placement }: { placement: InAppPlacement }): React.J
 export function FilesFloat(): React.JSX.Element {
   const hideFiles = useStore((s) => s.hideFiles)
   const onPlacement = useFilesPlacement()
+  const t = useT()
   return (
     <PlacementShell
       placement="float"
       allowedModes={FILES_RUNGS}
       onPlacement={onPlacement}
-      label="Files"
-      title="Files"
+      label={t('files.title')}
+      title={t('files.title')}
       head={false}
       widthTool="files"
       overlayAbove={() => escHeldElsewhere(useStore.getState())}
       onClose={hideFiles}
-      closeTitle="Close Files"
+      closeTitle={t('files.close')}
       className="files-float"
     >
       <FilesPane placement="float" />

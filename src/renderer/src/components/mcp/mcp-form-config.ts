@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { MessageKey } from '@shared/i18n'
 import type { McpCatalogEntry, McpConfigScope, McpServerConfig, McpServerFull } from '@shared/protocol'
+import { textRecord } from '../../i18n/lazy'
 
 export type Transport = 'stdio' | 'sse' | 'http'
 export interface EnvRow {
@@ -22,17 +24,17 @@ export interface FormSeed extends FormValues {
   editing: string | null
 }
 
-export const WHO: [McpConfigScope, string, string][] = [
-  ['local', 'Local', 'only you, this project'],
-  ['user', 'User', 'all your projects'],
-  ['project', 'Project', 'everyone with the repo, in .mcp.json']
+export const WHO: [McpConfigScope, MessageKey, MessageKey][] = [
+  ['local', 'settings.mcp.group.local', 'settings.mcp.group.localGloss'],
+  ['user', 'settings.mcp.group.user', 'settings.mcp.group.userGloss'],
+  ['project', 'settings.skills.scope.repo', 'settings.mcp.form.projectGloss']
 ]
 
-export const TRANSPORT_HINT: Record<Transport, string> = {
-  stdio: 'It runs on your computer each time a Claude session starts.',
-  sse: 'What the server sees leaves your machine on every call.',
-  http: 'What the server sees leaves your machine on every call.'
-}
+export const TRANSPORT_HINT: Record<Transport, string> = textRecord({
+  stdio: 'settings.mcp.form.hint.stdio',
+  sse: 'settings.mcp.form.hint.remote',
+  http: 'settings.mcp.form.hint.remote'
+})
 
 export const isRemote = (t: Transport): boolean => t === 'sse' || t === 'http'
 

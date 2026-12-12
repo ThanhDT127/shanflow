@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-export const CODEX_VERSION_WINDOW = { min: '0.160.0', maxExclusive: '0.168.0' } as const
+export const CODEX_VERSION_WINDOW = { min: '0.160.0', maxExclusive: '0.178.0' } as const
 
-export const CODEX_TESTED_MAX = '0.167.0'
+export const CODEX_TESTED_MAX = '0.177.3'
 
 export type VersionPolicy = 'strict' | 'same-major' | 'allow-newer'
 

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { QuitProcess, SignInShell } from '@shared/protocol'
+import { getT } from '../../i18n'
 
 export interface ProcessRowText {
   name: string
@@ -14,31 +15,31 @@ const SIGN_IN: Record<SignInShell, { command: string; engine: string }> = {
   antigravity: { command: 'agy acp --login', engine: 'Antigravity' }
 }
 
-const inProject = (project: string | undefined): string => (project ? ` — ${project}` : '')
 
 export function processRowText(p: QuitProcess, owner: { session?: string; project?: string }): ProcessRowText {
+  const t = getT()
+  const project = owner.project || 'none'
   switch (p.kind) {
     case 'terminal':
       return {
         name: p.command ?? p.name,
         mono: p.command !== undefined,
         where: p.command === undefined ? '' : p.name,
-        tip: `Terminal “${p.name}” in ${owner.session || 'Untitled session'}${inProject(owner.project)}`,
+        tip: t('chrome.quit.terminalTip', { name: p.name, session: owner.session || t('chrome.untitledSession'), project }),
         show: p.name
       }
     case 'run': {
-      const step = p.step ? `step ${p.step.at} of ${p.step.of}` : ''
-      const on = step ? `, on ${step}` : ''
+      const step = p.step ? t('chrome.quit.step', { at: p.step.at, of: p.step.of }) : ''
       return {
         name: p.name,
         mono: false,
         where: step,
-        tip: `Smart run “${p.name}”${on}${inProject(owner.project)}${p.stops ? '. Its stop script still runs.' : ''}`,
+        tip: t('chrome.quit.runTip', { name: p.name, step: step || 'none', project, stops: p.stops ? 'yes' : 'no' }),
         show: p.name
       }
     }
     case 'sign-in':
-      return { name: SIGN_IN[p.engine].command, mono: true, where: 'Sign-in', tip: `ShanFlow’s sign-in to ${SIGN_IN[p.engine].engine}` }
+      return { name: SIGN_IN[p.engine].command, mono: true, where: t('chrome.quit.signIn'), tip: t('chrome.quit.signInTip', { engine: SIGN_IN[p.engine].engine }) }
   }
 }
 

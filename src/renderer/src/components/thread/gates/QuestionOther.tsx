@@ -3,8 +3,8 @@ import { useEffect, useRef } from 'react'
 import type { AgentQuestion } from '@shared/protocol'
 import { directInput, otherAllowed } from './question-draft'
 import { useFocusOnAct } from './card-keys'
+import { useT } from '../../../i18n'
 
-export const SECRET_NOTE = 'Sent to the agent as typed, and kept in Codex’s session history.'
 
 export function QuestionOther({
   q,
@@ -19,6 +19,7 @@ export function QuestionOther({
   onToggle: () => void
   onText: (value: string) => void
 }) {
+  const t = useT()
   const inputRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
   const direct = directInput(q)
   const shown = otherAllowed(q) && (on || direct)
@@ -29,8 +30,8 @@ export function QuestionOther({
   if (!otherAllowed(q)) return null
   const field = {
     ref: inputRef,
-    placeholder: q.secret ? 'Enter the value…' : 'Tell the agent what you want',
-    'aria-label': 'Your answer',
+    placeholder: t(q.secret ? 'thread.question.secretPlaceholder' : 'thread.question.otherPlaceholder'),
+    'aria-label': t('thread.question.yourAnswer'),
     onChange: (e: { target: { value: string } }) => onText(e.target.value)
   }
   const n = q.options.length + 1
@@ -45,7 +46,7 @@ export function QuestionOther({
           onClick={onToggle}
         >
           <span className="n">{n}</span>
-          <span>Something else…</span>
+          <span>{t('thread.question.somethingElse')}</span>
         </button>
       )}
       {shown &&
@@ -54,7 +55,7 @@ export function QuestionOther({
         ) : (
           <textarea {...field} className="dc-area q-other" value={text} />
         ))}
-      {q.secret && shown && <div className="dc-note q-secret-note">{SECRET_NOTE}</div>}
+      {q.secret && shown && <div className="dc-note q-secret-note">{t('thread.question.secretNote')}</div>}
     </>
   )
 }

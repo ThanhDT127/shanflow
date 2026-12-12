@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useState } from 'react'
 import type { EngineAuth } from '@shared/protocol'
+import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import { useCopyFeedback } from '../lib/clipboard'
 import { CODEX_LOGIN_CMD, checkKindFor, loginCmd } from '../engines/engine-copy'
@@ -8,6 +9,8 @@ import { CodexSetUp, needsSetUp } from './CodexSetUp'
 import { CloseButton, SheetFrame } from './SheetFrame'
 import { useCloseOnReady } from './useCloseOnReady'
 import { useCodexSignIn, type CodexSignIn } from './useCodexSignIn'
+import { richT } from '../../i18n/rich'
+import { Button } from '../controls'
 
 const DEVICE_PAGE = 'auth.openai.com/codex/device'
 
@@ -28,8 +31,9 @@ function Sheet({ tab }: { tab: Tab }) {
 function SignIn({ initial, auth }: { initial: Tab; auth: EngineAuth | undefined }) {
   const [tab, setTab] = useState<Tab>(initial)
   const flow = useCodexSignIn()
+  const t = useT()
   return (
-    <SheetFrame title="Sign in to Codex" onClose={flow.cancel}>
+    <SheetFrame title={t('settings.signIn.codex.title')} onClose={flow.cancel}>
       <div className="si-body">
         {flow.step.at === 'before' && <TabSeg tab={tab} setTab={setTab} />}
         <SignInBody flow={flow} tab={tab} auth={auth} />
@@ -40,29 +44,31 @@ function SignIn({ initial, auth }: { initial: Tab; auth: EngineAuth | undefined 
 }
 
 function TabSeg({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
+  const t = useT()
   const button = (t: Tab, label: string) => (
     <button type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
       {label}
     </button>
   )
   return (
-    <div className="seg" role="tablist" aria-label="Sign in with">
+    <div className="seg" role="tablist" aria-label={t('settings.signIn.claude.with')}>
       {button('chatgpt', 'ChatGPT')}
-      {button('apiKey', 'API key')}
+      {button('apiKey', t('settings.account.apiKey'))}
     </div>
   )
 }
 
 function SignInBody({ flow, tab, auth }: { flow: CodexSignIn; tab: Tab; auth: EngineAuth | undefined }) {
   const { step } = flow
+  const t = useT()
   switch (step.at) {
     case 'browser':
       return (
         <>
-          <Waiting line="Waiting for your browser…" />
+          <Waiting line={t('settings.signIn.waitingBrowser')} />
           <p className="si-small">
             <button type="button" className="si-link" onClick={() => flow.begin('device')}>
-              Browser didn’t open?
+              {t('settings.signIn.browserDidntOpen')}
             </button>
           </p>
         </>
@@ -70,7 +76,7 @@ function SignInBody({ flow, tab, auth }: { flow: CodexSignIn; tab: Tab; auth: En
     case 'code':
       return (
         <>
-          <Waiting line="Waiting for you to enter the code…" />
+          <Waiting line={t('settings.signIn.codex.waitingCode')} />
           <DeviceCode url={step.url} code={step.code} />
         </>
       )
@@ -79,11 +85,11 @@ function SignInBody({ flow, tab, auth }: { flow: CodexSignIn; tab: Tab; auth: En
     case 'failed':
       return (
         <p className="si-fail" data-tip={step.message}>
-          Couldn’t sign in.
+          {t('settings.signIn.fail.other')}
         </p>
       )
     default:
-      return tab === 'chatgpt' ? <p>Use your ChatGPT account. Codex keeps the login.</p> : <KeyForm flow={flow} />
+      return tab === 'chatgpt' ? <p>{t('settings.signIn.codex.chatgptLead')}</p> : <KeyForm flow={flow} />
   }
 }
 
@@ -98,30 +104,32 @@ function Waiting({ line }: { line: string }) {
 
 function DeviceCode({ url, code }: { url: string; code: string }) {
   const { copied, copy } = useCopyFeedback(() => code)
+  const t = useT()
   return (
     <div className="si-paste">
-      <span>
-        Open <b>{DEVICE_PAGE}</b> and enter this code.
-      </span>
+      <span>{richT(t, 'settings.signIn.codex.deviceLead', { page: <b>{DEVICE_PAGE}</b> })}</span>
       <div className="si-code">
         <b>{code}</b>
-        <button type="button" className="btn sm" onClick={copy}>
-          {copied ? 'Copied' : 'Copy'}
-        </button>
-        <button type="button" className="btn sm" data-tip={`Opens ${DEVICE_PAGE} in your browser`} onClick={() => window.open(url, '_blank')}>
-          Open page ↗
-        </button>
+        <Button small onClick={copy}>
+          {copied ? t('common.copied') : t('common.copy')}
+        </Button>
+        <Button
+          small
+          data-tip={t('settings.signIn.codex.openPageTip', { page: DEVICE_PAGE })}
+          onClick={() => window.open(url, '_blank')}
+        >
+          {t('settings.signIn.codex.openPage')}
+        </Button>
       </div>
     </div>
   )
 }
 
 function KeyForm({ flow }: { flow: CodexSignIn }) {
+  const t = useT()
   return (
     <>
-      <p>
-        Billed per use to your OpenAI account, separate from any ChatGPT plan. The key goes to Codex; ShanFlow keeps no copy.
-      </p>
+      <p>{t('settings.signIn.codex.keyLead')}</p>
       <form
         id="si-key"
         onSubmit={(e) => {
@@ -131,7 +139,7 @@ function KeyForm({ flow }: { flow: CodexSignIn }) {
           if (key) flow.submitKey(key)
         }}
       >
-        <input name="key" type="password" className="si-field" placeholder="sk-…" aria-label="OpenAI API key" spellCheck={false} autoComplete="off" />
+        <input name="key" type="password" className="si-field" placeholder="sk-…" aria-label={t('settings.signIn.codex.keyAria')} spellCheck={false} autoComplete="off" />
       </form>
     </>
   )
@@ -139,13 +147,14 @@ function KeyForm({ flow }: { flow: CodexSignIn }) {
 
 function RunInTerminal({ cmd }: { cmd: string }) {
   const { copied, copy } = useCopyFeedback(() => cmd)
+  const t = useT()
   return (
     <>
-      <p>Run this in a terminal, then check again.</p>
+      <p>{t('settings.signIn.codex.runInTerminal')}</p>
       <span className="si-cmd">
         {cmd}
         <button type="button" onClick={copy}>
-          {copied ? 'Copied' : 'Copy'}
+          {copied ? t('common.copied') : t('common.copy')}
         </button>
       </span>
     </>
@@ -155,24 +164,25 @@ function RunInTerminal({ cmd }: { cmd: string }) {
 function SignInActions({ flow, tab }: { flow: CodexSignIn; tab: Tab }) {
   const { step } = flow
   const idle = step.at === 'before' || step.at === 'sending'
+  const t = useT()
   return (
     <div className="sheet-actions">
       {idle && tab === 'chatgpt' && (
-        <button type="button" className="btn primary" onClick={() => flow.begin('chatgpt')}>
-          Continue in browser
-        </button>
+        <Button variant="primary" onClick={() => flow.begin('chatgpt')}>
+          {t('settings.signIn.continueInBrowser')}
+        </Button>
       )}
       {idle && tab === 'apiKey' && (
-        <button type="submit" form="si-key" className="btn primary" disabled={step.at === 'sending'}>
-          Sign in
-        </button>
+        <Button variant="primary" submit form="si-key" disabled={step.at === 'sending'}>
+          {t('settings.signIn.signIn')}
+        </Button>
       )}
       {step.at === 'failed' && (
-        <button type="button" className="btn primary" onClick={flow.retry}>
-          Try again
-        </button>
+        <Button variant="primary" onClick={flow.retry}>
+          {t('settings.tryAgain')}
+        </Button>
       )}
-      <CloseButton label={idle ? 'Close' : 'Cancel'} onClick={flow.cancel} />
+      <CloseButton label={idle ? t('common.close') : t('common.cancel')} onClick={flow.cancel} />
     </div>
   )
 }
@@ -180,6 +190,7 @@ function SignInActions({ flow, tab }: { flow: CodexSignIn; tab: Tab }) {
 function CheckAgain({ close }: { close: () => void }) {
   const check = useStore((s) => s.checkEngineAgain)
   const [still, setStill] = useState(false)
+  const t = useT()
   const recheck = (): void => {
     setStill(false)
     void check(checkKindFor(useStore.getState().engineAuth.codex?.state, 'codex'), 'codex').then(() => setStill(useStore.getState().engineAuth.codex?.state !== 'ready'))
@@ -188,13 +199,13 @@ function CheckAgain({ close }: { close: () => void }) {
     <div className="sheet-actions">
       {still && (
         <span className="si-still" role="status">
-          Still signed out.
+          {t('settings.signIn.stillSignedOut')}
         </span>
       )}
-      <button type="button" className="btn primary" onClick={recheck}>
-        Check again
-      </button>
-      <CloseButton label="Close" onClick={close} />
+      <Button variant="primary" onClick={recheck}>
+        {t('settings.signIn.checkAgain')}
+      </Button>
+      <CloseButton label={t('common.close')} onClick={close} />
     </div>
   )
 }

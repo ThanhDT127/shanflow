@@ -2,7 +2,6 @@
 import { logger } from '../platform/logger'
 import { CODEX_BROWSER_GUIDANCE } from '../prompts/browser-guidance'
 import { DIAGRAM_GUIDANCE } from '../prompts/diagram-guidance'
-import { CODEX_FILE_EDIT_GUIDANCE } from '../prompts/file-edit-guidance'
 import { NESTED_SESSIONS_GUIDANCE, OTHER_SESSIONS_GUIDANCE } from '../prompts/nested-sessions-guidance'
 import { NEXT_STEP_GUIDANCE } from '../prompts/next-step-guidance'
 import { CODEX_PLAN_GUIDANCE } from '../prompts/plan-guidance'
@@ -18,7 +17,7 @@ export interface ThreadInstructions {
 export const CODEX_CODE_REVIEW_LINE =
   'When you report a code review, `report_code_review` is the `mcp__shanflow_bus__report_code_review` tool: call it directly, without searching `ALL_TOOLS` for it first, as `await tools.mcp__shanflow_bus__report_code_review({findings: [...]})` in `exec`.'
 
-const BASE_GUIDANCE = `${DIAGRAM_GUIDANCE}\n\n${OTHER_SESSIONS_GUIDANCE}\n\n${NESTED_SESSIONS_GUIDANCE}\n\n${CODEX_BROWSER_GUIDANCE}\n\n${CODEX_TERMINAL_GUIDANCE}\n\n${CODEX_FILE_EDIT_GUIDANCE}\n\n${CODEX_PLAN_GUIDANCE}\n\n${CODEX_CODE_REVIEW_LINE}`
+const BASE_GUIDANCE = `${DIAGRAM_GUIDANCE}\n\n${OTHER_SESSIONS_GUIDANCE}\n\n${NESTED_SESSIONS_GUIDANCE}\n\n${CODEX_BROWSER_GUIDANCE}\n\n${CODEX_TERMINAL_GUIDANCE}\n\n${CODEX_PLAN_GUIDANCE}\n\n${CODEX_CODE_REVIEW_LINE}`
 
 export const CODEX_WRAP_UP_LINE =
   '`wrap_up` is the `mcp__shanflow_bus__wrap_up` tool: call it directly, without searching `ALL_TOOLS` for it first, as `await tools.mcp__shanflow_bus__wrap_up({recap: "..."})` in `exec`.'

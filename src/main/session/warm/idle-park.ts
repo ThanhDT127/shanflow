@@ -33,12 +33,10 @@ export class IdleParkController {
     }
     this.clearIdleDefer(sessionId)
     if (this.registry.liveRun(sessionId)) return this.parkIfIdle(sessionId)
+    if (this.registry.isStopping(sessionId)) this.registry.advance(sessionId, 'settle')
     if (info.end === 'planLimit') this.settle(sessionId, 'stopped')
     else if (info.end === 'failed') this.settle(sessionId, 'error')
-    else if (info.end === 'interrupted' && this.registry.isStopped(sessionId)) {
-      this.registry.advance(sessionId, 'settle')
-      this.settle(sessionId, 'stopped')
-    }
+    else if (info.end === 'interrupted' && this.registry.isStopped(sessionId)) this.settle(sessionId, 'stopped')
     this.seams.events.publish('parkedReplyEnded', sessionId)
   }
 
@@ -52,7 +50,6 @@ export class IdleParkController {
   public finishTurn(sessionId: string, { parked }: { parked: boolean }): void {
     const compact = this.registry.ctx(sessionId)?.prompt === '/compact'
     if (!parked) this.registry.deleteCtx(sessionId)
-    else this.registry.ctx(sessionId)?.asks?.splice(0)
     this.registry.deleteTarget(sessionId)
     const facts = this.ends.take(sessionId)
     const { messaging } = this.seams

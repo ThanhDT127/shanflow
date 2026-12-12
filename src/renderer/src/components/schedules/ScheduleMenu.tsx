@@ -2,8 +2,9 @@
 import { useEffect, useRef } from 'react'
 import type { ScheduleView } from '@shared/protocol'
 import { RailMenu, type MenuPos } from '../sidebar/RailMenu'
+import { useT } from '../../i18n'
 import { useReturnFocus } from './focus'
-import { isRepeat, useScheduleActions } from './schedule-actions'
+import { inSession, isRepeat, useScheduleActions } from './schedule-actions'
 
 export function ScheduleMenu({
   view,
@@ -20,6 +21,7 @@ export function ScheduleMenu({
   trigger: React.RefObject<HTMLButtonElement | null>
   page?: boolean
 }) {
+  const t = useT()
   const act = useScheduleActions()
   const ref = useRef<HTMLDivElement>(null)
   const opener = useReturnFocus()
@@ -38,26 +40,26 @@ export function ScheduleMenu({
       {label}
     </button>
   )
-  const pause = item(view.enabled ? 'Pause' : 'Resume', () => act.setEnabled(view, !view.enabled))
+  const pause = item(t(view.enabled ? 'schedules.menu.pause' : 'schedules.menu.resume'), () => act.setEnabled(view, !view.enabled))
   return (
     <RailMenu pos={pos} onClose={onClose} className="sch-menu" menuRef={ref} alsoInside={[trigger]}>
-      <div role="menu" aria-label="Schedule actions">
-        {isRepeat(view) ? (
+      <div role="menu" aria-label={t('schedules.menu.label')}>
+        {inSession(view) ? (
           <>
-            {item('Open session', () => act.openRepeat(view))}
+            {isRepeat(view) && item(t('schedules.menu.openSession'), () => act.openRepeat(view))}
             {!page && pause}
-            {!page && item('Edit…', () => act.edit(view))}
+            {!page && item(t('schedules.menu.edit'), () => act.edit(view))}
             <div className="rail-div" />
-            {item('Stop', () => act.stop(view), true)}
+            {item(t('common.stop'), () => act.stop(view), true)}
           </>
         ) : (
           <>
-            {!page && item(view.running ? 'Open run' : 'Run now', () => act.runNow(view))}
+            {!page && item(t(view.running ? 'schedules.menu.openRun' : 'schedules.menu.runNow'), () => act.runNow(view))}
             {!page && pause}
-            {!page && item('Edit…', () => act.edit(view))}
-            {item('Duplicate', () => act.duplicate(view))}
+            {!page && item(t('schedules.menu.edit'), () => act.edit(view))}
+            {item(t('schedules.menu.duplicate'), () => act.duplicate(view))}
             <div className="rail-div" />
-            {item('Delete…', onDelete, true)}
+            {item(t('schedules.menu.delete'), onDelete, true)}
           </>
         )}
       </div>

@@ -24,7 +24,9 @@ export function turnUnderWay(s: StatusState, sid: string): boolean {
   return status === 'running' || (WAITING.has(status) && turnRunning(s, sid) && !s.runPhase[sid]?.turnDone)
 }
 
-let shown: { from: StatusState; out: Record<string, SessionStatus> } | undefined
+type Overrides = [sid: string, status: SessionStatus][]
+
+let shown: { from: StatusState; over: Overrides; out: Record<string, SessionStatus> } | undefined
 
 const sameSources = (a: StatusState, b: StatusState): boolean =>
   a.statuses === b.statuses && a.runMeta === b.runMeta && a.runPhase === b.runPhase && a.presenceLit === b.presenceLit
@@ -35,18 +37,29 @@ function sameRecord(a: Record<string, SessionStatus>, b: Record<string, SessionS
   return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k])
 }
 
+const sameOverrides = (a: Overrides, b: Overrides): boolean =>
+  a.length === b.length && a.every(([sid, status], i) => b[i]![0] === sid && b[i]![1] === status)
+
+function overrides(s: StatusState): Overrides {
+  const over: Overrides = []
+  for (const sid of new Set([...Object.keys(s.runMeta), ...Object.keys(s.runPhase), ...Object.keys(s.presenceLit)])) {
+    const status = sessionStatus(s, sid)
+    if (status && s.statuses[sid] !== status) over.push([sid, status])
+  }
+  return over
+}
+
 export function shownStatuses(s: StatusState): Record<string, SessionStatus> {
   if (shown && sameSources(shown.from, s)) return shown.out
-  let out = s.statuses
-  for (const sid of [...Object.keys(s.runMeta), ...Object.keys(s.runPhase), ...Object.keys(s.presenceLit)]) {
-    const status = sessionStatus(s, sid)
-    if (!status || out[sid] === status) continue
-    if (out === s.statuses) out = { ...s.statuses }
-    out[sid] = status
+  const over = overrides(s)
+  let out: Record<string, SessionStatus>
+  if (shown && shown.from.statuses === s.statuses && sameOverrides(shown.over, over)) out = shown.out
+  else {
+    out = over.length ? { ...s.statuses, ...Object.fromEntries(over) } : s.statuses
+    if (shown && sameRecord(shown.out, out)) out = shown.out
   }
-  if (shown && sameRecord(shown.out, out)) out = shown.out
   const { statuses, runMeta, runPhase, presenceLit } = s
-  shown = { from: { statuses, runMeta, runPhase, presenceLit }, out }
+  shown = { from: { statuses, runMeta, runPhase, presenceLit }, over, out }
   return out
 }
 

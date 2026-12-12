@@ -18,13 +18,26 @@ export async function sha512Base64(file: string): Promise<string> {
   return hash.digest("base64");
 }
 
+export const NO_SIGNATURE = "the update carries no signature";
+
+const keySigned = (message: string, signature: string, publicKey: string): boolean =>
+  verify(null, Buffer.from(message), publicKey, Buffer.from(signature, "base64"));
+
+export function releaseKeySigned(message: string, signature: unknown, publicKey: string): boolean {
+  if (typeof signature !== "string" || !signature) return false;
+  try {
+    return keySigned(message, signature, publicKey);
+  } catch {
+    return false;
+  }
+}
+
 export async function verifyUpdateSignature(update: SignedInstaller): Promise<string | null> {
   if (!update.version) return "the update has no version";
-  if (typeof update.signature !== "string" || !update.signature) return "the update carries no signature";
+  if (typeof update.signature !== "string" || !update.signature) return NO_SIGNATURE;
   try {
     const message = updateSignatureMessage(update.version, await sha512Base64(update.file));
-    const signature = Buffer.from(update.signature, "base64");
-    return verify(null, Buffer.from(message), update.publicKey, signature)
+    return keySigned(message, update.signature, update.publicKey)
       ? null
       : "the update's signature does not match";
   } catch (err) {

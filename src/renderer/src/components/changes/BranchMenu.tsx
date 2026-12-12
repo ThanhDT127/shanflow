@@ -2,14 +2,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { BranchInfo } from '@shared/protocol'
 import { FilterField } from '../lib/FilterField'
+import { getT, useT, type T } from '../../i18n'
 
-export function tipAgo(ts: number): string {
+export function tipAgo(ts: number, t: T = getT()): string {
   const m = Math.floor((Date.now() - ts) / 60000)
-  if (m < 1) return 'now'
-  if (m < 60) return `${m}m ago`
+  if (m < 1) return t('review.ago.now')
+  if (m < 60) return t('review.ago.minutes', { n: m })
   const h = Math.floor(m / 60)
-  if (h < 24) return `${h}h ago`
-  return `${Math.floor(h / 24)}d ago`
+  if (h < 24) return t('review.ago.hours', { n: h })
+  return t('review.ago.days', { n: Math.floor(h / 24) })
 }
 
 const Tick = (): React.JSX.Element => (
@@ -29,6 +30,7 @@ export function BranchMenu({
   onPick: (name: string) => void
   className?: string
 }): React.JSX.Element {
+  const t = useT()
   const [query, setQuery] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
   useEffect(() => inputRef.current?.focus(), [])
@@ -44,14 +46,14 @@ export function BranchMenu({
         ref={inputRef}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Find a branch…"
-        aria-label="Find a branch"
+        placeholder={t('review.branch.find.placeholder')}
+        aria-label={t('review.branch.find.label')}
       />
       <div className="branch-list">
         {branches == null ? (
-          <div className="b-empty">Loading branches…</div>
+          <div className="b-empty">{t('review.branch.loading')}</div>
         ) : hits.length === 0 ? (
-          <div className="b-empty">No branches match.</div>
+          <div className="b-empty">{t('review.branch.noMatch')}</div>
         ) : (
           hits.map((b) => (
             <button
@@ -62,7 +64,7 @@ export function BranchMenu({
             >
               <Tick />
               {b.name}
-              <span className="meta">{b.isDefault ? 'default' : tipAgo(b.lastCommitAt)}</span>
+              <span className="meta">{b.isDefault ? t('review.branch.default') : tipAgo(b.lastCommitAt, t)}</span>
             </button>
           ))
         )}

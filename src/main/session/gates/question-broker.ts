@@ -18,7 +18,7 @@ export class QuestionBroker {
   private gate: PendingGate<QuestionReply, AgentQuestion[]>
   private readonly held: HeldCards<AgentQuestion[]>
 
-  constructor(
+  public constructor(
     private emit: (event: AgentEvent) => void,
     private status: Pick<StatusFacts, 'gateOpened' | 'gateSettled'>
   ) {
@@ -26,7 +26,7 @@ export class QuestionBroker {
     this.held = new HeldCards(emit, status)
   }
 
-  ask(sessionId: string, questions: AgentQuestion[], toolUseId: string, signal?: AbortSignal): Promise<QuestionReply> {
+  public ask(sessionId: string, questions: AgentQuestion[], toolUseId: string, signal?: AbortSignal): Promise<QuestionReply> {
     if (signal?.aborted) {
       qlog.info(`[${sessionId.slice(0, 8)}] question dismissed before it opened (${questions.length})`)
       return Promise.resolve(null)
@@ -45,7 +45,7 @@ export class QuestionBroker {
     })
   }
 
-  answer(requestId: string, answers: string[][] | null): string | undefined {
+  public answer(requestId: string, answers: string[][] | null): string | undefined {
     const p = this.gate.take(requestId)
     if (!p) return undefined
     qlog.info(`[${p.sessionId.slice(0, 8)}] question ${answers ? 'answered' : 'dismissed'}`)
@@ -54,11 +54,11 @@ export class QuestionBroker {
     return p.sessionId
   }
 
-  has(sessionId: string): boolean {
+  public has(sessionId: string): boolean {
     return this.gate.has(sessionId)
   }
 
-  cancel(sessionId: string): void {
+  public cancel(sessionId: string): void {
     this.gate.cancel(sessionId, (_p, requestId) => {
       qlog.warn(`[${sessionId.slice(0, 8)}] question gate cancelled (fail-closed null)`)
       this.status.gateSettled(sessionId, requestId)

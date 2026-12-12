@@ -16,11 +16,12 @@ import type {
 } from '@shared/protocol'
 import { asProjectId, ownsWorktree } from '@shared/protocol'
 import type { Ports } from '../ports'
-import type { PersistedWorktree } from '../store/worktrees-meta'
+import { listedWorktree, type PersistedWorktree } from '../store/worktrees-meta'
 import { worktreeBranch } from '@shared/worktree-names'
 import { requireProject } from './session-lookup'
 import { logger } from '../platform/logger'
-import { isWithinPath, nativePath, pathKey } from '../platform/path-key'
+import { isWithinPath, nativePath } from '../platform/path-key'
+import { reconcileWithGit } from './worktree-git-sync'
 
 const wlog = logger('worktree')
 
@@ -42,13 +43,14 @@ const listedOf = (meta: PersistedWorktree): ProjectWorktree => ({
   name: meta.name,
   branch: meta.branch,
   createdBranch: meta.createdBranch,
-  createdAt: meta.createdAt ?? 0
+  createdAt: meta.createdAt ?? 0,
+  ...(meta.outside && { outside: true as const })
 })
 
 const ownsPath = (s: Pick<Session, 'worktree'>, path: string): boolean => ownsWorktree(s) && s.worktree?.path === path
 
 export class WorktreeCoordinator {
-  constructor(
+  public constructor(
     private readonly ports: CoordinatorPorts,
     private readonly emit: (e: AgentEvent) => void
   ) {}
@@ -66,7 +68,7 @@ export class WorktreeCoordinator {
   }
 
   private listed(projectId: string): ProjectWorktree[] {
-    return this.ports.worktreeMetaStore.listWorktreeMeta(projectId).filter((m) => !m.agentEntered).map(listedOf)
+    return this.ports.worktreeMetaStore.listWorktreeMeta(projectId).filter(listedWorktree).map(listedOf)
   }
 
   public async changedFilesForProject(projectId: string): Promise<number> {
@@ -106,10 +108,17 @@ export class WorktreeCoordinator {
     return meta.createdBranch ? facts : { ...facts, branchOnlyCommits: 0 }
   }
 
+  public isOutside(path: string): boolean {
+    return !!this.ports.worktreeMetaStore.getWorktreeMeta(path)?.outside
+  }
+
   public async removeListed(projectId: string, path: string): Promise<void> {
     const project = requireProject(this.ports, projectId)
     const meta = this.ports.worktreeMetaStore.getWorktreeMeta(path)
-    await this.removeFolder(project, path, true, meta?.createdBranch ? meta.branch : undefined)
+    if (meta?.outside) {
+      await this.ports.folders?.worktreeRemoved(project.id, path)
+      this.ports.worktreeMetaStore.upsertWorktreeMeta({ ...meta, dismissed: true })
+    } else await this.removeFolder(project, path, true, meta?.createdBranch ? meta.branch : undefined)
     this.emitList(project)
   }
 
@@ -137,7 +146,7 @@ export class WorktreeCoordinator {
     const folded = fold(name)
     return (
       this.ports.groupStore.listGroups().some((g) => g.projectId === projectId && fold(g.name) === folded) ||
-      this.ports.worktreeMetaStore.listWorktreeMeta(projectId).some((m) => !m.agentEntered && fold(m.name) === folded)
+      this.ports.worktreeMetaStore.listWorktreeMeta(projectId).some((m) => listedWorktree(m) && fold(m.name) === folded)
     )
   }
 
@@ -150,7 +159,7 @@ export class WorktreeCoordinator {
     }
   }
 
-  async setup(project: Project): Promise<WorktreeSetupInfo> {
+  public async setup(project: Project): Promise<WorktreeSetupInfo> {
     const [currentBranch, branches] = await Promise.all([
       this.ports.changes.gitBranch(project.path),
       this.ports.changes.listBranches(project.path)
@@ -160,7 +169,7 @@ export class WorktreeCoordinator {
     return { isGit, currentBranch, branches, worktrees: await this.entries(project) }
   }
 
-  async createForSession(project: Project, isolation: IsolationSetup): Promise<SessionWorktree> {
+  public async createForSession(project: Project, isolation: IsolationSetup): Promise<SessionWorktree> {
     if (isolation.adoptPath) return this.adopt(project, isolation)
     if (!NAME_RE.test(isolation.name)) throw new Error(`Invalid worktree name: ${isolation.name}`)
     const wtPath = join(project.path, WORKTREES_DIR, isolation.name)
@@ -198,11 +207,12 @@ export class WorktreeCoordinator {
     return wt
   }
 
-  factsFor(wt: SessionWorktree): Promise<WorktreeFacts> {
+  public factsFor(wt: SessionWorktree): Promise<WorktreeFacts> {
     return this.ports.worktreeGit.facts(wt.path, wt.branch, wt.base)
   }
 
-  async closeRuling(project: Project, wt: SessionWorktree, action: WorktreeCloseAction): Promise<void> {
+  public async closeRuling(project: Project, wt: SessionWorktree, action: WorktreeCloseAction): Promise<void> {
+    if (this.isOutside(wt.path)) return
     let ruling: 'keep' | 'remove' = action === 'remove' ? 'remove' : 'keep'
     if (action === 'auto') {
       const f = await this.factsFor(wt)
@@ -225,21 +235,11 @@ export class WorktreeCoordinator {
     this.emitList(project)
   }
 
-  async reconcile(project: Project): Promise<void> {
-    const managed = await this.managed(project)
-    if (!managed) return
-    const onDisk = new Map(managed.map((w) => [pathKey(w.path), w.branch]))
-    for (const meta of this.ports.worktreeMetaStore.listWorktreeMeta(project.id)) {
-      const key = pathKey(meta.path)
-      if (!onDisk.has(key)) {
-        await this.ports.folders?.worktreeRemoved(project.id, meta.path)
-        this.ports.worktreeMetaStore.deleteWorktreeMeta(meta.path)
-      } else {
-        const branch = onDisk.get(key)
-        if (branch && branch !== meta.branch) this.ports.worktreeMetaStore.upsertWorktreeMeta({ ...meta, branch })
-      }
-    }
+  public async reconcile(project: Project): Promise<boolean> {
+    const joined = await reconcileWithGit(this.ports, project)
+    if (joined === undefined) return false
     this.emitList(project)
+    return joined
   }
 
   private async managed(project: Project): Promise<DiskWorktree[] | undefined> {

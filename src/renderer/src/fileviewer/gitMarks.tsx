@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { FileChange } from '@shared/protocol'
+import { getT } from '../i18n'
 
 export interface LineMark {
   kind: 'add' | 'mod' | 'del'
@@ -52,9 +53,7 @@ export function lineMarks(f: FileChange, lineCount: number): Pick<GitLines, 'bar
   return { bars, wedges }
 }
 
-const WORD = { add: 'Added', mod: 'Modified', del: 'Deleted' } as const
-const markTip = (m: LineMark): string =>
-  `${WORD[m.kind]} · ${m.lines} line${m.lines === 1 ? '' : 's'}`
+const markTip = (m: LineMark): string => getT()('files.gutter.mark', { kind: m.kind, count: m.lines })
 
 export function GutterMarks({
   n,

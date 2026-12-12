@@ -2,9 +2,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { docZoom } from '../../../fontScale'
 import { keyTip } from '../chords'
+import { getT, useT } from '../../../i18n'
 
 export interface SwitcherList {
   rows: string
+  items?: string
   current: string
   body: () => ReactNode
   wideWidth?: number | undefined
@@ -22,7 +24,9 @@ function Chevron(): React.JSX.Element {
 }
 
 export function openPanelSwitcher(dir: 1 | -1): boolean {
-  const btn = document.activeElement?.closest('[data-region="panel"]')?.querySelector<HTMLElement>('.ts-sw')
+  const at = document.activeElement
+  const panel = at?.matches('webview[data-page]') ? document.querySelector('.brw') : at?.closest('[data-region="panel"]')
+  const btn = panel?.querySelector<HTMLElement>('.ts-sw')
   if (!btn) return false
   btn.dispatchEvent(new CustomEvent(OPEN, { detail: dir }))
   return true
@@ -32,6 +36,7 @@ export function useItemSwitcher(name: ReactNode, on: boolean, list: SwitcherList
   const [open, setOpen] = useState<0 | 1 | -1 | null>(null)
   const btn = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
+  const t = useT()
 
   useEffect(() => {
     const el = btn.current
@@ -64,8 +69,10 @@ export function useItemSwitcher(name: ReactNode, on: boolean, list: SwitcherList
         className={`ts-sw${open != null ? ' open' : ''}`}
         aria-haspopup="menu"
         aria-expanded={open != null}
-        data-tip="Switch"
+        data-tip={t('chrome.switcher.switch')}
         {...keyTip('recent')}
+        onPointerEnter={(e) => nameTip(e.currentTarget)}
+        onFocus={(e) => nameTip(e.currentTarget)}
         onClick={() => setOpen(open == null ? 0 : null)}
         onKeyDown={(e) => {
           if (e.key !== 'ArrowDown') return
@@ -79,6 +86,11 @@ export function useItemSwitcher(name: ReactNode, on: boolean, list: SwitcherList
     ),
     menu: open != null && <SwitchMenu menuRef={menu} anchor={btn} list={list} start={open} onClose={close} onPick={picked} />
   }
+}
+
+function nameTip(btn: HTMLElement): void {
+  const cut = [...btn.querySelectorAll<HTMLElement>(':not(svg, svg *)')].some((el) => el.scrollWidth > el.clientWidth + 0.5)
+  btn.dataset['tip'] = cut ? (btn.textContent ?? '').trim() : getT()('chrome.switcher.switch')
 }
 
 function stepRows(menu: HTMLElement, sel: string, dir: number, to?: 'home' | 'end'): void {
@@ -105,6 +117,7 @@ function SwitchMenu({
 }): React.JSX.Element {
   const [left, setLeft] = useState<number | null>(null)
   const [top, setTop] = useState<number | null>(null)
+  const t = useT()
   const closeRef = useRef(onClose)
   closeRef.current = onClose
   const wide = list.wideWidth != null
@@ -116,9 +129,9 @@ function SwitchMenu({
     if (wide && anchor.current && body) setLeft((anchor.current.getBoundingClientRect().left - body.getBoundingClientRect().left) / z)
     const heads = [...(menu.closest('[data-region="panel"]')?.querySelectorAll('.ladder-head, .item-head') ?? [])]
     if (body && heads.length) setTop((Math.max(...heads.map((h) => h.getBoundingClientRect().bottom)) - body.getBoundingClientRect().top) / z + 2)
-    const rows = [...menu.querySelectorAll<HTMLElement>(list.rows)]
-    const cur = Math.max(0, rows.findIndex((r) => r.matches(list.current)))
-    rows[(cur + start + rows.length) % rows.length]?.focus()
+    const items = [...menu.querySelectorAll<HTMLElement>(list.items ?? list.rows)]
+    const cur = Math.max(0, items.findIndex((r) => r.matches(list.current)))
+    items[(cur + start + items.length) % items.length]?.focus()
   }, [])
 
   useEffect(() => {
@@ -135,7 +148,7 @@ function SwitchMenu({
       ref={menuRef}
       className={`ts-menu${wide ? ' wide' : ''}`}
       role="menu"
-      aria-label="Switch"
+      aria-label={t('chrome.switcher.switch')}
       style={{
         ...(wide && left != null ? { left, width: list.wideWidth } : {}),
         ...(top != null ? { top, maxHeight: `calc(100% - ${top + 8}px)` } : {})

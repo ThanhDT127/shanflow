@@ -120,7 +120,7 @@ export class ChildReporter {
       ...(this.deps.ports.nestRecords && { report: reportsTo(this.deps.ports.nestRecords.list(child.id), parent.id).length + 1 })
     }
     this.record(child, parent, row, snapshot.endedAt)
-    this.deps.deliver(parent.id, row, byUser)
+    this.deps.deliver(parent.id, row, byUser || outcome.kind === 'stopped')
   }
 
   private async read(childId: string, snapshot: Snapshot): Promise<{ gist: string; byUser: boolean; findings: CodeReviewOpenFinding[] }> {

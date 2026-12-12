@@ -1,4 +1,19 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { isBareLink } from './webName'
+import { capSweeps, delayFor, isCold, newSpawnState, pace, SETTLE_LINGER_MS, SPAWN_MS, stampTiming, type SpawnState } from './spawn-timing'
+
+export {
+  COLD_AFTER_MS,
+  newSpawnState,
+  SETTLE_LINGER_MS,
+  SPAWN_MS,
+  SWEEP_CAP,
+  SWEEP_LAG_CAP_MS,
+  SWEEP_STEP_MS,
+  type SpawnLedger,
+  type SpawnState
+} from './spawn-timing'
+
 export interface HastNode {
   type: string
   tagName?: string
@@ -10,110 +25,13 @@ export interface HastNode {
 
 const ATOMIC_TAGS = new Set(['pre', 'code', 'hr'])
 
-const isAtomic = (n: HastNode): boolean => n.type === 'element' && ATOMIC_TAGS.has(n.tagName ?? '')
-
-export const SPAWN_MS = 180
-export const SWEEP_STEP_MS = 30
-export const SWEEP_LAG_CAP_MS = 450
-export const SETTLE_LINGER_MS = SPAWN_MS + SWEEP_LAG_CAP_MS + 120
-const MIN_BURST_SPAWN_MS = 60
-const FEATHER_WORDS = SPAWN_MS / SWEEP_STEP_MS
-
-export type SpawnLedger = Set<number>
-
-export interface SpawnState {
-  seen: SpawnLedger
-  hotUntil: Map<number, number>
-  floor: number
-  delays: Map<number, number>
-  startAt: Map<number, number>
-  durs: Map<number, number>
-  nextAt: number
-  lastEnd: number
-  now: number
-  step: number
-  dur: number
-  maxOff: number
+const isBareAnchor = (n: HastNode): boolean => {
+  const kid = n.children?.length === 1 ? n.children[0]! : undefined
+  const href = n.properties?.href
+  return n.tagName === 'a' && kid?.type === 'text' && typeof href === 'string' && isBareLink(kid.value ?? '', href)
 }
 
-export const newSpawnState = (floor = 0): SpawnState => ({
-  seen: new Set(),
-  hotUntil: new Map(),
-  floor,
-  delays: new Map(),
-  startAt: new Map(),
-  durs: new Map(),
-  nextAt: 0,
-  lastEnd: 0,
-  now: 0,
-  step: SWEEP_STEP_MS,
-  dur: SPAWN_MS,
-  maxOff: -1
-})
-
-function pace(state: SpawnState, fresh: number): void {
-  state.nextAt = Math.min(Math.max(state.now, state.nextAt), state.now + SWEEP_LAG_CAP_MS)
-  const room = state.now + SWEEP_LAG_CAP_MS - state.nextAt
-  state.step = fresh > 1 ? Math.max(1, Math.min(SWEEP_STEP_MS, room / fresh)) : SWEEP_STEP_MS
-  state.dur = Math.max(MIN_BURST_SPAWN_MS, Math.min(SPAWN_MS, Math.round(state.step * FEATHER_WORDS)))
-}
-
-function claimDelay(state: SpawnState): number {
-  const at = Math.max(state.now, state.nextAt)
-  state.nextAt = at + state.step
-  return Math.round(at - state.now)
-}
-
-function priorTiming(state: SpawnState, off: number): { startAt: number; dur: number } {
-  let best = -1
-  for (const k of state.startAt.keys()) if (k < off && k > best) best = k
-  if (best >= 0) return { startAt: state.startAt.get(best)!, dur: state.durs.get(best) ?? SPAWN_MS }
-  return { startAt: state.now - SPAWN_MS, dur: SPAWN_MS }
-}
-
-function delayFor(state: SpawnState, off: number): number {
-  const known = state.delays.get(off)
-  if (known != null) return known
-  if (off < state.maxOff) {
-    const prior = priorTiming(state, off)
-    const delay = Math.max(0, Math.round(prior.startAt - state.now))
-    state.delays.set(off, delay)
-    state.startAt.set(off, prior.startAt)
-    state.durs.set(off, prior.dur)
-    return delay
-  }
-  state.maxOff = off
-  const delay = claimDelay(state)
-  const startAt = state.now + delay
-  const dur = Math.min(SPAWN_MS, Math.max(state.dur, Math.round(state.lastEnd - startAt)))
-  state.lastEnd = Math.max(state.lastEnd, startAt + dur)
-  state.delays.set(off, delay)
-  state.startAt.set(off, startAt)
-  state.durs.set(off, dur)
-  return delay
-}
-
-export const COLD_AFTER_MS = SPAWN_MS + SWEEP_STEP_MS
-
-function isCold(state: SpawnState, off: number): boolean {
-  const at = state.startAt.get(off)
-  if (at == null) return false
-  const dur = state.durs.get(off) ?? SPAWN_MS
-  return state.now >= at + dur + SWEEP_STEP_MS
-}
-
-function animStyle(delay: number, dur: number): string | undefined {
-  const parts = [dur !== SPAWN_MS ? `animation-duration:${dur}ms` : '', delay > 0 ? `animation-delay:${delay}ms` : ''].filter(Boolean)
-  return parts.length ? parts.join(';') : undefined
-}
-
-function stampTiming(props: Record<string, unknown>, off: number, delay: number, state: SpawnState): void {
-  const dur = state.durs.get(off) ?? SPAWN_MS
-  const style = animStyle(delay, dur)
-  if (style) props.style = style
-  props['data-sa'] = Math.round(state.startAt.get(off) ?? state.now + delay)
-  if (dur !== SPAWN_MS) props['data-dur'] = dur
-}
+const isAtomic = (n: HastNode): boolean => n.type === 'element' && (ATOMIC_TAGS.has(n.tagName ?? '') || isBareAnchor(n))
 
 function tokSpan(word: string, off: number, state: SpawnState): HastNode {
   const delay = delayFor(state, off)
@@ -214,7 +132,7 @@ function firstOffsetIn(node: HastNode): number | undefined {
   return undefined
 }
 
-function wrapListItem(el: HastNode, state: SpawnState): void {
+function wrapLead(el: HastNode, state: SpawnState, vars: '--li' | '--lead'): void {
   const off = firstOffsetIn(el)
   walkWrap(el, state)
   if (off == null || off < state.floor || isCold(state, off)) return
@@ -225,14 +143,18 @@ function wrapListItem(el: HastNode, state: SpawnState): void {
   const props = (el.properties ??= {})
   props['data-sa'] = Math.round(startAt)
   if (dur !== SPAWN_MS) props['data-dur'] = dur
-  const parts = [dur !== SPAWN_MS ? `--li-dur:${dur}ms` : '', delay > 0 ? `--li-delay:${delay}ms` : ''].filter(Boolean)
+  const parts = [dur !== SPAWN_MS ? `${vars}-dur:${dur}ms` : '', delay > 0 ? `${vars}-delay:${delay}ms` : ''].filter(Boolean)
   if (parts.length) props.style = parts.join(';')
 }
 
+const LEAD_VARS: Record<string, '--li' | '--lead'> = { li: '--li', a: '--lead' }
+
 function wrapBlock(el: HastNode, state: SpawnState): void {
+  if (el.type !== 'element') return
+  const lead = LEAD_VARS[el.tagName ?? '']
   if (isAtomic(el)) atomicWrap(el, state)
-  else if (el.type === 'element' && el.tagName === 'li') wrapListItem(el, state)
-  else if (el.type === 'element') walkWrap(el, state)
+  else if (lead) wrapLead(el, state, lead)
+  else walkWrap(el, state)
 }
 
 function wrapText(children: HastNode[], i: number, state: SpawnState): number {
@@ -268,7 +190,8 @@ export function wrapHotBlocks(tree: HastNode, state: SpawnState = newSpawnState(
       hot.push(child)
     }
   }
-  pace(state, fresh)
+  capSweeps(state, fresh)
+  pace(state, fresh - state.capFresh)
   for (const b of hot) wrapBlock(b, state)
 }
 
@@ -284,6 +207,7 @@ export function syncSpawnMount(el: HTMLElement | null): void {
     return
   }
   if (el.tagName === 'LI') el.style.setProperty('--li-delay', `${rem}ms`)
+  else if (el.tagName === 'A' && !el.classList.contains('tok-atomic')) el.style.setProperty('--lead-delay', `${rem}ms`)
   else el.style.animationDelay = rem === 0 ? '' : `${rem}ms`
 }
 

@@ -1,0 +1,21 @@
+{
+  "version": "0.177.3",
+  "packages": {
+    "darwin-arm64": {
+      "integrity": "sha512-/4rFPacshtHKmpRinmg62hWbwsz0B6Wyg9obRGdqMxrRzMMIGIgaqudqZ7mJQY2GbOa7dG251WDX8Lwq1zGEow==",
+      "bytes": 141270815
+    },
+    "darwin-x64": {
+      "integrity": "sha512-ofzyeHvPpOqMtcl0W1pz3SqaC4mPsHNUe+w5agMqPE+ru1exL+w3JWpvoyxUCo5X/koE7LwvvWW0zbJPtVSR+A==",
+      "bytes": 152428509
+    },
+    "win32-x64": {
+      "integrity": "sha512-g/Z110M+NO7JN0xbQlGmR5WnTWIDSmzReURfSeJ6T7SW96DLQfvYF4GWL8Bh6asHrnAIlUYHugz44W9AFswIfg==",
+      "bytes": 165841936
+    },
+    "win32-arm64": {
+      "integrity": "sha512-/0eb/Kjv35phOb7KxIETUL2rSA5loqpFgf232ZvYEcsa2z5uhT0A7UiuKmfmJyFrOMDqErzPgBCPT/u8yw4GJw==",
+      "bytes": 154308568
+    }
+  }
+}

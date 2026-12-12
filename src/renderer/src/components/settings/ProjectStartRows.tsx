@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ExternalEngine, ModelId, OptionPatch, Project, SupportedModel, ThinkingMode } from '@shared/protocol'
-import { AUTO_COMPACT_DEFAULT_AT } from '@shared/protocol'
+import { AUTO_COMPACT_DEFAULT_AT, ENGINE_COMPACT_DEFAULT } from '@shared/protocol'
 import { engineTier } from '@shared/options'
 import { ENGINES, ENGINE_NAME, capsOf } from '@shared/engines'
+import { getT, useT } from '../../i18n'
 import { useStore } from '../../store'
 import { trace } from '../lib/trace'
 import { listedModel, modelName } from '../lib/model-label'
@@ -10,23 +11,26 @@ import { appTier, engineModels } from '../composer/engine-models'
 import { EFFORT_OPTIONS, effortLabel } from './options'
 import { CEILING_STOPS, fmtCeiling } from './ceiling'
 import { withCurrent } from './engine-controls'
-import { CascadeSelect, ResetLink, Seg, SettingRow } from './controls'
+import { CascadeSelect, ResetLink, SettingRow } from './controls'
+import { Segmented } from '../controls'
 import { useStyleOptions } from './OutputStyleRow'
+import { compactTeach, stopOptions, thresholdLabel } from './EngineCompactRow'
+import { opt } from '../../i18n/lazy'
 
 const log = trace('settings')
 
 type Option = { value: string; label: string }
 
-const DW_OPTIONS: { value: 'on' | 'off' | null; label: string; title?: string }[] = [
-  { value: null, label: 'Default by plan' },
-  { value: 'on', label: 'On' },
-  { value: 'off', label: 'Off' }
+const DW_OPTIONS: { value: 'on' | 'off' | null; label: string }[] = [
+  opt(null, 'settings.start.dwDefault'),
+  opt('on', 'settings.on'),
+  opt('off', 'settings.off')
 ]
 
 const engineModelName = (engine: ExternalEngine, v: ModelId, models: SupportedModel[]): string =>
-  v === ENGINES[engine].defaultModel && listedModel(v, models) === v ? 'Default' : modelName(v, models)
+  v === ENGINES[engine].defaultModel && listedModel(v, models) === v ? getT()('settings.default') : modelName(v, models)
 
-const onOff = (on: boolean): string => (on ? 'On' : 'Off')
+const onOff = (on: boolean): string => getT()(on ? 'settings.on' : 'settings.off')
 
 function useProjectWrite(project: Project): (key: keyof OptionPatch, patch: OptionPatch) => void {
   const setProjectSetting = useStore((s) => s.setProjectSetting)
@@ -48,12 +52,13 @@ export function TriSeg({
   onChange: (v: boolean | null) => void
 }) {
   const cur = value === undefined ? 'inherit' : value ? 'on' : 'off'
+  const t = useT()
   return (
-    <Seg
+    <Segmented
       ariaLabel={ariaLabel}
       options={[
-        { value: 'on', label: 'On' },
-        { value: 'off', label: 'Off' },
+        { value: 'on', label: t('settings.on') },
+        { value: 'off', label: t('settings.off') },
         { value: 'inherit', label: inheritLabel }
       ]}
       value={cur}
@@ -80,7 +85,8 @@ function OverrideRow({
   onChange: (v: string | null) => void
 }) {
   const over = value !== ''
-  const inheritLabel = `Inherit — App (${inherit})`
+  const t = useT()
+  const inheritLabel = t('settings.inheritApp', { value: inherit })
   return (
     <SettingRow label={label} teach={teach} over={over} ctlClass={over ? 'overridden' : undefined}>
       <CascadeSelect
@@ -90,7 +96,7 @@ function OverrideRow({
         options={options}
         onChange={(v) => onChange(v || null)}
       />
-      {over && <ResetLink label={`reset to inherit — App (${inherit})`} onClick={() => onChange(null)} />}
+      {over && <ResetLink label={t('settings.resetInheritApp', { value: inherit })} onClick={() => onChange(null)} />}
     </SettingRow>
   )
 }
@@ -108,64 +114,65 @@ export function ClaudeStartRows({ project }: { project: Project }) {
   const o = project.settings
   const own = engineTier('claude', o)
   const dw = project.dynamicWorkflows ?? null
+  const t = useT()
 
   return (
     <>
       <OverrideRow
-        label="Model"
-        ariaLabel="Model"
-        teach="New Claude sessions in this project start on this model."
+        label={t('settings.start.model')}
+        ariaLabel={t('settings.start.model')}
+        teach={t('settings.start.modelTeach', { engine: 'Claude' })}
         value={own.model ? listedModel(own.model, supportedModels) : ''}
         inherit={modelName(appModel, supportedModels)}
         options={engineModels(supportedModels, 'claude').map((m) => ({ value: m.value, label: m.displayName }))}
         onChange={(v) => write('model', { model: v as ModelId | null })}
       />
       <OverrideRow
-        label="Effort"
-        ariaLabel="Effort"
-        teach="Reasoning depth per turn."
+        label={t('settings.start.effort')}
+        ariaLabel={t('settings.start.effort')}
+        teach={t('settings.start.effortTeach')}
         value={o?.thinking ?? ''}
         inherit={effortLabel(appThinking)}
         options={EFFORT_OPTIONS}
         onChange={(v) => write('thinking', { thinking: v as ThinkingMode | null })}
       />
       <OverrideRow
-        label="Output style"
-        ariaLabel="Output style"
-        teach="How Claude answers in this project's new sessions; a session's own /output-style still wins."
+        label={t('settings.outputStyle.label')}
+        ariaLabel={t('settings.outputStyle.label')}
+        teach={t('settings.start.styleTeach')}
         value={o?.outputStyle ?? ''}
-        inherit={appStyle || 'Default'}
+        inherit={appStyle || t('settings.default')}
         options={withCurrent(styles, o?.outputStyle, o?.outputStyle)}
         onChange={(v) => write('outputStyle', { outputStyle: v })}
       />
       <OverrideRow
-        label="Auto-compact threshold"
-        ariaLabel="Auto-compact threshold"
-        teach="Where a 1M session compacts — the number is the fire point. Tighter = cheaper turns; looser = more retained context at a higher per-turn cost. Applies to 1M models."
+        label={t('settings.compact.label')}
+        ariaLabel={t('settings.compact.label')}
+        teach={t('settings.start.compactTeach')}
         value={o?.autoCompactCeiling ? String(o.autoCompactCeiling) : ''}
         inherit={fmtCeiling(appCeiling || AUTO_COMPACT_DEFAULT_AT)}
         options={CEILING_STOPS.map((n) => ({ value: String(n), label: fmtCeiling(n) }))}
         onChange={(v) => write('autoCompactCeiling', { autoCompactCeiling: v ? Number(v) : null })}
       />
       <SettingRow
-        label="Auto-compact idle sessions"
-        teach="Summarizes idle sessions so the next send re-writes fewer tokens cold. Each compaction shows as a divider in the thread."
+        label={t('settings.start.idle')}
+        teach={t('settings.start.idleTeach')}
         over={o?.autoCompactIdle != null}
       >
         <TriSeg
-          ariaLabel="Auto-compact idle sessions"
+          ariaLabel={t('settings.start.idle')}
           value={o?.autoCompactIdle ?? undefined}
-          inheritLabel={`Inherit — App (${onOff(appIdle)})`}
+          inheritLabel={t('settings.inheritApp', { value: onOff(appIdle) })}
           onChange={(v) => write('autoCompactIdle', { autoCompactIdle: v })}
         />
       </SettingRow>
       <SettingRow
-        label="Dynamic workflows"
-        teach="Lets a run orchestrate multi-agent workflows (the Max and Ultra rungs); the effort ladder names it per run."
-        consq="Fleet-scale token burn."
+        label={t('settings.start.dw')}
+        teach={t('settings.start.dwTeach')}
+        consq={t('settings.start.dwConsq')}
       >
-        <Seg
-          ariaLabel="Dynamic workflows"
+        <Segmented
+          ariaLabel={t('settings.start.dw')}
           options={DW_OPTIONS}
           value={dw}
           onChange={(v) => {
@@ -182,20 +189,23 @@ export function EngineStartRows({ project, engine }: { project: Project; engine:
   const supportedModels = useStore((s) => s.supportedModels)
   const appModel = useStore((s) => appTier(s, engine).model)
   const appThinking = useStore((s) => appTier(s, engine).thinking)
-  const write = useProjectWrite(project)
   const keys = ENGINES[engine].settingsKeys!
+  const appCompact = useStore((s) => s[keys.compact])
+  const write = useProjectWrite(project)
+  const ownCompact = project.settings?.[keys.compact]
   const name = ENGINE_NAME[engine]
   const own = project.settings?.[keys.model]
   const value = own ? listedModel(own, supportedModels) : ''
   const models = engineModels(supportedModels, engine).map((m) => ({ value: m.value, label: m.displayName }))
   const efforts = EFFORT_OPTIONS.filter((o) => capsOf(engine).efforts.includes(o.value))
+  const t = useT()
 
   return (
     <>
       <OverrideRow
-        label="Model"
-        ariaLabel={`${name} model`}
-        teach={`New ${name} sessions in this project start on this model.`}
+        label={t('settings.start.model')}
+        ariaLabel={t('settings.start.engineModel', { engine: name })}
+        teach={t('settings.start.modelTeach', { engine: name })}
         value={value}
         inherit={engineModelName(engine, appModel, supportedModels)}
         options={withCurrent(models, value)}
@@ -203,15 +213,24 @@ export function EngineStartRows({ project, engine }: { project: Project; engine:
       />
       {efforts.length > 0 && (
         <OverrideRow
-          label="Effort"
-          ariaLabel={`${name} effort`}
-          teach={`Reasoning depth per turn, on ${name}'s own rungs.`}
+          label={t('settings.start.effort')}
+          ariaLabel={t('settings.start.engineEffort', { engine: name })}
+          teach={t('settings.start.engineEffortTeach', { engine: name })}
           value={project.settings?.[keys.thinking] ?? ''}
           inherit={effortLabel(appThinking)}
           options={efforts}
           onChange={(v) => write(keys.thinking, { [keys.thinking]: v as ThinkingMode | null })}
         />
       )}
+      <OverrideRow
+        label={t('settings.compact.label')}
+        ariaLabel={t('settings.compact.aria', { engine: name })}
+        teach={compactTeach(engine)}
+        value={ownCompact === undefined ? '' : String(ownCompact)}
+        inherit={thresholdLabel(engine, appCompact || ENGINE_COMPACT_DEFAULT[engine])}
+        options={[...stopOptions(engine), { value: '0', label: thresholdLabel(engine, 0) }]}
+        onChange={(v) => write(keys.compact, { [keys.compact]: v === null ? null : Number(v) })}
+      />
     </>
   )
 }

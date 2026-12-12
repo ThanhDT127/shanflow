@@ -6,7 +6,7 @@ import { moveImpl, startMoveImpl } from './worktree-move-actions'
 import { api, quietly, refusalOf, withOne, type WorktreeRetry } from './worktree-shared'
 import { usage } from '../../usage'
 
-export { NAME_USED, type WorktreeRetry } from './worktree-shared'
+export { nameUsed, type WorktreeRetry } from './worktree-shared'
 
 export type NewPlace =
   | { projectId: ProjectId; kind: 'group'; groupId: GroupId }

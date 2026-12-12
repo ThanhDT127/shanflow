@@ -13,9 +13,11 @@ import type { ActionItem } from '../units'
 import { useStore } from '../../../store'
 import { isBrowserTool } from '../../browser/browserRow'
 import { ToolPics, cardPics } from './ToolPics'
+import { getT, useT } from '../../../i18n'
 
 function TaskStatus({ phrase }: { phrase?: string | undefined }) {
-  const text = phrase ?? 'Working…'
+  const t = useT()
+  const text = phrase ?? t('thread.action.working')
   return (
     <span className="act-run prog">
       <span className="sp" />
@@ -59,7 +61,7 @@ const NO_DOORWAY = { title: undefined, onOpen: undefined }
 
 function useBrowserDoorway(card: ActionCard): { title: string | undefined; onOpen: (() => void) | undefined } {
   const open = useStore((s) => s.openBrowserAtFront)
-  return isBrowserTool(card.tool) ? { title: 'Show in Browser', onOpen: open } : NO_DOORWAY
+  return isBrowserTool(card.tool) ? { title: getT()('thread.action.showInBrowser'), onOpen: open } : NO_DOORWAY
 }
 
 export const ActionRow = memo(function ActionRow({
@@ -71,6 +73,7 @@ export const ActionRow = memo(function ActionRow({
   nested?: ReactNode | undefined
   progress?: string | undefined
 }) {
+  const t = useT()
   const { card } = item
   const [manualOpen, setManualOpen] = useState<boolean>()
   const running = card.status === 'running'
@@ -90,8 +93,8 @@ export const ActionRow = memo(function ActionRow({
           <VerbTarget {...head} title={head.title ?? doorway.title} onOpen={doorway.onOpen} />
         )}
         {card.egress && (
-          <span className="act-out" data-tip="Leaves your machine">
-            ↗ {card.kind === 'web' ? 'web' : 'leaves'}
+          <span className="act-out" data-tip={t('thread.action.leavesTip')}>
+            ↗ {t(card.kind === 'web' ? 'thread.action.web' : 'thread.action.leaves')}
           </span>
         )}
         <ToolPics pics={cardPics(item)} />
@@ -99,7 +102,7 @@ export const ActionRow = memo(function ActionRow({
         {plan && (
           <FoldChevron
             open={open}
-            label={open ? 'Hide details' : 'Show details'}
+            label={t(open ? 'thread.action.hideDetails' : 'thread.action.showDetails')}
             chevClass="act-chev"
             onToggle={toggle}
           />

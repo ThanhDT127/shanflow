@@ -5,9 +5,11 @@ import { readyEngines } from '../store/engine-ready'
 import { onFolderDrop } from './newsession/folder-drop'
 import { Logo } from './icons'
 import { EngineRows } from './first-run/EngineRows'
+import { useT } from '../i18n'
 
 export function FirstRun() {
   const refreshAccount = useStore((s) => s.refreshAccount)
+  const t = useT()
   const supportedModels = useStore((s) => s.supportedModels)
   const loadEngineAuth = useStore((s) => s.loadEngineAuth)
   const openFirstRunForm = useStore((s) => s.openFirstRunForm)
@@ -29,7 +31,7 @@ export function FirstRun() {
         <div className="land-logo">
           <Logo />
         </div>
-        <h1>Sign in to start</h1>
+        <h1>{t('chrome.firstRun.signInToStart')}</h1>
         <EngineRows />
       </div>
     </div>

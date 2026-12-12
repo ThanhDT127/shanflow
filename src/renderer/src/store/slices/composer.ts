@@ -19,7 +19,7 @@ export interface ComposerSlice {
   fileDrafts: Record<string, PromptFile[]>
   blockDrafts: Record<string, ComposerBlock[]>
   docDrafts: Record<string, { text: string; segs: DocSeg[] }>
-  pendingQuote: { text: string; turn?: number | undefined } | null
+  pendingQuote: { text: string } | null
   pendingBrowserImage: { name: string; image: BrowserImage } | null
   pendingComposer: 'attach' | 'style' | 'review' | null
   pendingRestore: { doc: ComposerDoc; focus: boolean } | null
@@ -35,7 +35,7 @@ export interface ComposerSlice {
   setFileDraft(sessionId: string, files: PromptFile[]): void
   setBlockDraft(sessionId: string, blocks: ComposerBlock[]): void
   setDocDraft(sessionId: string, text: string, segs: DocSeg[]): void
-  quoteToComposer(text: string, turn?: number): void
+  quoteToComposer(text: string): void
   clearPendingQuote(): void
   clearPendingBrowserImage(): void
   clearPendingRestore(): void
@@ -107,7 +107,7 @@ export const createComposerSlice: Slice<ComposerSlice> = (set, get) => ({
 
   setDocDraft: (sessionId, text, segs) => set((s) => ({ docDrafts: { ...s.docDrafts, [sessionId]: { text, segs } } })),
 
-  quoteToComposer: (text, turn) => set({ pendingQuote: { text, turn } }),
+  quoteToComposer: (text) => set({ pendingQuote: { text } }),
   clearPendingQuote: () => set((s) => (s.pendingQuote === null ? s : { pendingQuote: null })),
   clearPendingBrowserImage: () => set((s) => (s.pendingBrowserImage === null ? s : { pendingBrowserImage: null })),
   clearPendingRestore: () => set((s) => (s.pendingRestore === null ? s : { pendingRestore: null })),

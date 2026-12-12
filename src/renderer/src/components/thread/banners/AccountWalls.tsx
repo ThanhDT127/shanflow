@@ -6,8 +6,10 @@ import { claudeSignedOut, liveSignInCard } from '../../../store/sign-in-state'
 import { SIGNED_OUT_BANNER } from '../../engines/engine-copy'
 import { ComposeBanner } from './ComposeBanner'
 import { EngineWall } from './EngineWall'
+import { useT } from '../../../i18n'
 
 export function AccountWalls({ sessionId }: { sessionId: string }) {
+  const t = useT()
   const signedOut = useStore((s) => claudeSignedOut(s) && liveSignInCard(s.threads[sessionId]) === null)
   const engine = useStore((s) => sessionEngineOf(s, sessionId))
   const notices = useStore((s) => s.noticeBanners[sessionId])
@@ -22,14 +24,14 @@ export function AccountWalls({ sessionId }: { sessionId: string }) {
           tone="warn"
           word={SIGNED_OUT_BANNER.word}
           message={SIGNED_OUT_BANNER.message}
-          action={{ label: 'Sign in', onClick: () => openSignIn('thread') }}
+          action={{ label: t('thread.report.signIn'), onClick: () => openSignIn('thread') }}
         />
       )}
       {(notices ?? []).map((n) => (
         <ComposeBanner
           key={n.key}
           tone="warn"
-          word="Notice"
+          word={t('thread.note.level.notice')}
           message={n.text}
           onDismiss={() => dismissNotice(sessionId, n.key)}
         />

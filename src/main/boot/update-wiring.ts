@@ -1,24 +1,27 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { app, net } from "electron";
-import type { AgentEvent, AvailableUpdate } from "@shared/protocol";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { AgentEvent, UpdateSheetView, UpdateState } from "@shared/protocol";
 import type { MachineIdentity } from "../ports";
 import { UpdateCheck } from "../updates/update-check";
 import { UrgentWatch } from "../updates/urgent-watch";
-import { SelfUpdate, updatesItself, type Updater } from "../updates/self-update";
+import { SelfUpdate, updatesItself, type SkippedVersion, type Updater } from "../updates/self-update";
 import { electronMacUpdater } from "../updates/electron-mac-updater";
 import { electronWinUpdater } from "../updates/electron-win-updater";
-import { checkOutcome, type CheckOutcome } from "../updates/update-dialog";
 import { logger } from "../platform/logger";
 import { appChannel } from "./app-channel";
 
 const log = logger("updates");
 
 export interface AppUpdates {
-  current(): AvailableUpdate | null;
+  state(): UpdateState | null;
+  start(): void;
+  skip(): void;
   restart(): void;
   quitDismissed(): void;
   installOnQuit(): boolean;
-  checkNow(): Promise<CheckOutcome>;
+  checkNow(): Promise<void>;
 }
 
 const platformUpdater = (): Updater =>
@@ -26,14 +29,27 @@ const platformUpdater = (): Updater =>
     ? electronWinUpdater(__UPDATE_FEED_URL__, __UPDATE_PUBLIC_KEY__)
     : electronMacUpdater(__UPDATE_FEED_URL__);
 
+function skippedVersionFile(): SkippedVersion {
+  const file = join(app.getPath("userData"), "update-skipped.txt");
+  return {
+    get: () => {
+      try {
+        return readFileSync(file, "utf8").trim() || null;
+      } catch {
+        return null;
+      }
+    },
+    set: (version) => writeFileSync(file, version),
+  };
+}
+
 export function wireUpdates(
   machine: MachineIdentity,
   emit: (event: AgentEvent) => void,
+  onManifest?: (manifest: unknown) => void,
 ): AppUpdates {
   const channel = appChannel();
-  const announce = (update: AvailableUpdate): void =>
-    emit({ type: "update.available", update });
-  let selfUpdate: SelfUpdate | null = null;
+  let selfUpdate = new SelfUpdate(null, app.getVersion(), () => undefined, { get: () => null, set: () => undefined });
   const config = {
     apiUrl: __API_URL__,
     appVersion: app.getVersion(),
@@ -44,32 +60,33 @@ export function wireUpdates(
     identity: machine,
     fetch: (url: string, init: RequestInit) => net.fetch(url, init),
   };
-  const check = new UpdateCheck(config, ports, (update) => {
-    if (selfUpdate) selfUpdate.found(update);
-    else announce(update);
-  });
+  const check = new UpdateCheck(config, ports, (update, by) => selfUpdate.found(update, by));
   if (channel !== "dev")
     void app.whenReady().then(() => {
-      if (updatesItself(process.platform, channel))
-        selfUpdate = new SelfUpdate(platformUpdater(), announce);
+      const updater = updatesItself(process.platform, channel) ? platformUpdater() : null;
+      selfUpdate = new SelfUpdate(updater, config.appVersion, (state) => emit({ type: "update.state", state }), skippedVersionFile());
       check.start();
       const manifest = `${__UPDATE_FEED_URL__.replace(/\/*$/, "/")}release.json`;
-      new UrgentWatch({ manifestUrl: manifest, running: config.appVersion, fetch: ports.fetch }, check).start();
+      new UrgentWatch({ manifestUrl: manifest, running: config.appVersion, fetch: ports.fetch, onManifest }, check).start();
     });
-  const checkNow = async (): Promise<CheckOutcome> => {
-    if (selfUpdate?.current()) return checkOutcome(null, selfUpdate);
+  const found = async (): Promise<UpdateSheetView> => {
+    const kind = selfUpdate.state()?.kind;
+    if (kind === "downloading" || kind === "ready") return "state";
     try {
-      return checkOutcome(await check.checkNow(), selfUpdate);
+      await check.checkNow("menu");
     } catch (err) {
       log.info("the update check asked from the menu failed", err);
-      return { kind: "failed" };
+      if (!kind) return "check-failed";
     }
+    return selfUpdate.state() ? "state" : "latest";
   };
   return {
-    checkNow,
-    current: () => (selfUpdate ? selfUpdate.shown() : check.current()),
-    restart: () => selfUpdate?.restart(() => app.quit()),
-    quitDismissed: () => selfUpdate?.quitDismissed(),
-    installOnQuit: () => selfUpdate?.installOnQuit() ?? false,
+    state: () => selfUpdate.state(),
+    start: () => selfUpdate.start(),
+    skip: () => selfUpdate.skip(),
+    checkNow: async () => emit({ type: "update.sheet", view: await found(), running: config.appVersion }),
+    restart: () => selfUpdate.restart(() => app.quit()),
+    quitDismissed: () => selfUpdate.quitDismissed(),
+    installOnQuit: () => selfUpdate.installOnQuit(),
   };
 }

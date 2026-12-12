@@ -14,31 +14,31 @@ import { nextWorkspaceColor, normalizeTabs } from './store-migration'
 import type { Persistence } from './store'
 
 export class WorkspacesStore {
-  constructor(private readonly persist: Persistence) {}
+  public constructor(private readonly persist: Persistence) {}
 
   private get data(): Persistence['data'] {
     return this.persist.data
   }
 
-  listWorkspaces(): Workspace[] {
+  public listWorkspaces(): Workspace[] {
     return [...this.data.workspaces]
   }
 
-  getWorkspaceTabs(): WorkspaceTabs {
+  public getWorkspaceTabs(): WorkspaceTabs {
     return { ...this.data.workspaceTabs }
   }
 
-  getActiveWorkspaceId(): WorkspaceId {
+  public getActiveWorkspaceId(): WorkspaceId {
     return this.data.workspaceTabs.activeId
   }
 
-  saveWorkspaceTabs(tabs: WorkspaceTabs): void {
+  public saveWorkspaceTabs(tabs: WorkspaceTabs): void {
     this.data.workspaceTabs = tabs
     normalizeTabs(this.data)
     this.persist.flush()
   }
 
-  createWorkspace(name: string): Workspace {
+  public createWorkspace(name: string): Workspace {
     const ws: Workspace = {
       id: asWorkspaceId(randomUUID()),
       name: name.trim() || 'New workspace',
@@ -51,7 +51,7 @@ export class WorkspacesStore {
     return ws
   }
 
-  renameWorkspace(workspaceId: string, name: string): void {
+  public renameWorkspace(workspaceId: string, name: string): void {
     const ws = this.data.workspaces.find((w) => w.id === workspaceId)
     if (!ws) return
     ws.name = name.trim() || ws.name
@@ -65,7 +65,7 @@ export class WorkspacesStore {
     this.persist.flush()
   }
 
-  removeWorkspace(workspaceId: string): WorkspaceTabs {
+  public removeWorkspace(workspaceId: string): WorkspaceTabs {
     if (workspaceId === DEFAULT_WORKSPACE_ID) return this.getWorkspaceTabs()
     this.data.workspaces = this.data.workspaces.filter((w) => w.id !== workspaceId)
     this.data.workspaceTabs.openIds = this.data.workspaceTabs.openIds.filter(
@@ -79,7 +79,7 @@ export class WorkspacesStore {
     return this.getWorkspaceTabs()
   }
 
-  moveProjectToWorkspace(projectId: string, workspaceId: string): void {
+  public moveProjectToWorkspace(projectId: string, workspaceId: string): void {
     const project = this.data.projects.find((p) => p.id === projectId)
     if (!project || !this.data.workspaces.some((w) => w.id === workspaceId)) return
     if (project.workspaceId === workspaceId) return

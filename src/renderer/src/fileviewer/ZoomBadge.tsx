@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { keyTip } from '../components/lib/chords'
+import { useT } from '../i18n'
 
 export function ZoomBadge({
   zoom,
@@ -10,14 +11,15 @@ export function ZoomBadge({
   onReset: () => void
   className?: string
 }): React.JSX.Element | null {
+  const t = useT()
   if (zoom === 1) return null
   const pct = Math.round(zoom * 100)
   return (
     <button
       type="button"
       className={className}
-      data-tip="Reset zoom" {...keyTip('zoomReset')}
-      aria-label={`Zoom ${pct} percent — reset to 100%`}
+      data-tip={t('files.zoom.reset')} {...keyTip('zoomReset')}
+      aria-label={t('files.zoom.badge.label', { pct })}
       onClick={onReset}
     >
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">

@@ -5,6 +5,7 @@ import { useStore } from '../../../store'
 import { trace } from '../../lib/trace'
 import { QueueRow } from './QueueRow'
 import { reorder } from './reorder'
+import { getT, useT } from '../../../i18n'
 
 const log = trace('queue')
 
@@ -12,17 +13,19 @@ const VISIBLE = 3
 const LIFT_MS = 240
 
 function headTitle(paused: boolean, held: boolean): string {
-  if (held) return 'Paused by Stop'
-  return paused ? 'Held until you resume' : 'Runs after this turn'
+  const t = getT()
+  if (held) return t('thread.queue.pausedByStop')
+  return t(paused ? 'thread.queue.heldUntilResume' : 'thread.queue.runsAfter')
 }
 
 function QueueHead({ n, paused, held, onPause }: { n: number; paused: boolean; held: boolean; onPause: () => void }) {
+  const t = useT()
   return (
     <div className="qt-head">
       <span
         className="qt-glyph"
         role="img"
-        aria-label="Queued"
+        aria-label={t('thread.queue.queued')}
         data-tip={headTitle(paused, held)}
       >
         <svg viewBox="0 0 14 14">
@@ -30,11 +33,11 @@ function QueueHead({ n, paused, held, onPause }: { n: number; paused: boolean; h
         </svg>
       </span>
       <span className="qt-count num">{n}</span>
-      {paused && <span className="qt-held">Paused</span>}
+      {paused && <span className="qt-held">{t('thread.queue.paused')}</span>}
       <button
         className="qt-pause"
-        aria-label={paused ? 'Resume the queue' : 'Pause the queue'}
-        data-tip={paused ? 'Resume queue' : 'Pause queue'}
+        aria-label={t(paused ? 'thread.queue.resumeLabel' : 'thread.queue.pauseLabel')}
+        data-tip={t(paused ? 'thread.queue.resumeTip' : 'thread.queue.pauseTip')}
         onClick={onPause}
       >
         {paused ? (
@@ -164,8 +167,8 @@ export function QueueTail({ sessionId }: { sessionId: string }) {
             onSteerIn={() => steerIn(item)}
           />
         ))}
-        {hidden > 0 && <MoreRow mark="⋯" label={`${hidden} more`} onClick={() => setExpanded(true)} />}
-        {expanded && n > VISIBLE && <MoreRow label="show less" onClick={() => setExpanded(false)} />}
+        {hidden > 0 && <MoreRow mark="⋯" label={getT()('thread.queue.more', { count: String(hidden) })} onClick={() => setExpanded(true)} />}
+        {expanded && n > VISIBLE && <MoreRow label={getT()('thread.queue.showLess')} onClick={() => setExpanded(false)} />}
       </ul>
     </div>
   )

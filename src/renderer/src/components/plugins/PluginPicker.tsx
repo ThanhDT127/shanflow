@@ -1,10 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useState } from 'react'
 import type { AgentEngine, PluginCatalog, PluginOffer } from '@shared/protocol'
+import { useT } from '../../i18n'
 import { FilterField } from '../lib/FilterField'
 import { Facts } from '../lib/FactDot'
 import { bringsLine } from './plugin-copy'
 import { reasonOf } from './usePluginRoster'
+import { Button } from '../controls'
 
 const api = window.api
 
@@ -18,6 +20,7 @@ export interface PluginPickerProps {
 }
 
 function Offer({ o, failure, installing, onInstall }: { o: PluginOffer; failure?: string | undefined; installing: boolean; onInstall(): void }) {
+  const t = useT()
   return (
     <div className="plg-offer">
       <b>{o.name}</b>
@@ -29,16 +32,16 @@ function Offer({ o, failure, installing, onInstall }: { o: PluginOffer; failure?
       )}
       <span className="r">
         {o.installed ? (
-          <span className="done">Installed</span>
+          <span className="done">{t('settings.plugins.installed')}</span>
         ) : (
-          <button type="button" className="btn" disabled={installing} onClick={onInstall}>
-            {installing ? 'Installing…' : 'Install'}
-          </button>
+          <Button small disabled={installing} onClick={onInstall}>
+            {installing ? t('settings.plugins.installing') : t('settings.plugins.install.go')}
+          </Button>
         )}
       </span>
       {failure && (
         <div className="plg-err">
-          Couldn’t install it.<code>{failure}</code>
+          {t('settings.plugins.installFailed')}<code>{failure}</code>
         </div>
       )}
     </div>
@@ -50,6 +53,7 @@ export function PluginPicker({ engine, projectId, failures, installing, onBack, 
   const [failed, setFailed] = useState<string | null>(null)
   const [picked, setPicked] = useState<string | undefined>()
   const [q, setQ] = useState('')
+  const t = useT()
 
   const read = (): void => {
     setFailed(null)
@@ -67,27 +71,27 @@ export function PluginPicker({ engine, projectId, failures, installing, onBack, 
     if (failed !== null)
       return (
         <div className="plg-whole">
-          <b>Couldn’t read the marketplaces</b>
+          <b>{t('settings.plugins.marketsFailed')}</b>
           <code>{failed}</code>
-          <button type="button" className="btn" onClick={read}>
-            Try again
-          </button>
+          <Button small onClick={read}>
+            {t('settings.tryAgain')}
+          </Button>
         </div>
       )
-    if (!catalog) return <div className="plg-whole reading">Reading plugins…</div>
-    if (!market) return <p className="plg-none">No marketplaces added.</p>
+    if (!catalog) return <div className="plg-whole reading">{t('settings.plugins.reading')}</div>
+    if (!market) return <p className="plg-none">{t('settings.plugins.noMarkets')}</p>
     if (market.failure)
       return (
         <div className="plg-whole">
-          <b>Couldn’t read {market.name}</b>
+          <b>{t('settings.plugins.marketFailed', { name: market.name })}</b>
           <code>{market.failure}</code>
-          <button type="button" className="btn" onClick={read}>
-            Try again
-          </button>
+          <Button small onClick={read}>
+            {t('settings.tryAgain')}
+          </Button>
         </div>
       )
-    if (market.plugins.length === 0) return <p className="plg-none">No plugins in {market.name}.</p>
-    if (offers.length === 0) return <p className="plg-none">No plugins match “{q}”.</p>
+    if (market.plugins.length === 0) return <p className="plg-none">{t('settings.plugins.emptyMarket', { name: market.name })}</p>
+    if (offers.length === 0) return <p className="plg-none">{t('settings.plugins.noMatch', { q })}</p>
     return offers.map((o) => <Offer key={o.id} o={o} failure={failures[o.id]} installing={installing === o.id} onInstall={() => onInstall(o)} />)
   }
 
@@ -98,13 +102,13 @@ export function PluginPicker({ engine, projectId, failures, installing, onBack, 
           <svg viewBox="0 0 12 12" aria-hidden="true">
             <path d="M7.5 2 3.5 6l4 4" />
           </svg>
-          Plugins
+          {t('settings.plugins.title')}
         </button>
         {market && (
           <FilterField
             icon
-            placeholder={`Filter ${market.name}`}
-            aria-label="Filter this marketplace"
+            placeholder={t('settings.plugins.filterMarket', { name: market.name })}
+            aria-label={t('settings.plugins.filterMarketAria')}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onClear={() => setQ('')}
@@ -113,7 +117,7 @@ export function PluginPicker({ engine, projectId, failures, installing, onBack, 
       </div>
       {markets.length > 0 && (
         <div className="plg-pick-mk">
-          <div className="seg" role="radiogroup" aria-label="Marketplace">
+          <div className="seg" role="radiogroup" aria-label={t('settings.plugins.marketplace')}>
             {markets.map((m) => (
               <button
                 type="button"

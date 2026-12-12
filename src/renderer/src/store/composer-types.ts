@@ -52,7 +52,6 @@ export interface ComposerBlock {
   id: string
   kind: 'paste' | 'quote' | 'media'
   text: string
-  turn?: number | undefined
   media?: MediaPayload | undefined
 }
 

@@ -32,12 +32,20 @@ export function parseSubAgentMeta(raw: string): Record<string, SubAgentMeta> {
 
 export class SubAgentSidecarParser {
   private parsed = new Map<string, { key: string; items: HistoryItem[] }>()
+  private groups = new Map<string, SubAgentGroup>()
+  private seen = new Set<string>()
 
   public parse(raw: string): SubAgentSidecar {
-    const groups = scanSubAgentLines(raw)
+    this.groups = new Map()
+    this.seen = new Set()
+    return this.append(raw)
+  }
+
+  public append(raw: string): SubAgentSidecar {
+    scanInto(this.groups, this.seen, raw)
     const next = new Map<string, { key: string; items: HistoryItem[] }>()
     const runs: Record<string, HistoryItem[]> = {}
-    for (const [pid, g] of groups) {
+    for (const [pid, g] of this.groups) {
       const key = `${g.lines.length}:${g.chars}:${g.head}`
       const prev = this.parsed.get(pid)
       const items = prev?.key === key ? prev.items : parseHistory(g.lines.join('\n'))
@@ -45,13 +53,17 @@ export class SubAgentSidecarParser {
       if (items.length) runs[pid] = items
     }
     this.parsed = next
-    return { runs, meta: metaOf(groups) }
+    return { runs, meta: metaOf(this.groups) }
   }
 }
 
 function scanSubAgentLines(raw: string): Map<string, SubAgentGroup> {
   const groups = new Map<string, SubAgentGroup>()
-  const seen = new Set<string>()
+  scanInto(groups, new Set(), raw)
+  return groups
+}
+
+function scanInto(groups: Map<string, SubAgentGroup>, seen: Set<string>, raw: string): void {
   for (const line of raw.split('\n')) {
     const obj = subAgentFrame(line, seen)
     if (!obj) continue
@@ -65,7 +77,6 @@ function scanSubAgentLines(raw: string): Map<string, SubAgentGroup> {
     g.chars += line.length
     tally(g.acc, obj)
   }
-  return groups
 }
 
 function subAgentFrame(line: string, seen: Set<string>): TranscriptFrame | undefined {

@@ -22,8 +22,8 @@ import { EngineFeeds } from './engine-feeds'
 import { EngineRemote } from './engine-remote'
 import type { CodexEngineDeps } from './engine-deps'
 import { EngineUpkeep } from './engine-upkeep'
-import { installAndRebind } from './download/install-flow'
-import { launchVersionPolicy, resolveLaunchSpec } from './env'
+import { CodexInstalls } from './download/installs'
+import { launchVersionPolicy } from './env'
 import { CodexTranscripts, type CodexThreadsAccess } from './history'
 import { ItemIndex } from './item-index'
 import { KnownChildren } from './known-children'
@@ -31,18 +31,13 @@ import { LIVE_FEATURES } from './live-features'
 import { LoadedThreads, unloadedThreadOf } from './loaded-threads'
 import { ThreadAppTools } from './mcp/thread-app-tools'
 import { ThreadConfigLayers } from './mcp/thread-config-layers'
-import { CodexModelCatalog, toSupportedModels } from './models'
+import { CodexModelCatalog } from './models'
 import { RunRegistry } from './run-registry'
 import { SavedCodexModels } from './saved-models'
 import type { ServerNotification } from './server/protocol/ServerNotification'
 import type { Turn } from './server/protocol/v2/Turn'
 import type { RpcConnection } from './server/rpc'
-import {
-  CodexSupervisor,
-  type CodexLaunchSpec,
-  type CodexServerHandle,
-  type ServerExit
-} from './server/supervisor'
+import { CodexSupervisor, type CodexLaunchSpec, type CodexServerHandle, type ServerExit } from './server/supervisor'
 import { failClosedReply } from './server-requests'
 import { CodexSideFork } from './side-fork'
 import { interruptTurn } from './stop'
@@ -67,10 +62,13 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
   })
   private readonly loaded = new LoadedThreads()
   private readonly feeds: EngineFeeds
-  private readonly catalog = new CodexModelCatalog((models, visible) => {
-    this.saved.write(models)
-    this.feeds.auth.catalogListed(visible)
-  })
+  private readonly catalog = new CodexModelCatalog(
+    (models, visible) => {
+      this.saved.write(models)
+      this.feeds.auth.catalogListed(visible)
+    },
+    () => this.deps.modelWindows?.() ?? new Map()
+  )
   private readonly ledger = new CommandLedger()
   private readonly registry = new RunRegistry(this.ledger, () => this.feeds.auth.settled())
   private readonly items = new ItemIndex()
@@ -84,10 +82,12 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
   private readonly crossAgents: CodexCrossAgents
   private readonly saved: SavedCodexModels
   private readonly phone: EngineRemote
+  private readonly installs: CodexInstalls
   private isDisposing = false
 
   public constructor(private readonly deps: CodexEngineDeps) {
     this.saved = new SavedCodexModels(deps.modelsFile)
+    this.installs = new CodexInstalls(deps, { current: () => this.supervisor.current(), binaryChanged: () => this.binaryChanged() })
     this.reaper = new CommandReaper(deps.processTable ?? psProcessTable, deps.signalGroup)
     this.supervisor = new CodexSupervisor({
       resolveLaunch: () => this.launchSpec(),
@@ -157,8 +157,7 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
   }
 
   public async modelEntries(): Promise<SupportedModel[]> {
-    const cached = this.catalog.cached()
-    return cached ? toSupportedModels(cached) : this.saved.read()
+    return this.catalog.supported() ?? this.saved.read()
   }
 
   public dispose(): Promise<void> | undefined {
@@ -169,19 +168,21 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
 
   public auth(recheck?: EngineRecheck): Promise<EngineAuth> { return this.feeds.auth.check(recheck) }
 
-  public install(): Promise<EngineAuth> {
-    return this.deps.downloads ? installAndRebind(this.deps.downloads, this.feeds.auth) : this.auth()
-  }
+  public install(): Promise<EngineAuth> { return this.installs.install(this.feeds.auth) ?? this.auth() }
 
   public onAuthChanged(listener: (auth: EngineAuth) => void): () => void { return this.feeds.auth.onChange(listener) }
 
   public binaryChanged(): Promise<EngineAuth> { return this.feeds.auth.binaryChanged() }
+
+  public releaseManifest(manifest: unknown): void { this.installs.manifestRead(manifest) }
 
   public limits(): Promise<EngineLimits | null> { return this.feeds.limits.read() }
 
   public onLimits(listener: (limits: EngineLimits) => void): () => void { return this.feeds.limits.onChange(listener) }
 
   public limitHistory(): PlanUsageSample[] { return this.feeds.limits.history() }
+
+  public forget(): void { this.feeds.limits.forget() }
 
   public approveDeniedAction(reviewId: string, rootThreadId: string): Promise<AutoDenialApproval> {
     return this.feeds.denials.approve(reviewId, rootThreadId)
@@ -235,9 +236,7 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
   }
 
   private launchSpec(): Promise<CodexLaunchSpec> {
-    const settingBinary = this.feeds.auth.launchBinary()
-    const managedBinaries = this.deps.downloads?.binaries()
-    return this.deps.resolveLaunch?.() ?? resolveLaunchSpec({ ...this.deps.launch, settingBinary, managedBinaries })
+    return this.installs.launchSpec(this.feeds.auth.launchBinary())
   }
 
   private server(): Promise<CodexServerHandle> {
@@ -257,6 +256,7 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
       this.phone.serverReady(handle)
       return handle
     } catch (err) {
+      if (!this.isDisposing && this.installs.startFailed(err)) return this.ensured()
       if (!this.isDisposing) this.feeds.auth.serverFailed(err)
       throw err
     }

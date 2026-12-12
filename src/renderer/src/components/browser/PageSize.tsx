@@ -5,10 +5,12 @@ import { useStore } from './state/bound'
 import { heldTip } from './heldTip'
 import { fitBox, type Size } from './hostLayout'
 import { FactDot } from '../lib/FactDot'
+import { useT } from '../../i18n'
 
 const PRESETS = Object.keys(BROWSER_VIEWPORTS) as BrowserViewportPreset[]
 
 export function SizeChip({ page, viewport, slot }: { page: BrowserPage; viewport: BrowserViewport; slot: Size | null }): React.JSX.Element {
+  const t = useT()
   const setViewport = useStore((s) => s.setBrowserViewport)
   const held = useStore((s) => heldTip(s, page))
   const pct = slot ? Math.round(fitBox({ x: 0, y: 0, ...slot }, viewport, page.zoom).scale * 100) : 100
@@ -36,8 +38,8 @@ export function SizeChip({ page, viewport, slot }: { page: BrowserPage; viewport
         </span>
       )}
       <button
-        data-tip={held ?? 'Reset size'}
-        aria-label="Back to the panel's width"
+        data-tip={held ?? t('files.browser.size.reset')}
+        aria-label={t('files.browser.size.resetLabel')}
         aria-disabled={held ? true : undefined}
         onClick={(e) => {
           e.stopPropagation()

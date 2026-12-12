@@ -22,12 +22,12 @@ export interface TurnMcpInputs {
 }
 
 export class TurnConfigResolver {
-  constructor(
+  public constructor(
     private ports: TurnConfigResolverPorts,
     private mcp: TurnMcpInputs
   ) {}
 
-  effectiveOptions(session: Session, perCall: OptionOverrides = {}): SessionOptions {
+  public effectiveOptions(session: Session, perCall: OptionOverrides = {}): SessionOptions {
     const app = this.ports.settings.getSettings()
     const project = this.ports.projectStore.getProject(session.projectId)?.settings
     const resolved = resolveSessionOptions(sessionEngine(session), {
@@ -41,6 +41,8 @@ export class TurnConfigResolver {
         codexThinking: app.codexThinking,
         antigravityModel: app.antigravityModel,
         antigravityThinking: app.antigravityThinking,
+        codexCompactAt: app.codexCompactAt,
+        antigravityCompactAt: app.antigravityCompactAt,
         outputStyle: app.outputStyle || undefined
       },
       project,
@@ -53,7 +55,7 @@ export class TurnConfigResolver {
     return resolved
   }
 
-  resolveTurnConfig(session: Session, perCall: OptionOverrides): TurnConfig {
+  public resolveTurnConfig(session: Session, perCall: OptionOverrides): TurnConfig {
     const options = this.effectiveOptions(session, perCall)
     const engine = sessionEngine(session)
     if (engine !== 'claude') return this.externalTurnConfig(session, engine, options)
@@ -126,7 +128,8 @@ export class TurnConfigResolver {
       cwd: sessionRoot(session),
       additionalDirectories: this.directories(session),
       fastMode: options.fastMode,
-      expectedMcpServers: []
+      expectedMcpServers: [],
+      ...(options.compactAt !== undefined ? { compactAt: options.compactAt } : {})
     }
   }
 

@@ -55,6 +55,11 @@ export const createGlanceSlice: Slice<GlanceSlice> = (set, get) => ({
     const pic = pics[at]!
     const label = pic.label.replaceAll('/', '\u2215')
     set({ glance: { path: label, inline: imageDoc(pic.src), walk: { pics, at } } })
+    if (pic.full)
+      void api.fullImage(pic.full).then((url) => {
+        const g = get().glance
+        if (url && g?.walk?.pics === pics && g.walk.at === at) set({ glance: { ...g, inline: imageDoc(url) } })
+      })
   },
   glanceStep: (dir) => {
     const walk = get().glance?.walk

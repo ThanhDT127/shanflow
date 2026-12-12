@@ -47,7 +47,7 @@ export class MessagingBroker {
   private confirm: PendingGate<ConfirmVerdict, ConfirmMeta>
   private readonly held: HeldCards<HeldConfirm>
 
-  constructor(
+  public constructor(
     private emit: (event: AgentEvent) => void,
     private status: Pick<StatusFacts, 'gateOpened' | 'gateSettled'>,
     expiry?: GateExpiry
@@ -67,7 +67,7 @@ export class MessagingBroker {
     }
   }
 
-  askDisambiguation(
+  public askDisambiguation(
     sessionId: string,
     query: string,
     candidates: MsgCandidate[],
@@ -83,7 +83,7 @@ export class MessagingBroker {
     })
   }
 
-  answerDisambiguation(requestId: string, targetSessionId: string | null): string | undefined {
+  public answerDisambiguation(requestId: string, targetSessionId: string | null): string | undefined {
     const p = this.disamb.take(requestId)
     if (!p) return undefined
     this.status.gateSettled(p.sessionId, requestId)
@@ -91,7 +91,7 @@ export class MessagingBroker {
     return p.sessionId
   }
 
-  askConfirm(sessionId: string, targetId: string, draft: SendDraft, signal?: AbortSignal): Promise<ConfirmVerdict> {
+  public askConfirm(sessionId: string, targetId: string, draft: SendDraft, signal?: AbortSignal): Promise<ConfirmVerdict> {
     if (signal?.aborted) return Promise.resolve({ ok: false })
     const requestId = randomUUID()
     const { targetTitle, projectId, projectName, body, title, needsResponse, checkIn, mentioned } = draft
@@ -157,11 +157,11 @@ export class MessagingBroker {
     this.held.drop(sessionId)
   }
 
-  has(sessionId: string): boolean {
+  public has(sessionId: string): boolean {
     return this.disamb.has(sessionId) || this.confirm.has(sessionId)
   }
 
-  cancel(sessionId: string): void {
+  public cancel(sessionId: string): void {
     const settle = (_p: unknown, requestId: string): void => this.status.gateSettled(sessionId, requestId)
     this.disamb.cancel(sessionId, settle)
     this.confirm.cancel(sessionId, settle)

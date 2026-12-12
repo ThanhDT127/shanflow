@@ -9,6 +9,7 @@ import type {
   VcsState
 } from '@shared/protocol'
 import type { ReviewScope } from '../changes/ScopeChip'
+import { getT, type T } from '../../i18n'
 
 export const offBranch = (scope: ReviewScope): string | undefined => (scope.kind === 'branch' ? scope.branch : undefined)
 
@@ -31,8 +32,8 @@ export function commitReceipt(count: number | null, vcs: VcsState | null, show: 
   return { count, sha: vcs?.unpushed[0]?.hash ?? vcs?.head ?? null, branch: vcs?.branch ?? null }
 }
 
-export function receiptLine(count: number, head: string | null | undefined): string {
-  return `Committed ${count} file${count === 1 ? '' : 's'}${head ? ` · ${head}` : ''}`
+export function receiptLine(count: number, head: string | null | undefined, t: T = getT()): string {
+  return head ? t('review.receipt.withSha', { count, sha: head }) : t('review.receipt.line', { count })
 }
 
 export function reviewEmptyLine(o: {
@@ -42,19 +43,20 @@ export function reviewEmptyLine(o: {
   branchChanges: BranchChanges | null
   base: string
   branch?: string | undefined
-}): string | null {
+}, t: T = getT()): string | null {
   if (!o.branchScoped) {
-    if (o.workingSummary && !o.workingSummary.isGit)
-      return 'This project is not under version control — changes need git.'
-    return o.fileCount === 0 ? 'No changes yet — diffs appear as the agent works.' : null
+    if (o.workingSummary && !o.workingSummary.isGit) return t('review.empty.notGit')
+    return o.fileCount === 0 ? t('review.empty.noChanges') : null
   }
-  if (o.branchChanges == null) return o.branch ? `Comparing ${o.branch} to ${o.base}…` : `Comparing to ${o.base}…`
+  if (o.branchChanges == null)
+    return o.branch ? t('review.empty.comparingBranch', { branch: o.branch, base: o.base }) : t('review.empty.comparing', { base: o.base })
   if (o.branchChanges.mergeBase == null) {
     return o.branchChanges.reason === 'unknown-ref'
-      ? 'Branch not found — it may have been deleted.'
-      : `No common history with ${o.branchChanges.base} — nothing to compare.`
+      ? t('review.empty.branchNotFound')
+      : t('review.empty.noCommonHistory', { base: o.branchChanges.base })
   }
-  return o.fileCount === 0 ? `No changes on ${o.branch ?? 'this branch'} yet.` : null
+  if (o.fileCount > 0) return null
+  return o.branch ? t('review.empty.noChangesOnBranch', { branch: o.branch }) : t('review.empty.noChangesOnThisBranch')
 }
 
 type Run = [firstOld: number, dels: number, firstNew: number, adds: number]
@@ -181,7 +183,6 @@ export function reconcileIncluded(
   return { knownPaths: new Set(paths), included: next }
 }
 
-const TURN_REASON = 'Turn still running'
 export function commitActionReasons(o: {
   turnRunning: boolean
   noneSelected: boolean
@@ -190,31 +191,30 @@ export function commitActionReasons(o: {
   gh: boolean
   branch: string | null
   unpushedCount: number
-}): { commit: string | null; push: string | null; pr: string | null } {
+}, t: T = getT()): { commit: string | null; push: string | null; pr: string | null } {
+  const turn = t('review.reason.turnRunning')
   const commit = o.turnRunning
-    ? TURN_REASON
+    ? turn
     : o.noneSelected
-      ? 'No files selected'
+      ? t('review.reason.noFiles')
       : o.emptyMessage
-        ? 'No commit message'
+        ? t('review.reason.noMessage')
         : null
-  const push = o.turnRunning
-    ? TURN_REASON
-    : !o.hasRemote
-      ? 'No remote'
-      : o.unpushedCount === 0
-        ? 'Nothing to push'
-        : null
+  const push = !o.hasRemote
+    ? t('review.reason.noRemote')
+    : o.unpushedCount === 0
+      ? t('review.reason.nothingToPush')
+      : null
   const pr = o.turnRunning
-    ? TURN_REASON
+    ? turn
     : !o.hasRemote
-      ? 'No remote'
+      ? t('review.reason.noRemote')
       : !o.gh
-        ? 'gh not installed'
+        ? t('review.reason.noGh')
         : o.branch == null
-          ? 'Detached HEAD'
+          ? t('review.reason.detached')
           : o.unpushedCount > 0
-            ? 'Push the branch first'
+            ? t('review.reason.pushFirst')
             : null
   return { commit, push, pr }
 }

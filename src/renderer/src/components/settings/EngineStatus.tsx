@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import type { AgentEngine, ClaudeAccount, ClaudeAuthWithoutConnectors, EngineAuth, EngineState, ExternalEngine } from '@shared/protocol'
 import { ENGINE_NAME, isExternalEngine } from '@shared/engines'
 import { engineStateWord } from '../engines/engine-words'
+import { getT, useT } from '../../i18n'
 import { useStore } from '../../store'
 import { claudeNeedsSetUp, claudeSignedOut } from '../../store/sign-in-state'
 import { ENGINE_MARK } from '../icons/engine'
@@ -16,14 +17,16 @@ const PLAN_WORD: Record<string, string> = {
 }
 
 const AUTH_WORD: Partial<Record<ClaudeAuthWithoutConnectors, string>> = {
-  'api-key': 'API key',
   bedrock: 'Amazon Bedrock',
   vertex: 'Google Vertex'
 }
 
+const authWord = (auth: ClaudeAuthWithoutConnectors): string | undefined =>
+  auth === 'api-key' ? getT()('settings.account.apiKey') : AUTH_WORD[auth]
+
 export function claudePlanLabel(c?: ClaudeAccount): string | undefined {
   const plan = c?.planName ?? (c?.plan && PLAN_WORD[c.plan.toLowerCase()])
-  return plan || (c?.auth && AUTH_WORD[c.auth])
+  return plan || (c?.auth && authWord(c.auth))
 }
 
 export const claudePlanShort = (c?: ClaudeAccount): string | undefined => claudePlanLabel(c)?.replace(/^Claude /, '')
@@ -34,7 +37,7 @@ export const codexStateWord = (state: EngineState): string => engineStateWord('c
 
 function externalStatus(engine: ExternalEngine, auth: EngineAuth | undefined): { label?: string; warn: boolean } {
   const state = auth?.state ?? 'unknown'
-  const label = state === 'ready' ? (planShort(auth) ?? 'Ready') : engineStateWord(engine, state)
+  const label = state === 'ready' ? (planShort(auth) ?? getT()('settings.account.ready')) : engineStateWord(engine, state)
   return { label, warn: codexWarns(state) }
 }
 
@@ -43,9 +46,10 @@ export function useEngineStatus(engine: AgentEngine): { label?: string | undefin
   const setUp = useStore(claudeNeedsSetUp)
   const claude = useStore((s) => s.account.claude)
   const auth = useStore((s) => (isExternalEngine(engine) ? s.engineAuth[engine] : undefined))
+  const t = useT()
   if (isExternalEngine(engine)) return externalStatus(engine, auth)
   if (setUp) return { label: engineStateWord('codex', 'missing'), warn: false }
-  return signedOut ? { label: 'Signed out', warn: true } : { label: claudePlanLabel(claude), warn: false }
+  return signedOut ? { label: t('settings.account.signedOut'), warn: true } : { label: claudePlanLabel(claude), warn: false }
 }
 
 export function useClaudeAccount(active: boolean): void {

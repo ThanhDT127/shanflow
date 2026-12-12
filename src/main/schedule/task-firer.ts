@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { RunNowResult, RunWhy, ScheduledRun, ScheduledTask, ScheduleId } from '@shared/protocol'
+import type { RunNowResult, RunWhy, ScheduledRun, ScheduledTask, ScheduleId, SessionId } from '@shared/protocol'
 import type { RunSession } from '../ports'
 import type { EngineHolds } from './engine-holds'
 import { errorWhy, newRun } from './run-log'
@@ -65,12 +65,21 @@ export class TaskFirer {
     try {
       const sessionId = await this.ctx.launcher.launchTask(task, run)
       this.ctx.book.patchRun(task.id, run.id, { sessionId })
+      if (task.target.kind === 'kept-session') this.adopt(task.id, sessionId)
       return { started: true, sessionId }
     } catch (error) {
       const why = errorWhy(error)
       this.ctx.book.settleRun(task.id, run.id, { outcome: 'failed', why, endedAt: this.ctx.now() })
       return { started: false, why }
     }
+  }
+
+  private adopt(id: ScheduleId, sessionId: SessionId): void {
+    const task = this.ctx.book.get(id)
+    if (task?.target.kind !== 'kept-session') return
+    if (task.when.kind === 'once') return this.ctx.book.remove(id)
+    const { engine: _e, model: _m, effort: _f, permissionMode: _p, ...kept } = task
+    this.ctx.book.put({ ...kept, name: '', target: { kind: 'session', sessionId } })
   }
 
   private async retain(taskId: ScheduleId): Promise<void> {

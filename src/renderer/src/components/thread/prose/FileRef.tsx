@@ -9,8 +9,10 @@ import { FileMenu } from './FileMenu'
 import { useFileMenu } from './useFileMenu'
 import { shortestUniqueSuffix, splitName } from '../../lib/uniqueSuffix'
 import { splitOnSeparators } from './userText'
+import { useT } from '../../../i18n'
 
 export function FileRef({ path, shown }: { path: string; shown: string }) {
+  const t = useT()
   const menu = useFileMenu()
   const browseFile = useStore((s) => s.browseFile)
   const { dir, base } = splitName(shown)
@@ -41,15 +43,15 @@ export function FileRef({ path, shown }: { path: string; shown: string }) {
           onClose={menu.close}
           copies={
             <button onClick={act(() => void copyText(`@${path}`))}>
-              <Network /> Copy Reference
+              <Network /> {t('thread.file.copyReference')}
             </button>
           }
         >
           <button onClick={act(() => browseFile(path))}>
-            <Folder /> Open in Files
+            <Folder /> {t('thread.file.openInFiles')}
           </button>
           <button onClick={act(() => void window.api.openInBrowser(path))}>
-            <Compass /> Open in your browser ↗
+            <Compass /> {t('thread.file.openInBrowser')}
           </button>
         </FileMenu>
       )}

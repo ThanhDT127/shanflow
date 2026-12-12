@@ -10,13 +10,13 @@ const log = logger('quit')
 export class QuitGate {
   private confirmed = false
   private reopen = false
-  get isConfirmed(): boolean {
+  public get isConfirmed(): boolean {
     return this.confirmed
   }
   public get reopens(): boolean {
     return this.reopen
   }
-  confirm(): void {
+  public confirm(): void {
     this.confirmed = true
   }
   public reopenAfter(): void {
@@ -134,5 +134,5 @@ export function registerAppLifecycle(deps: AppLifecycleDeps): AppLifecycle {
     void Promise.allSettled([codexGone, usageSent]).finally(() => app.quit())
   })
 
-  return { holdClose: () => !deps.quit.isConfirmed && opensSheet(true), machineEnding }
+  return { holdClose: () => !deps.quit.isConfirmed && opensSheet(deps.hasLiveWindow()), machineEnding }
 }

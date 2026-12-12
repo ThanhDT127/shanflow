@@ -1,15 +1,18 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { agyConversationId } from '@shared/antigravity'
-import type { HistoryPage, UsageSnapshot } from '@shared/protocol'
-import type { AnsweredQuestionEntry, ExternalTranscripts, ForkFate, HistoryReadOpts, RewindFate } from '../../ports'
+import type { HistoryItem, HistoryPage, UsageSnapshot } from '@shared/protocol'
+import type { AnsweredQuestionEntry, ExternalSession, ExternalTranscripts, ForkFate, HistoryReadOpts, RewindFate } from '../../ports'
 import type { HistoryCache } from '../history-cache'
 import { mediaCopier } from '../images'
 import type { PromptLedgers } from '../ledger'
 import { historyFromSteps } from '../replay'
 import type { TurnRecords } from '../turn-records'
+import { importedEntries, type AgyImports } from './agy-imports'
 import { deleteConversation, type AcpHandoffs } from './handoff'
 import type { AcpRecordStore } from './record'
 import type { StepFinal } from '../step-types'
+
+const MAX_HISTORY = 2000
 
 export interface AcpTranscriptDeps {
   cache: HistoryCache
@@ -20,6 +23,7 @@ export interface AcpTranscriptDeps {
   answeredQuestions?: ((agentSessionId: string) => AnsweredQuestionEntry[]) | undefined
   running(cid: string): boolean
   handoffs?: (() => AcpHandoffs) | undefined
+  imports?: AgyImports | undefined
 }
 
 export class AcpTranscripts implements ExternalTranscripts {
@@ -41,19 +45,38 @@ export class AcpTranscripts implements ExternalTranscripts {
     return steps
   }
 
-  public async getHistory(agentSessionId: string, _opts: HistoryReadOpts = {}): Promise<HistoryPage> {
+  public discoverLocal(projectPath: string): ExternalSession[] {
+    return this.deps.imports?.discover(projectPath) ?? []
+  }
+
+  public discoverExternal(projectPath: string): Promise<ExternalSession[] | null> {
+    return Promise.resolve(this.discoverLocal(projectPath))
+  }
+
+  public watchExternal(onSession: (agentSessionId: string, cwd: string) => void): () => void {
+    return this.deps.imports?.watch(onSession) ?? (() => {})
+  }
+
+  public async getHistory(agentSessionId: string, opts: HistoryReadOpts = {}): Promise<HistoryPage> {
+    const items = this.items(agentSessionId)
+    const droppedItems = opts.all ? 0 : Math.max(0, items.length - MAX_HISTORY)
+    return droppedItems ? { items: items.slice(droppedItems), droppedItems } : { items }
+  }
+
+  public items(agentSessionId: string): HistoryItem[] {
     const cid = agyConversationId(agentSessionId)
     const ledger = this.deps.ledgers.of(cid)
-    const entries = ledger.entries().map((e) => (e.images?.length ? { ...e, images: ledger.imageUrls(e) } : e))
-    const items = historyFromSteps(this.steps(cid), {
-      cwd: ledger.cwd(),
+    const agyId = this.deps.imports?.pending(cid)
+    const steps = agyId ? (this.deps.imports?.steps(cid, agyId) ?? []) : this.steps(cid)
+    const entries = agyId ? importedEntries(steps) : ledger.entries().map((e) => (e.images?.length ? { ...e, images: ledger.imageUrls(e) } : e))
+    return historyFromSteps(steps, {
+      cwd: ledger.cwd() || (agyId ? (this.deps.imports?.folderOf(agyId) ?? '') : ''),
       entries,
       records: this.deps.records.read(cid),
       answered: this.deps.answeredQuestions?.(agentSessionId) ?? [],
       ...(this.deps.running(cid) ? { running: true as const } : {}),
       media: mediaCopier(this.deps.saveDir, () => cid)
     })
-    return { items }
   }
 
   public async latestUsage(agentSessionId: string): Promise<UsageSnapshot | null> {

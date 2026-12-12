@@ -5,15 +5,17 @@ import { isTaskLive } from '../../tasks/task-status'
 import { trace } from '../lib/trace'
 import { useConfirmKeys } from '../lib/overlay/useConfirmKeys'
 import { useDismiss } from '../lib/overlay/useDismiss'
-import { keyText } from '../lib/chords'
+import { useT } from '../../i18n'
+import { Button } from '../controls'
 
 const log = trace('tasks')
 
 export function StopTaskButton({ onClick }: { onClick: () => void }) {
+  const t = useT()
   return (
-    <button className="stop-task" onClick={onClick} data-tip="Stop task">
+    <button className="stop-task" onClick={onClick} data-tip={t('schedules.bg.stopTask')}>
       <span className="sq" aria-hidden="true" />
-      Stop
+      {t('common.stop')}
     </button>
   )
 }
@@ -31,6 +33,7 @@ export function StopAllControl({
   lead?: ReactNode
   children?: ReactNode
 }) {
+  const t = useT()
   const [confirming, setConfirming] = useState(false)
   const footRef = useRef<HTMLDivElement>(null)
   const armRef = useRef<HTMLButtonElement>(null)
@@ -39,7 +42,7 @@ export function StopAllControl({
   useConfirmKeys(footRef, false)
 
   const n = Object.values(tasks ?? {}).filter(isTaskLive).length
-  const verb = `Stop ${n} task${n === 1 ? '' : 's'}`
+  const verb = t('schedules.bg.stopAll.verb', { count: n })
 
   useLayoutEffect(() => {
     const pop = popRef.current
@@ -69,17 +72,23 @@ export function StopAllControl({
       </button>
       {children}
       {confirming && (
-        <div className="stop-pop confirm" role="dialog" aria-label="Stop all running tasks" ref={popRef} tabIndex={-1}>
+        <div className="stop-pop confirm" role="dialog" aria-label={t('schedules.bg.stopAll.label')} ref={popRef} tabIndex={-1}>
           <div className="sc-q">
-            <b>{verb}?</b>
+            <b>{t('schedules.bg.stopAll.question', { count: n })}</b>
           </div>
           <div className="sc-acts">
-            <button className="btn default sc-cancel" autoFocus onClick={() => setConfirming(false)}>
-              Cancel <span className="key">{keyText({ key: 'Escape' })}</span>
-            </button>
-            <button className="btn danger sc-go" onClick={commit}>
+            <Button
+              variant="default"
+              className="sc-cancel"
+              keys={{ key: 'Escape' }}
+              autoFocus
+              onClick={() => setConfirming(false)}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button variant="danger" className="sc-go" onClick={commit}>
               {verb}
-            </button>
+            </Button>
           </div>
         </div>
       )}

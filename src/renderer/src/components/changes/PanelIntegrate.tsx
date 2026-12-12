@@ -4,6 +4,9 @@ import type { VcsState } from '@shared/protocol'
 import { useDismiss } from '../lib/overlay/useDismiss'
 import { ChevronDown } from '../icons'
 import { PushConfirm } from './PushConfirm'
+import { useT } from '../../i18n'
+import { richT } from '../../i18n/rich'
+import { Button } from '../controls'
 
 const hasPublish = (vcs: VcsState | null): boolean => !!vcs?.git && !vcs.remote && vcs.gh
 
@@ -20,12 +23,13 @@ function IntegrateRows({
   onPublish: () => void
   onOpenPr: () => void
 }): React.JSX.Element {
+  const t = useT()
   const branch = vcs?.branch ?? 'HEAD'
   return (
-    <div className="pi-menu" role="menu" aria-label="Integrate">
+    <div className="pi-menu" role="menu" aria-label={t('review.integrate.name')}>
       {!!vcs?.remote && vcs.unpushed.length > 0 && (
         <button className="pi-row" role="menuitem" onClick={onPushRow}>
-          <span className="pi-nm">Push</span>
+          <span className="pi-nm">{t('review.push.button')}</span>
           <span className="pi-egress">
             <b>{branch}</b> → <b>origin</b>
           </span>
@@ -33,18 +37,14 @@ function IntegrateRows({
       )}
       {hasPublish(vcs) && (
         <button className="pi-row" role="menuitem" disabled={blocked} onClick={onPublish}>
-          <span className="pi-nm">Publish to GitHub</span>
-          <span className="pi-egress">
-            <b>{branch}</b> → new repo
-          </span>
+          <span className="pi-nm">{t('review.integrate.publish')}</span>
+          <span className="pi-egress">{richT(t, 'review.integrate.newRepo', { branch: <b>{branch}</b> })}</span>
         </button>
       )}
       {!!vcs?.remote && (
         <button className="pi-row" role="menuitem" onClick={onOpenPr}>
-          <span className="pi-nm">Open a PR</span>
-          <span className="pi-egress">
-            from <b>{branch}</b>
-          </span>
+          <span className="pi-nm">{t('review.integrate.openPr')}</span>
+          <span className="pi-egress">{richT(t, 'review.integrate.from', { branch: <b>{branch}</b> })}</span>
         </button>
       )}
     </div>
@@ -53,7 +53,6 @@ function IntegrateRows({
 
 export function PanelIntegrate({
   vcs,
-  turnRunning,
   pushBusy,
   commitBlocked,
   onCommit,
@@ -61,13 +60,13 @@ export function PanelIntegrate({
   onPush
 }: {
   vcs: VcsState | null
-  turnRunning: boolean
   pushBusy: boolean
   commitBlocked?: string | undefined
   onCommit: () => void
   onOpenPr: () => void
   onPush: () => void | Promise<void>
 }): React.JSX.Element {
+  const t = useT()
   const [pop, setPop] = useState<null | 'menu' | 'push'>(null)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -76,7 +75,6 @@ export function PanelIntegrate({
   const branch = vcs?.branch ?? 'HEAD'
   const unpushed = vcs?.unpushed ?? []
   const hasCaret = !!vcs?.remote || hasPublish(vcs)
-  const pushBlocked = turnRunning || pushBusy
 
   const doPush = async (): Promise<void> => {
     await onPush()
@@ -87,8 +85,8 @@ export function PanelIntegrate({
     <div className={`panel-integrate${pop ? ' open' : ''}`} ref={ref}>
       <div className="pi-actions">
         <div className="int-split">
-          <button
-            className="btn int-btn"
+          <Button
+            className="int-btn"
             aria-disabled={!!commitBlocked}
             data-tip={commitBlocked}
             onClick={() => {
@@ -97,19 +95,19 @@ export function PanelIntegrate({
               onCommit()
             }}
           >
-            Commit
-          </button>
+            {t('review.commit.button.tip')}
+          </Button>
           {hasCaret && (
-            <button
-              className="btn int-caret"
+            <Button
+              className="int-caret"
               aria-haspopup="menu"
               aria-expanded={pop === 'menu'}
-              data-tip="Integrate"
-              aria-label="Integrate — push or open a pull request"
+              data-tip={t('review.integrate.name')}
+              aria-label={t('review.integrate.caret')}
               onClick={() => setPop((p) => (p === 'menu' ? null : 'menu'))}
             >
               <ChevronDown />
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -117,7 +115,7 @@ export function PanelIntegrate({
       {pop === 'menu' && (
         <IntegrateRows
           vcs={vcs}
-          blocked={pushBlocked}
+          blocked={pushBusy}
           onPushRow={() => setPop('push')}
           onPublish={() => {
             setPop(null)
@@ -136,8 +134,7 @@ export function PanelIntegrate({
           branch={branch}
           commits={unpushed}
           busy={pushBusy}
-          disabled={pushBlocked}
-          pushTitle={turnRunning ? 'Turn still running' : undefined}
+          disabled={pushBusy}
           onPush={() => void doPush()}
           onCancel={() => setPop(null)}
         />

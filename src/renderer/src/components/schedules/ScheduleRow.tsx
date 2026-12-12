@@ -7,23 +7,36 @@ import { WsTile } from '../titlebar/ws-tile'
 import { isCmdOrCtrl, isMacPlatform } from '../lib/keyboard'
 import type { MenuPos } from '../sidebar/RailMenu'
 import { trace } from '../lib/trace'
+import { useT } from '../../i18n'
 import { KebabMark, RunGlyphMark } from './marks'
 import { leadGlyph, rowStatus, type RowStatus } from './list-status'
 import { FixLink } from './FixLink'
 import { FactDot } from '../lib/FactDot'
 import { ScheduleMenu, menuUnder } from './ScheduleMenu'
 import { useRowFocus } from './focus'
-import { isRepeat, targetSession, useRunFacts, useScheduleActions, whenSummary } from './schedule-actions'
+import {
+  inSession,
+  isKept,
+  isRepeat,
+  targetSession,
+  useRunFacts,
+  useScheduleActions,
+  whenSummary
+} from './schedule-actions'
+import { Button } from '../controls'
 
 const log = trace('schedules')
 
 function Where({ view }: { view: ScheduleView }) {
+  const t = useT()
   const project = useStore((s) => s.projects.find((p) => p.id === view.projectId))
-  const ws = useStore((s) => (s.workspaces.length > 1 ? s.workspaces.find((w) => w.id === project?.workspaceId) : undefined))
+  const ws = useStore((s) =>
+    s.workspaces.length > 1 ? s.workspaces.find((w) => w.id === project?.workspaceId) : undefined
+  )
   return (
     <span className="nb">
       {ws && <WsTile ws={ws} initial />}
-      <span className="nbt">{project?.name ?? 'a removed project'}</span>
+      <span className="nbt">{project?.name ?? t('schedules.row.removedProject')}</span>
     </span>
   )
 }
@@ -36,9 +49,10 @@ function Lead({ view, runSid }: { view: ScheduleView; runSid: string | undefined
 }
 
 function RowName({ view }: { view: ScheduleView }) {
+  const t = useT()
   const sid = targetSession(view.target)
   const session = useStore((s) => (sid ? s.sessions.find((x) => x.id === sid)?.title : undefined))
-  const name = isRepeat(view) ? (session ?? 'A removed session') : view.name
+  const name = isRepeat(view) ? (session ?? t('schedules.row.removedSession')) : view.name
   return (
     <span className="nm" data-tip={isRepeat(view) ? undefined : name}>
       {name}
@@ -47,19 +61,19 @@ function RowName({ view }: { view: ScheduleView }) {
 }
 
 function StatusCell({ status, view, onResume }: { status: RowStatus; view: ScheduleView; onResume: () => void }) {
+  const t = useT()
   if (!view.enabled)
     return (
       <div className="b">
-        <button
-          type="button"
-          className="btn resume"
+        <Button
+          className="resume"
           onClick={(e) => {
             e.stopPropagation()
             onResume()
           }}
         >
-          Resume
-        </button>
+          {t('schedules.menu.resume')}
+        </Button>
       </div>
     )
   if (status.kind === 'none') return <div className="b" />
@@ -67,7 +81,7 @@ function StatusCell({ status, view, onResume }: { status: RowStatus; view: Sched
     return (
       <div className="b">
         <span className="when" data-tip={status.title}>
-          <span className="k">Next</span>
+          <span className="k">{t('schedules.row.next')}</span>
           {status.text}
         </span>
       </div>
@@ -103,6 +117,7 @@ interface RowProps {
 }
 
 export function ScheduleRow({ view, now, runSid, onDelete }: RowProps) {
+  const t = useT()
   const openSchedules = useStore((s) => s.openSchedules)
   const act = useScheduleActions()
   const facts = useRunFacts(view)
@@ -114,6 +129,7 @@ export function ScheduleRow({ view, now, runSid, onDelete }: RowProps) {
   const open = (): void => {
     log('open', { id: view.id, repeat: isRepeat(view) })
     if (isRepeat(view)) act.openRepeat(view)
+    else if (isKept(view)) act.edit(view)
     else openSchedules(view.id)
   }
   const onKey = (e: KeyboardEvent<HTMLDivElement>): void => {
@@ -135,7 +151,7 @@ export function ScheduleRow({ view, now, runSid, onDelete }: RowProps) {
       ref={ref}
       className={`sch-row${view.enabled ? '' : ' paused'}${menu ? ' menu-on' : ''}`}
       tabIndex={0}
-      data-tip={isRepeat(view) ? view.prompt : undefined}
+      data-tip={inSession(view) ? view.prompt : undefined}
       onClick={open}
       onKeyDown={onKey}
       onContextMenu={(e) => {
@@ -157,8 +173,8 @@ export function ScheduleRow({ view, now, runSid, onDelete }: RowProps) {
         ref={more}
         type="button"
         className="more"
-        aria-label="More"
-        data-tip="More"
+        aria-label={t('common.more')}
+        data-tip={t('common.more')}
         aria-haspopup="menu"
         aria-expanded={!!menu}
         onClick={(e) => {

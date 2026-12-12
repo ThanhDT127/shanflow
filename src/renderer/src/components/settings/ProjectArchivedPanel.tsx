@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useState } from 'react'
 import type { Project, Session } from '@shared/protocol'
+import { useT, type T } from '../../i18n'
 import { useStore } from '../../store'
 import { relAgo } from '../../store/format'
 import { FilterField } from '../lib/FilterField'
@@ -12,11 +13,10 @@ const log = trace('settings')
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
-function filedLine(archivedAt: number | undefined): string {
-  if (archivedAt === undefined) return 'Archived'
-  if (Date.now() - archivedAt <= WEEK_MS) return `Archived ${relAgo(archivedAt)}`
-  const day = new Date(archivedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-  return `Archived ${day}`
+function filedLine(t: T, archivedAt: number | undefined): string {
+  if (archivedAt === undefined) return t('settings.archived.line')
+  const when = Date.now() - archivedAt <= WEEK_MS ? relAgo(archivedAt) : t.date(archivedAt, { month: 'short', day: 'numeric' })
+  return t('settings.archived.lineWhen', { when })
 }
 
 export function ProjectArchivedPanel({ project }: { project: Project }) {
@@ -24,6 +24,7 @@ export function ProjectArchivedPanel({ project }: { project: Project }) {
   const restoreSession = useStore((s) => s.restoreSession)
   const [query, setQuery] = useState('')
   const [deleting, setDeleting] = useState<Session | null>(null)
+  const t = useT()
 
   const filed = archivedSessions
     .filter((s) => s.projectId === project.id)
@@ -42,8 +43,8 @@ export function ProjectArchivedPanel({ project }: { project: Project }) {
         icon
         className="arch-search"
         onClear={() => setQuery('')}
-        placeholder="Filter archived sessions"
-        aria-label="Filter archived sessions"
+        placeholder={t('settings.archived.filter')}
+        aria-label={t('settings.archived.filter')}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={onFilterEscape(query, () => setQuery(''))}
@@ -54,24 +55,24 @@ export function ProjectArchivedPanel({ project }: { project: Project }) {
           <div className="set-row arch-row">
             <div className="info">
               <b>{s.title}</b>
-              <span>{filedLine(s.archivedAt)}</span>
+              <span>{filedLine(t, s.archivedAt)}</span>
             </div>
             <div className="ctl arch-acts">
               <button
                 type="button"
                 className="arch-act"
-                data-tip="Restore session"
+                data-tip={t('settings.archived.restoreTip')}
                 onClick={() => restore(s)}
               >
-                Restore
+                {t('settings.archived.restore')}
               </button>
               <button
                 type="button"
                 className="arch-act del"
-                data-tip="Delete forever"
+                data-tip={t('settings.archived.deleteTip')}
                 onClick={() => setDeleting(s)}
               >
-                Delete
+                {t('common.delete')}
               </button>
             </div>
           </div>
@@ -82,13 +83,13 @@ export function ProjectArchivedPanel({ project }: { project: Project }) {
 
       {filed.length === 0 ? (
         <div className="arch-empty">
-          <b>Nothing archived</b>
-          <span>Sessions you archive are filed here — ready to restore anytime.</span>
+          <b>{t('settings.archived.empty')}</b>
+          <span>{t('settings.archived.emptyHint')}</span>
         </div>
       ) : (
         shown.length === 0 && (
           <div className="arch-empty">
-            <b>No archived sessions match “{query.trim()}”</b>
+            <b>{t('settings.archived.noMatch', { q: query.trim() })}</b>
           </div>
         )
       )}

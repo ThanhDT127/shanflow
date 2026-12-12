@@ -13,6 +13,7 @@ export type BrowserPageShows =
   | { kind: 'new' }
   | { kind: 'refused'; url: string }
   | { kind: 'unreachable'; url: string }
+  | { kind: 'untrusted'; url: string }
 
 export type BrowserControl = 'none' | 'agent' | 'user'
 

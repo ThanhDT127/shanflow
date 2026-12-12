@@ -8,6 +8,8 @@ import { MarkdownText } from '../thread/MarkdownText'
 import { formatDuration, formatStopwatch, tokensShort } from '../lib/format'
 import { DoneTick, EqBars } from './bgGlyphs'
 import { Facts } from '../lib/FactDot'
+import { getT, useT } from '../../i18n'
+import { NODE, withNodes } from '../../i18n/rich'
 
 export type RunState = 'running' | 'stalled' | 'done' | 'blocked' | 'stopped'
 
@@ -27,22 +29,23 @@ export function deriveRunState(
 }
 
 function stateReading(runState: RunState, elapsedMs: number | undefined, idleMs: number | undefined): string {
+  const t = getT()
   const took = formatDuration(elapsedMs)
   switch (runState) {
     case 'running': {
       const clock = formatStopwatch(elapsedMs)
-      return clock ? `Running · ${clock}` : 'Running'
+      return clock ? t('schedules.bg.state.runningFor', { time: clock }) : t('schedules.run.running')
     }
     case 'stalled': {
       const idleMin = idleMs != null ? Math.floor(idleMs / 60_000) : undefined
-      return idleMin ? `Stalled · ${idleMin}m idle` : 'Stalled'
+      return idleMin ? t('schedules.bg.state.stalledIdle', { min: idleMin }) : t('schedules.bg.state.stalled')
     }
     case 'done':
-      return took ? `Done · ${took}` : 'Done'
+      return took ? t('schedules.bg.state.doneIn', { time: took }) : t('common.done')
     case 'blocked':
-      return took ? `Blocked · ${took}` : 'Blocked'
+      return took ? t('schedules.bg.state.blockedIn', { time: took }) : t('schedules.bg.state.blocked')
     case 'stopped':
-      return took ? `Stopped · ${took}` : 'Stopped'
+      return took ? t('schedules.bg.state.stoppedIn', { time: took }) : t('schedules.run.stopped')
   }
 }
 
@@ -61,6 +64,7 @@ export function BgTaskMeta({
   effort?: string | undefined
   tokens: number | undefined
 }) {
+  const t = useT()
   return (
     <div className="bt-meta">
       <span className={`bt-state${runState === 'blocked' ? ' bad' : ''}`}>
@@ -70,8 +74,8 @@ export function BgTaskMeta({
         <Facts text={stateReading(runState, elapsedMs, idleMs)} />
       </span>
       {model && <span>{model}</span>}
-      {effort && <span>{effort} effort</span>}
-      {tokens != null && tokens > 0 && <span>{tokensShort(tokens)} tokens</span>}
+      {effort && <span>{t('schedules.bg.effort', { effort })}</span>}
+      {tokens != null && tokens > 0 && <span>{t('schedules.bg.tokens', { n: tokensShort(tokens) })}</span>}
     </div>
   )
 }
@@ -104,12 +108,13 @@ export const Chev = () => (
 )
 
 function resultFallback(kind: TaskKind): string {
-  if (kind === 'command') return 'This background command returned no result.'
-  if (kind === 'monitor') return 'This monitor watch reported no events.'
-  return 'The delegate returned no result.'
+  if (kind === 'command') return getT()('schedules.bg.noResult.command')
+  if (kind === 'monitor') return getT()('schedules.bg.noResult.monitor')
+  return getT()('schedules.bg.noResult.delegate')
 }
 
 function BgTaskStall({ liveTask, parked, now }: { liveTask: SessionTask; parked: boolean; now: number }) {
+  const t = useT()
   const idleMs = taskIdleMs(liveTask, now) ?? 0
   const idleMin = Math.max(1, Math.floor(idleMs / 60_000))
   const idle = formatStopwatch(idleMs)
@@ -117,30 +122,20 @@ function BgTaskStall({ liveTask, parked, now }: { liveTask: SessionTask; parked:
     <div className={`bt-stall${parked ? ' parked' : ''}`}>
       <div className="bt-stall-head">
         <span className="glyph" aria-hidden="true" />
-        No progress for {idleMin}m
+        {t('schedules.bg.stall.head', { min: idleMin })}
       </div>
-      <p>
-        The delegate is still holding but hasn&rsquo;t streamed a new step in {idle} — it
-        may be thinking or waiting on I/O. A stall isn&rsquo;t a failure; nothing was returned and nothing
-        was lost. Keep waiting, or stop it below.
-      </p>
+      <p>{t('schedules.bg.stall.body', { idle: idle ?? '' })}</p>
       <div className="bt-stall-meta">
         {!!liveTask.usage?.totalTokens && (
-          <span className="m">
-            <span className="num">{tokensShort(liveTask.usage.totalTokens)}</span> tokens
-          </span>
+          <span className="m">{withNodes(t('schedules.bg.tokens', { n: NODE[0] }), <span className="num">{tokensShort(liveTask.usage.totalTokens)}</span>)}</span>
         )}
-        <span className="m">
-          <span className="num">{liveTask.usage?.toolUses ?? 0}</span> tool calls
-        </span>
-        <span className="m">
-          last step <span className="num">{idle}</span> ago
-        </span>
-        <span className="idle-tag">Idle</span>
+        <span className="m">{withNodes(t('schedules.bg.stall.toolCalls', { n: NODE[0] }), <span className="num">{liveTask.usage?.toolUses ?? 0}</span>)}</span>
+        <span className="m">{withNodes(t('schedules.bg.stall.lastStep', { time: NODE[0] }), <span className="num">{idle}</span>)}</span>
+        <span className="idle-tag">{t('schedules.bg.stall.idle')}</span>
       </div>
       {parked && (
         <span className="blocks-note">
-          Your turn is parked on this delegate — it needs you to keep waiting or stop it.
+          {t('schedules.bg.stall.parked')}
         </span>
       )}
     </div>
@@ -221,11 +216,12 @@ function BgTaskResult({
   onResultToggle: (open: boolean) => void
   resultRef: RefObject<HTMLElement | null>
 }) {
+  const t = useT()
   if (runState === 'done' && result) {
     return (
       <div className="bt-response" ref={(el) => void (resultRef.current = el)}>
         <div className="bt-response-head">
-          <span className="eyebrow">Result returned to the main agent</span>
+          <span className="eyebrow">{t('schedules.bg.result.returned')}</span>
           {formatDuration(settledMs) && <span className="rmeta">{formatDuration(settledMs)}</span>}
         </div>
         <div className="bt-response-body">
@@ -235,7 +231,7 @@ function BgTaskResult({
     )
   }
   const blocked = runState === 'blocked'
-  const body = result ?? (blocked ? (liveTask?.error ?? 'The run couldn’t finish — nothing was returned to the main agent.') : resultFallback(kind))
+  const body = result ?? (blocked ? (liveTask?.error ?? t('schedules.bg.result.blockedBody')) : resultFallback(kind))
   return (
     <details
       className={`bt-result${blocked ? ' blocked' : ''}`}
@@ -246,7 +242,7 @@ function BgTaskResult({
       <summary>
         <Chev />
         <span className="eyebrow">
-          {blocked ? 'Blocked' : runState === 'stopped' ? 'Stopped' : 'Result returned to the main agent'}
+          {t(blocked ? 'schedules.bg.state.blocked' : runState === 'stopped' ? 'schedules.run.stopped' : 'schedules.bg.result.returned')}
         </span>
         {formatDuration(settledMs) && <span className="rmeta">{formatDuration(settledMs)}</span>}
       </summary>

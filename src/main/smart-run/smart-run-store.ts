@@ -66,7 +66,7 @@ function lastResultOf(last: Partial<SmartRunResult> | undefined, steps: string[]
 export class SmartRunStore {
   private runs: SmartRunRecord[]
 
-  constructor(private readonly path: string) {
+  public constructor(private readonly path: string) {
     this.runs = this.load()
   }
 
@@ -82,15 +82,15 @@ export class SmartRunStore {
     atomicWriteSync(this.path, JSON.stringify(this.runs, null, 2))
   }
 
-  list(projectId: string): SmartRunRecord[] {
+  public list(projectId: string): SmartRunRecord[] {
     return this.runs.filter((r) => r.projectId === projectId)
   }
 
-  get(runId: string): SmartRunRecord | undefined {
+  public get(runId: string): SmartRunRecord | undefined {
     return this.runs.find((r) => r.id === runId)
   }
 
-  create(projectId: string, name: string, description: string, worktree?: SmartRunWorktree): SmartRunRecord {
+  public create(projectId: string, name: string, description: string, worktree?: SmartRunWorktree): SmartRunRecord {
     const run: SmartRunRecord = {
       id: randomUUID(),
       projectId,
@@ -111,7 +111,7 @@ export class SmartRunStore {
     return run
   }
 
-  update(
+  public update(
     runId: string,
     patch: Partial<
       Pick<SmartRunRecord, 'name' | 'type' | 'steps' | 'stop' | 'consequence' | 'risk' | 'gates' | 'allowed' | 'lastResult'>
@@ -135,7 +135,7 @@ export class SmartRunStore {
     this.save()
   }
 
-  delete(runId: string): void {
+  public delete(runId: string): void {
     const i = this.runs.findIndex((r) => r.id === runId)
     if (i < 0) return
     this.runs.splice(i, 1)

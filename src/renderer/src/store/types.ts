@@ -21,6 +21,7 @@ import type { TermLayoutSlice } from './slices/term-layout'
 import type { ShellSlice } from './slices/shell'
 import type { RailSlice } from './slices/rail'
 import type { ProjectFocusSlice } from './slices/project-focus'
+import type { RowSelectSlice } from './slices/row-select'
 import type { GlanceSlice } from './slices/glance'
 import type { NavHistorySlice } from './slices/nav-history'
 import type { TasksSurfaceSlice } from './slices/tasks-surface'
@@ -107,6 +108,7 @@ export interface State
     ShellSlice,
     RailSlice,
     ProjectFocusSlice,
+    RowSelectSlice,
     GlanceSlice,
     NavHistorySlice,
     TasksSurfaceSlice,
@@ -144,4 +146,5 @@ export interface State
     ThreadSnapSlice {
   init(): Promise<void>
   handleEvent(e: AgentEvent): void
+  handleEvents(events: AgentEvent[]): void
 }

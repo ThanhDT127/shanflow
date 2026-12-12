@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { AgentEvent, CompactInitiator } from '@shared/protocol'
+import { compactAtFor, engineFirePoint, type AgentEvent, type CompactInitiator } from '@shared/protocol'
 import type { HistoryCache } from '../history-cache'
 import { isUserStep, type ItemBase } from '../item-ids'
 import type { PromptLedger } from '../ledger'
@@ -18,6 +18,26 @@ export const isCompactionUpdate = (u: SessionUpdate): u is CompactionUpdate =>
   u.sessionUpdate === 'compaction_update' || u.sessionUpdate === 'compaction_summary_chunk'
 
 export const autoCompactAt = (size: number, ratio: number): number => Math.floor(size * ratio)
+
+export const agyFireAt = (size: number, compactAt: number | undefined, ratio: number): number =>
+  engineFirePoint(compactAtFor('antigravity', compactAt, size), size) ?? autoCompactAt(size, ratio)
+
+export const agyStartLimit = (compactAt: number | undefined, window: number): number | undefined =>
+  window ? engineFirePoint(compactAtFor('antigravity', compactAt, window), window) : compactAt || undefined
+
+export class AgyWindows {
+  private readonly byModel = new Map<string, number>()
+
+  public learn(model: string | undefined, size: number): void {
+    if (size > 0) this.byModel.set(model ?? '', size)
+  }
+
+  public of(model: string | undefined): number {
+    return this.byModel.get(model ?? '') ?? 0
+  }
+}
+
+export const AGY_COMPACT_ENV = 'AGY_CLI_AUTO_COMPACT_OVERRIDE'
 
 export function runKindOf(prompt: string, profile: Pick<AgyProfile, 'compact'>): RunKind {
   const kind = kindOf(prompt)

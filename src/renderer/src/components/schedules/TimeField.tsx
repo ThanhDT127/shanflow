@@ -4,6 +4,7 @@ import { RailMenu, type MenuPos } from '../sidebar/RailMenu'
 import { menuUnder } from './ScheduleMenu'
 import { isComposing } from '../lib/keyboard'
 import { clockOf, hourTiles, minuteTiles, parseTime, stepTime, timeLabel, uses24Hour, type Tile } from './when-form'
+import { useT } from '../../i18n'
 
 interface Props {
   time: string
@@ -46,18 +47,19 @@ interface GridProps extends Props {
 }
 
 function TimeGrid({ time, date, now, onTime, pos, field, onClose }: GridProps) {
+  const t = useT()
   const [hour = 9, minute = 0] = time.split(':').map(Number)
   const h12 = !uses24Hour()
   return (
     <RailMenu pos={pos} onClose={onClose} className="sch-menu tpop" alsoInside={[field]}>
-      <div role="dialog" aria-label="Pick a time" onMouseDown={(e) => e.preventDefault()}>
-        <div className={h12 ? 'tp-h ap' : 'tp-h'} role="group" aria-label="Hour">
-          {h12 && <span className="tp-ap am">AM</span>}
-          {h12 && <span className="tp-ap pm">PM</span>}
+      <div role="dialog" aria-label={t('schedules.when.pickTime')} onMouseDown={(e) => e.preventDefault()}>
+        <div className={h12 ? 'tp-h ap' : 'tp-h'} role="group" aria-label={t('schedules.when.hour')}>
+          {h12 && <span className="tp-ap am">{t('schedules.when.am')}</span>}
+          {h12 && <span className="tp-ap pm">{t('schedules.when.pm')}</span>}
           <Tiles tiles={hourTiles(date, now)} on={hour} name={(h) => timeLabel(clockOf(h, 0))} onPick={(h) => onTime(clockOf(h, minute))} />
         </div>
         <div className="tp-sep" />
-        <div className={h12 ? 'tp-m ap' : 'tp-m'} role="group" aria-label="Minute">
+        <div className={h12 ? 'tp-m ap' : 'tp-m'} role="group" aria-label={t('schedules.when.minute')}>
           {h12 && <span />}
           <Tiles
             tiles={minuteTiles(date, time, now)}
@@ -74,6 +76,7 @@ function TimeGrid({ time, date, now, onTime, pos, field, onClose }: GridProps) {
 }
 
 export function TimeField({ time, date, now, onTime }: Props) {
+  const t = useT()
   const [draft, setDraft] = useState<string | null>(null)
   const [grid, setGrid] = useState<MenuPos | null>(null)
   const field = useRef<HTMLInputElement>(null)
@@ -99,9 +102,9 @@ export function TimeField({ time, date, now, onTime }: Props) {
     <>
       <input
         ref={field}
-        className="fld w-time"
+        className="field w-time"
         role="combobox"
-        aria-label="Time"
+        aria-label={t('schedules.when.time')}
         aria-haspopup="dialog"
         aria-expanded={!!grid}
         spellCheck={false}

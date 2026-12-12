@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { Search } from './icons'
 import { ENTER, ESC, ownKeyTip } from './lib/keyHint'
 import { isComposing } from './lib/keyboard'
+import { useT } from '../i18n'
 
 export function FileFindBar({
   query,
@@ -11,7 +12,7 @@ export function FileFindBar({
   onNext,
   onPrev,
   onClose,
-  label: placeholder = 'Find in file'
+  label: placeholderProp
 }: {
   query: string
   count: { cur: number; total: number }
@@ -23,6 +24,8 @@ export function FileFindBar({
 }): React.JSX.Element {
   const inputRef = useRef<HTMLInputElement>(null)
   const opener = useRef<Element | null>(null)
+  const t = useT()
+  const placeholder = placeholderProp ?? t('chrome.find.inFile')
   useEffect(() => {
     const el = inputRef.current!
     opener.current = document.activeElement
@@ -66,17 +69,17 @@ export function FileFindBar({
       <span className="qo-find-count" aria-live="polite">
         {label}
       </span>
-      <button className="qo-find-btn" aria-label="Previous match" data-tip="Previous" {...ownKeyTip({ key: 'Enter', shift: true })} onClick={onPrev}>
+      <button className="qo-find-btn" aria-label={t('chrome.find.prevMatch')} data-tip={t('chrome.find.prev')} {...ownKeyTip({ key: 'Enter', shift: true })} onClick={onPrev}>
         <svg fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
           <path d="m15 18-6-6 6-6" />
         </svg>
       </button>
-      <button className="qo-find-btn" aria-label="Next match" data-tip="Next" {...ownKeyTip(ENTER)} onClick={onNext}>
+      <button className="qo-find-btn" aria-label={t('chrome.find.nextMatch')} data-tip={t('chrome.find.next')} {...ownKeyTip(ENTER)} onClick={onNext}>
         <svg fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
           <path d="m9 6 6 6-6 6" />
         </svg>
       </button>
-      <button className="qo-find-btn" aria-label="Close find" data-tip="Close" {...ownKeyTip(ESC)} onClick={onClose}>
+      <button className="qo-find-btn" aria-label={t('chrome.find.close')} data-tip={t('common.close')} {...ownKeyTip(ESC)} onClick={onClose}>
         <svg fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
           <path d="m6 6 12 12M18 6 6 18" />
         </svg>

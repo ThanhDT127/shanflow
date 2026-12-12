@@ -3,6 +3,7 @@ import { sessionEngine } from '@shared/engines'
 import { useStore } from '../../store'
 import { pluginsOn, rosterOf, type PluginsTarget } from '../../store/slices/plugins'
 import { usePluginRead } from '../plugins/usePluginRoster'
+import { useT } from '../../i18n'
 
 const Puzzle = ({ className }: { className: string }) => (
   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round" aria-hidden="true">
@@ -11,6 +12,7 @@ const Puzzle = ({ className }: { className: string }) => (
 )
 
 export function PluginsLauncher({ open, onOpen }: { open: boolean; onOpen(target: PluginsTarget): void }) {
+  const t = useT()
   const session = useStore((s) => s.sessions.find((x) => x.id === s.activeId))
   const newEngine = useStore((s) => s.newSessionEngine)
   const projectId = useStore((s) => session?.projectId ?? s.selectedProjectId ?? undefined)
@@ -26,8 +28,8 @@ export function PluginsLauncher({ open, onOpen }: { open: boolean; onOpen(target
       onClick={() => onOpen({ engine, ...(session ? { sessionId: session.id } : {}) })}
     >
       <Puzzle className="ao-ic" />
-      <span className="ao-t">Plugins</span>
-      <span className="ao-n">{on > 0 && `${on} on`}</span>
+      <span className="ao-t">{t('composer.cmd.plugin')}</span>
+      <span className="ao-n">{on > 0 && t('composer.add.on', { count: on })}</span>
       <span className="ao-go" aria-hidden="true">
         ↗
       </span>

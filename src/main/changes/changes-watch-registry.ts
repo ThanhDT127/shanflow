@@ -5,7 +5,7 @@ import type { ChangesWatchers } from './changes-watcher'
 export class ChangesWatchRegistry {
   private readonly watches = new Map<string, { refs: number; cwd: string; release: () => void }>
 
-  constructor(
+  public constructor(
     private readonly watchers: ChangesWatchers,
     private readonly deps: {
       listSessions(): Session[]
@@ -13,12 +13,12 @@ export class ChangesWatchRegistry {
     }
   ) {}
 
-  sessionCwd(sessionId: string): string | null {
+  public sessionCwd(sessionId: string): string | null {
     const s = this.deps.listSessions().find((x) => x.id === sessionId)
     return s ? sessionRoot(s) : null
   }
 
-  acquire(sessionId: string): void {
+  public acquire(sessionId: string): void {
     const existing = this.watches.get(sessionId)
     if (existing) {
       existing.refs++
@@ -42,7 +42,7 @@ export class ChangesWatchRegistry {
     return this.watchers.acquire(cwd, () => this.deps.emit({ type: 'changes.dirty', sessionId }))
   }
 
-  release(sessionId: string): void {
+  public release(sessionId: string): void {
     const entry = this.watches.get(sessionId)
     if (!entry) return
     if (--entry.refs > 0) return
@@ -50,14 +50,14 @@ export class ChangesWatchRegistry {
     this.watches.delete(sessionId)
   }
 
-  drop(sessionId: string): void {
+  public drop(sessionId: string): void {
     const entry = this.watches.get(sessionId)
     if (!entry) return
     entry.release()
     this.watches.delete(sessionId)
   }
 
-  releaseAll(): void {
+  public releaseAll(): void {
     for (const entry of this.watches.values()) entry.release()
     this.watches.clear()
   }

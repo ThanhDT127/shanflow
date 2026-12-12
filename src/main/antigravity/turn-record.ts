@@ -2,7 +2,7 @@
 import type { CompactInitiator, ModelId, TurnFailure } from '@shared/protocol'
 import type { ServiceTier } from '@shared/pricing'
 
-export type TurnRecordEnd = 'completed' | 'interrupted' | 'failed' | 'planLimit'
+export type TurnRecordEnd = 'completed' | 'interrupted' | 'quit' | 'failed' | 'planLimit'
 
 export interface RecordedCompaction {
   stepItemId: string

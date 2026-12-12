@@ -3,6 +3,7 @@ import type { RefObject } from 'react'
 import type { DiffLayout } from '@shared/protocol'
 import { FileFindBar } from '../components/FileFindBar'
 import type { DiffFind } from './useDiffFind'
+import { useT } from '../i18n'
 
 export function DiffFindBar({
   find,
@@ -15,8 +16,9 @@ export function DiffFindBar({
   side: 'l' | 'r'
   barRef: RefObject<HTMLDivElement | null>
 }): React.JSX.Element {
+  const t = useT()
   const label =
-    layout === 'split' ? (side === 'l' ? 'Find in old side' : 'Find in new side') : 'Find in file'
+    layout === 'split' ? (side === 'l' ? t('review.find.oldSide') : t('review.find.newSide')) : t('review.find.file')
   return (
     <div className={`diff-find${layout === 'split' ? ` side-${side}` : ''}`} ref={barRef}>
       <FileFindBar

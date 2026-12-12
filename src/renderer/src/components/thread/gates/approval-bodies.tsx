@@ -5,10 +5,9 @@ import { langFromExt } from '@shared/file-lang'
 import { Diff } from '../../diff/Diff'
 import { PathRow } from '../actions/ActionBody'
 import { Delta } from '../actions/StatusMarks'
+import { useT } from '../../../i18n'
+import { richT } from '../../../i18n/rich'
 import {
-  NETWORK_ANY_HOST,
-  NETWORK_NOT_GRANTED,
-  STDIN_NOTE,
   commandText,
   confirmPhrase,
   cwdMeta,
@@ -19,22 +18,23 @@ import {
 import { editDelta } from './edit-delta'
 import { siteParts } from './site-copy'
 import { cardChoice } from './card-keys'
+import { Button } from '../../controls'
 
 const WELL_LINES = 12
 const WELL_CHARS = 1200
 
 function ClampedWell({ text }: { text: string }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const lines = text.split('\n')
   const head = lines.slice(0, WELL_LINES).join('\n').slice(0, WELL_CHARS)
   const long = head.length < text.length
-  const showAll = lines.length > 1 ? `Show all ${lines.length} lines` : 'Show all'
   return (
     <div className="dc-well perm-cmd">
       {long && !open ? head : text}
       {long && (
         <button type="button" className="well-more" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Show less' : showAll}
+          {open ? t('common.showLess') : t('thread.approval.showAll', { count: lines.length })}
         </button>
       )}
     </div>
@@ -42,11 +42,12 @@ function ClampedWell({ text }: { text: string }) {
 }
 
 function CommandBody({ request }: { request: PermissionRequest }) {
+  const t = useT()
   return (
     <>
       <ClampedWell text={commandText(request.detail)} />
       {request.cwd && <div className="dc-note perm-meta">{cwdMeta(request.cwd)}</div>}
-      {request.stdin && <div className="dc-note perm-meta">{STDIN_NOTE}</div>}
+      {request.stdin && <div className="dc-note perm-meta">{t('thread.approval.stdinNote')}</div>}
     </>
   )
 }
@@ -71,6 +72,7 @@ function DetailBody({ request }: { request: PermissionRequest }) {
 }
 
 function FileChangeBody({ request }: { request: PermissionRequest }) {
+  const t = useT()
   return (
     <div className="perm-files">
       {(request.files ?? []).map((f) => (
@@ -85,30 +87,32 @@ function FileChangeBody({ request }: { request: PermissionRequest }) {
         </div>
       ))}
       {request.grantRoot && (
-        <div className="dc-note perm-meta">Also asks to write anywhere under {request.grantRoot} for this session</div>
+        <div className="dc-note perm-meta">{t('thread.approval.grantRoot', { root: request.grantRoot })}</div>
       )}
     </div>
   )
 }
 
 function AccessLine({ label, paths }: { label: string; paths: string[] | undefined }) {
+  const t = useT()
   if (!paths?.length) return null
   return (
     <div className="dc-note perm-meta">
-      <b>{label}:</b> {paths.join(', ')}
+      {richT(t, 'thread.approval.access.line', { label: <b>{t('thread.approval.access.label', { label })}</b> }, { paths: paths.join(', ') })}
     </div>
   )
 }
 
 function PermissionsBody({ request }: { request: PermissionRequest }) {
+  const t = useT()
   const access = request.access ?? {}
-  const network = grantsNetwork(request) ? NETWORK_ANY_HOST : NETWORK_NOT_GRANTED
+  const network = t(grantsNetwork(request) ? 'thread.approval.network.anyHost' : 'thread.approval.network.notGranted')
   return (
     <div className="perm-access">
-      <AccessLine label="Read" paths={access.read} />
-      <AccessLine label="Write" paths={access.write} />
-      <AccessLine label="No access" paths={access.deny} />
-      {access.network && <AccessLine label="Network" paths={[network]} />}
+      <AccessLine label={t('thread.approval.access.read')} paths={access.read} />
+      <AccessLine label={t('thread.approval.access.write')} paths={access.write} />
+      <AccessLine label={t('thread.approval.access.none')} paths={access.deny} />
+      {access.network && <AccessLine label={t('thread.approval.access.network')} paths={[network]} />}
     </div>
   )
 }
@@ -169,49 +173,47 @@ export function DangerLine({ danger }: { danger: DangerKind | undefined }) {
 }
 
 export function DangerActs({ danger, onAnswer }: { danger: DangerKind; onAnswer: (d: PermissionDecision) => void }) {
+  const t = useT()
   const [typed, setTyped] = useState('')
   const phrase = confirmPhrase(danger)
-  const ask = `Type “${phrase}” to allow`
   return (
     <div className="dc-acts perm-act">
       <input
         className="dc-in"
-        placeholder={ask}
-        aria-label={`${ask} this command`}
+        placeholder={t('thread.approval.typeToAllow', { phrase })}
+        aria-label={t('thread.approval.typeToAllowCommand', { phrase })}
         autoComplete="off"
         spellCheck={false}
         value={typed}
         onChange={(e) => setTyped(e.target.value)}
       />
-      <button
-        type="button"
-        className="dc-btn"
+      <Button
         disabled={typed.trim() !== phrase}
-        {...keyTip(1, 'Allow once')}
+        {...keyTip(1, t('thread.approval.allowOnce'))}
         {...cardChoice(1)}
         onClick={() => onAnswer('allow-once')}
       >
-        Allow once
-      </button>
-      <button
-        type="button"
-        className="dc-btn default"
-        {...keyTip(2, 'Deny')}
+        {t('thread.approval.allowOnce')}
+      </Button>
+      <Button
+        variant="default"
+        {...keyTip(2, t('common.deny'))}
         {...cardChoice(2, 'safe')}
         onClick={() => onAnswer('deny')}
       >
-        Deny
-      </button>
+        {t('common.deny')}
+      </Button>
     </div>
   )
 }
 
 export function PermAside({ request }: { request: PermissionRequest }) {
+  const t = useT()
   const delta = editDelta(request)
   return (
     <>
       {delta && <Delta additions={delta.additions} deletions={delta.deletions} className="aside" />}
-      {request.agentId && <span className="aside perm-subagent">Subagent</span>}
+      {request.agentId && <span className="aside perm-subagent">{t('thread.subagent')}</span>}
     </>
   )
 }

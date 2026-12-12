@@ -2,6 +2,7 @@
 import { memo, useMemo, useState } from 'react'
 import DOMPurify, { type RemovedElement, type RemovedAttribute } from 'dompurify'
 import { buildSandboxedSrcDoc } from '../../lib/sandboxedSrcDoc'
+import { useT } from '../../../i18n'
 
 const PAPER_BASELINE =
   '<style>' +
@@ -55,6 +56,7 @@ export const HtmlSpecimen = memo(function HtmlSpecimen({
   html: string
   source: React.ReactNode
 }) {
+  const t = useT()
   const doc = useMemo(() => sanitizeSpecimen(html), [html])
   const [showSource, setShowSource] = useState(false)
   const [expanded, setExpanded] = useState(false)
@@ -64,30 +66,27 @@ export const HtmlSpecimen = memo(function HtmlSpecimen({
     <div className={`html-specimen${expanded ? ' expanded' : ''}${sourced ? ' sourced' : ''}`}>
       <div className="hs-strip">
         <span className="hs-glyph">{GLYPH}</span>
-        <span className="hs-label">Rendered HTML</span>
+        <span className="hs-label">{t('thread.html.label')}</span>
         <span className="hs-spacer" />
         {!doc.failed && (
           <button
             type="button"
             className={`hs-btn${sourced ? ' on' : ''}`}
-            data-tip="No scripts, no network"
+            data-tip={t('thread.html.safeTip')}
             onClick={() => setShowSource((v) => !v)}
           >
-            {sourced ? 'Rendered' : <><span className="hs-k">{GLYPH}</span> Source</>}
+            {sourced ? t('thread.html.rendered') : <><span className="hs-k">{GLYPH}</span> {t('thread.html.source')}</>}
           </button>
         )}
         <button type="button" className="hs-btn" onClick={() => setExpanded((v) => !v)}>
-          {expanded ? 'Collapse ⌃' : 'Expand ⌄'}
+          {t(expanded ? 'thread.html.collapse' : 'thread.html.expand')}
         </button>
       </div>
       {doc.failed && (
-        <p className="hs-note">Couldn’t render this as HTML — showing the source instead.</p>
+        <p className="hs-note">{t('thread.html.failed')}</p>
       )}
       {!sourced && doc.strippedActive && (
-        <p className="hs-note">
-          Rendered without scripts — this HTML included code we don’t run. View source for the
-          full markup.
-        </p>
+        <p className="hs-note">{t('thread.html.stripped')}</p>
       )}
       <div className="hs-mat">
         {sourced ? (
@@ -96,7 +95,7 @@ export const HtmlSpecimen = memo(function HtmlSpecimen({
           <div className="hs-stage">
             <iframe
               className="hs-frame"
-              title="Rendered HTML"
+              title={t('thread.html.label')}
               srcDoc={doc.srcDoc}
               sandbox={doc.sandbox}
             />

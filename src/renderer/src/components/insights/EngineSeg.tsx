@@ -6,6 +6,7 @@ import type { AgentEngine, UsageEngine } from '@shared/protocol'
 import { useStore } from '../../store'
 import type { State } from '../../store/types'
 import { ENGINE_MARK } from '../icons'
+import { useT } from '../../i18n'
 
 const segEngines = (s: State): AgentEngine[] =>
   ENGINE_IDS.filter((e) => !isExternalEngine(e) || s.engineAuth[e]?.state === 'ready' || !!s.usageStats?.engines.includes(e) || s.usageFilters.engine === e)
@@ -23,9 +24,10 @@ export function RowMark({ engine }: { engine: AgentEngine }): React.JSX.Element 
 }
 
 export function EngineFootnote({ engines }: { engines: readonly AgentEngine[] }): React.JSX.Element | null {
+  const t = useT()
   const late = engines.filter((e) => e !== 'claude')
   if (late.length === 0) return null
-  return <p className="ins-footnote">{late.map((e) => ENGINE_NAME[e]).join(' and ')} turns from before this version aren’t counted.</p>
+  return <p className="ins-footnote">{t('schedules.insights.footnote', { engines: t.list(late.map((e) => ENGINE_NAME[e])) })}</p>
 }
 
 export function EngineSeg({ current, onPick }: { current: UsageEngine; onPick: (engine: UsageEngine) => void }): React.JSX.Element {
@@ -34,10 +36,11 @@ export function EngineSeg({ current, onPick }: { current: UsageEngine; onPick: (
       {label}
     </button>
   )
+  const t = useT()
   const engines = useStore(useShallow(segEngines))
   return (
-    <div className="seg eng-seg" role="radiogroup" aria-label="Engine">
-      {option('all', 'All')}
+    <div className="seg eng-seg" role="radiogroup" aria-label={t('schedules.insights.engine')}>
+      {option('all', t('schedules.insights.all'))}
       {engines.map((e) => {
         const Mark = ENGINE_MARK[e]
         return option(

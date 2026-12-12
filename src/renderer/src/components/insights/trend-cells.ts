@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { UsageDayBucket, UsageFilters, UsageHourBucket, UsageTimeBucket } from '@shared/protocol'
+import { getT } from '../../i18n'
 
 const DAY_MS = 86_400_000
 const MAX_BARS = 60
@@ -29,13 +30,13 @@ function localDayKey(d: Date): string {
 }
 
 function fmtDay(day: string): string {
-  return parseDay(day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  return getT().date(parseDay(day), { month: 'short', day: 'numeric' })
 }
 
 function fmtHour(hour: number): string {
   const d = new Date()
   d.setHours(hour, 0, 0, 0)
-  return d.toLocaleTimeString(undefined, { hour: 'numeric' })
+  return getT().time(d, { hour: 'numeric' })
 }
 
 export function dayDomain(byDay: readonly { day: string }[], window: UsageFilters['window']): string[] {

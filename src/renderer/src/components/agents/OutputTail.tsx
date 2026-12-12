@@ -4,6 +4,7 @@ import type { SessionTask, TaskOutputTail } from '@shared/protocol'
 import { formatBytes } from '../../fileviewer/bytes'
 import { plainTerminalText } from '../../tasks/terminal-text'
 import { isTaskRunning } from '../../tasks/task-status'
+import { useT } from '../../i18n'
 
 const POLL_MS = 1500
 const FOLLOW_PX = 24
@@ -38,6 +39,7 @@ export function ShellOutput({ read, task }: { read: ReadTaskOutput; task: Sessio
 }
 
 export function OutputTail({ tail, live }: { tail: TaskOutputTail; live: boolean }) {
+  const t = useT()
   const text = plainTerminalText(tail.output, tail.truncated)
   const preRef = useRef<HTMLPreElement>(null)
   const follow = useRef(true)
@@ -46,10 +48,10 @@ export function OutputTail({ tail, live }: { tail: TaskOutputTail; live: boolean
     if (el && follow.current) el.scrollTop = el.scrollHeight
   }, [text])
   return (
-    <section className="bt-tail" aria-label="Output">
+    <section className="bt-tail" aria-label={t('schedules.bg.output')}>
       <div className="bt-tail-head">
-        <span className="ad-section-label">Output</span>
-        {tail.truncated && <span className="bt-tail-size">Last 8 KB of {formatBytes(tail.totalBytes)}</span>}
+        <span className="ad-section-label">{t('schedules.bg.output')}</span>
+        {tail.truncated && <span className="bt-tail-size">{t('schedules.bg.lastKb', { size: formatBytes(tail.totalBytes) })}</span>}
       </div>
       {text ? (
         <pre
@@ -63,7 +65,7 @@ export function OutputTail({ tail, live }: { tail: TaskOutputTail; live: boolean
           {text}
         </pre>
       ) : (
-        <p className="bt-tail-empty">{live ? 'No output yet.' : 'No output.'}</p>
+        <p className="bt-tail-empty">{t(live ? 'schedules.bg.noOutputYet' : 'schedules.bg.noOutput')}</p>
       )}
     </section>
   )

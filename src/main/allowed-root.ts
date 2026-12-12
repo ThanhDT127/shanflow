@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { existsSync, readFileSync, realpathSync } from 'fs'
-import { resolve, sep, join, dirname } from 'path'
+import { resolve, sep, join, dirname, basename } from 'path'
 import { homedir } from 'os'
 import { imageMime } from '@shared/file-lang'
 import { isSharePath } from '@shared/share-path'
@@ -11,13 +11,12 @@ export function viewerRoots(store: ProjectStore): string[] {
 }
 
 export function canonicalPath(p: string): string {
-  const abs = resolve(p)
   try {
-    return realpathSync.native(abs)
+    return realpathSync.native(p)
   } catch {
-    const parent = dirname(abs)
-    if (parent === abs) return abs
-    return join(canonicalPath(parent), abs.slice(parent.length + 1))
+    const parent = dirname(p)
+    if (parent === p) return resolve(p)
+    return join(canonicalPath(parent), basename(p))
   }
 }
 

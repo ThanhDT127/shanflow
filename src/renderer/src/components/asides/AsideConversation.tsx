@@ -9,12 +9,12 @@ import { ForkGlyph, MsgGlyph } from './asideGlyphs'
 import { AsideExchange } from './AsideExchange'
 import { oneLine } from './asideFormat'
 import { useAsideFollow } from './useAsideFollow'
-
-const START_TIP = 'Fresh copy of the session'
+import { useT } from '../../i18n'
 
 function MessageChip({ sessionId, message }: { sessionId: string; message: AsideMessageRef }) {
+  const t = useT()
   const show = useStore((s) => s.showAsideMessage)
-  const act = message.id ? { ...activateProps(() => show(sessionId, message), 'button'), 'data-tip': 'Show in thread' } : {}
+  const act = message.id ? { ...activateProps(() => show(sessionId, message), 'button'), 'data-tip': t('thread.aside.showInThread') } : {}
   return (
     <span className={message.id ? 'iref' : 'iref plain'} {...act}>
       <span className="g">
@@ -26,28 +26,31 @@ function MessageChip({ sessionId, message }: { sessionId: string; message: Aside
 }
 
 function Scope({ sessionId, aside }: { sessionId: string; aside: Aside }) {
+  const t = useT()
   const { scope } = aside
   if (scope.kind === 'explain')
     return (
       <>
-        <span className="al">Break down</span>
+        <span className="al">{t('thread.aside.breakDown')}</span>
         <MessageChip sessionId={sessionId} message={scope.message} />
       </>
     )
   if (scope.kind === 'message') return <MessageChip sessionId={sessionId} message={scope.message} />
-  return <span className="al">{scope.kind === 'before-first-turn' ? 'Before the first turn' : 'Whole session'}</span>
+  return <span className="al">{t(scope.kind === 'before-first-turn' ? 'thread.aside.beforeFirst' : 'thread.aside.wholeSession')}</span>
 }
 
 function startedWhen(at: number): string {
-  const day = dayLabel(at, Date.now())
-  return day === 'Today' ? timeLabel(at) : `${day} ${timeLabel(at)}`
+  const now = Date.now()
+  const day = dayLabel(at, now)
+  return day === dayLabel(now, now) ? timeLabel(at) : `${day} ${timeLabel(at)}`
 }
 
 export function AsideStart({ sessionId, aside }: { sessionId: string; aside: Aside | undefined }) {
+  const t = useT()
   return (
-    <div className="a-head" data-tip={START_TIP}>
+    <div className="a-head" data-tip={t('thread.aside.startTip')}>
       <ForkGlyph />
-      {aside ? <Scope sessionId={sessionId} aside={aside} /> : <span className="al">New side chat</span>}
+      {aside ? <Scope sessionId={sessionId} aside={aside} /> : <span className="al">{t('thread.aside.new')}</span>}
       <span className="rule" />
       {aside && <span className="when">{startedWhen(aside.startedAt)}</span>}
     </div>

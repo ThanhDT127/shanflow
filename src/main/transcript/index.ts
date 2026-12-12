@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-export { encodeProjectDir, projectTranscriptsDir, transcriptDir, transcriptPath } from './location'
+export { claudeConfigDir, encodeProjectDir, projectsRoot, projectTranscriptsDir, transcriptDir, transcriptPath } from './location'
 export { chainFrames, warmChain, type ChainFrame } from './chain-index'
 export {
   MAX_READ_BYTES,

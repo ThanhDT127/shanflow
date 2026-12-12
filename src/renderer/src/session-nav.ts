@@ -8,8 +8,10 @@ import { needLabel, sessionAsk } from './components/lib/presence'
 import { focusWaitingCard } from './components/thread/gates/card-keys'
 import { trace } from './components/lib/trace'
 import { parentOf } from './store/nesting'
+import { focusedProject } from './store/slices/project-focus'
 import { focusRegion } from './shortcuts/regions'
 import { openSessionAnywhere } from './place-nav'
+import { getT } from './i18n'
 
 type AppState = ReturnType<typeof useStore.getState>
 
@@ -29,7 +31,7 @@ export function stepWorkspace(s: AppState, dir: 1 | -1): void {
   if (!to) return
   log('workspace.step', { dir, to: to.id })
   s.switchWorkspace(to.id)
-  s.flashHint(`Workspace: ${to.name}`, 2000)
+  s.flashHint(getT()('chrome.workspace.switchTip', { name: to.name }), 2000)
 }
 
 const rowOf = (id: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-session="${CSS.escape(id)}"]`)
@@ -52,6 +54,8 @@ export function unhideSession(s: AppState, session: AppState['sessions'][number]
   if (sidebar && !s.sidebarOpen) s.toggleSidebar()
   const q = s.sidebarFilter?.trim().toLowerCase()
   if (q && !session.title.toLowerCase().includes(q)) s.setSidebarFilter(null)
+  const focus = focusedProject(s)
+  if (focus && focus !== session.projectId) s.focusProject(null)
   if (!s.expanded[session.projectId]) s.toggleProject(session.projectId)
   let top = session
   for (let p = parentOf(s.sessions, session); p; p = parentOf(s.sessions, p)) {
@@ -115,7 +119,7 @@ function focusCardSoon(id: string, frames = 120): void {
 export function goToWaiting(s: AppState): void {
   if (focusWaitingCard()) return
   const w = longestWaiting(s)
-  if (!w) return s.flashHint('Nothing waiting', 2000)
+  if (!w) return s.flashHint(getT()('chrome.nav.nothingWaiting'), 2000)
   log('waiting.switch', { to: w.id })
   s.flashHint(`${w.kind} · ${w.title}`, 3000)
   toCard = w.id

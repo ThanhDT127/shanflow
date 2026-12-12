@@ -2,7 +2,11 @@
 import { basename, dirname } from 'path'
 import type { ChangeType, DiffLine, FileChange } from '@shared/protocol'
 
+export const DIFF = ['diff', '--no-ext-diff', '--no-color', '--src-prefix=a/', '--dst-prefix=b/']
+
 const MAX_DIFF_LINES = 600
+
+export const OMITTED: DiffLine = { type: 'hunk', text: '@@ … diff omitted — bulk change @@' }
 
 export function parseUnifiedDiff(text: string): {
   hunks: DiffLine[]

@@ -11,6 +11,9 @@ import { effectiveStatus, rosterGlyph } from '../lib/presence'
 import { nearLimitSessionState } from '../lib/near-limit'
 import { quitCompactTip, quitListed, quitRow, quitSize, type QuitRow } from './quit-rows'
 import { trace } from '../lib/trace'
+import type { MessageKey } from '@shared/i18n'
+import { getT, useT } from '../../i18n'
+import { Button } from '../controls'
 
 const log = trace('quit')
 
@@ -74,7 +77,7 @@ export function useQuitCompaction(say: (text: string) => void) {
     await store.compact(id)
     await settled(id)
     mark('compacted')
-    say(`${name}: compacted.`)
+    say(getT()('chrome.quit.outcomeCompacted', { name }))
   }
   const inflight = Object.values(outcomes).some((o) => o !== 'compacted')
   return { outcomes, inflight, compact }
@@ -94,30 +97,35 @@ function useRowName(row: QuitRow, mixed: boolean): { name: string; tip: string }
   const now = Date.now()
   const state = nearLimitSessionState(row, session?.lastActiveAt ?? now, now)
   const where = project ? `${state} — ${project.name}` : state
-  return { name: session?.title || 'Untitled session', tip: mixed ? `${where} · ${ENGINE_NAME[row.engine]}` : where }
+  return { name: session?.title || getT()('chrome.untitledSession'), tip: mixed ? `${where} · ${ENGINE_NAME[row.engine]}` : where }
 }
 
-const OUTCOME_WORDS: Record<QuitOutcome, string> = { stopping: 'stopping…', compacting: 'compacting…', compacted: 'compacted' }
+const OUTCOME_WORDS: Record<QuitOutcome, MessageKey> = {
+  stopping: 'chrome.quit.stopping',
+  compacting: 'chrome.quit.compacting',
+  compacted: 'chrome.quit.compacted'
+}
 
 function RowAnswer({ row, name, outcome, onCompact }: Omit<RowProps, 'sized' | 'mixed'> & { name: string }) {
+  const t = useT()
   if (outcome)
     return (
       <span className="res">
         {outcome !== 'compacted' && <span className="spin" />}
-        {OUTCOME_WORDS[outcome]}
+        {t(OUTCOME_WORDS[outcome])}
       </span>
     )
   return (
     row.compactable && (
-      <button
-        type="button"
-        className={`btn${row.live ? ' stops' : ''}`}
-        aria-label={`Compact ${name}`}
+      <Button
+        small
+        className={row.live ? 'stops' : undefined}
+        aria-label={t('chrome.quit.compactName', { name })}
         data-tip={quitCompactTip(row)}
         onClick={(e) => onCompact(row, name, e.currentTarget)}
       >
-        Compact
-      </button>
+        {t('chrome.quit.compact')}
+      </Button>
     )
   )
 }
@@ -129,6 +137,7 @@ export function QuitSessionRow({ row, outcome, sized, mixed, onCompact }: RowPro
     rosterGlyph(effectiveStatus(sessionStatus(s, id) ?? 'idle', s.tasks[id]), false, s.offline[id] ?? false)
   )
   const size = sized && row.tokens !== undefined ? quitSize(row.tokens) : undefined
+  const t = useT()
   return (
     <li data-id={id}>
       <span className="gl">
@@ -139,7 +148,7 @@ export function QuitSessionRow({ row, outcome, sized, mixed, onCompact }: RowPro
         {mixed && <EngineMark engine={row.engine} className="eng" />}
       </span>
       {size && (
-        <span className={`sz${row.compactable && outcome !== 'compacted' ? ' hot' : ''}`} data-tip={`${size} tokens`}>
+        <span className={`sz${row.compactable && outcome !== 'compacted' ? ' hot' : ''}`} data-tip={t('chrome.ctx.tokens', { n: size })}>
           {size}
         </span>
       )}

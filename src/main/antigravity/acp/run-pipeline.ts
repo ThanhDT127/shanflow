@@ -74,6 +74,14 @@ export class AcpPipeline {
     return [...this.answers.values()].join('')
   }
 
+  public get lastAnswer(): string | undefined {
+    return [...this.answers.values()].at(-1)
+  }
+
+  public retried(): void {
+    this.answers.clear()
+  }
+
   public known(toolCallId: string): AcpPayload | undefined {
     return this.calls.get(toolCallId)
   }

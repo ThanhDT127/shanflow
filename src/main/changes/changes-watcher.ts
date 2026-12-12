@@ -49,9 +49,9 @@ function isRelevant(relPath: string | null): boolean {
 export class ChangesWatchers {
   private readonly entries = new Map<string, Entry>()
 
-  constructor(private readonly watchTree: TreeWatcher = defaultTreeWatcher) {}
+  public constructor(private readonly watchTree: TreeWatcher = defaultTreeWatcher) {}
 
-  acquire(cwd: string, onDirty: DirtyListener): () => void {
+  public acquire(cwd: string, onDirty: DirtyListener): () => void {
     let entry = this.entries.get(cwd)
     if (!entry) {
       const created: Entry = {
@@ -77,7 +77,7 @@ export class ChangesWatchers {
     }
   }
 
-  closeAll(): void {
+  public closeAll(): void {
     for (const entry of this.entries.values()) {
       if (entry.timer) clearTimeout(entry.timer)
       entry.handle.close()

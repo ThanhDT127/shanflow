@@ -11,6 +11,8 @@ import { weekdayClock } from '../../schedules/when-words'
 import { trace } from '../../lib/trace'
 import { FactDot } from '../../lib/FactDot'
 import { FindingRow } from '../review/FindingRow'
+import { getT, useT } from '../../../i18n'
+import { richT } from '../../../i18n/rich'
 
 const log = trace('thread')
 
@@ -23,7 +25,7 @@ function gistMarkdown(gist: string): string {
   if (!gist.endsWith(GIST_CUT)) return gist
   const head = gist.slice(0, -GIST_CUT.length)
   const fences = [...head.matchAll(FENCE_RE)].map((m) => m[1])
-  const rest = `… [Read the rest ↦](${REST_HREF})`
+  const rest = `… [${getT()('thread.report.readRest')}](${REST_HREF})`
   return fences.length % 2 ? `${head}\n${fences.at(-1)}\n\n${rest}` : `${head}${rest}`
 }
 
@@ -39,6 +41,7 @@ export const ReportTurn = memo(function ReportTurn({ item }: { item: UserItem })
 })
 
 function ReportLine({ row, at }: { row: ChildReportRow; at: number | undefined }) {
+  const t = useT()
   const listed = useStore((s) => s.sessions.some((x) => x.id === row.childId))
   const openSession = useStore((s) => s.openSession)
   const [open, setOpen] = useState(false)
@@ -65,7 +68,7 @@ function ReportLine({ row, at }: { row: ChildReportRow; at: number | undefined }
       >
         <NestUp />
         <span className="act-target">
-          <span className="nm">{row.title}</span> reported back
+          {richT(t, 'thread.report.reportedBack', { name: <span className="nm">{row.title}</span> })}
         </span>
         <span className="act-status">
           <Outcome outcome={row.outcome} engine={row.engine} />
@@ -79,13 +82,13 @@ function ReportLine({ row, at }: { row: ChildReportRow; at: number | undefined }
             <button
               type="button"
               className="rp-open"
-              data-tip={`Open “${row.title}”`}
+              data-tip={t('thread.nest.open', { name: row.title })}
               onClick={(e) => {
                 e.stopPropagation()
                 openChild()
               }}
             >
-              open ↦
+              {t('thread.scheduleNote.open')}
             </button>
           )}
         </span>
@@ -99,8 +102,9 @@ function ReportLine({ row, at }: { row: ChildReportRow; at: number | undefined }
 const hasBody = (row: ChildReportRow): boolean => !!row.gist || !!row.findings?.length
 
 function OpenFindings({ n }: { n: number }) {
+  const t = useT()
   if (!n) return null
-  return <span className="act-stat">{n === 1 ? '1 open finding' : `${n} open findings`}</span>
+  return <span className="act-stat">{t('thread.report.openFindings', { count: n })}</span>
 }
 
 function ReportBody({ row, onRest }: { row: ChildReportRow; onRest: () => void }) {
@@ -119,24 +123,25 @@ function ReportBody({ row, onRest }: { row: ChildReportRow; onRest: () => void }
 }
 
 function Outcome({ outcome, engine }: { outcome: ChildOutcome; engine: AgentEngine }) {
+  const t = useT()
   const openSettings = useStore((s) => s.openSettings)
   const name = ENGINE_NAME[engine]
   switch (outcome.kind) {
     case 'finished':
       return null
     case 'stopped':
-      return <OutcomeWord tone="halt" glyph={<rect x="3" y="3" width="6" height="6" rx="1" />}>stopped</OutcomeWord>
+      return <OutcomeWord tone="halt" glyph={<rect x="3" y="3" width="6" height="6" rx="1" />}>{t('thread.report.stopped')}</OutcomeWord>
     case 'failed':
-      return <OutcomeWord tone="fail" glyph={<path d="M3 3l6 6M9 3l-6 6" />}>failed</OutcomeWord>
+      return <OutcomeWord tone="fail" glyph={<path d="M3 3l6 6M9 3l-6 6" />}>{t('thread.report.failed')}</OutcomeWord>
     case 'limit': {
       return (
         <OutcomeWord glyph={<><circle cx="6" cy="6" r="4.6" /><path d="M6 3.4V6l1.8 1.1" /></>}>
           <span>
-            {`hit ${name}’s usage limit`}
+            {t('thread.report.hitLimit', { name })}
             {outcome.resetsAt !== undefined && (
               <>
                 <FactDot />
-                resets {weekdayClock(outcome.resetsAt)}
+                {t('thread.report.resets', { when: weekdayClock(outcome.resetsAt) })}
               </>
             )}
           </span>
@@ -147,10 +152,10 @@ function Outcome({ outcome, engine }: { outcome: ChildOutcome; engine: AgentEngi
       return (
         <span className="rp-out">
           <span>
-            {`signed out of ${name}`}
+            {t('thread.report.signedOut', { name })}
             <FactDot />
             <button type="button" className="fix" onClick={(e) => { e.stopPropagation(); openSettings(engine) }}>
-              Sign in
+              {t('thread.report.signIn')}
             </button>
           </span>
         </span>

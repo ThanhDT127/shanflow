@@ -102,27 +102,21 @@
 .dc-split {
   display: inline-flex;
   flex: none;
-  --seam: inset 1px 0 0 color-mix(in srgb, var(--accent-ink) 50%, transparent);
+  --seam: inset 1px 0 0 color-mix(in srgb, var(--accent-contrast) 25%, transparent);
 }
-html[data-theme='light'] .dc-split {
-  --seam: inset 1px 0 0 color-mix(in srgb, var(--accent-ink) 45%, transparent);
+.dc-split .btn.primary:first-child:not(:last-child) {
+  border-radius: var(--r-ctl) 0 0 var(--r-ctl);
 }
-.dc-split .dc-btn.primary:first-child:not(:last-child) {
-  border-radius: var(--r-2) 0 0 var(--r-2);
-}
-.dc-split .dc-btn.chev {
-  display: inline-flex;
-  align-items: center;
-  padding: 0 6px;
-  border-radius: 0 var(--r-2) var(--r-2) 0;
+.dc-split .btn.chev {
+  width: auto;
+  padding: 0 7px;
+  border-radius: 0 var(--r-ctl) var(--r-ctl) 0;
   box-shadow: var(--seam);
 }
-.dc-split .dc-btn.chev:hover,
-.dc-split .dc-btn.chev.on {
-  background: var(--primary-hover);
-  box-shadow: var(--seam);
+.dc-split .btn.chev.on {
+  background: var(--accent-hover);
 }
-.dc-split .dc-btn.chev .chev {
+.dc-split .btn.chev .chev {
   width: 10px;
   height: 10px;
 }
@@ -184,67 +178,20 @@ html[data-theme='light'] .dc-split {
   white-space: normal;
 }
 
+.dc .btn {
+  height: auto;
+  min-height: var(--ctl-h);
+  max-width: 100%;
+  padding-block: 4px;
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
 .dc-acts {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-}
-.dc-btn {
-  min-height: 26px;
-  max-width: 100%;
-  padding: 3px 10px;
-  border: 0;
-  border-radius: var(--r-2);
-  background: var(--surface-selected);
-  color: var(--text);
-  font: inherit;
-  font-weight: var(--fw-medium);
-  overflow-wrap: anywhere;
-  text-align: start;
-  cursor: pointer;
-}
-.dc-btn:hover {
-  box-shadow: inset 0 0 0 99px var(--surface-hover);
-}
-.dc-btn.primary {
-  --primary-fill: color-mix(in srgb, var(--accent-signal) 22%, var(--card));
-  --primary-hover: color-mix(in srgb, var(--accent-signal) 30%, var(--card));
-  background: var(--primary-fill);
-  color: var(--accent-ink);
-}
-html[data-theme='light'] .dc-btn.primary {
-  --primary-fill: color-mix(in srgb, var(--accent-signal) 50%, var(--card));
-  --primary-hover: color-mix(in srgb, var(--accent-signal) 62%, var(--card));
-  color: color-mix(in srgb, var(--text) 25%, var(--accent-ink-hover));
-}
-.dc-btn.primary:hover {
-  background: var(--primary-hover);
-  box-shadow: none;
-}
-.dc-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-  box-shadow: none;
-}
-.dc-btn.primary:disabled:hover {
-  background: var(--primary-fill);
-}
-.dc-btn:focus-visible {
-  outline: 1px solid var(--focus);
-  outline-offset: 1px;
-  box-shadow: none;
-}
-.dc-btn.default {
-  box-shadow: inset 0 0 0 1px var(--border-strong);
-}
-.dc-btn.default:hover {
-  box-shadow:
-    inset 0 0 0 1px var(--border-strong),
-    inset 0 0 0 99px var(--surface-hover);
-}
-.dc-btn.danger {
-  color: var(--danger);
 }
 .dc-in {
   height: 26px;
@@ -780,13 +727,13 @@ html[data-theme='light'] .dc-btn.primary {
   font-size: var(--fs-read);
   font-weight: var(--fw-medium);
 }
-.dc.next .dc-btn.default,
-.dc.next .dc-btn.default:hover {
+.dc.next .btn.default,
+.dc.next .btn.default:hover {
   background: var(--text);
   color: var(--bg);
   box-shadow: none;
 }
-.dc.next .dc-btn.default:hover {
+.dc.next .btn.default:hover {
   opacity: 0.88;
 }
 .nx-ctl {
@@ -851,7 +798,7 @@ html[data-theme='light'] .dc-btn.primary {
   color: var(--text-2);
   overflow-wrap: anywhere;
 }
-.dc.next .dc-btn .ic {
+.dc.next .btn .ic {
   width: 13px;
   height: 13px;
   stroke: currentColor;

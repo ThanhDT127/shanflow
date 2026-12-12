@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { execFile } from 'child_process'
 import { promisify } from 'util'
-import { join, relative, sep } from 'path'
+import { join, relative } from 'path'
 import { readdirSync } from 'fs'
 import type { DirEntry, FileRef } from '@shared/protocol'
 import { gitIsStub } from '../vcs/git-available'
@@ -217,7 +217,7 @@ export async function searchFiles(projectPath: string, query: string): Promise<F
   const scored = candidates
     .map((ref) => ({
       ref,
-      base: (ref.path.endsWith('/') ? ref.path.slice(0, -1) : ref.path).split(sep).pop() ?? ref.path
+      base: (ref.path.endsWith('/') ? ref.path.slice(0, -1) : ref.path).split(/[\\/]/).pop() ?? ref.path
     }))
     .filter(({ ref, base }) => !q || key(ref.path, base).includes(q))
     .sort((a, b) => {

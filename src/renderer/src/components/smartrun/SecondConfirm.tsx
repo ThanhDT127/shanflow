@@ -3,10 +3,12 @@ import { useState } from 'react'
 import type { SmartRunView } from '@shared/protocol'
 import { useStore } from '../../store'
 import { InlineConfirm } from '../lib/overlay/InlineConfirm'
-import { keyText } from '../lib/chords'
 import { pendingAsks } from './runMeta'
+import { useT } from '../../i18n'
+import { Button } from '../controls'
 
 export function SecondConfirm({ run }: { run: SmartRunView }): React.JSX.Element {
+  const t = useT()
   const openSmartRunConfirm = useStore((s) => s.openSmartRunConfirm)
   const runSmartRun = useStore((s) => s.runSmartRun)
   const updateSmartRun = useStore((s) => s.updateSmartRun)
@@ -19,7 +21,7 @@ export function SecondConfirm({ run }: { run: SmartRunView }): React.JSX.Element
     runSmartRun(run.id)
   }
   const single = asks.length === 1 ? asks[0] : null
-  const title = single ? single.ask : `Run “${run.name}”?`
+  const title = single ? single.ask : t('composer.run.confirm.title', { name: run.name })
   return (
     <div className="pane-body run-empty">
       <InlineConfirm className="second-confirm confirm" label={title.replaceAll('`', '')} onCancel={cancel}>
@@ -43,20 +45,20 @@ export function SecondConfirm({ run }: { run: SmartRunView }): React.JSX.Element
         <div className="sheet-allow">
           <label
             className="dontask"
-            data-tip={`Until ${single ? 'this step changes' : 'these steps change'}`}
+            data-tip={t(single ? 'composer.run.confirm.untilStep' : 'composer.run.confirm.untilSteps')}
           >
             <input type="checkbox" checked={dontAsk} onChange={(e) => setDontAsk(e.target.checked)} />
             <span className="box" aria-hidden="true">
-              <svg viewBox="0 0 12 12" strokeWidth={1.8}>
+              <svg className="dontask-tick" viewBox="0 0 12 12" strokeWidth={1.8}>
                 <path d="M2 6.5L4.8 9 10 3.5" />
               </svg>
             </span>
-            Don’t ask again
+            {t('composer.run.confirm.dontAsk')}
           </label>
         </div>
         <Acts
           red={red}
-          verb={single ? single.verb : 'Run'}
+          verb={single ? single.verb : t('composer.run.verb.run')}
           onGo={go}
           onCancel={cancel}
         />
@@ -66,15 +68,16 @@ export function SecondConfirm({ run }: { run: SmartRunView }): React.JSX.Element
 }
 
 function Acts(p: { red: boolean; verb: string; onGo: () => void; onCancel: () => void }): React.JSX.Element {
+  const t = useT()
   const cancel = (
-    <button type="button" className={p.red ? 'btn primary' : 'btn'} autoFocus={p.red} onClick={p.onCancel}>
-      Cancel <span className="key">{keyText({ key: 'Escape' })}</span>
-    </button>
+    <Button variant={p.red ? 'default' : 'secondary'} keys={{ key: 'Escape' }} autoFocus={p.red} onClick={p.onCancel}>
+      {t('common.cancel')}
+    </Button>
   )
   const action = (
-    <button type="button" className={p.red ? 'btn danger' : 'btn primary'} autoFocus={!p.red} onClick={p.onGo}>
+    <Button variant={p.red ? 'danger' : 'primary'} autoFocus={!p.red} onClick={p.onGo}>
       {p.verb}
-    </button>
+    </Button>
   )
   return (
     <div className="sheet-actions">

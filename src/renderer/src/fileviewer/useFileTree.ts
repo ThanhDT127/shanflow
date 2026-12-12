@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
 import type { DirEntry } from '@shared/protocol'
 import { trace } from '../components/lib/trace'
 import { collapseStep, expandStep, folderOf, pathAncestors } from '../components/lib/treeCollapse'
@@ -32,26 +32,64 @@ function readExpanded(root: string): Set<string> {
 }
 
 function loadDir(
-  root: string,
+  shown: RefObject<{ root: string | undefined }>,
   dirPath: string,
   setChildren: Dispatch<SetStateAction<Record<string, DirEntry[]>>>,
   setLoading: Dispatch<SetStateAction<ReadonlySet<string>>>
 ): void {
+  const token = shown.current
+  const root = token.root
+  if (!root) return
+  const live = (): boolean => shown.current === token
   setLoading((prev) => new Set(prev).add(dirPath))
   window.api
     .listRootDir(root, dirPath)
-    .then((entries) => setChildren((prev) => ({ ...prev, [dirPath]: entries })))
+    .then((entries) => live() && setChildren((prev) => ({ ...prev, [dirPath]: entries })))
     .catch((err) => {
       log.error('listRootDir', { dirPath, err: String(err) })
-      setChildren((prev) => ({ ...prev, [dirPath]: [] }))
+      if (live()) setChildren((prev) => ({ ...prev, [dirPath]: [] }))
     })
-    .finally(() =>
+    .finally(() => {
+      if (!live()) return
       setLoading((prev) => {
         const next = new Set(prev)
         next.delete(dirPath)
         return next
       })
-    )
+    })
+}
+
+function useFolderWatch(root: string | undefined, dirs: string[], load: (dirPath: string) => void): void {
+  const watched = useRef(new Map<string, string>())
+  useEffect(() => {
+    if (!root) return
+    const byPath = watched.current
+    const off = window.api.onFileChanged((c) => {
+      const dir = byPath.get(c.path)
+      if (dir !== undefined) load(dir)
+    })
+    return () => {
+      off()
+      for (const p of byPath.keys()) void window.api.unwatchViewerFile(p).catch(() => {})
+      byPath.clear()
+    }
+  }, [root, load])
+  const key = dirs.join('\n')
+  useEffect(() => {
+    if (!root) return
+    const byPath = watched.current
+    const next = new Map(key.split('\n').map((d) => [d ? `${root}/${d}` : root, d]))
+    for (const p of [...byPath.keys()]) {
+      if (next.has(p)) continue
+      byPath.delete(p)
+      void window.api.unwatchViewerFile(p).catch(() => {})
+    }
+    for (const [p, d] of next) {
+      if (byPath.has(p)) continue
+      byPath.set(p, d)
+      void window.api.watchViewerFile(p).catch(() => {})
+    }
+  }, [root, key])
 }
 
 export function useFileTree(
@@ -63,15 +101,17 @@ export function useFileTree(
   const [children, setChildren] = useState<Record<string, DirEntry[]>>({})
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const [loading, setLoading] = useState<ReadonlySet<string>>(new Set())
+  const shown = useRef({ root })
 
   const load = useCallback(
     (dirPath: string): void => {
-      if (root) loadDir(root, dirPath, setChildren, setLoading)
+      if (root) loadDir(shown, dirPath, setChildren, setLoading)
     },
     [root]
   )
 
   useEffect(() => {
+    shown.current = { root }
     setChildren({})
     setExpanded(root ? readExpanded(root) : new Set())
     setLoading(new Set())
@@ -84,6 +124,8 @@ export function useFileTree(
       if (!children[dirPath] && !loading.has(dirPath)) load(dirPath)
     }
   }, [expanded, revealDirs, children, loading, load])
+
+  useFolderWatch(root, ['', ...[...expanded].filter((d) => children[d])], load)
 
   useEffect(() => {
     if (!revealPath) return

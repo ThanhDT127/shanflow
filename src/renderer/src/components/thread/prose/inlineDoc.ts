@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { InlineDoc, TerminalOutputPart } from '@shared/protocol'
+import { getT } from '../../../i18n'
 
 const DIAGRAM_NAMES: Record<string, string> = {
   graph: 'Flowchart',
@@ -57,8 +58,8 @@ export function diagramDoc(chart: string): InlineDoc {
 
 export function terminalDoc(part: TerminalOutputPart): InlineDoc {
   const text = part.excerpt
-    ? part.excerpt.text || '(no output yet)'
-    : 'This terminal was closed before the message was sent, so no output went with it.'
+    ? part.excerpt.text || getT()('thread.term.noOutputYet')
+    : getT()('thread.term.closedBeforeSend')
   return { id: `term-${hash(`${part.name}\n${text}`)}`, text }
 }
 

@@ -12,8 +12,11 @@ import { ENTER, ESC, ownKeyTip } from '../lib/keyHint'
 import { useNow } from '../lib/useNow'
 import { LookupGlyph } from './asideGlyphs'
 import { fmtAsideCost, liveVerb, trailOf } from './asideFormat'
+import { useT } from '../../i18n'
+import { Button } from '../controls'
 
 function TrailItem({ lookup }: { lookup: AsideLookup }) {
+  const t = useT()
   const openFile = useStore((s) => s.openFile)
   const body = (
     <>
@@ -23,7 +26,7 @@ function TrailItem({ lookup }: { lookup: AsideLookup }) {
   )
   if (lookup.state === 'declined')
     return (
-      <span className="lk no" data-tip="Not allowed">
+      <span className="lk no" data-tip={t('thread.aside.notAllowed')}>
         {body}
       </span>
     )
@@ -42,11 +45,12 @@ function TrailItem({ lookup }: { lookup: AsideLookup }) {
 }
 
 export function AsideTrail({ lookups }: { lookups: AsideLookup[] }) {
+  const t = useT()
   const shown = trailOf(lookups)
   if (!shown.length) return null
   return (
     <div className="a-trail">
-      Looked up
+      {t('thread.aside.lookedUp')}
       {shown.map((l) => (
         <TrailItem key={`${l.kind}${l.label}${l.state}`} lookup={l} />
       ))}
@@ -55,73 +59,64 @@ export function AsideTrail({ lookups }: { lookups: AsideLookup[] }) {
 }
 
 export function AsideWebCard({ sessionId, lookup }: { sessionId: string; lookup: AsideLookup }) {
+  const t = useT()
   const answer = useStore((s) => s.answerAsideLookup)
   const pick = (a: AsideLookupAnswer) => () => answer(sessionId, lookup.id, a)
   if (lookup.kind === 'search')
     return (
       <DecisionCard className="aside-card">
-        <DcHead kind="search">Search the web?</DcHead>
+        <DcHead kind="search">{t('thread.aside.searchTitle')}</DcHead>
         <div className="dc-well">{lookup.target}</div>
         <div className="dc-acts">
-          <button
-            type="button"
-            className="dc-btn primary"
-            data-tip="This side chat only"
+          <Button
+            variant="primary"
+            data-tip={t('thread.aside.thisChatOnly')}
             {...ownKeyTip(ENTER)}
             onClick={pick('session')}
           >
-            Allow
-          </button>
-          <button
-            type="button"
-            className="dc-btn"
-            data-tip="Answer without it"
-            {...ownKeyTip(ESC)}
-            onClick={pick('deny')}
-          >
-            Don&rsquo;t allow
-          </button>
+            {t('common.allow')}
+          </Button>
+          <Button data-tip={t('thread.aside.answerWithout')} {...ownKeyTip(ESC)} onClick={pick('deny')}>
+            {t('thread.aside.dontAllow')}
+          </Button>
         </div>
       </DecisionCard>
     )
-  const site = { lead: 'Allow this site', tail: '' }
+  const noun = t('thread.allow.noun.site')
+  const line = (lead: string) => ({ lead, tail: '' })
   const items = [
-    {
-      key: 'once',
-      label: 'Allow once',
-      line: { lead: 'Allow this page', tail: ' this time only' },
-      pick: pick('once')
-    },
-    { key: 'turn', label: 'Allow this turn', line: { ...site, tail: ' until this turn ends' }, pick: pick('turn') }
+    { key: 'once', label: t('thread.approval.allowOnce'), line: line(t('thread.allow.once.page')), pick: pick('once') },
+    { key: 'turn', label: t('thread.allow.label.turn'), line: line(t('thread.allow.line.turn', { noun })), pick: pick('turn') }
   ]
   const primary = {
     key: 'session',
-    label: 'Allow this session',
-    line: { ...site, tail: ' in this side chat' },
+    label: t('thread.allow.label.session'),
+    line: line(t('thread.allow.line.session', { noun, span: t('thread.aside.thisSideChat') })),
     pick: pick('session')
   }
   return (
     <DecisionCard className="aside-card">
-      <DcHead kind="shield">Allow Claude to use this website?</DcHead>
+      <DcHead kind="shield">{t('thread.approval.title.useWebsite', { engine: 'Claude' })}</DcHead>
       <SiteWell url={lookup.target} />
       <div className="dc-acts">
         <AllowSplit primary={primary} items={items} primaryAttrs={ownKeyTip(ENTER)} />
-        <button type="button" className="dc-btn" data-tip="Deny" {...ownKeyTip(ESC)} onClick={pick('deny')}>
-          Deny
-        </button>
+        <Button data-tip={t('common.deny')} {...ownKeyTip(ESC)} onClick={pick('deny')}>
+          {t('common.deny')}
+        </Button>
       </div>
     </DecisionCard>
   )
 }
 
 export function AsideStatus({ entry }: { entry: AsideEntry }) {
+  const t = useT()
   const card = entry.lookups.find((l) => l.state === 'asking')
   const now = useNow(!card)
   const secs = fmtDuration(Math.max(0, Math.floor((now - entry.askedAt!) / 1000)))
-  const meta = entry.spent ? `${fmtAsideCost(entry.spent)} tokens · ${secs}` : secs
+  const meta = entry.spent ? `${t('thread.thinking.tokens', { tokens: fmtAsideCost(entry.spent) })} · ${secs}` : secs
   if (card) {
-    const why = `permission: ${card.kind === 'search' ? 'web search' : card.label}`
-    return <Band state="awaiting" word={null} meta={meta} held={{ what: 'Waiting on you', why }} />
+    const why = t('thread.band.why.permissionFor', { command: card.kind === 'search' ? t('thread.aside.webSearch') : card.label })
+    return <Band state="awaiting" word={null} meta={meta} held={{ what: t('thread.band.waitingOnYou'), why }} />
   }
   const verb = liveVerb(entry.lookups)
   return <Band state="working" word={verb && <span className="crest">{verb}</span>} meta={meta} />

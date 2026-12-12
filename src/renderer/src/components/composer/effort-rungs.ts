@@ -1,43 +1,34 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentEngine, ThinkingMode } from '@shared/protocol'
 import { ENGINE_IDS, capsOf } from '@shared/engines'
+import type { MessageKey } from '@shared/i18n'
+import { getT } from '../../i18n'
+import { withText } from '../../i18n/lazy'
 
 export type EffortRung = ThinkingMode
 
-export const RUNGS: { value: EffortRung; label: string; level: string; education: string }[] = [
-  { value: 'low', label: 'Low', level: 'low', education: 'Low — quickest, lightest on your limits' },
-  { value: 'medium', label: 'Medium', level: 'medium', education: 'Medium — everyday edits' },
-  { value: 'high', label: 'High', level: 'high', education: 'High — the durable default' },
-  {
-    value: 'extra',
-    label: 'Extra',
-    level: 'xhigh',
-    education: 'Extra — deepest reasoning on hard problems'
-  },
-  {
-    value: 'max',
-    label: 'Max',
-    level: 'high',
-    education: 'Max — High plus orchestrated multi-agent workflows'
-  },
-  {
-    value: 'ultra',
-    label: 'Ultra',
-    level: 'xhigh',
-    education: 'Ultra — Extra plus orchestrated multi-agent workflows'
-  }
+interface Rung {
+  value: EffortRung
+  label: string
+  level: string
+  education: string
+}
+
+const makeRung = (value: EffortRung, level: string, education: MessageKey = `composer.effort.${value}.teach`): Rung =>
+  withText({ value, level }, { label: `composer.effort.${value}.label`, education })
+
+export const RUNGS: Rung[] = [
+  makeRung('low', 'low'),
+  makeRung('medium', 'medium'),
+  makeRung('high', 'high'),
+  makeRung('extra', 'xhigh'),
+  makeRung('max', 'high'),
+  makeRung('ultra', 'xhigh')
 ]
 
-const OWN_RUNGS: Record<AgentEngine, Partial<Record<EffortRung, (typeof RUNGS)[number]>>> = {
+const OWN_RUNGS: Record<AgentEngine, Partial<Record<EffortRung, Rung>>> = {
   claude: {},
-  codex: {
-    ultra: {
-      value: 'ultra',
-      label: 'Ultra',
-      level: 'ultra',
-      education: 'Ultra — deepest reasoning; Codex hands work to sub-agents without being asked'
-    }
-  },
+  codex: { ultra: makeRung('ultra', 'ultra', 'composer.effort.ultra.codexTeach') },
   antigravity: {}
 }
 
@@ -55,9 +46,7 @@ export interface TierCopy {
 }
 
 const TIER_COPY: Record<AgentEngine, TierCopy> = {
-  claude: {
-    mark: '· workflows on'
-  },
+  claude: withText({}, { mark: 'composer.effort.workflowsOn' }),
   codex: {},
   antigravity: {}
 }
@@ -94,7 +83,7 @@ export function rungGated(rung: EffortRung, levels?: string[], engine: AgentEngi
 
 export function rungGateReason(rung: EffortRung, engine: AgentEngine = 'claude'): string {
   const r = rungsFor(engine).find((x) => x.value === rung)
-  return `${r?.label ?? rung} needs model support`
+  return getT()('composer.effort.gated', { rung: r?.label ?? rung })
 }
 
 export function availableRungs(levels?: string[], engine: AgentEngine = 'claude'): typeof RUNGS {

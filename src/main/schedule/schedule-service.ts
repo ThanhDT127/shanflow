@@ -16,6 +16,7 @@ import { ScheduleBook } from './schedule-book'
 import { planSave } from './schedule-rules'
 import { nextFireAt, scanFloor, toView } from './schedule-views'
 import { TaskFirer } from './task-firer'
+import type { UsageCounter } from '../ports/usage-counter'
 import {
   isRepeat,
   ScheduleError,
@@ -39,6 +40,8 @@ export {
 } from './schedule-types'
 
 const MAX_LAUNCHES_PER_TICK = 3
+const SAVED_FROM = { user: 'form', agent: 'agent', loop: 'loop' } as const
+const RUNS_IN = { 'new-session': 'new-session', 'kept-session': 'kept-session', session: 'same-session' } as const
 const NOT_FOUND = 'That schedule is gone.'
 const REPEAT_ENDED = 'That repeat has ended.'
 
@@ -50,9 +53,11 @@ export class ScheduleService {
   private readonly repeats: RepeatFirer
   private firing = false
   private catchUpLeft = false
+  private readonly usage: UsageCounter | undefined
 
   public constructor(deps: ScheduleServiceDeps) {
     const now = deps.now ?? Date.now
+    this.usage = deps.usage
     this.book = new ScheduleBook(deps.store, deps.notifier, () => deps.emit(this.list()))
     this.ctx = { book: this.book, launcher: deps.launcher, now, newId: deps.newId ?? (() => crypto.randomUUID()) }
     this.holds = new EngineHolds(now)
@@ -77,9 +82,10 @@ export class ScheduleService {
   }
 
   public save(draft: ScheduleDraft, source: SaveSource): ScheduleView {
-    const { task } = this.plan(draft, source)
+    const { task, before } = this.plan(draft, source)
     const saved = source === 'loop' ? { ...task, lastScheduledFor: task.enabledAt } : task
     this.book.put(saved)
+    if (!before) this.usage?.count('schedule.created', { from: SAVED_FROM[source], runs: RUNS_IN[saved.target.kind] })
     if (source === 'loop' && isRepeat(saved)) {
       const first: FireSlot = { scheduledFor: saved.enabledAt, reason: 'scheduled', attended: true }
       void Promise.resolve().then(() => this.repeats.due(saved, first))
@@ -108,6 +114,7 @@ export class ScheduleService {
   public async runNow(id: ScheduleId): Promise<RunNowResult> {
     const task = this.book.get(id)
     if (!task) throw new ScheduleError(NOT_FOUND, 'not-found')
+    if (this.keptExpired(task)) throw new ScheduleError(REPEAT_ENDED, 'not-found')
     if (!isRepeat(task)) return this.tasks.runNow(task)
     const fired = await this.repeats.due(task, { scheduledFor: this.ctx.now(), reason: 'run-now' })
     if (fired === 'ended') throw new ScheduleError(REPEAT_ENDED, 'not-found')
@@ -184,6 +191,7 @@ export class ScheduleService {
 
   private async fireIfDue(task: ScheduledTask, mode: FireMode): Promise<boolean> {
     if (isRepeat(task) && this.repeats.endIfExpired(task)) return false
+    if (this.keptExpired(task)) return false
     const now = this.ctx.now()
     const slot = task.enabled ? missedSlot(task.when, scanFloor(task), now, task.enabledAt) : null
     if (slot === null) return false
@@ -204,6 +212,12 @@ export class ScheduleService {
     const stamped = { ...task, lastScheduledFor: slot, enabled: task.enabled && !spent }
     this.book.put(stamped)
     return stamped
+  }
+
+  private keptExpired(task: ScheduledTask): boolean {
+    const expired = task.target.kind === 'kept-session' && task.expiresAt !== undefined && this.ctx.now() >= task.expiresAt
+    if (expired) this.book.remove(task.id)
+    return expired
   }
 
   private toView(task: ScheduledTask, now: number): ScheduleView {

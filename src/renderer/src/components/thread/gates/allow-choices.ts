@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { PermissionDecision, PermissionRequest } from '@shared/protocol'
+import type { MessageKey } from '@shared/i18n'
+import { getT } from '../../../i18n'
 import { fileCount, grantsNetwork, isClaudeEdit, toolLabel } from './approval-copy'
-
-export const MORE_WAYS = 'More ways to allow'
 
 export interface ScopeLine {
   lead: string
@@ -18,82 +18,95 @@ export interface ScopeItem {
   mode?: 'acceptEdits'
 }
 
+const CODE = '\u2063'
+
 const isCommand = (request: PermissionRequest): boolean =>
   !request.stdin &&
   (request.approvalKind === 'command' || (request.approvalKind === undefined && request.toolName === 'Bash'))
 
-function grantNoun(request: PermissionRequest): Omit<ScopeLine, 'tail'> {
+type Noun = { key: MessageKey; code?: string }
+
+function grantNoun(request: PermissionRequest): Noun {
   if (isCommand(request))
-    return request.commandPrefix ? { lead: 'Allow ', code: request.commandPrefix } : { lead: 'Allow this command' }
+    return request.commandPrefix ? { key: 'thread.allow.noun.code', code: request.commandPrefix } : { key: 'thread.allow.noun.command' }
   switch (request.approvalKind) {
     case 'command':
-      return { lead: 'Allow input to this command' }
+      return { key: 'thread.allow.noun.input' }
     case 'fileChange':
-      return { lead: fileCount(request) === 1 ? 'Allow edits to this file' : 'Allow edits to these files' }
+      return { key: fileCount(request) === 1 ? 'thread.allow.noun.editFile' : 'thread.allow.noun.editFiles' }
     case 'network':
-      return { lead: 'Allow this host' }
+      return { key: 'thread.allow.noun.host' }
     case 'permissions':
-      return { lead: grantsNetwork(request) ? 'Allow the network' : 'Allow more access' }
+      return { key: grantsNetwork(request) ? 'thread.allow.noun.network' : 'thread.allow.noun.moreAccess' }
     case 'mcpTool':
-      return { lead: 'Allow this tool' }
+      return { key: 'thread.allow.noun.tool' }
     case 'browserSite':
-      return { lead: 'Allow this site' }
+      return { key: 'thread.allow.noun.site' }
     case 'browserScript':
-      return { lead: 'Allow scripts on local pages' }
+      return { key: 'thread.allow.noun.scripts' }
     case 'browserUpload':
-      return { lead: 'Allow uploads' }
+      return { key: 'thread.allow.noun.uploads' }
     case 'terminal':
-      return { lead: 'Allow terminals' }
+      return { key: 'thread.allow.noun.terminals' }
     default:
       return request.toolName === 'SandboxNetworkAccess'
-        ? { lead: 'Allow this host' }
-        : { lead: 'Allow ', code: toolLabel(request.toolName) }
+        ? { key: 'thread.allow.noun.host' }
+        : { key: 'thread.allow.noun.code', code: toolLabel(request.toolName) }
   }
 }
 
-function onceNoun(request: PermissionRequest): string {
-  if (isCommand(request)) return 'this command'
-  if (isClaudeEdit(request)) return 'this edit'
+function onceKey(request: PermissionRequest): MessageKey {
+  if (isCommand(request)) return 'thread.allow.once.command'
+  if (isClaudeEdit(request)) return 'thread.allow.once.edit'
   switch (request.approvalKind) {
     case 'command':
-      return 'this input'
+      return 'thread.allow.once.input'
     case 'fileChange':
-      return fileCount(request) === 1 ? 'this edit' : 'these edits'
+      return fileCount(request) === 1 ? 'thread.allow.once.edit' : 'thread.allow.once.edits'
     case 'browserSite':
-      return 'this page'
+      return 'thread.allow.once.page'
     case 'browserScript':
-      return 'this script'
+      return 'thread.allow.once.script'
     case 'browserUpload':
-      return 'this upload'
+      return 'thread.allow.once.upload'
     default:
-      return 'this request'
+      return 'thread.allow.once.request'
   }
 }
 
-const UNTIL_TURN = ' until this turn ends'
+function scopeLine(text: string, code?: string): ScopeLine {
+  const at = text.indexOf(CODE)
+  return at < 0 || code === undefined ? { lead: text, tail: '' } : { lead: text.slice(0, at), code, tail: text.slice(at + 1) }
+}
+
+function nounLine(key: MessageKey, noun: Noun, params: Record<string, string> = {}): ScopeLine {
+  const t = getT()
+  return scopeLine(t(key, { ...params, noun: t(noun.key, { code: CODE }) }), noun.code)
+}
 
 export const lineText = (line: ScopeLine): string => `${line.lead}${line.code ?? ''}${line.tail}`
 
 export function allowChoices(
   request: PermissionRequest,
-  span = 'this session'
+  span = getT()('thread.allow.thisSession')
 ): { primary: ScopeItem; items: ScopeItem[] } {
+  const t = getT()
   const once: ScopeItem = {
     decision: 'allow-once',
-    label: 'Allow once',
-    line: { lead: `Allow ${onceNoun(request)}`, tail: ' this time only' }
+    label: t('thread.approval.allowOnce'),
+    line: scopeLine(t(onceKey(request)))
   }
   if (isClaudeEdit(request)) {
     return {
       primary: {
         decision: 'allow-session',
-        label: 'Allow this session',
-        line: { lead: 'Switches this session to Accept edits', tail: '' },
+        label: t('thread.allow.label.session'),
+        line: scopeLine(t('thread.allow.line.acceptEdits')),
         mode: 'acceptEdits'
       },
       items: [
         once,
-        { decision: 'allow-turn', label: 'Allow this turn', line: { lead: 'Allow all edits', tail: UNTIL_TURN } }
+        { decision: 'allow-turn', label: t('thread.allow.label.turn'), line: scopeLine(t('thread.allow.line.allEdits')) }
       ]
     }
   }
@@ -101,19 +114,19 @@ export function allowChoices(
   const turn: ScopeItem[] =
     request.canTurn === false
       ? []
-      : [{ decision: 'allow-turn', label: 'Allow this turn', line: { ...noun, tail: UNTIL_TURN } }]
+      : [{ decision: 'allow-turn', label: t('thread.allow.label.turn'), line: nounLine('thread.allow.line.turn', noun) }]
   if (request.canSession === false) return { primary: once, items: turn }
   const primary: ScopeItem = {
     decision: 'allow-session',
-    label: 'Allow this session',
-    line: { ...noun, tail: ` in ${span}` }
+    label: t('thread.allow.label.session'),
+    line: nounLine('thread.allow.line.session', noun, { span })
   }
   const all: ScopeItem[] = isCommand(request)
     ? [
         {
           decision: 'allow-all-commands',
-          label: 'Allow all commands',
-          line: { lead: 'Allow every command in this session', tail: '' },
+          label: t('thread.allow.label.allCommands'),
+          line: scopeLine(t('thread.allow.line.everyCommand')),
           apart: true
         }
       ]

@@ -2,7 +2,7 @@
 import { basename, dirname, isAbsolute, relative } from 'node:path'
 import type { ActionCard, ActionStatus, ChangeType, FileChange, SentMark } from '@shared/protocol'
 import { lineDiff } from '@shared/line-diff'
-import { appToolName, browserCard, busCard, codeReviewCard, computerCard, isBrowserCall, isBusCodeReview, isBusSend, isBusWrapUp, isComputerCall, isTerminalCall, terminalCard, wrapUpCard, type AppMcpCall } from '../app-mcp-cards'
+import { appToolName, browserCard, busCard, codeReviewCard, computerCard, crossAgentCard, isBrowserCall, isBusCodeReview, isBusCrossAgent, isBusSend, isBusWrapUp, isComputerCall, isTerminalCall, terminalCard, wrapUpCard, type AppMcpCall } from '../app-mcp-cards'
 import { BROWSER_SERVER, CODEX_BUS_SERVER, COMPUTER_SERVER, DIAGRAM_APP_SERVER, OWN_BUS_SERVER, TERMINAL_SERVER } from '../app-mcp-names'
 import { classify, label, summarize } from '../tool-format'
 import { isShellEgress, needsConfirm, shellDanger } from '../tool-danger'
@@ -118,6 +118,7 @@ function mcpCard(id: string, tool: ToolRef): ActionCard {
   if (isBusSend(call)) return busCard(call)
   if (isBusWrapUp(call)) return wrapUpCard(call)
   if (isBusCodeReview(call)) return codeReviewCard(call)
+  if (isBusCrossAgent(call)) return crossAgentCard(call)
   if (isBrowserCall(call)) return browserCard(call)
   if (isTerminalCall(call)) return terminalCard(call)
   if (isComputerCall(call)) return computerCard(call)

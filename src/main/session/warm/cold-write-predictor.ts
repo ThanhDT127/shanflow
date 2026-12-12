@@ -58,7 +58,7 @@ export class ColdWritePredictor {
   }
 
   private floorOf(session: Session, perCall: OptionOverrides = {}): number {
-    return coldWriteFloor(this.config.resolveTurnConfig(session, perCall).model)
+    return coldWriteFloor(this.config.effectiveOptions(session, perCall).model)
   }
 
   public atRiskRoster(): AtRiskEntry[] {

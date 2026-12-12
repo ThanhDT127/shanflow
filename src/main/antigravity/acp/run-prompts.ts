@@ -6,9 +6,13 @@ import { promptBlocks } from './prompt'
 import { endOf } from './run-end'
 import type { Live } from './run-deps'
 import { sleep, STOP_TIMINGS } from './stop'
-import type { ContentBlock, PromptResult } from './wire/types'
+import type { ContentBlock, PromptResult, Usage } from './wire/types'
 
 export const STALL_MS = 30_000
+
+export const RETRY_MS = 3_000
+
+export const RETRY_PROMPT = 'Continue.'
 
 export interface PromptHost {
   isEnded(): boolean
@@ -17,7 +21,10 @@ export interface PromptHost {
   end(end: AgyTurnEnd, result?: PromptResult): void
   endFailed(err: unknown): void
   notice(text: string): void
+  passing(end: AgyTurnEnd): boolean
+  retrying(delayMs: number): void
   stallMs?: number | undefined
+  retryMs?: number | undefined
   cancelWaitMs?: number | undefined
 }
 
@@ -32,6 +39,8 @@ export class AcpPrompts {
   private first: { live: Live; blocks: ContentBlock[]; request: Promise<PromptResult> } | undefined
   private dropped: Promise<PromptResult> | undefined
   private stall: ReturnType<typeof setTimeout> | undefined
+  private retried = false
+  private spentBefore: Usage | null | undefined
 
   public constructor(private readonly host: PromptHost) {}
 
@@ -108,6 +117,33 @@ export class AcpPrompts {
 
   private endWhenDrained(): void {
     if (this.outstanding > 0 || !this.firstResult) return
-    this.host.end(endOf(this.firstResult.stopReason), this.firstResult)
+    const end = endOf(this.firstResult.stopReason)
+    if (!this.retried && this.first && this.host.passing(end)) return void this.retry(this.first.live)
+    const usage = this.spentBefore && addUsage(this.spentBefore, this.firstResult.usage)
+    this.host.end(end, usage ? { ...this.firstResult, usage } : this.firstResult)
   }
+
+  private async retry(live: Live): Promise<void> {
+    this.retried = true
+    this.spentBefore = this.firstResult?.usage
+    this.firstResult = undefined
+    this.first = undefined
+    const delayMs = this.host.retryMs ?? RETRY_MS
+    log.info(`Google's side dropped the turn; trying once more in ${delayMs} ms`)
+    this.host.mark('retry')
+    live.pipeline.retried()
+    this.host.retrying(delayMs)
+    await sleep(delayMs)
+    if (this.host.isEnded()) return
+    if (this.host.running()) this.send(live, [{ type: 'text', text: RETRY_PROMPT }])
+    else this.host.end({ end: 'interrupted' })
+  }
+}
+
+const USAGE_KEYS = ['inputTokens', 'outputTokens', 'totalTokens', 'thoughtTokens', 'cachedReadTokens'] as const
+
+function addUsage(a: Usage, b: Usage | null | undefined): Usage {
+  const out: Usage = {}
+  for (const k of USAGE_KEYS) if (a[k] !== undefined || b?.[k] !== undefined) out[k] = (a[k] ?? 0) + (b?.[k] ?? 0)
+  return out
 }

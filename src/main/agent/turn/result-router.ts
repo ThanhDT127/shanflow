@@ -52,7 +52,7 @@ export interface ResultDeps {
 }
 
 export class ResultRouter {
-  constructor(
+  public constructor(
     private readonly deps: ResultDeps,
     private readonly wallRejected: () => boolean,
     private readonly work: TurnWorkMeter
@@ -68,7 +68,7 @@ export class ResultRouter {
     return this.deps.sessionId
   }
 
-  onResult(msg: SdkMessage): void {
+  public onResult(msg: SdkMessage): void {
     const mu = (msg as { modelUsage?: Record<string, ModelUsageEntry> }).modelUsage ?? {}
     const fill = this.deps.meter.resultContext(mu)
     const totalCostUsd = (msg as { total_cost_usd?: number }).total_cost_usd

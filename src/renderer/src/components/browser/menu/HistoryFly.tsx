@@ -6,16 +6,19 @@ import { addressText } from '../address'
 import { Flyout } from './Flyout'
 import { GlobeGlyph } from './menuIcons'
 import { dayLabel, timeLabel } from './when'
+import { useT } from '../../../i18n'
 
 export function HistoryFly({ pageId, close }: { pageId: string; close: () => void }): React.JSX.Element {
+  const t = useT()
   return (
-    <Flyout label="History" list>
+    <Flyout label={t('files.browser.menu.history')} list>
       <HistoryList pageId={pageId} close={close} />
     </Flyout>
   )
 }
 
 function HistoryList({ pageId, close }: { pageId: string; close: () => void }): React.JSX.Element | null {
+  const t = useT()
   const load = useStore((s) => s.loadBrowserHistory)
   const navigate = useStore((s) => s.navigateBrowser)
   const [rows, setRows] = useState<BrowserHistoryEntry[] | null>(null)
@@ -27,7 +30,7 @@ function HistoryList({ pageId, close }: { pageId: string; close: () => void }): 
     }
   }, [load, pageId])
   if (!rows) return null
-  if (rows.length === 0) return <div className="none">None yet</div>
+  if (rows.length === 0) return <div className="none">{t('files.browser.menu.noneYet')}</div>
   const now = Date.now()
   return (
     <>

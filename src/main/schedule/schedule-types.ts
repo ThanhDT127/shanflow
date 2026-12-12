@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { UsageCounter } from '../ports/usage-counter'
 import type {
   AgentEngine,
   FireReason,
@@ -39,6 +40,7 @@ export interface ScheduleServiceDeps {
   launcher: ScheduleLauncher
   notifier: ScheduleNotifier
   emit: (schedules: ScheduleView[]) => void
+  usage?: UsageCounter | undefined
   now?: () => number
   newId?: () => string
 }

@@ -11,6 +11,7 @@ import type { SessionReads } from '../session-reads'
 import { turnGist } from '../schedule/run-reporter'
 import type { TurnFacts } from './turn-ends'
 import type { TurnEvents, TurnFinish } from './turn-events'
+import { mainT } from '../../i18n/main-translator'
 
 export interface TurnEndNoticeDeps {
   notices: TurnNotices
@@ -74,7 +75,9 @@ export function notifies(facts: TurnFacts, finish: TurnFinish): boolean {
 }
 
 export function turnEndNotice(title: string, failed: boolean, text: string): { title: string; body: string } {
-  return { title: `${title || 'A session'} ${failed ? 'failed' : 'finished'}`, body: noticeLine(text) }
+  const { t } = mainT()
+  const name = title || t('main.notice.aSession')
+  return { title: t(failed ? 'main.notice.turn.failed' : 'main.notice.turn.finished', { title: name }), body: noticeLine(text) }
 }
 
 export function noticeLine(text: string): string {

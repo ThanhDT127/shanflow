@@ -21,6 +21,9 @@ export interface OpenRequest {
   where: McpWireOptions['where']
   settings: SessionSettings
   mode: PermissionMode
+  guidance?: string | undefined
+  compactAt?: number | undefined
+  compactDefault?: boolean | undefined
   signal?: AbortSignal | undefined
 }
 
@@ -30,13 +33,24 @@ export interface OpenedAcpSession {
   skippedHttp: string[]
   mcpCommands: string[]
   resumed: boolean
+  tier?: string | undefined
+}
+
+export function tierOf(state: Pick<SessionState, '_meta'> | undefined): string | undefined {
+  const name = state?._meta?.antigravity?.tier?.name?.trim()
+  return name ? name.replace(/^Google\s+/, '') : undefined
 }
 
 export const takesDirectories = (conn: Pick<AcpConnection, 'caps'>): boolean => !!conn.caps.sessionCapabilities?.additionalDirectories
 
 export function sessionParams(conn: Pick<AcpConnection, 'caps'>, profile: AgyProfile, req: OpenRequest): { params: NewSessionParams; skippedHttp: string[]; mcpCommands: string[] } {
   const { servers, skippedHttp } = toAcpMcpServers(req.specs, { http: profile.mcpHttp, where: req.where })
-  const params: NewSessionParams = { cwd: req.cwd, mcpServers: servers, ...(req.dirs.length && takesDirectories(conn) ? { additionalDirectories: req.dirs } : {}) }
+  const params: NewSessionParams = {
+    cwd: req.cwd,
+    mcpServers: servers,
+    ...(req.dirs.length && takesDirectories(conn) ? { additionalDirectories: req.dirs } : {}),
+    ...(req.guidance ? { _meta: { antigravity: { systemPrompt: { append: req.guidance } } } } : {})
+  }
   return { params, skippedHttp, mcpCommands: stdioCommands(servers) }
 }
 
@@ -48,7 +62,7 @@ export async function openAcpSession(conn: AcpConnection, profile: AgyProfile, m
   const acpSessionId = stored?.sessionId ?? fresh?.sessionId ?? ''
   const modes = new ModeTable(profile, state ?? {})
   await applySettings(conn, acpSessionId, modes, req)
-  return { acpSessionId, modes, skippedHttp, mcpCommands, resumed: stored !== undefined }
+  return { acpSessionId, modes, skippedHttp, mcpCommands, resumed: stored !== undefined, tier: tierOf(state) }
 }
 
 export async function applySettings(conn: AcpConnection, sessionId: string, modes: ModeTable, req: Pick<OpenRequest, 'settings' | 'mode' | 'signal'>): Promise<void> {

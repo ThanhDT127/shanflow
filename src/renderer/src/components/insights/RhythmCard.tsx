@@ -1,12 +1,16 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useRef, useState } from 'react'
 import type { UsageRhythm } from '@shared/protocol'
+import { getT, useT } from '../../i18n'
 
 const CELL = 13
 const GAP = 3
 const MIN_WEEKS = 12
 const MAX_WEEKS = 48
 const GUTTER = 26 + 8
+const MONDAY = new Date(2000, 0, 3)
+const WEDNESDAY = new Date(2000, 0, 5)
+const FRIDAY = new Date(2000, 0, 7)
 
 function localDayKey(d: Date): string {
   const pad = (n: number): string => String(n).padStart(2, '0')
@@ -22,9 +26,10 @@ export function peakHour(promptHours: number[]): string {
   const max = Math.max(...promptHours, 0)
   if (max === 0) return '—'
   const h = promptHours.indexOf(max)
+  const t = getT()
   const fmt = (hour: number): string => {
     const twelve = hour % 12 === 0 ? 12 : hour % 12
-    return `${twelve} ${hour < 12 ? 'AM' : 'PM'}`
+    return `${twelve} ${t(hour < 12 ? 'schedules.when.am' : 'schedules.when.pm')}`
   }
   const from = fmt(h)
   const to = fmt((h + 1) % 24)
@@ -43,6 +48,7 @@ interface Grid {
 }
 
 export function buildGrid(rhythm: UsageRhythm, weeks: number): Grid {
+  const t = getT()
   const today = new Date()
   today.setHours(0, 0, 0, 0)
   const start = new Date(today)
@@ -59,7 +65,7 @@ export function buildGrid(rhythm: UsageRhythm, weeks: number): Grid {
     const weekStart = new Date(start)
     weekStart.setDate(start.getDate() + w * 7)
     monthLabels.push(
-      weekStart.getMonth() !== prevMonth ? weekStart.toLocaleDateString(undefined, { month: 'short' }) : ''
+      weekStart.getMonth() !== prevMonth ? t.date(weekStart, { month: 'short' }) : ''
     )
     prevMonth = weekStart.getMonth()
 
@@ -77,8 +83,7 @@ export function buildGrid(rhythm: UsageRhythm, weeks: number): Grid {
         activeDays++
         counts.push(count)
       }
-      const ds = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-      const title = `${count === 0 ? 'no prompts' : `${count} prompt${count === 1 ? '' : 's'}`} · ${ds}`
+      const title = t('schedules.insights.rhythm.cell', { count, date: t.date(d, { month: 'short', day: 'numeric' }) })
       col.push({ count, title, lvl: level(count), fut: false })
     }
     cols.push(col)
@@ -116,6 +121,7 @@ function useFittedWeeks(): { wrapRef: React.RefObject<HTMLDivElement | null>; we
 }
 
 export function RhythmCard({ rhythm }: { rhythm: UsageRhythm }): React.JSX.Element {
+  const t = useT()
   const { wrapRef, weeks } = useFittedWeeks()
   const grid = buildGrid(rhythm, weeks)
   const ramp = [0, 22, 46, 70, 100]
@@ -123,34 +129,34 @@ export function RhythmCard({ rhythm }: { rhythm: UsageRhythm }): React.JSX.Eleme
   return (
     <div className="card rhythm">
       <div className="card-top">
-        <span className="lbl" data-tip="Ignores the window">
-          When work happens
+        <span className="lbl" data-tip={t('schedules.insights.rhythm.ignoresWindow')}>
+          {t('schedules.insights.rhythm.title')}
         </span>
       </div>
       <div className="rhythm-body">
         <div className="rhythm-reads">
           <div className="rr">
-            <span className="rr-k">Active days</span>
-            <span className="rr-v">{`${grid.activeDays} of ${grid.totalDays}`}</span>
+            <span className="rr-k">{t('schedules.insights.rhythm.activeDays')}</span>
+            <span className="rr-v">{t('schedules.insights.rhythm.ofTotal', { active: grid.activeDays, total: grid.totalDays })}</span>
           </div>
           <div className="rr">
-            <span className="rr-k">Peak hour</span>
+            <span className="rr-k">{t('schedules.insights.rhythm.peakHour')}</span>
             <span className="rr-v">{peakHour(rhythm.promptHours)}</span>
           </div>
           <div className="rr">
-            <span className="rr-k">Typical day</span>
-            <span className="rr-v">{grid.median > 0 ? `${grid.median} prompt${grid.median === 1 ? '' : 's'}` : '—'}</span>
+            <span className="rr-k">{t('schedules.insights.rhythm.typicalDay')}</span>
+            <span className="rr-v">{grid.median > 0 ? t('schedules.insights.rhythm.prompts', { count: grid.median }) : '—'}</span>
           </div>
         </div>
         <div className="rhythm-grid">
           <div className="actwrap" ref={wrapRef}>
             <div className="actdays" aria-hidden="true">
               <span />
-              <span>Mon</span>
+              <span>{t.date(MONDAY, { weekday: 'short' })}</span>
               <span />
-              <span>Wed</span>
+              <span>{t.date(WEDNESDAY, { weekday: 'short' })}</span>
               <span />
-              <span>Fri</span>
+              <span>{t.date(FRIDAY, { weekday: 'short' })}</span>
               <span />
             </div>
             <div className="actgrid">
@@ -159,7 +165,7 @@ export function RhythmCard({ rhythm }: { rhythm: UsageRhythm }): React.JSX.Eleme
                   <span key={i}>{m}</span>
                 ))}
               </div>
-              <div className="actmap" role="img" aria-label={`Prompts per day over the past ${grid.weeks} weeks`}>
+              <div className="actmap" role="img" aria-label={t('schedules.insights.rhythm.mapLabel', { weeks: grid.weeks })}>
                 {grid.cols.map((col, w) => (
                   <div key={w} className="actcol">
                     {col.map((cell, dow) =>
@@ -175,9 +181,9 @@ export function RhythmCard({ rhythm }: { rhythm: UsageRhythm }): React.JSX.Eleme
             </div>
           </div>
           <div className="actscale">
-            <span>{grid.weeks} weeks ago</span>
+            <span>{t('schedules.insights.rhythm.weeksAgo', { weeks: grid.weeks })}</span>
             <span className="ramp">
-              <span>Less</span>
+              <span>{t('schedules.insights.rhythm.less')}</span>
               {ramp.map((mix) => (
                 <i
                   key={mix}
@@ -187,9 +193,9 @@ export function RhythmCard({ rhythm }: { rhythm: UsageRhythm }): React.JSX.Eleme
                   }}
                 />
               ))}
-              <span>More</span>
+              <span>{t('schedules.insights.rhythm.more')}</span>
             </span>
-            <span>This week</span>
+            <span>{t('schedules.insights.thisWeek')}</span>
           </div>
         </div>
       </div>

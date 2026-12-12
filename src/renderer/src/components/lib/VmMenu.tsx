@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDismiss } from './overlay/useDismiss'
 import { closeToButton, focusChecked, menuButtonKeys, useKeyOpened } from './menu-nav'
+import { useT } from '../../i18n'
 
 const HOVER_OPEN_MS = 120
 const HOVER_CLOSE_MS = 200
@@ -95,6 +96,7 @@ export function VmMenu({
   }
 
   const cur = rungs.find((r) => r.id === current) ?? rungs[0]!
+  const t = useT()
   const btnLabel = buttonLabel ?? cur.label
 
   return (
@@ -108,7 +110,7 @@ export function VmMenu({
         className="vm-btn"
         aria-haspopup="menu"
         aria-expanded={!!open}
-        data-tip={hoverOpen ? '' : (title ?? 'View mode')}
+        data-tip={hoverOpen ? '' : (title ?? t('chrome.vm.viewMode'))}
         {...(ariaLabel ? { 'aria-label': ariaLabel } : {})}
         onClick={(e) => {
           markKey(e)
@@ -123,7 +125,7 @@ export function VmMenu({
           ref={menuRef}
           className="vm-menu"
           role="menu"
-          aria-label={label ?? 'View mode'}
+          aria-label={label ?? t('chrome.vm.viewMode')}
           onKeyDown={(e) => menuButtonKeys(e, menuRef.current!, close)}
         >
           {rungs.map((r) => [

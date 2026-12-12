@@ -7,6 +7,7 @@ import { useSessionTrust } from './useSessionTrust'
 import { BOX_TICK, CapSearch, matches } from './CapList'
 import type { PillMenu } from './pill-menu'
 import { trace } from '../lib/trace'
+import { useT } from '../../i18n'
 
 const log = trace('composer')
 
@@ -14,20 +15,19 @@ type Trust = ReturnType<typeof useSessionTrust>
 
 function TrustPop({ trust, style }: { trust: Trust; style: CSSProperties }) {
   const { activeId, peers, isTrusted, togglePeer, setMany } = trust
+  const t = useT()
   const [query, setQuery] = useState('')
   const shown = peers.filter((p) => matches(query, p.title, p.project))
   const clear = shown.some(isTrusted)
   return (
-    <div className="pill-dropdown cmenu-trust" role="menu" aria-label="Trusted sessions" style={style}>
+    <div className="pill-dropdown cmenu-trust" role="menu" aria-label={t('composer.trust.title')} style={style}>
       <div className="trust-head">
-        <span className="tp-title">Trusted sessions</span>
+        <span className="tp-title">{t('composer.trust.title')}</span>
         {shown.length > 0 && (
           <button
             type="button"
             className="tp-all"
-            data-tip={
-              query ? 'Listed sessions' : 'This project’s sessions'
-            }
+            data-tip={t(query ? 'composer.trust.listed' : 'composer.trust.project')}
             onClick={() => {
               log('trust-all', { sid: activeId, action: clear ? 'clear' : 'trust', shown: shown.length })
               setMany(
@@ -36,17 +36,17 @@ function TrustPop({ trust, style }: { trust: Trust; style: CSSProperties }) {
               )
             }}
           >
-            {clear ? 'Clear all' : 'Trust all'}
+            {t(clear ? 'composer.trust.clearAll' : 'composer.trust.trustAll')}
           </button>
         )}
       </div>
-      <div className="tp-why">Message these sessions without a confirmation prompt.</div>
+      <div className="tp-why">{t('composer.trust.why')}</div>
       {peers.length === 0 ? (
-        <div className="tp-empty">No peer sessions to trust yet.</div>
+        <div className="tp-empty">{t('composer.trust.empty')}</div>
       ) : (
         <>
-          <CapSearch value={query} placeholder="Filter sessions…" label="Filter sessions" onChange={setQuery} />
-          <div className="tp-list" role="group" aria-label="Sessions">
+          <CapSearch value={query} placeholder={t('composer.trust.filter')} label={t('composer.trust.filterLabel')} onChange={setQuery} />
+          <div className="tp-list" role="group" aria-label={t('composer.trust.sessions')}>
             {shown.map((p) => {
               const on = isTrusted(p)
               return (
@@ -70,7 +70,7 @@ function TrustPop({ trust, style }: { trust: Trust; style: CSSProperties }) {
                 </button>
               )
             })}
-            {shown.length === 0 && <div className="cap-empty">No sessions match.</div>}
+            {shown.length === 0 && <div className="cap-empty">{t('composer.trust.noMatch')}</div>}
           </div>
         </>
       )}
@@ -85,6 +85,7 @@ export function TrustPill({
   pillMenu: PillMenu
   setPillMenu: (fn: (m: PillMenu) => PillMenu) => void
 }) {
+  const t = useT()
   const trust = useSessionTrust()
   const { triggerRef, style } = useDropdown(pillMenu === 'trust', 300)
 
@@ -96,14 +97,14 @@ export function TrustPill({
         ref={triggerRef}
         type="button"
         className="pill trust-pill"
-        data-tip="Trusted sessions"
-        aria-label={`Trusted sessions, ${trust.trustCount} trusted`}
+        data-tip={t('composer.trust.title')}
+        aria-label={t('composer.trust.pillLabel', { count: trust.trustCount })}
         aria-haspopup="menu"
         aria-expanded={pillMenu === 'trust'}
         onClick={() => setPillMenu((m) => (m === 'trust' ? null : 'trust'))}
       >
         <SendPlane />
-        <span className="w">trust</span>
+        <span className="w">{t('composer.trust.pill')}</span>
         {trust.trustCount > 0 && <span className="trust-pill-count">{trust.trustCount}</span>}
       </button>
       {pillMenu === 'trust' && style && createPortal(<TrustPop trust={trust} style={style} />, document.body)}

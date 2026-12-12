@@ -7,11 +7,12 @@ import { childrenOf } from '../../store/nesting'
 import { userTurns } from '../../store/aside-model'
 import { useConfirmKeys } from '../lib/overlay/useConfirmKeys'
 import { onEscape } from '../lib/overlay/escape'
-import { keyText } from '../lib/chords'
 import { DetachConfirm } from './DetachConfirm'
 import type { MenuPos } from './RailMenu'
 import { trace } from '../lib/trace'
 import { FactDot } from '../lib/FactDot'
+import { useT } from '../../i18n'
+import { Button, type ButtonVariant } from '../controls'
 
 const log = trace('sidebar')
 
@@ -20,7 +21,6 @@ export type RowSheetKind =
   | { kind: 'archive' }
   | { kind: 'detach'; at: MenuPos; parentTitle?: string | undefined }
 
-const plural = (n: number): string => `${n} session${n === 1 ? '' : 's'}`
 
 export type Fact = readonly [count: number, what: string] | string
 
@@ -67,19 +67,19 @@ export function ConfirmSheet({
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const factsId = useId()
+  const t = useT()
   useConfirmKeys(ref, true)
-  const button = (a: SheetAction, cls: string) => (
-    <button
-      type="button"
-      className={cls}
-      data-tip={a.title}
+  const button = (a: SheetAction, variant: ButtonVariant) => (
+    <Button
+      variant={variant}
+      tip={a.title}
       onClick={() => {
         onClose()
         a.run()
       }}
     >
       {a.label}
-    </button>
+    </Button>
   )
 
   return createPortal(
@@ -109,11 +109,11 @@ export function ConfirmSheet({
           </div>
         )}
         <div className="sheet-actions">
-          {safe && button(safe, 'btn primary')}
-          <button type="button" className={safe ? 'btn' : 'btn default'} autoFocus onClick={onClose}>
-            Cancel <span className="key">{keyText({ key: 'Escape' })}</span>
-          </button>
-          {danger && button(danger, 'btn danger')}
+          {safe && button(safe, 'primary')}
+          <Button variant={safe ? 'secondary' : 'default'} keys={{ key: 'Escape' }} autoFocus onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          {danger && button(danger, 'danger')}
         </div>
       </div>
     </div>,
@@ -144,17 +144,18 @@ export function DeleteSessionSheet({ session, onClose }: { session: Session; onC
   const deleteSession = useStore((s) => s.deleteSession)
   const turns = useTurns(session.id)
   const kids = useKids(session)
+  const t = useT()
   const facts: Fact[] = []
-  if (turns > 0) facts.push([turns, turns === 1 ? 'turn' : 'turns'])
-  if (kids > 0) facts.push([kids, kids === 1 ? 'session under it stays' : 'sessions under it stay'])
+  if (turns > 0) facts.push([turns, t('chrome.facts.turns', { count: turns })])
+  if (kids > 0) facts.push([kids, t('chrome.facts.kidsStay', { count: kids })])
   return (
     <ConfirmSheet
-      label="Delete session"
+      label={t('chrome.palette.deleteSession')}
       className="del-session"
-      head={`Delete “${session.title}”?`}
-      body={factsLine([...facts, "can't be undone"])}
+      head={t('chrome.sheet.deleteHead', { title: session.title })}
+      body={factsLine([...facts, t('chrome.facts.cantUndo')])}
       danger={{
-        label: 'Delete',
+        label: t('common.delete'),
         run: () => {
           log('rail-menu', { action: 'delete', sessionId: session.id })
           void deleteSession(session.id)
@@ -168,13 +169,14 @@ export function DeleteSessionSheet({ session, onClose }: { session: Session; onC
 function ArchiveFamilySheet({ session, onClose }: { session: Session; onClose: () => void }) {
   const archiveSession = useStore((s) => s.archiveSession)
   const kids = useKids(session)
+  const t = useT()
   return (
     <ConfirmSheet
-      label="Archive session"
-      head={`Archive “${session.title}” and the ${plural(kids)} under it?`}
-      body="They’re archived with it. You can restore any of them from Archived."
+      label={t('chrome.sheet.archiveLabel')}
+      head={t('chrome.sheet.archiveHead', { title: session.title, count: kids })}
+      body={t('chrome.sheet.archiveBody')}
       safe={{
-        label: 'Archive',
+        label: t('chrome.sheet.archive'),
         run: () => {
           log('rail-menu', { action: 'archive', sessionId: session.id, kids })
           void archiveSession(session.id)

@@ -5,11 +5,13 @@ import type { Project, ProjectVcs } from '@shared/protocol'
 import { RemoveProjectSheet } from '../sidebar/RemoveProjectSheet'
 import { useCopyFeedback } from '../lib/clipboard'
 import { trace } from '../lib/trace'
+import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import { offeredExternal } from '../composer/engine-models'
 import { EngLbl } from './engine-controls'
 import { ClaudeStartRows, EngineStartRows } from './ProjectStartRows'
 import { FactDot } from '../lib/FactDot'
+import { Button } from '../controls'
 
 const api = window.api
 
@@ -24,6 +26,7 @@ const log = trace('settings')
 function FolderRow({ project }: { project: Project }) {
   const [vcs, setVcs] = useState<ProjectVcs | null>(null)
   const { copied, copy } = useCopyFeedback(() => project.path)
+  const t = useT()
 
   useEffect(() => {
     let cancelled = false
@@ -40,7 +43,7 @@ function FolderRow({ project }: { project: Project }) {
     <div className="set-row">
       <div className="info">
         <span className="lbl-row">
-          <b>Folder</b>
+          <b>{t('settings.project.folder')}</b>
         </span>
         <span className="mono-sub one-line" data-tip={project.path}>
           <span className="front-clip">
@@ -49,18 +52,18 @@ function FolderRow({ project }: { project: Project }) {
           {vcs?.git && vcs.branch && (
             <span className="tail">
               <FactDot />
-              git {vcs.branch}
+              {t('settings.project.gitBranch', { branch: vcs.branch })}
             </span>
           )}
         </span>
       </div>
       <div className="ctl ctl-pair">
-        <button type="button" className="btn sm" onClick={copy}>
-          {copied ? 'Copied' : 'Copy path'}
-        </button>
-        <button type="button" className="btn sm" onClick={() => void api.showInFinder(project.path)}>
-          Reveal ↗
-        </button>
+        <Button small onClick={copy}>
+          {copied ? t('common.copied') : t('settings.project.copyPath')}
+        </Button>
+        <Button small onClick={() => void api.showInFinder(project.path)}>
+          {t('settings.project.reveal')}
+        </Button>
       </div>
     </div>
   )
@@ -68,23 +71,23 @@ function FolderRow({ project }: { project: Project }) {
 
 function RemoveRow({ project }: { project: Project }) {
   const [asking, setAsking] = useState(false)
+  const t = useT()
   return (
     <div className="set-row danger-row">
       <div className="info">
-        <b>Remove from ShanFlow</b>
-        <span>The folder stays on disk.</span>
+        <b>{t('settings.project.remove.label')}</b>
+        <span>{t('settings.project.remove.consq')}</span>
       </div>
       <div className="ctl">
-        <button
-          type="button"
-          className="btn danger"
+        <Button
+          variant="danger"
           onClick={() => {
             log('removeProject-ask', { projectId: project.id })
             setAsking(true)
           }}
         >
-          Remove…
-        </button>
+          {t('settings.project.remove.button')}
+        </Button>
       </div>
       {asking && <RemoveProjectSheet project={project} onClose={() => setAsking(false)} />}
     </div>

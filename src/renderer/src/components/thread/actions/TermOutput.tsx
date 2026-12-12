@@ -6,6 +6,7 @@ import { FactDot } from '../../lib/FactDot'
 import { openInlineFromEvent } from '../../lib/openFile'
 import { IconCopyButton } from '../prose/CopyButton'
 import { COMMAND_NAME, commandDoc } from '../prose/inlineDoc'
+import { useT } from '../../../i18n'
 
 const SLACK_PX = 8
 
@@ -79,12 +80,13 @@ function TermLines({ text }: { text: string }) {
 }
 
 function TermTools({ cmd }: { cmd: string }) {
+  const t = useT()
   return (
     <div className="term-tools">
       <button
         className="term-tool"
-        aria-label="Open in viewer"
-        data-tip="Open in viewer"
+        aria-label={t('thread.term.openViewer')}
+        data-tip={t('thread.term.openViewer')}
         onClick={(e) => {
           e.stopPropagation()
           openInlineFromEvent(e, COMMAND_NAME, commandDoc(cmd))
@@ -92,19 +94,20 @@ function TermTools({ cmd }: { cmd: string }) {
       >
         <ExpandArrows />
       </button>
-      <IconCopyButton className="term-tool" label="Copy" tip="Copy" getText={() => cmd} />
+      <IconCopyButton className="term-tool" label={t('common.copy')} tip={t('common.copy')} getText={() => cmd} />
     </div>
   )
 }
 
 function ClipNote({ running }: { running: boolean }) {
+  const t = useT()
   return (
     <div className="term-clip">
-      Earlier output hidden
+      {t('thread.term.earlierHidden')}
       {running && (
         <>
           <FactDot />
-          shows when the command ends
+          {t('thread.term.showsWhenEnds')}
         </>
       )}
     </div>

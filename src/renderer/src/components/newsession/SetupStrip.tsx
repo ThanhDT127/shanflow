@@ -13,11 +13,8 @@ import { isComposing } from '../lib/keyboard'
 import { FactDot } from '../lib/FactDot'
 import { useEscape } from '../lib/overlay/escape'
 import { usePopFit } from './pop-fit'
+import { useT } from '../../i18n'
 
-const UNBORN_TIP = 'Needs a first commit'
-const WORKTREE_TIP = 'Separate checkout for this session'
-const NAME_PICK_TIP = 'Worktree'
-const BRANCH_IN_USE_TIP = 'Checked out in the project folder'
 
 function autoBranchFor(setup: WorktreeSetupInfo | null, taskText: string, projectName: string): string {
   const branches = new Set(setup?.branches.map((b) => b.name))
@@ -175,6 +172,7 @@ export function SetupStrip({ projectId, projectName, projectPath, taskText, onIs
     showSetup(info)
   }
 
+  const t = useT()
   const placeLabel = <PlaceLabel projectId={projectId} />
   if (placeWorktree || !setup) return placeLabel
   if (!setup.isGit) {
@@ -182,9 +180,9 @@ export function SetupStrip({ projectId, projectName, projectPath, taskText, onIs
       <>
         {placeLabel}
         <span className="wt-nogit">
-          <span className="msg">{initError ?? 'Not a git repo'}</span>
+          <span className="msg">{initError ?? t('chrome.git.notRepo')}</span>
           <button className="ghost init-git" disabled={initBusy} onClick={() => void initGit()}>
-            Initialize git
+            {t('chrome.setup.initGit')}
           </button>
         </span>
       </>
@@ -271,8 +269,8 @@ export function SetupStrip({ projectId, projectName, projectPath, taskText, onIs
   }
 
   function branchMeta(b: BranchInfo): string {
-    if (b.current) return 'current'
-    if (worktreeOf(b.name)) return 'worktree'
+    if (b.current) return t('chrome.setup.current')
+    if (worktreeOf(b.name)) return t('chrome.setup.worktreeWord')
     return relAge(b.lastCommitAt)
   }
 
@@ -280,7 +278,7 @@ export function SetupStrip({ projectId, projectName, projectPath, taskText, onIs
     <>
     {placeLabel}
     <span className="wt-group" ref={rootRef}>
-      <label className="ghost wt-toggle" data-tip={unborn ? UNBORN_TIP : WORKTREE_TIP}>
+      <label className="ghost wt-toggle" data-tip={t(unborn ? 'chrome.setup.unbornTip' : 'chrome.setup.worktreeTip')}>
         <input
           type="checkbox"
           id="wtOn"
@@ -288,7 +286,7 @@ export function SetupStrip({ projectId, projectName, projectPath, taskText, onIs
           disabled={unborn}
           onChange={(e) => toggleWorktree(e.target.checked)}
         />
-        Worktree
+        {t('chrome.setup.worktree')}
       </label>
       {}
       {wtOn && (
@@ -299,8 +297,8 @@ export function SetupStrip({ projectId, projectName, projectPath, taskText, onIs
               className="ghost wt-name-pick"
               aria-haspopup="menu"
               aria-expanded={openPop === 'name'}
-              aria-label={`Worktree name: ${wtName}`}
-              data-tip={NAME_PICK_TIP}
+              aria-label={t('chrome.setup.worktreeName', { name: wtName })}
+              data-tip={t('chrome.setup.worktree')}
               onClick={(e) => toggle('name', e.detail)}
             >
               <span className="ws-name">{wtName === '' ? '…' : wtName}</span>
@@ -311,10 +309,10 @@ export function SetupStrip({ projectId, projectName, projectPath, taskText, onIs
               className={`ctl-pop pick-pop wtname-pop${openPop === 'name' ? ' open' : ''} ${nameFit.className}`}
               style={nameFit.style}
               role="menu"
-              aria-label="Worktree"
+              aria-label={t('chrome.setup.worktree')}
             >
               <div className="bp-lbl">
-                Worktree
+                {t('chrome.setup.worktree')}
                 <FactDot />
                 {branchName === '' ? 'wt/…' : branchName}
               </div>
@@ -326,7 +324,7 @@ export function SetupStrip({ projectId, projectName, projectPath, taskText, onIs
                 aria-disabled={mustAdopt}
                 data-tip={
                   mustAdopt
-                    ? 'Branch already has a worktree'
+                    ? t('chrome.setup.branchHasWorktree')
                     : `${projectPath}/.claude/worktrees/${wtName}`
                 }
                 onClick={mustAdopt ? undefined : pickCreateName}
@@ -338,11 +336,11 @@ export function SetupStrip({ projectId, projectName, projectPath, taskText, onIs
                   value={nameChoice.kind === 'create' ? wtName : (nameEdit ?? '')}
                   placeholder="worktree-name"
                   spellCheck={false}
-                  aria-label="New worktree name"
+                  aria-label={t('chrome.setup.newWorktreeName')}
                   onChange={(e) => onNameInput(e.target.value)}
                   onKeyDown={onNameKey}
                 />
-                <span className="val">new</span>
+                <span className="val">{t('chrome.setup.new')}</span>
                 <Check className="tick" />
               </div>
               <WorktreeList
@@ -361,8 +359,8 @@ export function SetupStrip({ projectId, projectName, projectPath, taskText, onIs
               className="ghost branch-pick"
               aria-haspopup="menu"
               aria-expanded={openPop === 'branch'}
-              aria-label={`Branch: ${branchName}`}
-              data-tip={`Branch off ${base}`}
+              aria-label={t('chrome.setup.branchLabel', { branch: branchName })}
+              data-tip={t('chrome.setup.branchOff', { base })}
               onClick={(e) => toggle('branch', e.detail)}
             >
               <GitBranch className="gi" />
@@ -374,9 +372,9 @@ export function SetupStrip({ projectId, projectName, projectPath, taskText, onIs
               className={`ctl-pop pick-pop branch-pop${openPop === 'branch' ? ' open' : ''} ${branchFit.className}`}
               style={branchFit.style}
               role="menu"
-              aria-label="Branch"
+              aria-label={t('chrome.setup.branch')}
             >
-              <div className="bp-lbl">Create new</div>
+              <div className="bp-lbl">{t('chrome.setup.createNew')}</div>
               <div
                 className="bp-new"
                 role="menuitemradio"
@@ -390,16 +388,16 @@ export function SetupStrip({ projectId, projectName, projectPath, taskText, onIs
                   value={branchChoice.kind === 'create' ? branchName : (branchEdit ?? autoBranch)}
                   placeholder="new-branch-name"
                   spellCheck={false}
-                  aria-label="New branch name"
+                  aria-label={t('chrome.setup.newBranchName')}
                   onChange={(e) => onBranchInput(e.target.value)}
                   onKeyDown={onBranchKey}
                 />
-                <span className="val">off {base}</span>
+                <span className="val">{t('chrome.setup.off', { base })}</span>
                 <Check className="tick" />
               </div>
               <ListHead
-                label="Branches"
-                plural="branches"
+                label={t('chrome.setup.branches')}
+                kind="branch"
                 rows={setup.branches.length}
                 query={query}
                 onQuery={setQuery}
@@ -414,7 +412,7 @@ export function SetupStrip({ projectId, projectName, projectPath, taskText, onIs
                       role="menuitemradio"
                       aria-checked={branchChoice.kind === 'existing' && branchChoice.name === b.name}
                       disabled={taken}
-                      data-tip={taken ? BRANCH_IN_USE_TIP : undefined}
+                      data-tip={taken ? t('chrome.setup.branchInUse') : undefined}
                       onClick={() => pickBranch(b)}
                     >
                       <span className="nm">
@@ -425,7 +423,7 @@ export function SetupStrip({ projectId, projectName, projectPath, taskText, onIs
                     </button>
                   )
                 })}
-                {shownBranches.length === 0 && <NoMatch noun="branch" query={query} />}
+                {shownBranches.length === 0 && <NoMatch kind="branch" query={query} />}
               </div>
             </div>
           </span>

@@ -1,24 +1,27 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import { SheetTermViewport, TermGridProbe } from '../dock/terminal/TermViewport'
 import { Cmd } from './Cmd'
 import { SheetFrame } from './SheetFrame'
 import { useAgyTerminalRun } from './useAgyTerminalRun'
+import { Button } from '../controls'
 
 export function AgyVerifySheet() {
   const close = useStore((s) => s.closeSignIn)
   const [term, run] = useAgyTerminalRun('verify')
+  const t = useT()
 
   return (
-    <SheetFrame title="Verify your Google account" wide onClose={() => {}}>
+    <SheetFrame title={t('settings.signIn.agy.verifyTitle')} wide onClose={() => {}}>
       <div className="si-body">
         {term === 'manual' ? (
           <p className="si-fail">
-            Couldn’t open a terminal here. Run this in your own, then open the link it shows:
+            {t('settings.signIn.agy.verifyManual')}
             <Cmd text="agy" />
           </p>
         ) : (
-          <p>Antigravity’s CLI checks your account below. If it shows a Google link, open it and verify, then Close and Retry.</p>
+          <p>{t('settings.signIn.agy.verifyLead')}</p>
         )}
         {term !== 'manual' && (
           <div className="si-term">
@@ -27,9 +30,7 @@ export function AgyVerifySheet() {
         )}
       </div>
       <div className="sheet-actions">
-        <button type="button" className="btn" onClick={close}>
-          Close
-        </button>
+        <Button onClick={close}>{t('common.close')}</Button>
       </div>
     </SheetFrame>
   )

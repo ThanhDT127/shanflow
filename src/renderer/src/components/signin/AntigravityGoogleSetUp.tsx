@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { EngineAuth } from '@shared/protocol'
 import { AGY_INSTALL_CMD } from '@shared/antigravity'
+import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import { isMacPlatform } from '../lib/keyboard'
 import { SheetTermViewport, TermGridProbe } from '../dock/terminal/TermViewport'
@@ -14,6 +15,7 @@ import { CloseButton, SheetFrame } from './SheetFrame'
 import { useAgySignIn, type AgySignIn, type AgyStep } from './useAgySignIn'
 import { useCloseOnReady } from './useCloseOnReady'
 import { BrowserLink, useTerminalLink } from './BrowserLink'
+import { Button } from '../controls'
 
 export function AntigravitySetUpSheet() {
   const target = useStore((s) => s.signIn)
@@ -35,8 +37,9 @@ function GoogleSetUp({ auth }: { auth: EngineAuth }) {
   useCloseOnReady(auth.state === 'ready', closeSheet)
   const inTerminal = signIn.step.at !== 'before'
   const running = RUNNING.has(signIn.step.at)
+  const t = useT()
   return (
-    <SheetFrame title={auth.state === 'missing' ? 'Set up Antigravity' : 'Sign in to Antigravity'} wide={inTerminal} onClose={running ? () => {} : closeSheet}>
+    <SheetFrame title={t(auth.state === 'missing' ? 'settings.signIn.agy.setUpTitle' : 'settings.signIn.agy.title')} wide={inTerminal} onClose={running ? () => {} : closeSheet}>
       <div className="si-body">
         <GoogleBody auth={auth} signIn={signIn} />
       </div>
@@ -48,7 +51,8 @@ function GoogleSetUp({ auth }: { auth: EngineAuth }) {
 const canSetUp = (auth: EngineAuth): boolean => auth.state === 'missing' || auth.state === 'signed-out' || auth.state === 'rejected'
 
 function GoogleBody({ auth, signIn }: { auth: EngineAuth; signIn: AgySignIn }) {
-  if (auth.state === 'ready') return <p>Signed in with your Google account.</p>
+  const t = useT()
+  if (auth.state === 'ready') return <p>{t('settings.signIn.agy.signedIn')}</p>
   if (signIn.step.at !== 'before') return <TerminalBody signIn={signIn} missing={auth.state === 'missing'} />
   if (!canSetUp(auth)) {
     const reason = engineReason(auth)
@@ -57,24 +61,24 @@ function GoogleBody({ auth, signIn }: { auth: EngineAuth; signIn: AgySignIn }) {
   const missing = auth.state === 'missing'
   return (
     <>
-      <p>Sign in with your Google account through Antigravity’s CLI. ShanFlow never sees the login.</p>
+      <p>{t('settings.signIn.agy.lead')}</p>
       <button type="button" className="si-link si-more" aria-expanded={signIn.manual} onClick={signIn.toggleManual}>
-        {signIn.manual ? 'Hide steps' : 'Manual steps'}
+        {signIn.manual ? t('settings.signIn.hideSteps') : t('settings.signIn.manualSteps')}
       </button>
       {signIn.manual && (
         <ol className="si-steps">
           {missing && (
             <li className="si-step-cmd">
-              <span>Install Antigravity’s CLI</span>
+              <span>{t('settings.signIn.agy.stepInstall')}</span>
               <Cmd text={installCmd()} />
             </li>
           )}
           <li className="si-step-cmd">
-            <span>Run it in a terminal</span>
+            <span>{t('settings.signIn.claude.stepRun')}</span>
             <Cmd text={AGY_LOGIN_CMD} />
           </li>
           <li>
-            <span>Sign in with your Google account</span>
+            <span>{t('settings.signIn.agy.stepSignIn')}</span>
           </li>
         </ol>
       )}
@@ -87,21 +91,22 @@ function TerminalBody({ signIn, missing }: { signIn: AgySignIn; missing: boolean
   const ended = step.at === 'ended' || step.at === 'install-failed'
   const installing = step.at === 'installing' || (step.at === 'starting' && missing)
   const link = useTerminalLink(step.at === 'signing-in' ? step.terminalId : null)
+  const t = useT()
   return (
     <>
-      {step.at === 'ended' && <p className="si-fail">Still signed out.</p>}
+      {step.at === 'ended' && <p className="si-fail">{t('settings.signIn.stillSignedOut')}</p>}
       {step.at === 'install-failed' && (
         <p className="si-fail">
-          Couldn’t install Antigravity’s CLI.{' '}
+          {t('settings.signIn.agy.installFailed')}{' '}
           <a className="si-link" href={AGY_INSTALL_URL} target="_blank" rel="noreferrer">
-            Install guide ↗
+            {t('settings.agy.installGuide')}
           </a>
         </p>
       )}
       {!ended && (
         <p className="si-wait" role="status">
           <span className="si-spin" aria-hidden="true" />
-          {installing ? 'Installing Antigravity’s CLI, then sign in below.' : 'Finish signing in below.'}
+          {installing ? t('settings.signIn.agy.installing') : t('settings.signIn.finishBelow')}
         </p>
       )}
       {link && <BrowserLink link={link} />}
@@ -116,35 +121,39 @@ function GoogleActions({ auth, signIn, close }: { auth: EngineAuth; signIn: AgyS
   const checking = useStore((s) => s.engineChecking)
   const checkAgain = useCheckAgain('antigravity')
   const { step } = signIn
+  const t = useT()
   if (RUNNING.has(step.at)) {
     return (
       <div className="sheet-actions">
-        <button type="button" className="btn" onClick={signIn.cancel}>
-          Cancel
-        </button>
+        {step.at === 'signing-in' && (
+          <Button disabled={checking} onClick={checkAgain}>
+            {checking ? BUTTON.checking : BUTTON.check}
+          </Button>
+        )}
+        <Button onClick={signIn.cancel}>{t('common.cancel')}</Button>
       </div>
     )
   }
   const [label, tip] =
     step.at === 'before'
       ? auth.state === 'missing'
-        ? ['Start setup', 'Installs Antigravity’s CLI with Google’s installer, then signs in, here']
-        : ['Sign in', undefined]
-      : [step.at === 'ended' ? 'Start again' : 'Try again', undefined]
+        ? [t('settings.signIn.claude.startSetup'), t('settings.signIn.agy.startSetupTip')]
+        : [t('settings.signIn.signIn'), undefined]
+      : [step.at === 'ended' ? t('settings.signIn.startAgain') : t('settings.tryAgain'), undefined]
   return (
     <div className="sheet-actions">
       {canSetUp(auth) ? (
-        <button type="button" className="btn primary" data-tip={tip} onClick={signIn.start}>
+        <Button variant="primary" data-tip={tip} onClick={signIn.start}>
           {label}
-        </button>
+        </Button>
       ) : (
         auth.state !== 'ready' && (
-          <button type="button" className="btn primary" disabled={checking} onClick={checkAgain}>
+          <Button variant="primary" disabled={checking} onClick={checkAgain}>
             {checking ? BUTTON.checking : BUTTON.check}
-          </button>
+          </Button>
         )
       )}
-      <CloseButton label="Close" onClick={close} />
+      <CloseButton label={t('common.close')} onClick={close} />
     </div>
   )
 }

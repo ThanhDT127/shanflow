@@ -4,7 +4,8 @@ import { FilterField } from '../lib/FilterField'
 import { CascadeNote, SideLbl } from './controls'
 import { isComposing } from '../lib/keyboard'
 import { chordLabel, keyText, platform } from '../lib/chords'
-import { searchText, shortcutSections, type ShortcutSection } from './shortcutRows'
+import { GROUP_TITLE, searchText, shortcutSections, type ShortcutSection } from './shortcutRows'
+import { useT } from '../../i18n'
 import { useStore } from '../../store'
 
 function KeyChips({ keys }: { keys: string[] }) {
@@ -21,9 +22,10 @@ function KeyChips({ keys }: { keys: string[] }) {
 }
 
 function Section({ s }: { s: ShortcutSection }) {
+  const t = useT()
   return (
     <>
-      <SideLbl>{s.title}</SideLbl>
+      <SideLbl>{GROUP_TITLE[s.group]}</SideLbl>
       {s.rows.map((r) => (
         <div className="set-row sc-row" key={r.id}>
           <div className="info">
@@ -36,8 +38,12 @@ function Section({ s }: { s: ShortcutSection }) {
       ))}
       {s.group === 'browser' && (
         <CascadeNote>
-          On a page, {chordLabel('newInPanel')} opens a new page. {chordLabel('close')}, {chordLabel('rail.slots')}{' '}
-          and {chordLabel('recent')} stay the app’s.
+          {t('settings.shortcuts.browserNote', {
+            newPage: chordLabel('newInPanel'),
+            close: chordLabel('close'),
+            slots: chordLabel('rail.slots'),
+            recent: chordLabel('recent')
+          })}
         </CascadeNote>
       )}
     </>
@@ -48,7 +54,8 @@ export function ShortcutsPanel({ active }: { active: boolean }) {
   const [query, setQuery] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
   const request = useStore((s) => s.settingsRequest)
-  const sections = useMemo(() => shortcutSections(platform(), keyText), [])
+  const t = useT()
+  const sections = useMemo(() => shortcutSections(platform(), keyText, t), [t])
   const q = searchText(query)
 
   useEffect(() => {
@@ -66,8 +73,8 @@ export function ShortcutsPanel({ active }: { active: boolean }) {
         className="sc-search"
         ref={inputRef}
         onClear={() => setQuery('')}
-        placeholder={`Filter by name or key, e.g. “review”, “${chordLabel('palette')}”`}
-        aria-label="Filter shortcuts"
+        placeholder={t('settings.shortcuts.filterHint', { chord: chordLabel('palette') })}
+        aria-label={t('settings.shortcuts.filter')}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {
@@ -83,8 +90,8 @@ export function ShortcutsPanel({ active }: { active: boolean }) {
         <Section key={s.group} s={s} />
       ))}
 
-      {visible.length === 0 && <p className="sc-empty">No shortcuts match “{query.trim()}”.</p>}
-      {!q && <CascadeNote>Shortcuts can’t be changed yet.</CascadeNote>}
+      {visible.length === 0 && <p className="sc-empty">{t('settings.shortcuts.noMatch', { q: query.trim() })}</p>}
+      {!q && <CascadeNote>{t('settings.shortcuts.fixed')}</CascadeNote>}
     </>
   )
 }

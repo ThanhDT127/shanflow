@@ -9,6 +9,7 @@ import { useDismiss } from '../lib/overlay/useDismiss'
 import { rosterGlyph, type RosterGlyph } from '../lib/presence'
 import { StatusGlyph } from '../lib/StatusGlyph'
 import { trace } from '../lib/trace'
+import { useT } from '../../i18n'
 
 const log = trace('app')
 
@@ -23,6 +24,7 @@ interface InboxRow {
 
 export function TitlebarMessages(): React.JSX.Element | null {
   const ref = useRef<HTMLDivElement>(null)
+  const t = useT()
   const open = useStore((s) => s.msgList)
   const setMsgList = useStore((s) => s.setMsgList)
   const close = useCallback(() => setMsgList(false), [setMsgList])
@@ -49,15 +51,15 @@ export function TitlebarMessages(): React.JSX.Element | null {
         const mine = !!myTitle && c.lastFromTitle === myTitle
         return {
           peerId: c.peerId,
-          title: peer?.title ?? 'Unknown',
+          title: peer?.title ?? t('chrome.messages.unknown'),
           unread: peers[c.peerId] ?? 0,
-          preview: mine ? `You: ${c.lastTitle ?? c.lastText}` : (c.lastTitle ?? c.lastText),
+          preview: mine ? t('chrome.messages.you', { text: c.lastTitle ?? c.lastText }) : (c.lastTitle ?? c.lastText),
           at: new Date(c.lastAt).getTime(),
           glyph: rosterGlyph(status, unseen[c.peerId] ?? false, offline[c.peerId] ?? false)
         }
       })
       .sort((a, b) => b.at - a.at)
-  }, [conversations, inboxPeers, sessions, statuses, active, unseen, offline, myTitle])
+  }, [conversations, inboxPeers, sessions, statuses, active, unseen, offline, myTitle, t])
 
   useEffect(() => {
     if (open && activeId) loadConversations(activeId)
@@ -74,15 +76,13 @@ export function TitlebarMessages(): React.JSX.Element | null {
   return (
     <div className="msg-wrap" ref={ref}>
       {open && (
-        <div className="msg-pop" role="menu" aria-label="Messages">
+        <div className="msg-pop" role="menu" aria-label={t('chrome.palette.messages')}>
           <div className="mbox-head">
-            <b>Messages</b>
-            {totalUnread > 0 && <span className="sub">{totalUnread} unread</span>}
+            <b>{t('chrome.palette.messages')}</b>
+            {totalUnread > 0 && <span className="sub">{t('chrome.messages.unread', { n: totalUnread })}</span>}
           </div>
           {rows.length === 0 ? (
-            <div className="ov-empty">
-              No conversations yet — a leading # in the composer addresses another session.
-            </div>
+            <div className="ov-empty">{t('chrome.messages.empty')}</div>
           ) : (
             rows.map((r) => (
               <button

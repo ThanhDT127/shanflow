@@ -4,6 +4,8 @@ import { sessionStatus } from '../store/session-status'
 import type { UsageCaps, UsageFilters, UsageProjectRollup, UsageSessionRow } from '@shared/protocol'
 import { FilterMenu, WINDOW_LABEL } from './insights/filters'
 import { FactDot, Facts } from './lib/FactDot'
+import { useT } from '../i18n'
+import { NODE, withNodes } from '../i18n/rich'
 
 function SessionRow({ row, caps }: { row: UsageSessionRow; caps: UsageCaps }): React.JSX.Element {
   const status = useStore((s) => (row.sessionId ? sessionStatus(s, row.sessionId) : undefined))
@@ -15,7 +17,8 @@ function SessionRow({ row, caps }: { row: UsageSessionRow; caps: UsageCaps }): R
         : status === 'error'
           ? 'error'
           : 'idle'
-  const recency = row.archived ? `closed · ${relTime(row.lastActiveAt)} ago` : `${relTime(row.lastActiveAt)} ago`
+  const t = useT()
+  const recency = t(row.archived ? 'chrome.usage.closedAgo' : 'chrome.time.ago', { time: relTime(row.lastActiveAt) })
   return (
     <div className={`dt-row${row.archived ? ' muted' : ''}`}>
       <span className="c-name">
@@ -37,101 +40,95 @@ function SessionRow({ row, caps }: { row: UsageSessionRow; caps: UsageCaps }): R
 
 function ProjectUsage({ project, caps }: { project: UsageProjectRollup; caps: UsageCaps }): React.JSX.Element {
   const tableClass = `dtable usage-table${caps.cacheReads ? '' : ' no-cache'}${caps.compactions ? '' : ' no-comp'}`
+  const t = useT()
+  const active = withNodes(t('chrome.usage.active', { n: NODE[0] }), <b>{project.sessionsActive}</b>)
+  const closed = withNodes(t('chrome.usage.closed', { n: NODE[0] }), <b>{project.sessions - project.sessionsActive}</b>)
   return (
     <>
       <div className="metrics">
         <div className="metric">
           <div className="m-label">
-            Total tokens
-            <span
-              className="m-help"
-              data-tip="Every billed token across this project’s sessions in the window — input, output, and cache. The core usage signal."
-            >
+            {t('chrome.usage.totalTokens')}
+            <span className="m-help" data-tip={t('chrome.usage.totalTokensTip')}>
               i
             </span>
           </div>
           <div className="m-value">{formatTokens(project.tokens)}</div>
           <div className="m-sub">
-            across <b>{project.sessions}</b> sessions
+            {withNodes(t('chrome.usage.across', { n: NODE[0] }), <b>{project.sessions}</b>)}
             <FactDot />
-            <b>{project.sessionsActive}</b> active
+            {active}
             <FactDot />
-            <b>{project.sessions - project.sessionsActive}</b> closed
+            {closed}
           </div>
         </div>
 
         <div className="metric">
           <div className="m-label">
-            Sessions
-            <span className="m-help" data-tip="Every session this project has had with usage in the window — open and closed.">
+            {t('chrome.palette.scope.sessions')}
+            <span className="m-help" data-tip={t('chrome.usage.sessionsTip')}>
               i
             </span>
           </div>
           <div className="m-value">{project.sessions}</div>
           <div className="m-sub">
-            <b>{project.sessionsActive}</b> active
+            {active}
             <FactDot />
-            <b>{project.sessions - project.sessionsActive}</b> closed
+            {closed}
           </div>
         </div>
 
         {caps.cacheReads && (
           <div className="metric">
             <div className="m-label">
-              Cache hit
-              <span
-                className="m-help"
-                data-tip="Share of input tokens served from the prompt cache (cache reads ÷ all input tokens), token-weighted across this project’s sessions. Token-derived, so always available. Higher = cheaper and faster."
-              >
+              {t('chrome.usage.cacheHit')}
+              <span className="m-help" data-tip={t('chrome.usage.cacheHitTip')}>
                 i
               </span>
             </div>
             <div className="m-value">{cacheHitPct(project.cacheReadInputTokens, project.totalInputTokens)}</div>
-            <div className="m-sub">input served from cache</div>
+            <div className="m-sub">{t('chrome.usage.fromCache')}</div>
           </div>
         )}
 
         {caps.compactions && (
           <div className="metric">
             <div className="m-label">
-              Compactions
-              <span
-                className="m-help"
-                data-tip="How often this project’s sessions hit context (auto-compaction) in the window — the secondary context story alongside token spend."
-              >
+              {t('chrome.usage.compactions')}
+              <span className="m-help" data-tip={t('chrome.usage.compactionsTip')}>
                 i
               </span>
             </div>
             <div className="m-value">{project.compactions}</div>
-            <div className="m-sub">the secondary context stat</div>
+            <div className="m-sub">{t('chrome.usage.secondaryStat')}</div>
           </div>
         )}
       </div>
 
       <section className="dash-sec">
         <div className="sec-h">
-          <span className="sec-t">By session</span>
+          <span className="sec-t">{t('chrome.usage.bySession')}</span>
           <span className="sec-note">
-            Every session this project has had
+            {t('chrome.usage.everySession')}
             <FactDot />
-            closed ones included
+            {t('chrome.usage.closedIncluded')}
             <FactDot />
-            sorted by tokens
+            {t('chrome.usage.sortedByTokens')}
           </span>
         </div>
         <div className={tableClass}>
           <div className="dt-head">
-            <span className="c-name">Session</span>
-            <span className="c-num">Tokens</span>
-            {caps.cacheReads && <span className="c-num c-cache">Cache hit</span>}
-            {caps.compactions && <span className="c-num c-comp">Compactions</span>}
-            <span className="c-num c-model">Last model</span>
+            <span className="c-name">{t('chrome.files.session')}</span>
+            <span className="c-num">{t('chrome.usage.tokens')}</span>
+            {caps.cacheReads && <span className="c-num c-cache">{t('chrome.usage.cacheHit')}</span>}
+            {caps.compactions && <span className="c-num c-comp">{t('chrome.usage.compactions')}</span>}
+            <span className="c-num c-model">{t('chrome.usage.lastModel')}</span>
           </div>
           {project.rows.map((row) => (
             <SessionRow key={row.agentSessionId} row={row} caps={caps} />
           ))}
           <div className="dt-foot">
-            <span className="c-name">{project.rows.length} sessions</span>
+            <span className="c-name">{t('chrome.search.nSessions', { n: project.rows.length })}</span>
             <span className="c-num">{formatTokens(project.tokens)}</span>
             {caps.cacheReads && (
               <span className="c-num c-cache">{cacheHitPct(project.cacheReadInputTokens, project.totalInputTokens)}</span>
@@ -141,18 +138,18 @@ function ProjectUsage({ project, caps }: { project: UsageProjectRollup; caps: Us
           </div>
         </div>
         <p className="dash-foot">
-          <b>Tokens</b> are billed tokens (input, output, and cache).{' '}
+          {withNodes(t('chrome.usage.footTokens', { term: NODE[0] }), <b>{t('chrome.usage.tokens')}</b>)}{' '}
           {caps.cacheReads && (
             <>
-              <b>Cache hit</b> is the share of input tokens served from cache (token-weighted; higher = cheaper/faster).{' '}
+              {withNodes(t('chrome.usage.footCache', { term: NODE[0] }), <b>{t('chrome.usage.cacheHit')}</b>)}{' '}
             </>
           )}
           {caps.compactions && (
             <>
-              <b>Compactions</b> are the secondary context stat.{' '}
+              {withNodes(t('chrome.usage.footCompactions', { term: NODE[0] }), <b>{t('chrome.usage.compactions')}</b>)}{' '}
             </>
           )}
-          <b>Closed</b> sessions are included — that’s the point of the rollup.
+          {withNodes(t('chrome.usage.footClosed', { term: NODE[0] }), <b>{t('chrome.usage.closedTerm')}</b>)}
         </p>
       </section>
     </>
@@ -166,6 +163,7 @@ export function UsageDetail(): React.JSX.Element {
   const filters = useStore((s) => s.usageFilters)
   const load = useStore((s) => s.loadUsageStats)
   const openDashboard = useStore((s) => s.openDashboard)
+  const t = useT()
 
   const project = stats?.byProject.find((p) => p.projectId === projectId)
   const windows: NonNullable<UsageFilters['window']>[] = ['1d', '7d', '30d', 'all']
@@ -173,9 +171,9 @@ export function UsageDetail(): React.JSX.Element {
   return (
     <div className="dash-view">
       <div className="dash usage-detail">
-        <nav className="crumbs" aria-label="Breadcrumb">
+        <nav className="crumbs" aria-label={t('chrome.usage.breadcrumb')}>
           <button className="crumb" onClick={openDashboard}>
-            Insights
+            {t('chrome.palette.insights')}
           </button>
           <svg className="crumb-sep" fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24">
             <path d="m9 6 6 6-6 6" />
@@ -185,21 +183,21 @@ export function UsageDetail(): React.JSX.Element {
 
         <div className="dash-head">
           <div>
-            <h1>{project?.projectName ?? 'Usage'}</h1>
+            <h1>{project?.projectName ?? t('chrome.profile.usage')}</h1>
             <p className="dash-lead">
-              Token usage across <b>every</b> session in this project, including ones you’ve already
-              closed.{stats?.caps.compactions !== false && ' Compaction is shown per session as a secondary stat.'}
+              {withNodes(t('chrome.usage.lead', { every: NODE[0] }), <b>{t('chrome.usage.every')}</b>)}
+              {stats?.caps.compactions !== false && t('chrome.usage.leadCompaction')}
             </p>
           </div>
-          <span className="dash-gen" data-tip="Recomputed on open">
+          <span className="dash-gen" data-tip={t('chrome.usage.recomputed')}>
             <span className="gen-dot" />
-            {loading ? 'Updating…' : 'Updated just now'}
+            {t(loading ? 'chrome.usage.updating' : 'chrome.usage.updated')}
           </span>
         </div>
 
         <div className="dash-filters">
           <FilterMenu
-            title="By turn date"
+            title={t('chrome.usage.byTurnDate')}
             icon={
               <svg fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                 <circle cx="12" cy="12" r="9" />
@@ -207,8 +205,8 @@ export function UsageDetail(): React.JSX.Element {
               </svg>
             }
             current={WINDOW_LABEL[filters.window ?? 'all']}
-            heading="Time window"
-            headingSub="by turn date"
+            heading={t('chrome.usage.timeWindow')}
+            headingSub={t('chrome.usage.byTurnDateLower')}
             options={windows.map((k) => ({
               key: k,
               label: WINDOW_LABEL[k],
@@ -219,9 +217,9 @@ export function UsageDetail(): React.JSX.Element {
           <div className="spacer" />
           {project && (
             <span className="df-pop">
-              {project.sessions} sessions
+              {t('chrome.search.nSessions', { n: project.sessions })}
               <FactDot />
-              {formatTokens(project.tokens)} tokens
+              {t('chrome.ctx.tokens', { n: formatTokens(project.tokens) })}
             </span>
           )}
         </div>
@@ -230,7 +228,7 @@ export function UsageDetail(): React.JSX.Element {
           <ProjectUsage project={project} caps={stats.caps} />
         ) : (
           <p className="dash-empty">
-            {loading ? 'Computing…' : 'No token usage for this project in this window.'}
+            {t(loading ? 'chrome.usage.computing' : 'chrome.usage.empty')}
           </p>
         )}
       </div>

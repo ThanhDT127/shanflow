@@ -15,6 +15,7 @@ import { SvgView } from './SvgView'
 import { CsvView } from './CsvView'
 import { JsonView } from './JsonView'
 import { Mermaid } from './Mermaid'
+import { getT } from '../i18n'
 
 export interface FindDecoration {
   byLine: Map<number, LineRange[]>
@@ -52,22 +53,23 @@ export function inlineContent(label: string, doc: Omit<InlineDoc, 'id'>): FileCo
 }
 
 function unreadableNotice(content: FileContent): React.JSX.Element | null {
+  const t = getT()
   if (content.kind === 'missing')
     return (
       <Notice
-        title="File no longer exists"
-        sub={`${baseName(content.path)} · deleted since it was referenced`}
+        title={t('files.notice.missing.title')}
+        sub={t('files.notice.missing.sub', { name: baseName(content.path) })}
         icon="missing"
       />
     )
   if (content.kind === 'binary')
     return (
       <Notice
-        title={`No preview for ${extLabel(content.path)}`}
+        title={noPreviewTitle(content.path)}
         sub={`${content.path} · ${formatBytes(content.size)}`}
         icon="binary"
         action={{
-          label: 'Open in editor',
+          label: t('files.menu.openInEditor'),
           onClick: () => void window.api.openInEditor(content.path)
         }}
       />
@@ -147,10 +149,10 @@ function renderedFace(kind: RenderedKind | null, content: FileContent, path: str
   return null
 }
 
-function extLabel(path: string): string {
+function noPreviewTitle(path: string): string {
   const base = baseName(path)
   const dot = base.lastIndexOf('.')
-  return dot > 0 ? base.slice(dot) : 'this file type'
+  return dot > 0 ? getT()('files.notice.binary.ext', { ext: base.slice(dot) }) : getT()('files.notice.binary.unknown')
 }
 
 export function Notice({

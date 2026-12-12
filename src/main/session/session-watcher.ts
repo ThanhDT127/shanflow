@@ -1,17 +1,16 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { basename, join } from 'path'
-import { homedir } from 'os'
 import { mkdirSync, watch, type FSWatcher } from 'fs'
 import type { AgentEvent, AtRiskEntry } from '@shared/protocol'
 import type { PresenceMonitor, SessionStore } from '../ports'
 import { logger } from '../platform/logger'
-import { encodeProjectDir } from '../transcript'
+import { encodeProjectDir, projectsRoot } from '../transcript'
 
 const wlog = logger('session-watcher')
 
 export function projectsInTranscriptDir(projects: ReadonlyArray<{ id: string; path: string }>, dir: string): string[] {
   const want = dir.toLowerCase()
-  return projects.filter((p) => encodeProjectDir(p.path).toLowerCase() === want).map((p) => p.id)
+  return [...new Set(projects.filter((p) => encodeProjectDir(p.path).toLowerCase() === want).map((p) => p.id))]
 }
 
 export class SessionWatcher {
@@ -21,7 +20,7 @@ export class SessionWatcher {
   private refreshTimer?: NodeJS.Timeout
   private pendingProjects: Set<string> | null = new Set()
 
-  constructor(
+  public constructor(
     private emit: (event: AgentEvent) => void,
     private presence: PresenceMonitor,
     private store: Pick<SessionStore, 'findByAgentSessionId'>,
@@ -31,10 +30,11 @@ export class SessionWatcher {
     private externalRunningIds?: () => string[],
     private importProject?: (projectId: string) => boolean,
     private warmSessionIds: () => string[] = () => [],
-    private projectsInDir?: (encodedDir: string) => string[]
+    private projectsInDir?: (encodedDir: string) => string[],
+    private unknownDir?: (encodedDir: string) => void
   ) {}
 
-  start(): void {
+  public start(): void {
     try {
       mkdirSync(this.presence.sessionsDir, { recursive: true })
       this.watchers.push(watch(this.presence.sessionsDir, () => this.schedulePresence()))
@@ -43,11 +43,11 @@ export class SessionWatcher {
     }
     this.presenceInterval = setInterval(() => this.emitPresence(), 5000)
 
-    const projectsRoot = join(homedir(), '.claude', 'projects')
+    const root = projectsRoot()
     try {
-      mkdirSync(projectsRoot, { recursive: true })
+      mkdirSync(root, { recursive: true })
       this.watchers.push(
-        watch(projectsRoot, { recursive: true }, (_evt, filename) => {
+        watch(root, { recursive: true }, (_evt, filename) => {
           if (filename) this.onProjectsFsEvent(filename.toString())
         })
       )
@@ -56,7 +56,7 @@ export class SessionWatcher {
     }
   }
 
-  stop(): void {
+  public stop(): void {
     for (const w of this.watchers) {
       try {
         w.close()
@@ -74,7 +74,7 @@ export class SessionWatcher {
     this.presenceDebounce = setTimeout(() => this.emitPresence(), 400)
   }
 
-  emitPresence(): void {
+  public emitPresence(): void {
     this.emit({
       type: 'presence',
       runningAgentSessionIds: this.externalRunningIds?.() ?? this.presence.runningAgentSessionIds(),
@@ -93,7 +93,11 @@ export class SessionWatcher {
     const session = this.store.findByAgentSessionId(agentSessionId)
     if (!session) {
       if (!this.projectsInDir) this.scheduleRefresh(undefined)
-      else for (const id of this.projectsInDir(encodedDir)) this.scheduleRefresh(id)
+      else {
+        const owners = this.projectsInDir(encodedDir)
+        for (const id of owners) this.scheduleRefresh(id)
+        if (!owners.length) this.unknownDir?.(encodedDir)
+      }
       return
     }
     if (this.isStreaming(session.id)) return

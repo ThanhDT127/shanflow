@@ -5,9 +5,9 @@ import type { Ports } from '../../ports'
 type ConversationReaderPorts = Pick<Ports, 'chatStore'>
 
 export class ConversationReader {
-  constructor(private readonly ports: ConversationReaderPorts) {}
+  public constructor(private readonly ports: ConversationReaderPorts) {}
 
-  getChatHistory(sessionId: string, peerId: string): ChatMessage[] {
+  public getChatHistory(sessionId: string, peerId: string): ChatMessage[] {
     return this.ports.chatStore.readMessages(sessionId, peerId).map((m) => ({
       fromTitle: m.fromTitle,
       at: m.at,
@@ -17,7 +17,7 @@ export class ConversationReader {
     }))
   }
 
-  listConversations(sessionId: string): ConversationSummary[] {
+  public listConversations(sessionId: string): ConversationSummary[] {
     const chat = this.ports.chatStore
     const summaries: ConversationSummary[] = []
     for (const peerId of chat.listPeers(sessionId)) {

@@ -4,6 +4,9 @@ import { useStore } from '../../../store'
 import { sendCodeReview, tally } from '../../thread/review/code-reviews'
 import { findingOrdinal, findingSuffix, isDrawn, isOpen, stepFinding } from '../../changes/findings'
 import type { FindingsView } from './useFindingsView'
+import { useT } from '../../../i18n'
+import { richT } from '../../../i18n/rich'
+import { Button } from '../../controls'
 
 const UP = 'M8 13.5v-11M4 6.5l4-4 4 4'
 const DOWN = 'M8 2.5v11M4 9.5l4 4 4-4'
@@ -45,6 +48,7 @@ function Ib({
 }
 
 export function FindingsBar({ v, sessionId, onPick }: { v: FindingsView; sessionId: string; onPick: (id: string) => void }) {
+  const t = useT()
   if (v.hidden) return null
   const key = v.review.key
   const cur = v.cur
@@ -52,7 +56,7 @@ export function FindingsBar({ v, sessionId, onPick }: { v: FindingsView; session
     focusReader(e.currentTarget)
     useStore.getState().hideFindings({ sessionId, key, id: cur?.id ?? v.items[0]!.id })
   }
-  const close = <Ib d={X} label="Hide findings" onClick={hide} />
+  const close = <Ib d={X} label={t('review.finding.hide')} onClick={hide} />
   if (!cur || !v.items.some(isDrawn))
     return (
       <div className="crc-bar">
@@ -66,25 +70,25 @@ export function FindingsBar({ v, sessionId, onPick }: { v: FindingsView; session
   const prev = stepFinding(v.items, cur.id, -1)
   const next = stepFinding(v.items, cur.id, 1)
   const fixAll = open.length > 1 && v.known && !v.away
-  const suffix = findingSuffix(v.items)
+  const suffix = findingSuffix(v.items, t)
   return (
     <div className="crc-bar">
       <Ring />
       <span>
-        Finding <b>{findingOrdinal(v.items, cur.id)}</b> of <b>{v.items.length}</b>
+        {richT(t, 'review.finding.position', { n: <b>{findingOrdinal(v.items, cur.id)}</b>, total: <b>{v.items.length}</b> })}
         {suffix && <span className="crc-q">{suffix}</span>}
       </span>
       <span className="crc-sp" />
       {(prev || next) && (
         <>
-          <Ib d={UP} label="Previous finding" disabled={!prev} onClick={() => prev && onPick(prev)} />
-          <Ib d={DOWN} label="Next finding" disabled={!next} onClick={() => next && onPick(next)} />
+          <Ib d={UP} label={t('review.finding.prev')} disabled={!prev} onClick={() => prev && onPick(prev)} />
+          <Ib d={DOWN} label={t('review.finding.next')} disabled={!next} onClick={() => next && onPick(next)} />
         </>
       )}
       {fixAll && (
-        <button className="dc-btn sm" onClick={() => sendCodeReview(sessionId, key, fixMessage(open), 'fix-all')}>
-          Fix all
-        </button>
+        <Button small onClick={() => sendCodeReview(sessionId, key, fixMessage(open), 'fix-all')}>
+          {t('review.finding.fixAll')}
+        </Button>
       )}
       {close}
     </div>

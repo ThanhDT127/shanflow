@@ -6,14 +6,16 @@ import { docZoom, layoutRect, type LayoutRect } from '../../../fontScale'
 import { gitClass, gitMarkOf } from '../../lib/gitStatus'
 import type { HoverFuse } from '../../plan/peekHover'
 import { Delta } from '../actions/StatusMarks'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../../../i18n'
 
 const GAP = 8
-const STATUS: Record<ChangeType, string> = {
-  M: 'Modified',
-  A: 'Added',
-  N: 'New',
-  D: 'Deleted',
-  R: 'Renamed'
+const STATUS: Record<ChangeType, MessageKey> = {
+  M: 'thread.change.modified',
+  A: 'thread.change.added',
+  N: 'thread.change.new',
+  D: 'thread.change.deleted',
+  R: 'thread.change.renamed'
 }
 
 export function ChangePeek({
@@ -29,6 +31,7 @@ export function ChangePeek({
   fuse: HoverFuse
   onOpen: (path: string) => void
 }) {
+  const t = useT()
   const ref = useRef<HTMLDivElement>(null)
   const [below, setBelow] = useState(false)
   useLayoutEffect(() => {
@@ -45,7 +48,7 @@ export function ChangePeek({
       className="chg-peek"
       style={style}
       role="menu"
-      aria-label="Files changed in this turn"
+      aria-label={t('thread.change.peekLabel')}
       onMouseEnter={fuse.enter}
       onMouseLeave={fuse.leave}
       onClick={(e) => e.stopPropagation()}
@@ -57,7 +60,7 @@ export function ChangePeek({
             key={f.path}
             className={`cp-row ${f.changeType === 'D' ? 'del' : (gitClass(gitMarkOf(f)) ?? '')}`}
             role="menuitem"
-            data-tip={STATUS[f.changeType]}
+            data-tip={t(STATUS[f.changeType])}
             onClick={() => onOpen(f.path)}
           >
             <span className="cp-name">{f.fileName}</span>

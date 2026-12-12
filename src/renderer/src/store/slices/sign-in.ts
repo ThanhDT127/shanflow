@@ -28,11 +28,11 @@ export interface SignInSlice {
   closeSignIn(): void
 }
 
-const signedIn = (set: StoreSet, get: StoreGet, email?: string): void => {
-  const was = get().claudeSignedIn
+const signedIn = (set: StoreSet, get: StoreGet, email?: string, fresh = false): void => {
+  const { claudeSignedIn: was, authError } = get()
   const shown = get().account.claude?.email
   set((s) => ({ claudeSignedIn: true, authError: null, signIn: s.signIn?.engine === 'claude' ? null : s.signIn }))
-  if (was !== false && !(email && shown && email !== shown)) return
+  if (!fresh && was !== false && !authError && !(email && shown && email !== shown)) return
   void get().refreshAccount()
   api
     .getSupportedModels()
@@ -70,7 +70,7 @@ export const createSignInSlice: Slice<SignInSlice> = (set, get) => ({
     return inFlight
   },
 
-  markClaudeSignedIn: () => signedIn(set, get),
+  markClaudeSignedIn: () => signedIn(set, get, undefined, true),
   markCodexSignedIn: () => {
     set({ codexFreshLogin: true, codexKeyRejected: false, signIn: null })
     void get().loadEngineAuth('read')

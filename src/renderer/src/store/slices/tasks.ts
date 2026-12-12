@@ -4,6 +4,8 @@ import type { SessionTask, State, WorkflowPlan } from '../types'
 import { foldTaskEvent, foldWorkflowPlan, markTaskStopped, userTurnCount } from '../../tasks/task-fold'
 import { isTaskLive } from '../../tasks/task-status'
 import { nextId, turnPlanIndex } from '../helpers'
+import { endPlans, planWaitsOnTask } from '../thread-reconcile'
+import { turnRunning } from '../session-status'
 import { trace } from '../../components/lib/trace'
 import type { EventHandlers, Slice, StoreSet } from './kit'
 
@@ -35,6 +37,14 @@ function stampHandoffWhenLastSettles(
   if (othersLive) return s
   const secs = prior.startedAt ? Math.max(0, Math.floor((Date.now() - prior.startedAt) / 1000)) : 0
   return { bgHandoffs: { ...s.bgHandoffs, [sid]: { at: Date.now(), secs } } }
+}
+
+function endHeldPlan(s: State, sid: string): Partial<State> {
+  const items = s.threads[sid]
+  if (!items || planWaitsOnTask(items, s.tasks[sid])) return s
+  const working = turnRunning(s, sid) && !s.runPhase[sid]?.turnDone
+  const ended = endPlans(items, working && turnPlanIndex(items) >= 0)
+  return ended === items ? s : { threads: { ...s.threads, [sid]: ended } }
 }
 
 type FoldEvent = Parameters<typeof foldTaskEvent>[1]
@@ -80,7 +90,9 @@ export const createTasksSlice: Slice<TasksSlice> = (set, get) => ({
     await api.stopTask(sid, taskId).catch((err: unknown) => log.warn('stopTask failed', { sid, taskId, err: String(err) }))
     set((s) => {
       const stopped = markTaskStopped(s.tasks[sid], taskId, Date.now())
-      return stopped ? { tasks: { ...s.tasks, [sid]: stopped } } : s
+      if (!stopped) return s
+      const tasks = { ...s.tasks, [sid]: stopped }
+      return { tasks, ...endHeldPlan({ ...s, tasks }, sid) }
     })
   }
 })
@@ -110,6 +122,7 @@ export const tasksEvents: EventHandlers<
   'task.updated': (set, _get, e) => {
     set((s) => stampHandoffWhenLastSettles(s, e.sessionId, e.taskId, e.patch.status))
     foldInto(set, e)
+    set((s) => endHeldPlan(s, e.sessionId))
   },
 
   'task.progress': (set, _get, e) => {
@@ -128,6 +141,7 @@ export const tasksEvents: EventHandlers<
     wlog('task.notification', { taskId: e.taskId, status: e.status, tokens: e.usage?.totalTokens })
     set((s) => stampHandoffWhenLastSettles(s, e.sessionId, e.taskId, e.status))
     foldInto(set, e)
+    set((s) => endHeldPlan(s, e.sessionId))
   },
 
   'workflow.plan': (set, _get, e) => {
@@ -144,8 +158,9 @@ export const tasksEvents: EventHandlers<
   'plan.updated': (set, _get, e) => {
     const sid = e.sessionId
     set((s) => {
-      const items = [...(s.threads[sid] ?? [])]
-      const i = turnPlanIndex(items)
+      const prev = s.threads[sid] ?? []
+      const i = turnPlanIndex(prev)
+      const items = [...(i < 0 && !planWaitsOnTask(prev, s.tasks[sid]) ? endPlans(prev, false) : prev)]
       const cur = items[i]
       if (cur?.role === 'plan') items[i] = { ...cur, steps: e.steps }
       else items.push({ id: nextId(), role: 'plan', steps: e.steps })

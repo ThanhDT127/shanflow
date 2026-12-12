@@ -8,6 +8,7 @@ import { SessionMenu } from '../sidebar/SessionMenu'
 import { Kebab } from '../sidebar/row-keys'
 import { useRunName } from '../sidebar/ScheduleMarks'
 import { trace } from '../lib/trace'
+import { useT } from '../../i18n'
 
 const log = trace('app')
 
@@ -17,6 +18,7 @@ export function SessionTitle({ session }: { session: Session }) {
   const [menu, setMenu] = useState<MenuPos | null>(null)
   const [editing, setEditing] = useState(false)
   const more = useRef<HTMLButtonElement>(null)
+  const t = useT()
 
   const open = (fromKeyboard = false): void => {
     const r = more.current!.getBoundingClientRect()
@@ -46,8 +48,8 @@ export function SessionTitle({ session }: { session: Session }) {
       <button
         ref={more}
         className="tb-btn tb-more no-drag"
-        aria-label="Session actions"
-        data-tip="Session actions"
+        aria-label={t('chrome.title.sessionActions')}
+        data-tip={t('chrome.title.sessionActions')}
         aria-haspopup="menu"
         aria-expanded={!!menu}
         onMouseDown={(e) => {

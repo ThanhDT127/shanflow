@@ -19,8 +19,12 @@ interface CatalogFetch {
 export class CodexModelCatalog {
   private models: Model[] | undefined
   private fetch: CatalogFetch | undefined
+  private readonly windows = new Map<string, number>()
 
-  public constructor(private readonly listed: (models: SupportedModel[], visible: number) => void = () => undefined) {}
+  public constructor(
+    private readonly listed: (models: SupportedModel[], visible: number) => void = () => undefined,
+    private readonly cachedWindows: () => Map<string, number> = () => new Map()
+  ) {}
 
   public list(rpc: RpcConnection, generation: number): Promise<Model[]> {
     if (this.fetch?.generation === generation) return this.fetch.models
@@ -30,7 +34,8 @@ export class CodexModelCatalog {
       (list) => {
         if (this.fetch !== fetch) return
         this.models = list
-        this.listed(toSupportedModels(list), visibleCount(list))
+        for (const [slug, window] of this.cachedWindows()) if (!this.windows.has(slug)) this.windows.set(slug, window)
+        this.listed(this.supported()!, visibleCount(list))
       },
       () => {
         if (this.fetch === fetch) this.fetch = undefined
@@ -48,6 +53,10 @@ export class CodexModelCatalog {
     return this.models
   }
 
+  public supported(): SupportedModel[] | undefined {
+    return this.models && toSupportedModels(this.models, (slug) => this.windows.get(slug))
+  }
+
   public invalidate(): void {
     this.models = undefined
     this.fetch = undefined
@@ -60,6 +69,14 @@ export class CodexModelCatalog {
   public supportsFast(model: ModelId): boolean {
     const entry = this.entryFor(model)
     return !!entry && offersFast(entry)
+  }
+
+  public learnWindow(slug: string, window: number): void {
+    if (window > 0) this.windows.set(slug, window)
+  }
+
+  public windowFor(slug: string | undefined): number | undefined {
+    return slug === undefined ? undefined : this.windows.get(slug)
   }
 
   public wireSlugFor(model: ModelId): string | undefined {
@@ -86,13 +103,21 @@ export class CodexModelCatalog {
 
 const visibleCount = (models: Model[]): number => models.filter((m) => !m.hidden).length
 
-export function toSupportedModels(models: Model[]): SupportedModel[] {
+type WindowOf = (slug: string) => number | undefined
+
+export function toSupportedModels(models: Model[], windowOf: WindowOf = () => undefined): SupportedModel[] {
   const visible = models.filter((m) => !m.hidden)
   if (!visible.length) return []
   const preferred = models.find((m) => m.isDefault)
   const current = preferred ? generation(preferred.model) : undefined
   const defaultFirst = [...visible.filter((m) => m.isDefault), ...visible.filter((m) => !m.isDefault)]
-  return [defaultEntry(preferred), ...defaultFirst.map((m) => supportedModel(m, current))]
+  const rows = defaultFirst.map((m) => supportedModel(m, isOlder(m, current, visible)))
+  return [defaultEntry(preferred), ...rows].map((row) => withWindow(row, windowOf))
+}
+
+function withWindow(row: SupportedModel, windowOf: WindowOf): SupportedModel {
+  const window = windowOf(codexWireModel(row.resolvedModel ?? row.value) ?? '')
+  return window ? { ...row, contextWindow: window } : row
 }
 
 function defaultEntry(preferred: Model | undefined): SupportedModel {
@@ -111,8 +136,7 @@ export const houseName = (name: string): string => name.replace(/^(GPT-[\d.]+)-(
 
 const offersFast = (m: Model): boolean => m.serviceTiers.some((t) => t.id === FAST_TIER)
 
-function supportedModel(m: Model, currentGeneration: number | undefined): SupportedModel {
-  const older = isOlder(m, currentGeneration)
+function supportedModel(m: Model, older: boolean): SupportedModel {
   return {
     value: codexModelId(m.model),
     displayName: houseName(m.displayName),
@@ -128,10 +152,25 @@ function effortLevels(m: Model): EffortLevel[] {
   return m.supportedReasoningEfforts.map((option) => option.reasoningEffort).filter(isEffortLevel)
 }
 
-function isOlder(m: Model, currentGeneration: number | undefined): boolean {
+function isOlder(m: Model, currentGeneration: number | undefined, listed: Model[]): boolean {
   if (m.upgrade !== null) return true
   const own = generation(m.model)
-  return currentGeneration !== undefined && own !== undefined && own < currentGeneration
+  if (currentGeneration !== undefined && own !== undefined && own < currentGeneration) return true
+  const mine = tierOf(m.model)
+  return !!mine && listed.some((o) => {
+    const other = tierOf(o.model)
+    return other?.tier === mine.tier && newer(other.version, mine.version)
+  })
+}
+
+function tierOf(slug: string): { version: number[]; tier: string } | undefined {
+  const [, version, tier] = /^gpt-([\d.]+)-([a-z][\w-]*)$/i.exec(slug) ?? []
+  return version && tier ? { version: version.split('.').map(Number), tier: tier.toLowerCase() } : undefined
+}
+
+function newer(a: number[], b: number[]): boolean {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0)
+  return false
 }
 
 function retirementSuffix(m: Model): string {

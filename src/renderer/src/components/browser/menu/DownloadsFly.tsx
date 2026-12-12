@@ -6,22 +6,24 @@ import { Flyout } from './Flyout'
 import { CloseGlyph, FileGlyph, FolderGlyph } from './menuIcons'
 import { whenLabel } from './when'
 import { Facts } from '../../lib/FactDot'
+import { getT, useT } from '../../../i18n'
 
 const NONE: BrowserDownload[] = []
 
-export const showLabel = (): string => (window.api.platform === 'win32' ? 'Show in folder' : 'Show in Finder')
+export const showLabel = (): string => getT()(window.api.platform === 'win32' ? 'files.browser.download.showInFolder' : 'files.menu.showInFinder')
 
 export function DownloadsFly({ sessionId }: { sessionId: string }): React.JSX.Element {
+  const t = useT()
   const downloads = useStore((s) => s.browserDownloads[sessionId] ?? NONE)
   return (
-    <Flyout label="Downloads" list>
-      {downloads.length > 0 ? downloads.map((d) => <DownloadRow key={d.id} d={d} />) : <div className="none">None yet</div>}
+    <Flyout label={t('files.browser.menu.downloads')} list>
+      {downloads.length > 0 ? downloads.map((d) => <DownloadRow key={d.id} d={d} />) : <div className="none">{t('files.browser.menu.noneYet')}</div>}
     </Flyout>
   )
 }
 
 export function downloadMeta(d: BrowserDownload, now: number): string {
-  const size = d.state === 'failed' ? 'Failed' : formatBytes(d.total || d.received)
+  const size = d.state === 'failed' ? getT()('files.browser.download.failed') : formatBytes(d.total || d.received)
   return [size, d.site, whenLabel(d.at, now)].filter(Boolean).join(' · ')
 }
 
@@ -30,6 +32,7 @@ export function progressPct(d: BrowserDownload): number {
 }
 
 function DownloadRow({ d }: { d: BrowserDownload }): React.JSX.Element {
+  const t = useT()
   const cancel = useStore((s) => s.cancelBrowserDownload)
   const show = useStore((s) => s.showBrowserDownload)
   const arriving = d.state === 'progress'
@@ -51,7 +54,7 @@ function DownloadRow({ d }: { d: BrowserDownload }): React.JSX.Element {
         )}
       </span>
       {arriving && (
-        <button className="act" data-tip="Cancel download" aria-label="Cancel download" onClick={() => cancel(d.id)}>
+        <button className="act" data-tip={t('files.browser.download.cancel')} aria-label={t('files.browser.download.cancel')} onClick={() => cancel(d.id)}>
           <CloseGlyph />
         </button>
       )}

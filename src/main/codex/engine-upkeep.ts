@@ -25,7 +25,10 @@ export class EngineUpkeep {
     parts.registry.watch({ bound: (id) => this.threads.bound(id), released: (id) => this.threads.released(id), settled: () => this.settled() })
   }
 
-  public observe(n: ServerNotification): void { this.activeTurns.observe(n) }
+  public observe(n: ServerNotification): void {
+    this.shutdown.active()
+    this.activeTurns.observe(n)
+  }
   public touch(): void { this.shutdown.touch() }
   public arm(): void { this.shutdown.arm() }
   public dropThread(threadId: string): void { this.threads.dropped(threadId) }

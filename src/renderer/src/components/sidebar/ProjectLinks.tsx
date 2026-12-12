@@ -6,9 +6,11 @@ import { useStore } from '../../store'
 import { docZoom } from '../../fontScale'
 import { useDismiss } from '../lib/overlay/useDismiss'
 import { onEscape } from '../lib/overlay/escape'
-import { keyText } from '../lib/chords'
 import { Folder } from '../icons'
 import { trace } from '../lib/trace'
+import { useT } from '../../i18n'
+import { NODE, withNodes } from '../../i18n/rich'
+import { Button } from '../controls'
 
 const log = trace('sidebar')
 
@@ -46,6 +48,7 @@ export function ProjectLinkChain({
 
   useDismiss(!!anchor, popRef, () => setAnchor(null))
 
+  const t = useT()
   const partnerIds = linkedProjectIds(links, project.id)
   if (partnerIds.length === 0) return null
   const partners = projects.filter((p) => partnerIds.includes(p.id))
@@ -64,8 +67,8 @@ export function ProjectLinkChain({
       <button
         className="proj-action-btn proj-link"
         tabIndex={-1}
-        data-tip={`Linked with ${names}`}
-        aria-label="Linked projects"
+        data-tip={t('chrome.links.linkedWithNames', { names })}
+        aria-label={t('chrome.links.linkedProjects')}
         aria-haspopup="menu"
         aria-expanded={!!anchor}
         onClick={(e) => {
@@ -87,10 +90,10 @@ export function ProjectLinkChain({
             ref={popRef}
             style={style}
             role="menu"
-            aria-label="Linked with"
+            aria-label={t('chrome.links.linkedWith')}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="lk-cap">Linked with</div>
+            <div className="lk-cap">{t('chrome.links.linkedWith')}</div>
             {partners.map((p) => (
               <button key={p.id} className="lk-item" role="menuitem" onClick={() => jump(p.id)}>
                 <Folder />
@@ -106,7 +109,7 @@ export function ProjectLinkChain({
               }}
             >
               <ChainIcon />
-              <span className="nm">Manage links…</span>
+              <span className="nm">{t('chrome.links.manage')}</span>
             </button>
           </div>,
           document.body
@@ -119,6 +122,7 @@ export function LinkProjectsSheet({ project, onClose }: { project: Project; onCl
   const projects = useStore((s) => s.projects)
   const links = useStore((s) => s.projectLinks)
   const setProjectLinks = useStore((s) => s.setProjectLinks)
+  const t = useT()
   const [picked, setPicked] = useState<Set<ProjectId>>(
     () => new Set(linkedProjectIds(links, project.id))
   )
@@ -141,28 +145,30 @@ export function LinkProjectsSheet({ project, onClose }: { project: Project; onCl
     onClose()
   }
 
-  return (
-    <div className="exit-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+  return createPortal(
+    <div
+      className="exit-scrim"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      onClick={(e) => e.stopPropagation()}
+      onContextMenu={(e) => e.stopPropagation()}
+    >
       <div
         className="sheet lk-sheet"
         role="dialog"
         aria-modal="true"
-        aria-label="Link projects"
+        aria-label={t('chrome.links.title')}
         tabIndex={-1}
         onKeyDown={onEscape(onClose)}
       >
         <div className="sheet-head">
-          <b>
-            Link projects with <span className="lk-host">{project.name}</span>
-          </b>
+          <b>{withNodes(t('chrome.links.with', { name: NODE[0] }), <span className="lk-host">{project.name}</span>)}</b>
         </div>
         <div className="sheet-body lk-why">
-          Sessions in {project.name} and a linked project can message each other —{' '}
-          <b>every send is still confirmed</b>.
+          {withNodes(t('chrome.links.why', { name: project.name, confirmed: NODE[0] }), <b>{t('chrome.links.confirmed')}</b>)}
         </div>
         <div className="lk-list">
           {candidates.length === 0 && (
-            <div className="lk-empty">No other project in this workspace to link.</div>
+            <div className="lk-empty">{t('chrome.links.empty')}</div>
           )}
           {candidates.map((p, i) => {
             const on = picked.has(p.id)
@@ -187,14 +193,15 @@ export function LinkProjectsSheet({ project, onClose }: { project: Project; onCl
           })}
         </div>
         <div className="sheet-actions lk-foot">
-          <button type="button" className="btn" autoFocus={candidates.length === 0} onClick={onClose}>
-            Cancel <span className="key">{keyText({ key: 'Escape' })}</span>
-          </button>
-          <button type="button" className="btn primary" onClick={done} disabled={candidates.length === 0}>
-            Done
-          </button>
+          <Button keys={{ key: 'Escape' }} autoFocus={candidates.length === 0} onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button variant="primary" onClick={done} disabled={candidates.length === 0}>
+            {t('common.done')}
+          </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

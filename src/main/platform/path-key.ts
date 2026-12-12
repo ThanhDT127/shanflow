@@ -7,6 +7,10 @@ export const nativePath = (p: string): string => (isWin() ? win32.normalize(p) :
 
 export const pathKey = (p: string): string => (isWin() ? win32.normalize(p).toLowerCase() : p)
 
+const trimmedKey = (p: string): string => pathKey(p).replace(/(?<=.)[\\/]+$/, '')
+
+export const samePath = (a: string, b: string): boolean => trimmedKey(a) === trimmedKey(b)
+
 export const isWithinPath = (path: string, folder: string): boolean => {
   const p = pathKey(path)
   const f = pathKey(folder).replace(/[\\/]+$/, '')

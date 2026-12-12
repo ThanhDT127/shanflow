@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { app } from 'electron'
 import { join } from 'node:path'
-import type { AppToolHost, BrowserPort, Ports, SavedSites, ToolWindowPorts, TranscriptStore } from './ports'
+import type { AppToolHost, BrowserPort, Ports, SavedSites, SystemLanguages, ToolWindowPorts, TranscriptStore } from './ports'
 import { AppMcpHost } from './app-mcp/host'
 import { BrowserService } from './browser/browser-service'
 import { ProjectSavedSites } from './browser/saved-sites'
@@ -39,6 +39,7 @@ import { readMcpApproval } from './mcp/approval-record'
 import { writeMcpjsonDecision } from './mcp/approval-writer'
 import { isLocalSettingsTracked } from './mcp/local-settings-tracked'
 import { electronUrlOpener } from './platform/external-url-opener'
+import { electronSystemLanguages } from './platform/system-languages'
 import { ElectronToolWindowHost } from './windows/electron-tool-window-host'
 import { wireTerminalWindowKeys } from './windows/terminal-window-keys'
 import { JsonToolWindowFrames } from './store/tool-window-frames'
@@ -95,7 +96,6 @@ import type { ProviderManager } from './provider/manager'
 import { createDiagramValidator } from './diagram/create-validator'
 import type { WorkerDiagramValidator } from './diagram/worker-validator'
 import { projectConfigPort } from './project/project-config-port'
-import { readRuleTexts } from './project/rule-texts'
 import { persistInsightsFacts } from './stats/persist-facts'
 import { PlatformMachineIdentity } from './platform/machine-identity'
 import type { MachineIdentity } from './ports'
@@ -111,6 +111,7 @@ export type AppPorts = Ports & {
   providers: ProviderManager
   machine: MachineIdentity
   analytics: AnalyticsPorts
+  systemLanguages: SystemLanguages
 }
 
 export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppPorts {
@@ -181,7 +182,6 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
     },
     timeline: new TimelineStore(join(app.getPath('userData'), 'timeline')),
     ...engines.ports,
-    ruleTexts: { read: readRuleTexts },
     diagramValidator: createDiagramValidator(),
     appTools,
     ...browserPorts(stores),
@@ -225,7 +225,8 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
     planUsage,
     providers: createProviderManager(stores.settings, providerKeys),
     machine,
-    analytics: analyticsAdapters(app.getPath('userData'), __API_URL__, machine)
+    analytics: analyticsAdapters(app.getPath('userData'), __API_URL__, machine),
+    systemLanguages: electronSystemLanguages
   }
 }
 

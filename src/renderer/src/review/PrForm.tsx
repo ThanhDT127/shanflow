@@ -5,8 +5,9 @@ import { useDismiss } from '../components/lib/overlay/useDismiss'
 import { BranchMenu } from '../components/changes/BranchMenu'
 import { PrPeoplePicker } from './PrPeoplePicker'
 import { MarkdownText } from '../components/thread/MarkdownText'
-import { keyText } from '../components/lib/chords'
+import { keyNameTip } from '../components/lib/chords'
 import { ESC } from '../components/lib/keyHint'
+import { useT } from '../i18n'
 
 const BranchGlyph = (): React.JSX.Element => (
   <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
@@ -71,6 +72,7 @@ export function PrForm({
   onLoadBranches: () => void
   onLoadParticipants: () => void
 }): React.JSX.Element {
+  const t = useT()
   const [title, setTitle] = useState(() => titleFromBranch(branch))
   const [body, setBody] = useState('')
   const [base, setBase] = useState<string | null>(null)
@@ -115,46 +117,46 @@ export function PrForm({
   const canSubmit = !busy && title.trim() !== ''
 
   return (
-    <div className="pr-form" role="dialog" aria-label="Open a pull request">
+    <div className="pr-form" role="dialog" aria-label={t('review.pr.open')}>
       <div className="pf-lbl">
-        Title
+        {t('review.pr.title')}
         <button
           type="button"
           className="pf-gen"
           disabled={draftBusy}
           aria-disabled={draftBusy}
           onClick={generate}
-          data-tip="Draft PR text"
-          aria-label="Generate PR title and description"
+          data-tip={t('review.pr.generate.tip')}
+          aria-label={t('review.pr.generate.label')}
         >
           <GenerateGlyph />
-          {draftBusy ? 'Generating…' : 'Generate'}
+          {draftBusy ? t('review.pr.generating') : t('review.pr.generate')}
         </button>
       </div>
       <input
         className="pf-in"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        placeholder="Pull request title"
-        aria-label="Pull request title"
+        placeholder={t('review.pr.titlePlaceholder')}
+        aria-label={t('review.pr.titlePlaceholder')}
       />
 
       <div className="pf-lbl">
-        Description
+        {t('review.pr.description')}
         <button
           type="button"
           className="pf-preview"
           aria-pressed={previewOn}
           onClick={() => setPreviewOn((v) => !v)}
-          data-tip={previewOn ? 'Show source' : 'Preview'}
-          aria-label="Toggle rendered markdown preview"
+          data-tip={previewOn ? t('review.md.showSource') : t('review.md.preview')}
+          aria-label={t('review.md.toggle')}
         >
           {previewOn ? <CodeIcon /> : <EyeIcon />}
         </button>
       </div>
       {previewOn ? (
         <div className="pf-in pf-rendered">
-          {body.trim() ? <MarkdownText text={body} /> : <p className="pf-empty">Nothing to preview yet.</p>}
+          {body.trim() ? <MarkdownText text={body} /> : <p className="pf-empty">{t('review.pr.nothingToPreview')}</p>}
         </div>
       ) : (
         <textarea
@@ -162,12 +164,12 @@ export function PrForm({
           rows={6}
           value={body}
           onChange={(e) => setBody(e.target.value)}
-          placeholder="What this PR does…"
-          aria-label="Pull request description"
+          placeholder={t('review.pr.bodyPlaceholder')}
+          aria-label={t('review.pr.bodyLabel')}
         />
       )}
 
-      <div className="pf-lbl">Destination</div>
+      <div className="pf-lbl">{t('review.pr.destination')}</div>
       <div className="pf-dest">
         <BranchGlyph />
         <span className="pf-head">{branch ?? 'HEAD'}</span>
@@ -181,7 +183,7 @@ export function PrForm({
             aria-expanded={baseOpen}
             onClick={() => setBaseOpen((v) => !v)}
           >
-            <span>{base ?? 'default branch'}</span>
+            <span>{base ?? t('review.pr.defaultBranch')}</span>
             <Caret />
           </button>
           {baseOpen && (
@@ -199,14 +201,14 @@ export function PrForm({
       </div>
 
       <PrPeoplePicker
-        label="Reviewers"
+        label={t('review.pr.reviewers')}
         noun="reviewer"
         participants={participants}
         selected={reviewers}
         onToggle={toggleIn(setReviewers)}
       />
       <PrPeoplePicker
-        label="Assignees"
+        label={t('review.pr.assignees')}
         noun="assignee"
         participants={participants}
         selected={assignees}
@@ -215,11 +217,11 @@ export function PrForm({
 
       <label className="pf-draft">
         <input type="checkbox" checked={draft} onChange={(e) => setDraft(e.target.checked)} />
-        Open as a draft
+        {t('review.pr.asDraft')}
       </label>
       <div className="pf-actions">
-        <button className="cmt-btn" onClick={onCancel}>
-          Cancel <span className="key">{keyText(ESC)}</span>
+        <button className="cmt-btn" onClick={onCancel} {...keyNameTip(t('common.cancel'), ESC)}>
+          {t('common.cancel')}
         </button>
         <button
           className="cmt-btn primary"
@@ -227,7 +229,7 @@ export function PrForm({
           aria-disabled={!canSubmit}
           onClick={submit}
         >
-          {busy ? 'Opening…' : draft ? 'Create draft PR' : 'Open pull request'}
+          {busy ? t('review.pr.submitting') : draft ? t('review.pr.createDraft') : t('review.pr.submit')}
         </button>
       </div>
     </div>

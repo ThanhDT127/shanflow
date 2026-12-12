@@ -1,19 +1,20 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useRef, useState, type KeyboardEvent } from 'react'
-import type { ScheduleDraft, ScheduleView, ScheduleWhen } from '@shared/protocol'
+import type { ProjectId, ScheduleDraft, ScheduleTarget, ScheduleView, ScheduleWhen } from '@shared/protocol'
 import { useStore } from '../../store'
 import type { ScheduleFormState } from '../../store/slices/schedules'
 import { ScheduleClock } from '../icons'
 import { isCmdOrCtrl, isComposing } from '../lib/keyboard'
-import { keyText } from '../lib/chords'
 import { trace } from '../lib/trace'
 import { useReturnFocus } from './focus'
 import { useModalFocus } from '../lib/overlay/useModalFocus'
-import { RunsInFact, RunsInPicker, type RunsIn } from './RunsInPicker'
-import { NewSessionRows, SessionFact, useRunsOn, type RunsOn } from './RunsOnRows'
+import { ProjectPick, SessionPill, tabOf, useRunsInTabs, type RunsIn } from './RunsInPicker'
+import { FolderPill, ModelPill, ModePill, SessionFact, useRunsOn, type RunsOn } from './RunsOnRows'
 import { WhenRow } from './WhenRow'
 import { bumpPastToday, echoOf, fieldsOf, forTarget, suggestName, whenOf, type Echo, type WhenFields } from './when-form'
 import { useClock } from './schedule-actions'
+import { useT } from '../../i18n'
+import { Button, Segmented, Switch } from '../controls'
 
 const log = trace('schedules')
 
@@ -43,6 +44,8 @@ function draftToSave(draft: ScheduleDraft, when: ScheduleWhen, name: string, run
   return { ...draft, name: name.trim() || suggestName(draft.prompt), when, engine, model, effort, permissionMode: mode }
 }
 
+const runsInSession = (target: ScheduleTarget): boolean => target.kind !== 'new-session'
+
 interface FormModel {
   now: number
   draft: ScheduleDraft
@@ -56,21 +59,28 @@ interface FormModel {
   echo: Echo | null
   runsOn: RunsOn
   onRunsIn: (v: RunsIn) => void
+  onProject: (id: ProjectId) => void
+  tabs: ReturnType<typeof useRunsInTabs>
   dirty: boolean
 }
 
 function useFormModel(form: ScheduleFormState, view: ScheduleView | undefined): FormModel {
   const now = useClock()
   const [draft, setDraft] = useState<ScheduleDraft>(form.draft)
-  const [fields, setFields] = useState<WhenFields>(() => fieldsOf(form.draft.when, form.draft.target.kind === 'session', now))
+  const [fields, setFields] = useState<WhenFields>(() => fieldsOf(form.draft.when, runsInSession(form.draft.target), now))
   const [opened] = useState(() => JSON.stringify([form.draft, fields]))
   const [named, setNamed] = useState(!!form.draft.name.trim() || !!form.editId)
   const runsOn = useRunsOn(draft)
-  const inSession = draft.target.kind === 'session'
+  const inSession = runsInSession(draft.target)
   const shown = bumpPastToday(fields, now)
   const when = whenOf(shown, form.draft.when, now)
   const unchanged = !!view && !!when && sameWhen(when, view.when) && view.target.kind === draft.target.kind
   const echo = when && echoOf({ when, inSession, now, endsAt: view?.expiresAt, ...(unchanged && view ? { next: view.nextFireAt } : {}) })
+  const onRunsIn = (v: RunsIn): void => {
+    setDraft({ ...draft, projectId: v.projectId, target: v.target })
+    if (runsInSession(v.target) !== inSession) setFields(forTarget(shown, runsInSession(v.target), now))
+  }
+  const tabs = useRunsInTabs({ projectId: draft.projectId, target: draft.target }, onRunsIn)
   return {
     now,
     draft,
@@ -86,10 +96,9 @@ function useFormModel(form: ScheduleFormState, view: ScheduleView | undefined): 
     when,
     echo,
     runsOn,
-    onRunsIn: (v) => {
-      setDraft({ ...draft, projectId: v.projectId, target: v.target })
-      setFields(forTarget(shown, v.target.kind === 'session', now))
-    },
+    onRunsIn,
+    onProject: tabs.pickProject,
+    tabs,
     dirty: JSON.stringify([draft, fields]) !== opened
   }
 }
@@ -101,51 +110,104 @@ function overlayAbove(e: globalThis.KeyboardEvent): boolean {
   return !!document.querySelector(menu) || document.querySelectorAll('.exit-scrim').length > 1
 }
 
-function FormFields({ m, editRepeat, editTask }: { m: FormModel; editRepeat: boolean; editTask: boolean }) {
-  const runsIn: RunsIn = { projectId: m.draft.projectId, target: m.draft.target }
+function KindFact({ target }: { target: ScheduleTarget }) {
+  const sid = target.kind === 'session' ? target.sessionId : undefined
+  const t = useT()
+  const title = useStore((s) => (sid ? s.sessions.find((x) => x.id === sid)?.title : undefined))
+  const words =
+    target.kind === 'new-session'
+      ? t('schedules.form.newEachRun')
+      : target.kind === 'kept-session'
+        ? t('schedules.form.sameEachRun')
+        : `# ${title ?? t('schedules.row.removedSession')}`
   return (
-    <div className="tf-grid">
-      <span className="k">Runs in</span>
-      <div className="c rin-c">{editRepeat ? <RunsInFact value={runsIn} /> : <RunsInPicker value={runsIn} projectsOnly={editTask} onPick={m.onRunsIn} />}</div>
-      {!m.inSession && (
-        <>
-          <span className="k">Name</span>
-          <div className="c">
-            <input className="fld" aria-label="Name" value={m.name} onChange={(e) => m.setName(e.target.value)} />
-          </div>
-        </>
-      )}
-      <span className="k">Prompt</span>
-      <div className="c">
-        <textarea
-          className="fld"
-          aria-label="Prompt"
-          rows={m.inSession ? 2 : 4}
-          autoFocus
-          placeholder={m.inSession ? 'Sent into the session as you’d type it' : 'Each run starts fresh, so say everything it needs.'}
-          value={m.draft.prompt}
-          onChange={(e) => m.setDraft({ ...m.draft, prompt: e.target.value })}
-        />
+    <span className="tf-kind" data-tip={t('schedules.form.kindFixed')}>
+      {words}
+    </span>
+  )
+}
+
+function TaskBox({ m, editing }: { m: FormModel; editing: boolean }) {
+  const t = useT()
+  const { draft } = m
+  const target = draft.target
+  return (
+    <div className="tf-box">
+      {target.kind !== 'session' && <input className="tf-name" aria-label={t('schedules.form.name')} placeholder={t('schedules.form.name')} value={m.name} onChange={(e) => m.setName(e.target.value)} />}
+      <textarea
+        className="tf-prompt"
+        aria-label={t('schedules.task.prompt')}
+        rows={3}
+        autoFocus
+        placeholder={t(m.inSession ? 'schedules.form.promptInSession' : 'schedules.form.promptFresh')}
+        value={draft.prompt}
+        onChange={(e) => m.setDraft({ ...draft, prompt: e.target.value })}
+      />
+      <div className="tf-bar">
+        {target.kind === 'session' ? (
+          <>
+            <SessionPill
+              projectId={draft.projectId}
+              sessionId={target.sessionId}
+              fixed={editing}
+              onPick={(x) => m.onRunsIn({ projectId: x.projectId, target: { kind: 'session', sessionId: x.id } })}
+            />
+            <SessionFact sessionId={target.sessionId} />
+          </>
+        ) : (
+          <>
+            <ModelPill draft={draft} value={m.runsOn} onDraft={m.setDraft} />
+            <ModePill draft={draft} value={m.runsOn} onDraft={m.setDraft} />
+            <FolderPill draft={draft} onDraft={m.setDraft} />
+          </>
+        )}
       </div>
-      <span className="k">Schedule</span>
-      <div className="c sched">
-        <WhenRow fields={m.fields} onFields={m.setFields} inSession={m.inSession} now={m.now} kept={m.draft.when} echo={m.echo} />
-      </div>
-      {m.draft.target.kind === 'session' ? (
-        <>
-          <span className="k">Runs on</span>
-          <div className="c">
-            <SessionFact sessionId={m.draft.target.sessionId} />
-          </div>
-        </>
-      ) : (
-        <NewSessionRows draft={m.draft} value={m.runsOn} onDraft={m.setDraft} />
-      )}
     </div>
   )
 }
 
+function SameSessionSwitch({ m }: { m: FormModel }) {
+  const t = useT()
+  const target = m.draft.target
+  if (target.kind === 'session') return null
+  const on = target.kind === 'kept-session'
+  const flip = (): void => m.onRunsIn({ projectId: m.draft.projectId, target: { kind: on ? 'new-session' : 'kept-session', worktree: target.worktree } })
+  return (
+    <div className="tf-sw" data-tip={t('schedules.form.sameTip')}>
+      <Switch on={on} onChange={flip} ariaLabel={t('schedules.form.sameEachRun')} />
+      <span onClick={flip}>{t('schedules.form.sameEachRun')}</span>
+    </div>
+  )
+}
+
+function FormFields({ m, editing }: { m: FormModel; editing: boolean }) {
+  const runsIn: RunsIn = { projectId: m.draft.projectId, target: m.draft.target }
+  return (
+    <div className="tf-body">
+      <div className="tf-proj">
+        <ProjectPick value={runsIn.projectId} fixed={editing && runsIn.target.kind !== 'new-session'} onPick={m.onProject} />
+      </div>
+      <TaskBox m={m} editing={editing} />
+      <div className="tf-when">
+        <ScheduleClock className="ck" />
+        <div className="sched">
+          <WhenRow fields={m.fields} onFields={m.setFields} inSession={m.inSession} now={m.now} kept={m.draft.when} echo={m.echo} />
+        </div>
+      </div>
+      {!editing && <SameSessionSwitch m={m} />}
+    </div>
+  )
+}
+
+function RunsInTabs({ m }: { m: FormModel }) {
+  const t = useT()
+  const { options, switchTo } = m.tabs
+  const tab = tabOf(m.draft.target)
+  return <Segmented ariaLabel={t('schedules.form.runsIn')} value={tab} options={options} onChange={switchTo} />
+}
+
 function FormSheet({ form }: { form: ScheduleFormState }) {
+  const t = useT()
   const close = useStore((s) => s.closeScheduleForm)
   const saveSchedule = useStore((s) => s.saveSchedule)
   const deleteSchedule = useStore((s) => s.deleteSchedule)
@@ -156,7 +218,8 @@ function FormSheet({ form }: { form: ScheduleFormState }) {
   const sheetRef = useRef<HTMLDivElement>(null)
   useReturnFocus()
   useModalFocus(sheetRef)
-  const editRepeat = !!form.editId && form.draft.target.kind === 'session'
+  const editing = !!form.editId
+  const stoppable = editing && form.draft.target.kind !== 'new-session'
   const ready = !!m.when && !m.echo?.warn && !!m.draft.prompt.trim() && !!m.draft.projectId && !busy
   const submit = (): void => {
     if (!ready || !m.when) return
@@ -175,44 +238,45 @@ function FormSheet({ form }: { form: ScheduleFormState }) {
     close()
   }
   const cancelRef = useRef<HTMLButtonElement>(null)
+  const leave = (): void => (m.dirty ? cancelRef.current!.focus() : close())
   const onKeyDown = (e: KeyboardEvent): void => {
     if (isComposing(e) || e.defaultPrevented || overlayAbove(e.nativeEvent)) return
     if (e.key === 'Escape') {
       e.preventDefault()
       e.stopPropagation()
-      if (m.dirty) cancelRef.current!.focus()
-      else close()
+      leave()
     } else if (e.key === 'Enter' && isCmdOrCtrl(e)) {
       e.preventDefault()
       submit()
     }
   }
-  const title = form.editId ? 'Edit schedule' : 'New schedule'
+  const title = t(form.editId ? 'schedules.form.editTitle' : 'schedules.form.newTitle')
   return (
-    <div className="exit-scrim sch-scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+    <div className="exit-scrim sch-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); leave() } }}>
       <div ref={sheetRef} className="sheet tf" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={onKeyDown}>
         <div className="sheet-head">
           <ScheduleClock className="ck" />
           <b>{title}</b>
+          {editing ? <KindFact target={m.draft.target} /> : <RunsInTabs m={m} />}
         </div>
-        <FormFields m={m} editRepeat={editRepeat} editTask={!!form.editId && !editRepeat} />
+        <FormFields m={m} editing={editing} />
         {error && (
           <div className="tf-err" role="alert">
             {error}
           </div>
         )}
         <div className="sheet-actions">
-          {editRepeat && (
-            <button type="button" className="btn danger" onClick={stop}>
-              Stop
-            </button>
+          {stoppable && (
+            <Button variant="danger" onClick={stop}>
+              {t('common.stop')}
+            </Button>
           )}
-          <button ref={cancelRef} type="button" className="btn tf-cancel" onClick={close}>
-            Cancel <span className="key">{keyText({ key: 'Escape' })}</span>
-          </button>
-          <button type="button" className="btn primary" disabled={!ready} onClick={submit}>
-            {form.editId ? 'Save' : 'Schedule'} <span className="key">{keyText({ accel: true, key: 'Enter' })}</span>
-          </button>
+          <Button className="tf-cancel" keys={{ key: 'Escape' }} ref={cancelRef} onClick={close}>
+            {t('common.cancel')}
+          </Button>
+          <Button variant="primary" keys={{ accel: true, key: 'Enter' }} disabled={!ready} onClick={submit}>
+            {t(form.editId ? 'common.save' : 'schedules.form.schedule')}
+          </Button>
         </div>
       </div>
     </div>

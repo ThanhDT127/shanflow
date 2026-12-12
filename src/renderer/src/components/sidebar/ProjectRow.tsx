@@ -9,7 +9,8 @@ import {
   topLevel
 } from '../../store'
 import type { Project, Session } from '@shared/protocol'
-import { childrenOf, nestedIds } from '../../store/nesting'
+import { enginesMixed } from '@shared/codex'
+import { nestedIds } from '../../store/nesting'
 import { Plus, Folder, FolderOpen, Viewfinder } from '../icons'
 import type { MenuPos } from './RailMenu'
 import { ProjectMenu } from './ProjectMenu'
@@ -22,20 +23,27 @@ import { WorktreeMakingRow } from './WorktreeMakingRow'
 import { MAIN_CHECKOUT } from './reorder'
 import { useSessionDnD } from './useSessionDnD'
 import { useRemoveProject } from './RemoveProjectSheet'
-import { TaskRows } from './TaskRow'
-import { useTaskRuns } from './useTaskRuns'
+import { shownWorktrees, useOwnSessions } from './useOwnSessions'
 import { needsYouCount } from './project-counts'
 import { RowMore, rowKeys } from './row-keys'
 import { trace } from '../lib/trace'
+import { useT } from '../../i18n'
+import { TEST_IDS } from '../../testids'
 
 const log = trace('sidebar')
 
 const NO_KIDS: readonly Session[] = []
+
+function kidsByParent(sessions: readonly Session[]): Map<string, Session[]> {
+  const out = new Map<string, Session[]>()
+  for (const s of sessions) if (s.parentId) out.set(s.parentId, [...(out.get(s.parentId) ?? []), s])
+  for (const list of out.values()) list.sort((a, b) => a.createdAt - b.createdAt)
+  return out
+}
 const NO_WORKTREES: readonly never[] = []
 
 export function ProjectRow({ project, filter = '' }: { project: Project; filter?: string }) {
-  const { sessions, taskRuns } = useTaskRuns()
-  const projRuns = taskRuns.filter((r) => r.session.projectId === project.id).map((r) => r.session)
+  const sessions = useOwnSessions()
   const removal = useRemoveProject(project)
   const groups = useStore((s) => s.groups)
   const expanded = useStore((s) => s.expanded)
@@ -51,7 +59,9 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
   const [linkSheet, setLinkSheet] = useState(false)
   const editGroupId = useStore((s) => s.namingGroupId)
   const setEditGroupId = useStore((s) => s.setNamingGroup)
-  const worktrees = useStore((s) => s.worktrees[project.id] ?? NO_WORKTREES)
+  const allWorktrees = useStore((s) => s.worktrees[project.id] ?? NO_WORKTREES)
+  const showOutside = useStore((s) => s.showOutsideWorktrees)
+  const worktrees = shownWorktrees(allWorktrees, showOutside)
   const making = useStore((s) => (s.wtMaking?.projectId === project.id ? s.wtMaking : null))
   const listed = useStore((s) => s.worktrees)
 
@@ -77,13 +87,17 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
   const top = topLevel(bands, ungrouped, project.groupOrder, manual)
   const topIds = manual ? topLevel(bandsAll, ungroupedAll, project.groupOrder, true).map((t) => t.id) : bandsAll.map((b) => b.id)
   const needsYou = useStore((s) => needsYouCount(s, project.id))
+  const mixed = useStore((s) => enginesMixed(s.engineAuth))
+  const activeId = useStore((s) => s.activeId)
+  const nestFolded = useStore((s) => s.nestFolded)
+  const t = useT()
 
   const placeOf = (s: Session): string => (inListedWorktree({ worktrees: listed }, s) ? s.worktree!.path : MAIN_CHECKOUT)
   const { ungroupOver, rowDnd, dropClassOf, ungroupZoneDnd, groupDndFor } =
     useSessionDnD({ projectId: project.id, manual, projSessions, topIds, placeOf })
 
   async function newGroup() {
-    const name = freeBandName(useStore.getState(), project.id, (n) => (n === 1 ? 'New group' : `New group ${n}`))
+    const name = freeBandName(useStore.getState(), project.id, (n) => (n === 1 ? t('chrome.group.new') : t('chrome.group.newN', { n })))
     const reason = await createGroup(project.id, name)
     if (reason) return
     log('new-group', { projectId: project.id })
@@ -94,12 +108,27 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
     if (created) setEditGroupId(created.id)
   }
 
-  const renderSession = (s: Session, level: number) => (
-    <SessionFamily key={s.id} session={s} kids={q ? NO_KIDS : childrenOf(projSessions, s.id)} dnd={rowDnd} dropClass={dropClassOf(s.id)} level={level} />
-  )
+  const kids = q ? undefined : kidsByParent(projSessions)
+  const renderSession = (s: Session, level: number) => {
+    const family = kids?.get(s.id) ?? NO_KIDS
+    const openHere = activeId === s.id || family.some((k) => k.id === activeId) ? activeId : null
+    return (
+      <SessionFamily
+        key={s.id}
+        session={s}
+        kids={family}
+        dnd={rowDnd}
+        dropClass={dropClassOf(s.id)}
+        level={level}
+        mixed={mixed}
+        activeId={openHere}
+        folded={!!nestFolded[s.id]}
+      />
+    )
+  }
 
   return (
-    <div className={`proj${open ? ' open' : ''}${scanning ? ' loading' : ''}`} data-proj={project.id} role="none">
+    <div className={`proj${open ? ' open' : ''}${scanning ? ' loading' : ''}`} data-proj={project.id} data-testid={TEST_IDS.projectRow} role="none">
       <div
         className="proj-h"
         role="treeitem"
@@ -133,7 +162,7 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
               <span className="pspin" />
             ) : (
               needsYou > 0 && (
-                <span className="proj-badge" data-tip="Waiting on you">
+                <span className="proj-badge" data-tip={t('chrome.workspace.waitingTip')}>
                   <span className="attn-dot" />
                   <span className="pc-num">{needsYou}</span>
                 </span>
@@ -146,8 +175,8 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
                 className="proj-action-btn proj-focus"
                 tabIndex={-1}
                 aria-pressed={focused}
-                data-tip={focused ? 'Show all projects' : 'Focus on this project'}
-                aria-label={focused ? 'Show all projects' : 'Focus on this project'}
+                data-tip={t(focused ? 'chrome.project.showAll' : 'chrome.project.focus')}
+                aria-label={t(focused ? 'chrome.project.showAll' : 'chrome.project.focus')}
                 onClick={(e) => {
                   e.stopPropagation()
                   focusProject(focused ? null : project.id)
@@ -159,8 +188,8 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
               <button
                 className="proj-action-btn"
                 tabIndex={-1}
-                data-tip="New session"
-                aria-label="New session"
+                data-tip={t('chrome.palette.newSession')}
+                aria-label={t('chrome.palette.newSession')}
                 onClick={(e) => {
                   e.stopPropagation()
                   log('new-session', { projectId: project.id })
@@ -201,7 +230,7 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
                 <circle cx="11" cy="11" r="7" />
                 <path d="m20 20-3.5-3.5" />
               </svg>
-              Reading sessions…
+              {t('chrome.project.reading')}
             </div>
             {[60, 74, 46].map((w) => (
               <div className="s-skel" key={w}>
@@ -238,8 +267,7 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
                 />
               )
             )}
-            <TaskRows runs={taskRuns} projectId={project.id} q={q} />
-            {!q && projSessions.length + projRuns.length === 0 && bandsAll.length === 0 && !making && (
+            {!q && projSessions.length === 0 && bandsAll.length === 0 && !making && (
               <div
                 className="s-item"
                 role="treeitem"
@@ -251,7 +279,7 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
                 }}
               >
                 <span className="s-title" style={{ color: 'var(--text-3)' }}>
-                  + Start a session
+                  {t('chrome.project.startSession')}
                 </span>
               </div>
             )}

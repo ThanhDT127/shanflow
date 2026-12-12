@@ -49,52 +49,64 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.srun-row .el.ok {
-  color: var(--text-3);
+.srun-lead {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
 }
-.srun-row .el.bad {
-  color: var(--danger);
+.srun-lead:has(.run-act) .t-ic {
+  display: none;
 }
 .run-act {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border: 1px solid var(--border-strong);
+  position: absolute;
+  inset: -3px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
   border-radius: var(--r-2);
-  background: var(--card);
-  color: var(--text-2);
-  font: var(--fw-medium) var(--fs-label) / 1.5 var(--font-ui);
+  background: none;
+  color: var(--ok);
   cursor: pointer;
+}
+.run-act.stop {
+  color: var(--danger);
 }
 .run-act svg {
   width: 9px;
   height: 9px;
-  stroke: currentColor;
   fill: currentColor;
 }
-.run-act:hover:not(:disabled) {
-  color: var(--text);
-  border-color: var(--text-3);
+.srun-row:is(:hover, :focus-within) .run-act:not(:disabled) {
+  background: var(--ok-soft);
+}
+.srun-row:is(:hover, :focus-within) .run-act.stop {
+  background: var(--danger-soft);
+}
+.srun-row .run-act:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ok) 22%, transparent);
+}
+.srun-row .run-act.stop:hover {
+  background: color-mix(in srgb, var(--danger) 22%, transparent);
+}
+.run-st {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-left: -1px;
+  color: var(--text-3);
+}
+.run-st.rs-running {
+  color: var(--ok);
+}
+.run-st.rs-failed {
+  color: var(--accent-ink);
 }
 .run-act:disabled {
   opacity: 0.45;
   cursor: default;
-}
-.srun-row .run-act {
-  display: none;
-  height: 22px;
-  padding: 0 7px;
-  border-color: var(--border);
-}
-.srun-row:is(:hover, :focus-within, .sel) .run-act {
-  display: inline-flex;
-}
-.srun-row:is(:hover, :focus-within, .sel) .el {
-  display: none;
-}
-.srun-row .run-act.stop:hover {
-  border-color: var(--border-strong);
 }
 
 .rename-edit {
@@ -219,9 +231,6 @@
   font-size: var(--fs-label);
   line-height: 1.2;
 }
-.srun-head .btn {
-  padding: 5px 12px;
-}
 
 .hd-fw {
   width: 1px;
@@ -229,11 +238,6 @@
   margin: 4px 2px;
   background: var(--border);
   flex: none;
-}
-.srun-head .btn .key {
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
-  opacity: 0.7;
 }
 
 .srun-body {
@@ -905,15 +909,9 @@ input.rs-cmdedit {
   justify-content: flex-end;
   gap: 8px;
 }
-.nr-foot .btn .key {
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
-  opacity: 0.7;
-}
 
 
-.srun-row .el.addr,
-.srun-row:is(:hover, :focus-within, .sel) .el.addr {
+.srun-row .el.addr {
   display: inline-flex;
   align-items: center;
   gap: 3px;

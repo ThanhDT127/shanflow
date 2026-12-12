@@ -1,9 +1,15 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { ENGINE_IDS } from '@shared/engines'
 import { useStore } from '../../store'
+import { getT } from '../../i18n'
 import { repeatsOf } from '../../store/schedule-selectors'
-import { SANDBOX_UNSAVED } from '../settings/options'
+import type { MessageKey } from '@shared/i18n'
 import type { AppCommand, AppCommandCtx } from './app-commands'
+import { withText } from '../../i18n/lazy'
+
+export type AppCommandRow = Omit<AppCommand, 'description'> & { description: MessageKey }
+
+export const described = ({ description, ...c }: AppCommandRow): AppCommand => withText(c, { description })
 
 const ALL = ENGINE_IDS
 const CLAUDE = ['claude'] as const
@@ -29,13 +35,12 @@ export function releaseNotesFrom(changelog: string, version: string | undefined,
   return [...sections.slice(from, from + count).map((sec) => `## ${sec.trimEnd()}`), `[Full changelog](${FULL_CHANGELOG})`].join('\n\n')
 }
 
-const FETCHING = 'Getting the release notes…'
-
 async function showReleaseNotes({ s }: AppCommandCtx): Promise<void> {
-  s.flashHint(FETCHING, 8000)
+  const fetching = getT()('composer.hint.fetchingNotes')
+  s.flashHint(fetching, 8000)
   const changelog = await window.api.getClaudeReleaseNotes()
-  if (!changelog) return s.flashHint('Couldn’t load the release notes', 3000)
-  useStore.setState((now) => (now.hint === FETCHING ? { hint: null } : {}))
+  if (!changelog) return s.flashHint(getT()('composer.hint.notesFailed'), 3000)
+  useStore.setState((now) => (now.hint === fetching ? { hint: null } : {}))
   const v = useStore.getState().account.claude?.version
   useStore.getState().glanceInline('Claude Code release notes.md', { id: `release-notes-${v}`, text: releaseNotesFrom(changelog, v) })
 }
@@ -49,19 +54,19 @@ function sandbox({ s, sessionId }: AppCommandCtx, arg: string): void {
   const projectId = viewedProject(s, sessionId)
   if (!pattern || !projectId) return s.openSettings('projpermissions')
   window.api.setSandboxSettings(projectId, { exclude: pattern }).then(
-    () => s.flashHint(`“${pattern}” now runs outside the sandbox`, 3000),
-    () => s.flashHint(SANDBOX_UNSAVED, 4000)
+    () => s.flashHint(getT()('composer.hint.sandboxExcluded', { pattern }), 3000),
+    () => s.flashHint(getT()('settings.sandbox.unsaved'), 4000)
   )
 }
 
-export const CLI_SCREEN_COMMANDS: AppCommand[] = [
-  { name: 'version', description: 'Claude Code’s version', engines: CLAUDE, newView: true, run: (ctx) => void showVersion(ctx) },
-  { name: 'release-notes', description: 'What’s new in Claude Code', engines: CLAUDE, newView: true, run: (ctx) => void showReleaseNotes(ctx) },
-  { name: 'loops', description: 'Repeats in this session', engines: ALL, newView: false, run: showLoops },
-  { name: 'skill-doctor', description: 'Unused skills and their context cost', engines: CLAUDE, newView: false, run: ({ s }) => s.openSettings('skillsproj') },
+const ROWS: AppCommandRow[] = [
+  { name: 'version', description: 'composer.cmd.version', engines: CLAUDE, newView: true, run: (ctx) => void showVersion(ctx) },
+  { name: 'release-notes', description: 'composer.cmd.releaseNotes', engines: CLAUDE, newView: true, run: (ctx) => void showReleaseNotes(ctx) },
+  { name: 'loops', description: 'composer.cmd.loops', engines: ALL, newView: false, run: showLoops },
+  { name: 'skill-doctor', description: 'composer.cmd.skillDoctor', engines: CLAUDE, newView: false, run: ({ s }) => s.openSettings('skillsproj') },
   {
     name: 'sandbox',
-    description: 'Sandbox for commands',
+    description: 'composer.cmd.sandbox',
     argumentHint: 'exclude "pattern"',
     engines: CLAUDE,
     newView: true,
@@ -69,3 +74,5 @@ export const CLI_SCREEN_COMMANDS: AppCommand[] = [
     run: sandbox
   }
 ]
+
+export const CLI_SCREEN_COMMANDS: AppCommand[] = ROWS.map(described)

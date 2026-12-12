@@ -23,6 +23,18 @@ async function git(cwd: string, args: string[]): Promise<string> {
 export interface GitWorktree {
   path: string
   branch: string | null
+  prunable?: true
+}
+
+const entryOf = (w: Partial<GitWorktree>): GitWorktree => ({
+  path: w.path ?? '',
+  branch: w.branch ?? null,
+  ...((w.prunable || !existsSync(w.path ?? '')) && { prunable: true as const })
+})
+
+function readField(current: Partial<GitWorktree>, line: string): void {
+  if (line.startsWith('branch ')) current.branch = line.slice('branch '.length).trim().replace(/^refs\/heads\//, '')
+  else if (line.startsWith('prunable')) current.prunable = true
 }
 
 export async function listWorktrees(projectPath: string): Promise<GitWorktree[]> {
@@ -31,14 +43,12 @@ export async function listWorktrees(projectPath: string): Promise<GitWorktree[]>
   let current: Partial<GitWorktree> = {}
   for (const line of out.split('\n')) {
     if (line.startsWith('worktree ')) current = { path: line.slice('worktree '.length).trim() }
-    else if (line.startsWith('branch ')) {
-      current.branch = line.slice('branch '.length).trim().replace(/^refs\/heads\//, '')
-    } else if (line === '' && current.path) {
-      entries.push({ path: current.path, branch: current.branch ?? null })
+    else if (line === '' && current.path) {
+      entries.push(entryOf(current))
       current = {}
-    }
+    } else readField(current, line)
   }
-  if (current.path) entries.push({ path: current.path, branch: current.branch ?? null })
+  if (current.path) entries.push(entryOf(current))
   return entries
 }
 

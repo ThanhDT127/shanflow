@@ -12,12 +12,14 @@ export interface ThreadDisplaySlice {
   statusMark: StatusMark
   sessionEngineIcons: SessionEngineIcons
   revealOpenedSession: boolean
+  showOutsideWorktrees: boolean
   setThinkingDisplay(v: ThinkingDisplay): void
   setThinkingClaim(itemId: string, open: boolean): void
   setWorkedSections(v: WorkedSections): void
   setStatusMark(v: StatusMark): void
   setSessionEngineIcons(v: SessionEngineIcons): void
   setRevealOpenedSession(on: boolean): void
+  setShowOutsideWorktrees(on: boolean): void
 }
 
 export const createThreadDisplaySlice: Slice<ThreadDisplaySlice> = (set) => ({
@@ -27,6 +29,7 @@ export const createThreadDisplaySlice: Slice<ThreadDisplaySlice> = (set) => ({
   statusMark: 'animated',
   sessionEngineIcons: 'hover',
   revealOpenedSession: true,
+  showOutsideWorktrees: false,
   setThinkingDisplay: (thinkingDisplay) => {
     set({ thinkingDisplay })
     bestEffort(api.saveSettings({ thinkingDisplay }), 'saveSettings')
@@ -49,5 +52,9 @@ export const createThreadDisplaySlice: Slice<ThreadDisplaySlice> = (set) => ({
   setRevealOpenedSession: (revealOpenedSession) => {
     set({ revealOpenedSession })
     bestEffort(api.saveSettings({ revealOpenedSession }), 'saveSettings')
+  },
+  setShowOutsideWorktrees: (showOutsideWorktrees) => {
+    set({ showOutsideWorktrees })
+    bestEffort(api.saveSettings({ showOutsideWorktrees }), 'saveSettings')
   }
 })

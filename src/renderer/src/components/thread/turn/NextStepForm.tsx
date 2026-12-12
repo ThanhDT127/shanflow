@@ -4,8 +4,10 @@ import type { NextStep, NextStepButton } from '@shared/protocol'
 import { nextStepReplyText } from '@shared/next-step'
 import { useStore } from '../../../store'
 import { useThreadSession } from '../thread-engine'
+import { useT } from '../../../i18n'
 import { trace } from '../../lib/trace'
 import { FactDot } from '../../lib/FactDot'
+import { Button } from '../../controls'
 
 const log = trace('thread')
 
@@ -66,6 +68,7 @@ export function NextStepForm({
   settled: boolean
   hold: boolean
 }) {
+  const t = useT()
   const sessionId = useThreadSession()
   const canPr = useStore((s) => s.sessions.find((x) => x.id === sessionId)?.worktree != null)
   const [done, setDone] = useState(() => stored(CLICKED_KEY).includes(id))
@@ -97,10 +100,10 @@ export function NextStepForm({
   if (!suggest && !done)
     return (
       <div className={`nx-gone${hold ? ' drain-hold' : ''}`}>
-        Next steps hidden
+        {t('thread.next.hidden')}
         <FactDot />
         <button className="nx-link" onClick={() => setSuggest(true)}>
-          Show again
+          {t('thread.next.showAgain')}
         </button>
       </div>
     )
@@ -109,7 +112,7 @@ export function NextStepForm({
     <div
       className={`dc next${settled ? ' settled' : ''}${hold ? ' drain-hold' : ''}`}
       role="group"
-      aria-label="Next step"
+      aria-label={t('thread.next.label')}
     >
       <div className="dc-head">
         {step.ask}
@@ -117,14 +120,14 @@ export function NextStepForm({
           {!done && (
             <button
               className="nx-hide"
-              aria-label="Hide next steps from now on"
-              data-tip="Hide next steps"
+              aria-label={t('thread.next.hideLabel')}
+              data-tip={t('thread.next.hideTip')}
               onClick={() => setSuggest(false)}
             >
               <EyeOff />
             </button>
           )}
-          <button className="nx-close" aria-label="Close" data-tip="Close" onClick={close}>
+          <button className="nx-close" aria-label={t('common.close')} data-tip={t('common.close')} onClick={close}>
             <Cross />
           </button>
         </span>
@@ -133,20 +136,16 @@ export function NextStepForm({
       {buttons.length > 0 && (
         <div className="dc-acts">
           {buttons.map((b, i) => (
-            <button
-              key={i}
-              className={`dc-btn${i === 0 ? ' default' : ''}`}
-              onClick={() => press(b)}
-            >
+            <Button key={i} variant={i === 0 ? 'default' : 'secondary'} onClick={() => press(b)}>
               {'label' in b ? (
                 b.label
               ) : (
                 <>
                   <PullRequest />
-                  Open a PR
+                  {t('thread.next.openPr')}
                 </>
               )}
-            </button>
+            </Button>
           ))}
         </div>
       )}

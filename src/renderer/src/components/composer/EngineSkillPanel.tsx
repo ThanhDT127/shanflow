@@ -5,8 +5,14 @@ import type { PluginsTarget } from '../../store/slices/plugins'
 import { PluginSource } from '../plugins/PluginSource'
 import { CapCard, CapFoot, CapRow, CapSearch, matches, useCapCard } from './CapList'
 import type { EngineSkills } from './useEngineSkills'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../../i18n'
 
-const TAG: Partial<Record<EngineSkill['scope'], string>> = { repo: 'project', system: 'built-in', admin: 'organization' }
+const TAG: Partial<Record<EngineSkill['scope'], MessageKey>> = {
+  repo: 'composer.cap.prov.project',
+  system: 'composer.cap.prov.builtIn',
+  admin: 'composer.cap.prov.organization'
+}
 
 export function EngineSkillPanel({
   skills,
@@ -19,6 +25,7 @@ export function EngineSkillPanel({
   onManage: () => void
   onPlugin(target: PluginsTarget): void
 }) {
+  const t = useT()
   const [query, setQuery] = useState('')
   const card = useCapCard()
   const { peek, show, hide } = card
@@ -27,33 +34,37 @@ export function EngineSkillPanel({
   const peeked = list.find((s) => s.path === peek?.key)
   const fixed = list.some((s) => s.readOnly)
   return (
-    <div className="pill-dropdown add-panel cmenu-skill" role="group" aria-label="Skills">
+    <div className="pill-dropdown add-panel cmenu-skill" role="group" aria-label={t('composer.skills.title')}>
       <div className="cap-head">
-        <span className="cap-title">Skills</span>
-        <span className="cap-cnt">{skills.on} on</span>
+        <span className="cap-title">{t('composer.skills.title')}</span>
+        <span className="cap-cnt">{t('composer.add.on', { count: skills.on })}</span>
       </div>
-      <CapSearch value={query} placeholder="Filter skills…" label="Filter skills" onChange={setQuery} />
+      <CapSearch value={query} placeholder={t('composer.skills.filter')} label={t('composer.skills.filterLabel')} onChange={setQuery} />
       <div className="cap-list" onMouseLeave={hide}>
         {shown.map((s) => (
           <CapRow
             key={s.path}
             on={skills.isOn(s)}
             name={s.name}
-            prov={s.plugin ? 'plugin' : TAG[s.scope]}
+            prov={s.plugin ? t('composer.cap.prov.plugin') : TAG[s.scope] && t(TAG[s.scope]!)}
             fixed={s.readOnly}
             onToggle={s.readOnly ? undefined : () => skills.toggle(s)}
             onPeek={show(s.path)}
           >
             {skills.unsaved === s.path && (
               <span className="st-word" role="alert">
-                not saved
+                {t('composer.cap.notSaved')}
               </span>
             )}
           </CapRow>
         ))}
-        {shown.length === 0 && <div className="cap-empty">No skills match.</div>}
+        {shown.length === 0 && <div className="cap-empty">{t('composer.skills.noMatch')}</div>}
       </div>
-      <CapFoot note={{ text: fixed ? 'always on' : 'applies to every project' }} link="All skills ↗" onLink={onManage} />
+      <CapFoot
+        note={{ text: t(fixed ? 'composer.skills.alwaysOn' : 'composer.skills.everyProject') }}
+        link={t('composer.skills.all')}
+        onLink={onManage}
+      />
       {peek && peeked && (
         <CapCard
           detail={{

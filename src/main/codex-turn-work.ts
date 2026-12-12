@@ -5,7 +5,7 @@ import { appendFile, readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { CODEX_PREFIX } from '@shared/codex'
 import type { AgentEngine, PlanStep, UsageCaps } from '@shared/protocol'
-import type { TurnSpend, TurnWorkRecord } from './codex/m3-seams'
+import type { TurnSpend, TurnWorkRecord } from './codex-adapter'
 import type { TokenTurnRecord, UsageTurnSource } from './ports'
 import { logger } from './platform/logger'
 

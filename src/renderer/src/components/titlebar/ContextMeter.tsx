@@ -8,14 +8,17 @@ import { lastBurnOf } from '../lib/burn'
 import { contextReadout, fmtCount } from './context-readout'
 import { ContextPanel } from './ContextPanel'
 import { CodexContextPanel } from './CodexContextPanel'
+import { useT } from '../../i18n'
 
 const log = trace('app')
 
 export function ContextMeter() {
+  const t = useT()
   const activeId = useStore((s) => s.activeId)
   const usage = useStore((s) => (activeId ? s.usage[activeId] : undefined))
   const modelValue = useStore((s) => (activeId ? s.effectiveOptions(activeId).model : null))
   const ceiling = useStore((s) => (activeId ? s.effectiveOptions(activeId).autoCompactCeiling : 0))
+  const compactAt = useStore((s) => (activeId ? s.effectiveOptions(activeId).compactAt : undefined))
   const lastBurn = useStore((s) => s.sessions.find((x) => x.id === activeId)?.lastBurn)
   const engine = useStore((s) => sessionEngineOf(s, activeId))
   const { open, ref, setOpen } = useAppPopover()
@@ -68,7 +71,7 @@ export function ContextMeter() {
   }, [burn?.tokens, activeId])
 
   if (!usage || !activeId) return null
-  const readout = contextReadout(usage, ceiling, engine)
+  const readout = contextReadout(usage, ceiling, engine, compactAt)
   const tokens = fmtCount(usage.contextTokens)
 
   return (
@@ -96,7 +99,7 @@ export function ContextMeter() {
       <div
         className="context-panel"
         role="dialog"
-        aria-label="Context and usage"
+        aria-label={t('chrome.ctx.panelLabel')}
         inert={!open}
         onPointerDown={() => setPinned(true)}
       >

@@ -43,9 +43,9 @@ export class TimelineStore {
   private readonly glossFlushTimers = new Map<string, NodeJS.Timeout>()
   private readonly prunedAt = new Map<string, number>()
 
-  constructor(private readonly dir: string) {}
+  public constructor(private readonly dir: string) {}
 
-  append(projectId: string, record: TimelinePointRecord): void {
+  public append(projectId: string, record: TimelinePointRecord): void {
     const points = this.load(projectId)
     if (Date.now() - (this.prunedAt.get(projectId) ?? 0) > REPRUNE_INTERVAL_MS)
       this.prune(projectId, points)
@@ -61,7 +61,7 @@ export class TimelineStore {
     }
   }
 
-  discard(projectId: string): void {
+  public discard(projectId: string): void {
     this.points.delete(projectId)
     this.glosses.delete(projectId)
     this.prunedAt.delete(projectId)
@@ -78,11 +78,11 @@ export class TimelineStore {
     }
   }
 
-  list(projectId: string): TimelinePointSummary[] {
+  public list(projectId: string): TimelinePointSummary[] {
     return this.load(projectId).map((p) => p.point)
   }
 
-  find(projectId: string, pointId: string): TimelinePointRecord | undefined {
+  public find(projectId: string, pointId: string): TimelinePointRecord | undefined {
     const stored = this.load(projectId).find((p) => p.point.pointId === pointId)
     if (!stored) return undefined
     try {
@@ -94,11 +94,11 @@ export class TimelineStore {
     }
   }
 
-  gloss(projectId: string, pointId: string): TimelineGloss {
+  public gloss(projectId: string, pointId: string): TimelineGloss {
     return this.loadGlosses(projectId)[pointId] ?? EMPTY_GLOSS
   }
 
-  setGloss(projectId: string, pointId: string, gloss: Extract<TimelineGloss, { state: 'ready' | 'failed' }>): void {
+  public setGloss(projectId: string, pointId: string, gloss: Extract<TimelineGloss, { state: 'ready' | 'failed' }>): void {
     const all = this.loadGlosses(projectId)
     if (all[pointId]?.state === 'ready') return
     all[pointId] = gloss
@@ -108,7 +108,7 @@ export class TimelineStore {
     this.glossFlushTimers.set(projectId, t)
   }
 
-  flushGlossWrites(): void {
+  public flushGlossWrites(): void {
     for (const projectId of [...this.glossFlushTimers.keys()]) this.flushGloss(projectId)
   }
 
@@ -126,7 +126,7 @@ export class TimelineStore {
     }
   }
 
-  toTimelinePoint(projectId: string, r: TimelinePointSummary, liveGloss?: TimelineGloss): TimelinePoint {
+  public toTimelinePoint(projectId: string, r: TimelinePointSummary, liveGloss?: TimelineGloss): TimelinePoint {
     const files: TimelinePointFile[] = r.files.map((f) => ({
       path: f.path,
       fileName: f.fileName,

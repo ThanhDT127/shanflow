@@ -55,6 +55,13 @@ export class PromptLedger {
     return entry
   }
 
+  public adopt(entries: readonly LedgerEntry[], cwd: string): void {
+    const file = this.read()
+    file.entries = [...entries, ...file.entries]
+    file.cwd ??= cwd
+    this.write(file)
+  }
+
   public commit(): LedgerEntry | undefined {
     const entry = this.pending.shift()
     if (!entry) return undefined

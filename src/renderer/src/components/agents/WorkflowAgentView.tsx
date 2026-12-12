@@ -9,7 +9,8 @@ import { useNow } from '../lib/useNow'
 import { Dot, FactGap } from '../lib/FactDot'
 import { delegatedPrompt, returnedBy, returnedResult, transcriptItems } from '../../tasks/task-transcript'
 import { DelegatedTask } from './DelegatedTask'
-import { EARLIER_RUN, StatusMark } from './PhaseAgents'
+import { earlierRun, StatusMark } from './PhaseAgents'
+import { useT } from '../../i18n'
 import { useSubAgentEffort } from './useSubAgentEffort'
 import {
   agentFigures,
@@ -19,6 +20,7 @@ import {
   type AgentRowStatus
 } from '../../tasks/workflow-progress'
 import { isTaskLive } from '../../tasks/task-status'
+import { NODE, withNodes } from '../../i18n/rich'
 
 function useAgentRun(agent: WorkflowAgentProgress): ThreadItem[] | undefined {
   const activeId = useStore((s) => s.activeId)
@@ -54,9 +56,9 @@ function Metric({ cap, v }: { cap: string; v: string | undefined }) {
   )
 }
 
-function DockFact({ v, unit = '' }: { v: string | undefined; unit?: string }) {
+function DockFact({ v }: { v: string | undefined }) {
   if (!v) return null
-  return <span className="sd-v">{v + unit}</span>
+  return <span className="sd-v">{v}</span>
 }
 
 function AgentVitals({
@@ -68,11 +70,12 @@ function AgentVitals({
   st: AgentRowStatus
   at: number | undefined
 }) {
+  const t = useT()
   const word = STATUS_WORD[st]
   const { tokens, tools, time } = agentFigures(agent, st, at)
   const { model, effort } = useRanOn(agent)
   const spend = !agent.cached
-  const place = agent.cached ? EARLIER_RUN : time
+  const place = agent.cached ? earlierRun() : time
   const state = (
     <>
       <span className={`mk st-${st}`} aria-hidden="true">
@@ -92,16 +95,16 @@ function AgentVitals({
     <>
       <section className="strip">
         <div className="liveblk">{state}</div>
-        <Metric cap="Model" v={model} />
-        <Metric cap="Effort" v={effort} />
+        <Metric cap={t('schedules.form.model')} v={model} />
+        <Metric cap={t('schedules.form.effort')} v={effort} />
         {spend && (
           <>
             <div className="metric">
-              <span className="cap">Tokens</span>
+              <span className="cap">{t('schedules.insights.tokens')}</span>
               <span className="v">{tokens ?? '—'}</span>
             </div>
             <div className="metric">
-              <span className="cap">Tools</span>
+              <span className="cap">{t('schedules.wf.col.tools')}</span>
               <span className="v">{tools ?? '—'}</span>
             </div>
           </>
@@ -111,15 +114,11 @@ function AgentVitals({
         <div className="sd-r1">{state}</div>
         <div className="sd-r2">
           <DockFact v={model} />
-          <DockFact v={effort} unit=" effort" />
+          <DockFact v={effort && t('schedules.bg.effort', { effort })} />
           {spend && (
             <>
-              <span className="sd-v">
-                <b>{tokens ?? '—'}</b> tokens
-              </span>
-              <span className="sd-v">
-                <b>{tools ?? '—'}</b> {tools === 1 ? 'tool' : 'tools'}
-              </span>
+              <span className="sd-v">{withNodes(t('schedules.bg.tokens', { n: NODE[0] }), <b>{tokens ?? '—'}</b>)}</span>
+              <span className="sd-v">{withNodes(t('schedules.wf.toolsSlot', { count: tools ?? 0, n: NODE[0] }), <b>{tools ?? '—'}</b>)}</span>
             </>
           )}
         </div>
@@ -153,11 +152,12 @@ function agentReading(run: ThreadItem[] | undefined, agent: WorkflowAgentProgres
 }
 
 function AgentSteps({ shown, running, ended }: { shown: ThreadItem[]; running: boolean; ended: boolean }) {
+  const t = useT()
   if (shown.length > 0) return <div className="ad-transcript">{renderItems(shown)}</div>
   if (ended) return null
   return (
     <div className="ad-note">
-      {running ? 'Its steps appear here as it works.' : 'No transcript was found for this agent.'}
+      {t(running ? 'schedules.wf.stepsAppear' : 'schedules.wf.noTranscript')}
     </div>
   )
 }
@@ -169,6 +169,7 @@ export function WorkflowAgentView({
   task: SessionTask | undefined
   agent: WorkflowAgentProgress
 }) {
+  const t = useT()
   const live = isTaskLive(task)
   const now = useNow(live)
   const st = workflowAgentRowStatus(agent, live, task?.status === 'completed')
@@ -179,15 +180,15 @@ export function WorkflowAgentView({
     <>
       <AgentVitals agent={agent} st={st} at={live ? now : task?.endTime} />
       <div className="wfa">
-        {prompt && <DelegatedTask prompt={prompt} from="the workflow" />}
+        {prompt && <DelegatedTask prompt={prompt} from={t('schedules.wf.theWorkflow')} />}
         {run && <AgentSteps shown={shown} running={st === 'run'} ended={Boolean(result || why)} />}
         {why && (
-          <Returned head="Failed">
+          <Returned head={t('schedules.run.failed')}>
             <div className="wfa-why">{why}</div>
           </Returned>
         )}
         {result && (
-          <Returned head="Result returned to the workflow">
+          <Returned head={t('schedules.wf.resultReturned')}>
             <MarkdownText text={result} />
           </Returned>
         )}

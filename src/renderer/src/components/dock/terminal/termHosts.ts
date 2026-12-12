@@ -2,6 +2,7 @@
 import { isSignInTerminal, SIGN_IN_GRID, type PtyData, type TerminalInfo } from '@shared/protocol'
 import type { TerminalFactory, TerminalHandle } from './xtermHandle'
 import { trace } from '../../lib/trace'
+import { getT } from '../../../i18n'
 
 const log = trace('terminal')
 
@@ -48,6 +49,11 @@ export function subscribeTermHosts(cb: () => void): () => void {
 export function exitLabel(code: number | null): string {
   if (code == null) return 'Exited'
   return code === 137 ? 'Exited 137 · out of memory' : `Exited ${code}`
+}
+
+export function exitTitle(code: number | null): string {
+  if (code == null) return getT()('files.terminal.exit.none')
+  return code === 137 ? getT()('files.terminal.exit.oom') : getT()('files.terminal.exit.code', { code: String(code) })
 }
 
 function amberInk(): string {

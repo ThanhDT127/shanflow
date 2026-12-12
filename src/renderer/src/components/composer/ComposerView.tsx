@@ -16,6 +16,9 @@ import { useStore } from '../../store'
 import { StartFixSeat, startFixKind } from '../newsession/StartFix'
 import { type ComposerVM } from './useComposer'
 import { chordLabel, keyTip } from '../lib/chords'
+import { openFileFromEvent } from '../lib/openFile'
+import { useT } from '../../i18n'
+import { TEST_IDS } from '../../testids'
 
 
 function Peeks({ refPeek, termPeek }: Pick<ComposerVM, 'refPeek' | 'termPeek'>) {
@@ -47,18 +50,20 @@ interface SendSeatProps {
 }
 
 function SendSeat({ newSession, running, empty, onSend, onStop }: SendSeatProps) {
+  const t = useT()
   const fix = useStore((s) => (newSession ? startFixKind(s) : null))
   if (fix) return <StartFixSeat kind={fix} />
-  const label = running ? 'Stop' : newSession ? 'Start session' : 'Send'
+  const label = t(running ? 'common.stop' : newSession ? 'composer.send.startSession' : 'common.send')
   return (
     <>
-      {newSession && <span className="start-hint">{chordLabel('send')} start</span>}
+      {newSession && <span className="start-hint">{t('composer.send.startHint', { chord: chordLabel('send') })}</span>}
       <button
         className={`action-btn${running ? ' stopping' : ''}`}
+        data-testid={TEST_IDS.composerAction}
         data-tip-delay="2000"
         data-tip={label}
         {...keyTip(running ? 'stop' : 'send')}
-        aria-label={running ? 'Stop the agent' : newSession ? 'Start the session' : 'Send'}
+        aria-label={t(running ? 'composer.send.stopAgent' : newSession ? 'composer.send.startTheSession' : 'common.send')}
         onClick={running ? onStop : onSend}
         disabled={!running && empty}
       >
@@ -69,6 +74,7 @@ function SendSeat({ newSession, running, empty, onSend, onStop }: SendSeatProps)
 }
 
 export function ComposerView({ cx }: { cx: ComposerVM }): React.JSX.Element {
+  const t = useT()
   const {
     rich,
     cbarRef,
@@ -121,6 +127,7 @@ export function ComposerView({ cx }: { cx: ComposerVM }): React.JSX.Element {
           {refTip.tip && <RefTip tip={refTip.tip} />}
           <div
             className="cbox"
+            data-testid={TEST_IDS.composerBox}
             onDrop={attach.dropFiles}
             onDragOver={(e) => e.preventDefault()}
             onMouseOver={refTip.onMouseOver}
@@ -130,14 +137,22 @@ export function ComposerView({ cx }: { cx: ComposerVM }): React.JSX.Element {
             {attach.images.length > 0 && (
               <div className="attachments">
                 {attach.images.map((a) => (
-                  <div className="thumb" key={a.id} style={{ backgroundImage: `url(${a.url})` }}>
+                  <div
+                    className="thumb"
+                    key={a.id}
+                    style={{ backgroundImage: `url(${a.url})` }}
+                    onClick={() => refPeek.open(a.id)}
+                  >
                     <span className="nm">{a.name}</span>
                     <button
                       type="button"
                       className="rm"
-                      data-tip="Remove"
-                      aria-label={`Remove ${a.name}`}
-                      onClick={() => attach.removeImage(a.id)}
+                      data-tip={t('common.remove')}
+                      aria-label={t('composer.removeNamed', { name: a.name })}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        attach.removeImage(a.id)
+                      }}
                     >
                       ×
                     </button>
@@ -148,7 +163,13 @@ export function ComposerView({ cx }: { cx: ComposerVM }): React.JSX.Element {
             {attach.files.length > 0 && (
               <div className="attachments file-chips">
                 {attach.files.map((f) => (
-                  <FileChip key={f.id} name={f.name} size={f.size} onRemove={() => attach.removeFile(f.id)} />
+                  <FileChip
+                    key={f.id}
+                    name={f.name}
+                    size={f.size}
+                    onRemove={() => attach.removeFile(f.id)}
+                    onOpen={f.path ? (e) => openFileFromEvent(e, f.path!) : undefined}
+                  />
                 ))}
               </div>
             )}
@@ -196,7 +217,7 @@ export function ComposerView({ cx }: { cx: ComposerVM }): React.JSX.Element {
               <ControlPills pillMenu={pillMenu} setPillMenu={setPillMenu} />
               <div className="spacer" />
               <TrustPill pillMenu={pillMenu} setPillMenu={setPillMenu} />
-              <SendSeat newSession={newSession} running={localRunning} empty={nothingToSend} onSend={onSend} onStop={onStop} />
+              <SendSeat newSession={newSession} running={localRunning} empty={nothingToSend || attach.staging} onSend={onSend} onStop={onStop} />
             </div>
           </div>
         </div>

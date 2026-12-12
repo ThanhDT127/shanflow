@@ -11,10 +11,17 @@ export function openGroupMenu(s: AppState): void {
   revealSession(s, (row) => {
     press(row, 'F10', true)
     requestAnimationFrame(() => {
-      const trigger = document.querySelector<HTMLElement>('.rail-submenu[aria-label="Move to group"]')?.previousElementSibling
-      if (!(trigger instanceof HTMLElement)) return
+      const trigger = document.querySelector<HTMLElement>('.rail-sub.rm-group > .rail-sub-trigger')
+      if (!trigger) return
       trigger.focus()
       press(trigger, 'ArrowRight')
     })
+  })
+}
+
+export function openDeleteSheet(s: AppState): void {
+  revealSession(s, (row) => {
+    press(row, 'F10', true)
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('.rail-menu > button.danger')?.click())
   })
 }

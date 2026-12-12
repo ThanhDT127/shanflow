@@ -11,7 +11,10 @@ export type ScheduleWhen =
   | { kind: 'every'; minutes: number }
   | { kind: 'once'; at: number }
 
-export type ScheduleTarget = { kind: 'new-session'; worktree: boolean } | { kind: 'session'; sessionId: SessionId }
+export type ScheduleTarget =
+  | { kind: 'new-session'; worktree: boolean }
+  | { kind: 'kept-session'; worktree: boolean }
+  | { kind: 'session'; sessionId: SessionId }
 
 export type FireReason = 'scheduled' | 'catch-up' | 'run-now'
 

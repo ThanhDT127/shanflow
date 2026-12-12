@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { AgentEngine } from '@shared/protocol'
 import { modelLabelFromRaw } from '@shared/protocol'
 import { ENGINES, ENGINE_NAME, EXTERNAL_ENGINES } from '@shared/engines'
+import { getT, useT } from '../../i18n'
 import { useStore } from '../../store'
 import { codexOffered } from '../composer/engine-models'
 import { ENGINE_MARK } from '../icons/engine'
@@ -45,11 +46,12 @@ export function ToolLbl({
 
 export function CmdCopy({ cmd, shown = cmd }: { cmd: string; shown?: string | undefined }) {
   const { copied, copy } = useCopyFeedback(() => cmd)
+  const t = useT()
   return (
     <span className="cmd" data-tip={shown === cmd ? undefined : cmd}>
       {shown}
-      <button type="button" data-tip="Copy" onClick={copy}>
-        {copied ? 'Copied' : 'Copy'}
+      <button type="button" data-tip={t('common.copy')} onClick={copy}>
+        {copied ? t('common.copied') : t('common.copy')}
       </button>
     </span>
   )
@@ -61,6 +63,6 @@ export function useShowEngines(): boolean {
 
 export function withCurrent(options: Option[], value: string | undefined, label?: string): Option[] {
   if (value === undefined || value === '' || options.some((o) => o.value === value)) return options
-  const name = EXTERNAL_DEFAULTS.has(value) ? 'Default' : (label ?? modelLabelFromRaw(value))
+  const name = EXTERNAL_DEFAULTS.has(value) ? getT()('settings.default') : (label ?? modelLabelFromRaw(value))
   return [{ value, label: name }, ...options]
 }

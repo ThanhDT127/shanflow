@@ -37,7 +37,7 @@ export interface RunCallbackParts {
   compaction: CompactionWindowResolver
   idlePark: IdleParkController
   unsend: Pick<StopUnsend, 'settle'>
-  crossAgents?: Pick<CrossAgents, 'start'> | undefined
+  crossAgents?: Pick<CrossAgents, 'start' | 'noteCard'> | undefined
 }
 
 export class RunCallbackFactory {
@@ -104,6 +104,7 @@ export class RunCallbackFactory {
   private emit(e: AgentEvent): void {
     if (e.type === 'usage' && this.usage.remember(e)) this.parts.warmPark.reArmAutoCompact(e.sessionId)
     if (e.type === 'question.asked' && e.async) this.seams.gates.asyncQuestions.asked(e.sessionId, e.requestId, e.questions)
+    if (e.type === 'action.started') this.parts.crossAgents?.noteCard(e.sessionId, e.action)
     this.seams.emit(e)
     this.seams.events.publish('agentEvent', e)
   }

@@ -2,6 +2,8 @@
 import type { Session, SessionStatus } from '@shared/protocol'
 import { effectiveStatus } from '../components/lib/presence'
 import type { SessionTask } from './task-types'
+import type { MessageKey } from '@shared/i18n'
+import { getT } from '../i18n'
 
 export { childrenOf } from '@shared/nesting'
 
@@ -16,17 +18,17 @@ export function nestedIds(sessions: readonly Lineage[]): Set<string> {
   return new Set(sessions.filter((s) => !!s.parentId && ids.has(s.parentId)).map((s) => s.id))
 }
 
-const STATE_WORD: Record<SessionStatus, string> = {
-  error: 'failed',
-  'awaiting-permission': 'needs you',
-  'awaiting-input': 'needs you',
-  running: 'running',
-  stopped: 'stopped',
-  idle: 'idle'
+const STATE_WORD: Record<SessionStatus, MessageKey> = {
+  error: 'chrome.nest.failed',
+  'awaiting-permission': 'chrome.nest.needsYou',
+  'awaiting-input': 'chrome.nest.needsYou',
+  running: 'chrome.nest.running',
+  stopped: 'chrome.nest.stopped',
+  idle: 'chrome.nest.idle'
 }
 
 export function nestStateWord(status: SessionStatus): string {
-  return STATE_WORD[status]
+  return getT()(STATE_WORD[status])
 }
 
 export interface FamilyFold {
@@ -50,7 +52,7 @@ export function familyFold(
   tasks: Record<string, Record<string, SessionTask>>
 ): FamilyFold {
   const fold = { error: 0, wait: 0, run: 0, total: children.length }
-  const words = new Map<string, number>()
+  const words = new Map<MessageKey, number>()
   for (const child of children) {
     const status = effectiveStatus(statuses[child.id] ?? child.status, tasks[child.id])
     const loud = LOUD[status]
@@ -58,5 +60,6 @@ export function familyFold(
     const word = STATE_WORD[status]
     words.set(word, (words.get(word) ?? 0) + 1)
   }
-  return { ...fold, tally: [...words].map(([word, n]) => `${n} ${word}`).join(', ') }
+  const t = getT()
+  return { ...fold, tally: [...words].map(([word, n]) => t('chrome.nest.tallyItem', { n, word: t(word) })).join(', ') }
 }

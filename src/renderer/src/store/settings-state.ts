@@ -19,6 +19,8 @@ export function settingsState(settings: AppSettings): Partial<State> {
     codexThinking: settings.codexThinking ?? CODEX_DEFAULT_THINKING,
     antigravityModel: settings.antigravityModel,
     antigravityThinking: settings.antigravityThinking,
+    codexCompactAt: settings.codexCompactAt ?? 0,
+    antigravityCompactAt: settings.antigravityCompactAt ?? 0,
     outputStyle: settings.outputStyle ?? '',
     newSessionEngine: settings.newSessionEngine ?? 'claude',
     autoCompactIdle: settings.autoCompactIdle,
@@ -31,6 +33,7 @@ export function settingsState(settings: AppSettings): Partial<State> {
     statusMark: settings.statusMark ?? 'animated',
     sessionEngineIcons: settings.sessionEngineIcons ?? 'hover',
     revealOpenedSession: settings.revealOpenedSession ?? true,
+    showOutsideWorktrees: settings.showOutsideWorktrees ?? false,
     helperModel: settings.helperModel,
     sessionSort: settings.sessionSort
   }

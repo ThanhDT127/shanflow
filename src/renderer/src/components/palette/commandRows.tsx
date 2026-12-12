@@ -14,13 +14,14 @@ import { contextReadout } from '../titlebar/context-readout'
 import { sessionEngineOf } from '../../store/context-window'
 import { remoteOffered } from '../../store/remote-status'
 import { turnRunning } from '../../store/session-status'
-import { MOVE_HELD, moveHeldBy, moveHeldTip } from '../../store/worktree-move'
+import { moveHeld, moveHeldBy, moveHeldTip } from '../../store/worktree-move'
 import { lastSession, renameActive } from '../../session-nav'
 import { stepPlace } from '../../place-nav'
 import { askToPush } from '../../shortcuts/menu-bindings'
-import { openGroupMenu } from '../sidebar/openGroupMenu'
+import { openDeleteSheet, openGroupMenu } from '../sidebar/openGroupMenu'
 import { openWorkflow } from '../composer/app-commands'
 import { focusedProject } from '../../store/slices/project-focus'
+import { getT } from '../../i18n'
 import { PaletteIcon, type PaletteIconName } from './icons'
 import type { Searchable } from './match'
 
@@ -81,15 +82,17 @@ function newSmartRun(s: AppState): void {
 }
 
 export function openActions(s: AppState): Row[] {
+  const t = getT()
   return [
-    command('shortcuts', 'Keyboard shortcuts', () => s.openSettings('shortcuts'), { icon: 'keys', words: ['keys', 'keymap', 'hotkeys'] }),
-    command('scheduled', 'Scheduled', () => s.openSchedules(), { icon: 'scheduled', words: ['tasks', 'repeats', 'cron'] }),
-    command('insights', 'Insights', () => s.openDashboard(), { icon: 'insights', words: ['usage', 'savings', 'cost', 'tokens'] }),
-    row('new-smart-run', 'New smart run', () => newSmartRun(s), { icon: 'plus', words: ['smart run', 'run', 'script', 'dev server'] })
+    command('shortcuts', t('chrome.palette.shortcuts'), () => s.openSettings('shortcuts'), { icon: 'keys', words: ['keys', 'keymap', 'hotkeys'] }),
+    command('scheduled', t('chrome.palette.scheduled'), () => s.openSchedules(), { icon: 'scheduled', words: ['tasks', 'repeats', 'cron'] }),
+    command('insights', t('chrome.palette.insights'), () => s.openDashboard(), { icon: 'insights', words: ['usage', 'savings', 'cost', 'tokens'] }),
+    row('new-smart-run', t('chrome.palette.newSmartRun'), () => newSmartRun(s), { icon: 'plus', words: ['smart run', 'run', 'script', 'dev server'] })
   ]
 }
 
 export function hereActions(s: AppState): Row[] {
+  const t = getT()
   const session = inSession(s) ? s.sessions.find((x) => x.id === s.activeId) : undefined
   if (!session) return []
   const id = session.id
@@ -98,30 +101,31 @@ export function hereActions(s: AppState): Row[] {
     ? Math.round(contextReadout(usage, s.effectiveOptions(id).autoCompactCeiling, sessionEngineOf(s, id)).pct)
     : null
   const review = isolatedIn(session)
-    ? command('rail.changes', 'Review & integrate this branch', () => activateRail(s, 'changes'), {
+    ? command('rail.changes', t('chrome.palette.reviewBranch'), () => activateRail(s, 'changes'), {
         icon: 'branch',
         words: ['merge', 'changes', 'diff']
       })
-    : command('rail.changes', 'Review changes', () => activateRail(s, 'changes'), { icon: 'review', words: ['changes', 'diff'] })
+    : command('rail.changes', t('chrome.palette.reviewChanges'), () => activateRail(s, 'changes'), { icon: 'review', words: ['changes', 'diff'] })
   const project = s.projects.find((p) => p.id === session.projectId)
   return [
     review,
-    row('compact', 'Compact context', () => void s.compact(id), { icon: 'compact', also: used == null ? undefined : `${used}% used` }),
-    command('rename', 'Rename session', () => renameActive(s), { icon: 'rename' }),
+    row('compact', t('chrome.palette.compact'), () => void s.compact(id), { icon: 'compact', also: used == null ? undefined : t('chrome.palette.pctUsed', { pct: used }) }),
+    command('rename', t('chrome.palette.renameSession'), () => renameActive(s), { icon: 'rename' }),
     ...(session.parentId || inListedWorktree(s, session)
       ? []
-      : [row('move-group', 'Move to group…', () => openGroupMenu(s), { icon: 'move', words: ['group'] })]),
+      : [row('move-group', t('chrome.palette.moveToGroup'), () => openGroupMenu(s), { icon: 'move', words: ['group'] })]),
     ...(session.parentId || session.worktree || session.enteredWorktree ? [] : [moveToWorktreeRow(s, session)]),
-    row('new-worktree', 'New worktree', () => s.startWorktreeName(session.projectId), { icon: 'plus', also: project?.name, words: ['isolated', 'branch'] }),
-    row('delete', 'Delete session', () => void s.deleteSession(id), { icon: 'del', words: ['remove'] })
+    row('new-worktree', t('chrome.palette.newWorktree'), () => s.startWorktreeName(session.projectId), { icon: 'plus', also: project?.name, words: ['isolated', 'branch'] }),
+    row('delete', t('chrome.palette.deleteSession'), () => openDeleteSheet(s), { icon: 'del', words: ['remove'] })
   ]
 }
 
 function moveToWorktreeRow(s: AppState, session: Session): Row {
+  const t = getT()
   const held = moveHeldBy(s, session.projectId)
-  const r = row('move-worktree', 'Move to new worktree…', () => s.startMoveToWorktree(session.id), {
+  const r = row('move-worktree', t('chrome.palette.moveToWorktree'), () => s.startMoveToWorktree(session.id), {
     icon: 'branch',
-    also: held ? MOVE_HELD.toLowerCase() : undefined,
+    also: held ? moveHeld().toLowerCase() : undefined,
     words: ['worktree', 'isolate', 'branch']
   })
   return held ? { ...r, held: true, tip: moveHeldTip(held, session.id) } : r
@@ -131,74 +135,79 @@ const rail = (s: AppState, id: RailTarget, label: string, icon: React.ReactNode)
   command(`rail.${id}`, label, () => (id === 'browser' ? s.focusBrowserAddress() : activateRail(s, id)), { icon })
 
 function goRows(s: AppState): Row[] {
+  const t = getT()
   const projectId = s.sessions.find((x) => x.id === s.activeId)?.projectId ?? s.selectedProjectId
   return [
-    command('newSession', 'New session', () => s.openNew(), {
+    command('newSession', t('chrome.palette.newSession'), () => s.openNew(), {
       icon: 'plus',
       also: s.projects.find((p) => p.id === projectId)?.name,
       words: ['create', 'start']
     }),
-    { ...command('quickOpen', 'Open file…', () => s.openCommandPalette('files'), { icon: 'file', words: ['quick open', 'go to file'] }), scope: 'files' },
-    command('settings', 'Settings', () => s.openSettings(), { icon: 'settings', words: ['options'] }),
-    command('recent', 'Recent sessions', () => openRecent(s.lastSessionId), { icon: 'recent', words: ['roster'] }),
-    command('searchAll', 'Search all sessions', () => s.openSearch(), { icon: 'search', words: ['find', 'transcripts', 'messages'] }),
-    command('session.prev', 'Previous session', () => stepPlace(s, -1, true), { icon: 'prev' }),
-    command('session.next', 'Next session', () => stepPlace(s, 1, true), { icon: 'next' }),
-    command('session.last', 'Last session', () => lastSession(s), { icon: 'last', words: ['toggle', 'previous', 'back', 'switch'] }),
-    command('rail.files', 'Browse files', () => (inSession(s) ? s.showFiles() : s.openFiles()), { icon: <FilesGlyph />, words: ['project tree'] })
+    { ...command('quickOpen', t('chrome.palette.openFile'), () => s.openCommandPalette('files'), { icon: 'file', words: ['quick open', 'go to file'] }), scope: 'files' },
+    command('settings', t('chrome.palette.settings'), () => s.openSettings(), { icon: 'settings', words: ['options'] }),
+    command('recent', t('chrome.palette.recent'), () => openRecent(s.lastSessionId), { icon: 'recent', words: ['roster'] }),
+    command('searchAll', t('chrome.palette.searchAll'), () => s.openSearch(), { icon: 'search', words: ['find', 'transcripts', 'messages'] }),
+    command('session.prev', t('chrome.palette.prevSession'), () => stepPlace(s, -1, true), { icon: 'prev' }),
+    command('session.next', t('chrome.palette.nextSession'), () => stepPlace(s, 1, true), { icon: 'next' }),
+    command('session.last', t('chrome.palette.lastSession'), () => lastSession(s), { icon: 'last', words: ['toggle', 'previous', 'back', 'switch'] }),
+    command('rail.files', t('chrome.palette.browseFiles'), () => (inSession(s) ? s.showFiles() : s.openFiles()), { icon: <FilesGlyph />, words: ['project tree'] })
   ]
 }
 
 function panelRows(s: AppState): Row[] {
+  const t = getT()
   if (!inSession(s)) return []
   return [
-    rail(s, 'details', 'Details', <DetailsGlyph />),
-    rail(s, 'browser', 'Browser', <GlobeGlyph />),
-    rail(s, 'terminal', 'Terminal', <TerminalToolGlyph />),
-    command('terminalBottom', 'Terminal: Bottom', () => s.placeTerminal('bottom'), { icon: <TerminalToolGlyph />, words: ['panel', 'under'] }),
-    rail(s, 'tasks', 'Background tasks', null),
-    command('workflow', 'Current workflow', () => openWorkflow(s, s.activeId!)),
-    command('sidePanel', 'Side panel', () => s.pressSideToggle(), { words: ['show', 'hide'] }),
-    command('asides', 'Side chats', () => s.toggleAsides(), { words: ['side questions'] }),
-    command('messages', 'Messages', () => s.setMsgList(true), { words: ['conversations'] })
+    rail(s, 'details', t('chrome.palette.details'), <DetailsGlyph />),
+    rail(s, 'browser', t('chrome.palette.browser'), <GlobeGlyph />),
+    rail(s, 'terminal', t('chrome.palette.terminal'), <TerminalToolGlyph />),
+    command('terminalBottom', t('chrome.palette.terminalBottom'), () => s.placeTerminal('bottom'), { icon: <TerminalToolGlyph />, words: ['panel', 'under'] }),
+    rail(s, 'tasks', t('chrome.palette.backgroundTasks'), null),
+    command('workflow', t('chrome.palette.workflow'), () => openWorkflow(s, s.activeId!)),
+    command('sidePanel', t('chrome.palette.sidePanel'), () => s.pressSideToggle(), { words: ['show', 'hide'] }),
+    command('asides', t('chrome.palette.sideChats'), () => s.toggleAsides(), { words: ['side questions'] }),
+    command('messages', t('chrome.palette.messages'), () => s.setMsgList(true), { words: ['conversations'] })
   ]
 }
 
 function sessionRows(s: AppState): Row[] {
+  const t = getT()
   const id = s.activeId
   const hasChanges = !!(id && s.changes[id]?.files.length)
   const running = turnRunning(s, id)
   const session = inSession(s) ? s.sessions.find((x) => x.id === id) : undefined
   const worktree = session?.worktree
   return [
-    ...(s.view === 'session' || s.view === 'new' ? [command('attach', 'Attach files…', () => s.requestComposer('attach'))] : []),
-    ...(hasChanges ? [command('reviewWindow', 'Review changes in a window', () => void s.openReviewWindow())] : []),
-    ...(session ? [command('push', 'Push…', () => void askToPush(s))] : []),
-    ...(id && worktree ? [command('branchDiff', 'Read the branch diff', () => s.openReviewScoped(id, worktree.base), { also: worktree.base })] : []),
-    ...(id && running ? [command('stop', 'Stop the agent', () => void s.interrupt(id), { words: ['interrupt'] })] : []),
-    ...(session ? [row('schedule-here', 'Schedule a prompt in this session…', () => schedulePromptHere(s))] : []),
-    ...(session && remoteOffered(s, session) ? [row('remote', 'Remote control', () => s.openRemoteControl(), { words: ['phone'] })] : [])
+    ...(s.view === 'session' || s.view === 'new' ? [command('attach', t('chrome.palette.attach'), () => s.requestComposer('attach'))] : []),
+    ...(hasChanges ? [command('reviewWindow', t('chrome.palette.reviewWindow'), () => void s.openReviewWindow())] : []),
+    ...(session ? [command('push', t('chrome.palette.push'), () => void askToPush(s))] : []),
+    ...(id && worktree ? [command('branchDiff', t('chrome.palette.branchDiff'), () => s.openReviewScoped(id, worktree.base), { also: worktree.base })] : []),
+    ...(id && running ? [command('stop', t('chrome.palette.stop'), () => void s.interrupt(id), { words: ['interrupt'] })] : []),
+    ...(session ? [row('schedule-here', t('chrome.palette.scheduleHere'), () => schedulePromptHere(s))] : []),
+    ...(session && remoteOffered(s, session) ? [row('remote', t('chrome.palette.remote'), () => s.openRemoteControl(), { words: ['phone'] })] : [])
   ]
 }
 
 function viewRows(s: AppState): Row[] {
+  const t = getT()
   const compact = s.density === 'compact'
   return [
-    command('sidebar', 'Toggle sidebar', () => s.toggleSidebar()),
-    command('zoomIn', 'Zoom in', () => zoomTo(s, 1)),
-    command('zoomOut', 'Zoom out', () => zoomTo(s, -1)),
-    command('zoomReset', 'Actual size', () => zoomTo(s, 0)),
-    ...(s.turnNotices.length ? [command('clearNotices', 'Clear notifications', () => s.clearTurnNotices())] : []),
-    row('theme', 'Switch light / dark', () => s.toggleTheme(), { words: ['theme'] }),
-    row('density', compact ? 'Density: comfortable' : 'Density: compact', () => s.setDensity(compact ? 'comfortable' : 'compact'))
+    command('sidebar', t('chrome.palette.toggleSidebar'), () => s.toggleSidebar()),
+    command('zoomIn', t('chrome.palette.zoomIn'), () => zoomTo(s, 1)),
+    command('zoomOut', t('chrome.palette.zoomOut'), () => zoomTo(s, -1)),
+    command('zoomReset', t('chrome.palette.actualSize'), () => zoomTo(s, 0)),
+    ...(s.turnNotices.length ? [command('clearNotices', t('chrome.palette.clearNotices'), () => s.clearTurnNotices())] : []),
+    row('theme', t('chrome.palette.theme'), () => s.toggleTheme(), { words: ['theme'] }),
+    row('density', compact ? t('chrome.palette.densityComfortable') : t('chrome.palette.densityCompact'), () => s.setDensity(compact ? 'comfortable' : 'compact'))
   ]
 }
 
 function settingsRows(s: AppState): Row[] {
+  const t = getT()
   return [
-    row('set-claude', 'Settings · Claude', () => s.openSettings('claude')),
-    row('set-perms', 'Settings · Permissions', () => s.openSettings('permissions')),
-    row('set-mcp', 'MCP servers', () => s.openMcp())
+    row('set-claude', t('chrome.palette.settingsClaude'), () => s.openSettings('claude')),
+    row('set-perms', t('chrome.palette.settingsPerms'), () => s.openSettings('permissions')),
+    row('set-mcp', t('chrome.palette.mcp'), () => s.openMcp())
   ]
 }
 

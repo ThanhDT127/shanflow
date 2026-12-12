@@ -1,5 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ActionKind } from './protocol'
+import type { ActionKind, AgentEngine } from './protocol'
+import { ENGINE_IDS, ENGINE_NAME } from './engines'
+
+export const CROSS_AGENT_TOOL = 'mcp__message-bus__run_cross_engine_agent'
+
+export const engineAgentType = (engine: unknown): string | undefined =>
+  ENGINE_IDS.includes(engine as AgentEngine) ? ENGINE_NAME[engine as AgentEngine] : undefined
 
 const KIND_BY_TOOL: Record<string, ActionKind> = {
   Read: 'read',
@@ -26,7 +32,8 @@ const KIND_BY_TOOL: Record<string, ActionKind> = {
   RemoteTrigger: 'web',
   DesignSync: 'web',
   REPL: 'bash',
-  Skill: 'skill'
+  Skill: 'skill',
+  [CROSS_AGENT_TOOL]: 'task'
 }
 
 export const SEND_SESSION_TOOL = 'mcp__message-bus__send_message_to_session'

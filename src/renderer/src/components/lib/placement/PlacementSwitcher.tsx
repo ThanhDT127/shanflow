@@ -2,11 +2,13 @@
 import { VmMenu, type VmRung } from '../VmMenu'
 import { PLACEMENT_ICON } from './icons'
 import { LADDER_ORDER, PLACEMENT_LABEL, type PlacementMode } from './mode'
+import { getT, useT } from '../../../i18n'
 
 export function switcherTitle(modes: PlacementMode[]): string {
   const labels = modes.map((m) => PLACEMENT_LABEL[m])
-  if (labels.length <= 1) return 'Placement'
-  return `Placement — ${labels.slice(0, -1).join(', ')} or ${labels[labels.length - 1]}`
+  const t = getT()
+  if (labels.length <= 1) return t('chrome.placement.label')
+  return t('chrome.placement.choices', { list: labels.slice(0, -1).join(', '), last: labels[labels.length - 1]! })
 }
 
 export type PlacementWaiting = Partial<Record<PlacementMode, string>>
@@ -38,12 +40,13 @@ export function PlacementSwitcher({
   placement,
   allowedModes,
   onPlacement,
-  label = 'Placement',
+  label,
   waiting
 }: PlacementControlProps): React.JSX.Element | null {
+  const t = useT()
   const rungs = placementRungs(placement, allowedModes, waiting)
   if (rungs.length < 2) return null
-  const word = `Placement: ${PLACEMENT_LABEL[placement]}`
+  const word = t('chrome.placement.current', { mode: PLACEMENT_LABEL[placement] })
   return (
     <VmMenu
       className="place-dd"
@@ -51,7 +54,7 @@ export function PlacementSwitcher({
       rungs={rungs}
       title={word}
       ariaLabel={word}
-      label={label}
+      label={label ?? t('chrome.placement.label')}
       focusOnOpen
       hoverOpen
       buttonLabel=""

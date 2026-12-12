@@ -15,6 +15,7 @@ import { TermBottomFrame } from './TermBottomFrame'
 import { TermListBody, TermListToggle } from './TermListBody'
 import { focusComposer, TERMINAL_MODES } from './terminalTool'
 import './termHostsMain'
+import { useT } from '../../../i18n'
 
 export function TerminalSurface({ placement }: { placement: InWindowPlacement }): React.JSX.Element | null {
   const inWindow = useStore((s) => toolInWindow(s, 'terminal'))
@@ -37,6 +38,7 @@ function TermBox({ placement, wide }: { placement: InWindowPlacement; wide: bool
 }
 
 function TerminalList({ placement }: { placement: InWindowPlacement }): React.JSX.Element {
+  const t = useT()
   const placeTerminal = useStore((s) => s.placeTerminal)
   const closeTerminalTool = useStore((s) => s.closeTerminalTool)
   return (
@@ -46,12 +48,12 @@ function TerminalList({ placement }: { placement: InWindowPlacement }): React.JS
       allowedModes={TERMINAL_MODES}
       onPlacement={placeTerminal}
       widthTool="terminal"
-      label="Terminal"
-      title={<span className="nm">Terminal</span>}
+      label={t('files.terminal.title')}
+      title={<span className="nm">{t('files.terminal.title')}</span>}
       onDockEscape={focusComposer}
       closeInDock
       onClose={closeTerminalTool}
-      closeTitle="Close"
+      closeTitle={t('common.close')}
     >
       <TermListBody />
     </PlacementShell>
@@ -59,20 +61,21 @@ function TerminalList({ placement }: { placement: InWindowPlacement }): React.JS
 }
 
 function TermListColumn({ placement }: { placement: TermListPlacement }): React.JSX.Element {
+  const t = useT()
   const colW = useStore((s) => s.termColW)
   const setColW = useStore((s) => s.setTermColW)
   const ref = useRef<HTMLElement>(null)
   return (
-    <aside ref={ref} className="term-col" aria-label="Terminal list" style={{ '--term-col-w': `${colW}px` } as React.CSSProperties}>
+    <aside ref={ref} className="term-col" aria-label={t('files.terminal.list')} style={{ '--term-col-w': `${colW}px` } as React.CSSProperties}>
       <div className="ladder-head dock">
         <TermListToggle placement={placement} />
-        <span className="nm">Terminal</span>
+        <span className="nm">{t('files.terminal.title')}</span>
       </div>
       <TermListBody />
       <DragEdge
         side="right"
         className="term-col-edge"
-        label="Resize the list"
+        label={t('files.resizeList')}
         min={() => TERM_COL_MIN}
         max={() => TERM_COL_MAX}
         width={() => (ref.current?.getBoundingClientRect().width ?? colW * docZoom()) / docZoom()}
@@ -83,6 +86,7 @@ function TermListColumn({ placement }: { placement: TermListPlacement }): React.
 }
 
 function NothingOpen({ placement, aside }: { placement: InWindowPlacement; aside: React.ReactNode }): React.JSX.Element {
+  const t = useT()
   const placeTerminal = useStore((s) => s.placeTerminal)
   const closeTerminalTool = useStore((s) => s.closeTerminalTool)
   return (
@@ -91,15 +95,15 @@ function NothingOpen({ placement, aside }: { placement: InWindowPlacement; aside
       placement={placement}
       allowedModes={TERMINAL_MODES}
       onPlacement={placeTerminal}
-      label="Terminal"
+      label={t('files.terminal.title')}
       title={null}
       aside={aside}
       onDockEscape={focusComposer}
       closeInDock
       onClose={closeTerminalTool}
-      closeTitle="Close"
+      closeTitle={t('common.close')}
     >
-      <div className="term-none">No terminal open — New terminal opens one</div>
+      <div className="term-none">{t('files.terminal.none')}</div>
     </PlacementShell>
   )
 }

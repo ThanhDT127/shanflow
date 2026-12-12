@@ -17,17 +17,25 @@ import { SessionTitle } from './titlebar/SessionTitle'
 import { TitlebarMessages } from './titlebar/TitlebarMessages'
 import { WorkspaceSwitch } from './titlebar/WorkspaceSwitch'
 import { keyTip } from './lib/chords'
+import type { MessageKey } from '@shared/i18n'
+import { useT } from '../i18n'
+import { TEST_IDS } from '../testids'
 
 const offersPhone = (view: View, session: Session | undefined): boolean =>
   view === 'session' && !!session && offersRemote(session)
 
 const onWindows = (): boolean => window.api.platform === 'win32'
 
-const VIEW_NAME: Partial<Record<View, string>> = { new: 'New session', history: 'History', schedules: 'Scheduled' }
+const VIEW_NAME: Partial<Record<View, MessageKey>> = {
+  new: 'chrome.palette.newSession',
+  history: 'chrome.titlebar.history',
+  schedules: 'chrome.palette.scheduled'
+}
 
 function TitleText({ view }: { view: View }) {
   const name = VIEW_NAME[view]
-  return name ? <>ShanFlow <span className="repo">— {name}</span></> : <>ShanFlow</>
+  const t = useT()
+  return name ? <>ShanFlow <span className="repo">— {t(name)}</span></> : <>ShanFlow</>
 }
 
 function PlaceTitle({ view, session }: { view: View; session: Session | undefined }) {
@@ -49,19 +57,20 @@ export function Titlebar() {
   const sideAttn = useStore((s) => s.sideHidden && runFailed(s))
   const toggleSidebar = useStore((s) => s.toggleSidebar)
   const openCommandPalette = useStore((s) => s.openCommandPalette)
+  const t = useT()
 
   const session = useStore((s) => s.sessions.find((x) => x.id === s.activeId))
 
   const showSidebarToggle = view !== 'firstrun'
   const showTools = view === 'session'
-  const sideTip = `${sideShown ? 'Hide' : 'Show'} side panel`
+  const sideTip = t(sideShown ? 'chrome.titlebar.hideSide' : 'chrome.titlebar.showSide')
 
   return (
-    <div className={`titlebar drag${onWindows() ? ' win' : ''}`}>
-      <div className="tb-left no-drag">
+    <div className={`titlebar drag${onWindows() ? ' win' : ''}`} data-testid={TEST_IDS.titlebar}>
+      <div className="tb-left">
         {onWindows() && <AppMenuButton />}
         {showSidebarToggle && (
-          <button className="tb-btn" aria-label="Toggle sidebar" data-tip="Toggle sidebar" {...keyTip('sidebar')} onClick={toggleSidebar}>
+          <button className="tb-btn" aria-label={t('chrome.palette.toggleSidebar')} data-tip={t('chrome.palette.toggleSidebar')} {...keyTip('sidebar')} onClick={toggleSidebar}>
             <SidebarIcon />
           </button>
         )}
@@ -88,12 +97,12 @@ export function Titlebar() {
         {view !== 'firstrun' && (
           <button
             className="tb-btn cmd-btn"
-            aria-label="Commands"
-            data-tip="Commands"
+            aria-label={t('chrome.palette.commands')}
+            data-tip={t('chrome.palette.commands')}
             {...keyTip('palette')}
             onClick={() => openCommandPalette()}
           >
-            Commands
+            {t('chrome.palette.commands')}
           </button>
         )}
         {isDockShownView(view) && !railAuto && (
