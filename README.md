@@ -9,6 +9,11 @@ source](#building).
 If ShanFlow is useful to you, a star helps others find it.
 
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/demo-ink.webp">
+  <img alt="A Claude session adds rate limiting to a login route, Changes shows the diff, then the work carries on in Codex" src=".github/assets/demo-paper.webp">
+</picture>
+
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-ink.webp">
   <img alt="ShanFlow with Claude, Codex and Antigravity sessions side by side in one sidebar" src=".github/assets/hero-paper.webp">
 </picture>
