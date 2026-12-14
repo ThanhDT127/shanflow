@@ -6,6 +6,8 @@ stay focused while they work.
 Free, for macOS and Windows. **[Download it at shanflow.dev](https://shanflow.dev)** On Linux, [build it from
 source](#building).
 
+If ShanFlow is useful to you, a star helps others find it.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-ink.webp">
   <img alt="ShanFlow with Claude, Codex and Antigravity sessions side by side in one sidebar" src=".github/assets/hero-paper.webp">
@@ -57,8 +59,6 @@ Found a bug or have an idea? [Open an issue](https://github.com/thebigseadev/sha
 Pull requests are welcome too. This repository is a published copy of the app's source, so pull requests aren't
 merged here directly: if we take your change, we bring it into the app ourselves and credit you. By opening a pull
 request, you agree that your change may be used in ShanFlow and published under any licence.
-
-If ShanFlow is useful to you, a star helps other developers find it.
 
 ## Building
 
