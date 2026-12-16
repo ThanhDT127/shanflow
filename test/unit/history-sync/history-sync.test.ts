@@ -132,6 +132,21 @@ describe('HistorySync', () => {
     expect(h.projects).toHaveLength(0)
   })
 
+  it('S7b a project left unticked in the offer is not added back automatically', async () => {
+    const a = makeFolder(sb, 'a')
+    const b = makeFolder(sb, 'b')
+    writeClaudeSession(sb, a)
+    writeClaudeSession(sb, b)
+    const h = harness()
+    await h.sync.apply([a], 'auto', [b])
+    expect(await h.sync.check()).toEqual({ mode: 'auto', added: 0 })
+    h.sync.noticeFolder(b)
+    await h.sync.idle()
+    expect(h.added).toEqual([a])
+    await h.sync.apply([b], 'auto')
+    expect(h.added).toEqual([a, b])
+  })
+
   it('S8 rejects more than 500 paths or relative paths', async () => {
     const h = harness()
     const many = Array.from({ length: 501 }, (_, i) => join(sb.work, `p${i}`))

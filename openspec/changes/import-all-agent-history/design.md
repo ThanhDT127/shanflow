@@ -90,7 +90,7 @@ Chi phí ước tính: 500 thư mục x 64 KiB = 32 MiB đọc tối đa, thực
 ## 6. Hành vi UI
 
 - Hộp thoại hiện **sau** khi đăng nhập xong engine (sau `FirstRun`), không chặn luồng đăng nhập.
-- Mặc định chọn sẵn: dự án `exists=true` và hoạt động trong 90 ngày gần nhất. Còn lại hiện nhưng không chọn.
+- Mặc định chọn sẵn mọi dự án `exists=true`, không xét lần dùng cuối. Dự án người dùng bỏ chọn được ghi vào `dismissed`, để chế độ `auto` không thêm lại. (Bản đầu chỉ chọn sẵn dự án dùng trong 90 ngày, nhưng `auto` vẫn thêm nốt phần còn lại ở lần mở sau, nên lựa chọn đó không có tác dụng.)
 - Nút: "Đồng bộ N dự án" (chính), "Để sau" (giữ `unset`, hỏi lại lần mở sau), "Không, cảm ơn" (`off`).
 - Checkbox "Tự thêm dự án mới mỗi lần mở app", mặc định bật.
 - Với >50 ứng viên: có ô tìm kiếm và "Chọn tất cả / Bỏ chọn".
@@ -98,5 +98,5 @@ Chi phí ước tính: 500 thư mục x 64 KiB = 32 MiB đọc tối đa, thực
 ## 7. Quyết định cần bạn chốt
 
 1. Mặc định checkbox "Tự đồng bộ" bật hay tắt? Đề xuất: **bật** (đúng mô tả "mỗi lần mở đều quét và đồng bộ").
-2. Ngưỡng "hoạt động gần đây" để chọn sẵn: đề xuất **90 ngày**.
+2. Ngưỡng "hoạt động gần đây" để chọn sẵn: đã bỏ, chọn sẵn tất cả (xem mục chọn sẵn).
 3. Có hiện lại hộp thoại cho người dùng cũ (đã có dự án) khi cập nhật lên bản này không? Đề xuất: **có**, một lần, chỉ liệt kê dự án chưa thêm.

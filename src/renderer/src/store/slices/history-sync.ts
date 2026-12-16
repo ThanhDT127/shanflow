@@ -12,7 +12,7 @@ export interface HistorySyncSlice {
   historyMode: HistorySyncMode | null
   checkHistorySync(): Promise<void>
   offerHistoryAgain(): Promise<void>
-  applyHistorySync(paths: string[], auto: boolean): Promise<void>
+  applyHistorySync(paths: string[], auto: boolean, skipped?: string[]): Promise<void>
   closeHistoryOffer(never: boolean): void
   loadHistoryMode(): Promise<void>
   setHistoryMode(mode: HistorySyncMode): void
@@ -41,10 +41,10 @@ export const createHistorySyncSlice: Slice<HistorySyncSlice> = (set, get) => ({
     set({ historyOffer: found.filter((c) => !c.alreadyAdded) })
   },
 
-  applyHistorySync: async (paths, auto) => {
+  applyHistorySync: async (paths, auto, skipped = []) => {
     const mode = auto ? 'auto' : 'off'
     set({ historyOffer: null, historyMode: mode })
-    const { added } = await api.applyHistorySync(paths, mode)
+    const { added } = await api.applyHistorySync(paths, mode, skipped)
     log('history.applied', { chosen: paths.length, added })
   },
 

@@ -102,7 +102,7 @@ export function projectHandlers(
     removeProject: (projectId: string) => removeProjects(ctx, [projectId]),
     checkHistorySync: () => history().check(),
     scanHistory: () => history().scan(),
-    applyHistorySync: (paths, mode) => history().apply(paths, mode),
+    applyHistorySync: (paths, mode, skipped) => history().apply(paths, mode, skipped),
     getHistorySyncMode: () => history().mode(),
     setHistorySyncMode: (mode) => history().setMode(mode)
   }

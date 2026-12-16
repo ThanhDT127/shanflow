@@ -21,7 +21,11 @@ const ApplyInput = z.object({
   paths: z
     .array(z.string().min(1).max(4096).refine(isAbsolute, 'path must be absolute'))
     .max(HISTORY_SYNC_MAX_PATHS),
-  mode: z.enum(['auto', 'off'])
+  mode: z.enum(['auto', 'off']),
+  skipped: z
+    .array(z.string().min(1).max(4096).refine(isAbsolute, 'path must be absolute'))
+    .max(HISTORY_SYNC_MAX_PATHS)
+    .default([])
 })
 
 const ModeInput = z.enum(['unset', 'auto', 'off'])
@@ -87,10 +91,11 @@ export class HistorySync {
     })
   }
 
-  public async apply(paths: string[], mode: 'auto' | 'off'): Promise<HistorySyncResult> {
-    const input = ApplyInput.parse({ paths, mode })
+  public async apply(paths: string[], mode: 'auto' | 'off', skipped: string[] = []): Promise<HistorySyncResult> {
+    const input = ApplyInput.parse({ paths, mode, skipped })
     return this.serial(async () => {
       this.deps.state.setMode(input.mode)
+      for (const p of input.skipped) this.deps.state.dismiss(p)
       for (const p of input.paths) this.deps.state.undismiss(p)
       return { added: await this.addAll(input.paths) }
     })

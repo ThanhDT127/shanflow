@@ -5,6 +5,7 @@ import type { HistoryCandidate, HistoryEngine } from '@shared/protocol'
 import { isWithinPath, pathKey, samePath } from '../platform/path-key'
 import { isRolloutFile, rolloutFileCwd } from './codex-rollout-head'
 import { claudeTranscriptCwd } from './claude-cwd'
+import { antigravityHistory } from './antigravity-history'
 import { logger } from '../platform/logger'
 
 const log = logger('history-catalog')
@@ -18,6 +19,7 @@ const READ_CONCURRENCY = 8
 export interface CatalogOptions {
   claudeProjectsRoot: string
   codexSessionsRoot: string
+  antigravityDataDirs?: readonly string[]
   isAdded(path: string): boolean
   dismissed: readonly string[]
   excludeWithin?: readonly string[]
@@ -137,6 +139,7 @@ export async function scanHistoryCatalog(opts: CatalogOptions): Promise<HistoryC
   }
   for (const c of claude) await tally(c.cwd, 'claude', c.count, c.newest)
   for (const c of codex) await tally(c.cwd, 'codex', 1, c.mtimeMs)
+  for (const a of antigravityHistory(opts.antigravityDataDirs ?? [])) await tally(a.cwd, 'antigravity', a.count, a.newest)
 
   const excluded = opts.excludeWithin ?? []
   const kept = [...tallies.values()].filter(
@@ -146,7 +149,7 @@ export async function scanHistoryCatalog(opts: CatalogOptions): Promise<HistoryC
     kept.map(async (t): Promise<HistoryCandidate> => ({
       path: t.path,
       name: basename(t.path) || t.path,
-      engines: (['claude', 'codex'] as const).filter((e) => t.engines.has(e)),
+      engines: (['claude', 'codex', 'antigravity'] as const).filter((e) => t.engines.has(e)),
       sessionCount: t.sessionCount,
       lastActiveAt: t.lastActiveAt,
       exists: await isFolder(t.path),

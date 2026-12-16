@@ -6,7 +6,7 @@ import { readyEngines } from '../../store/engine-ready'
 import { CloseButton, SheetFrame } from '../signin/SheetFrame'
 import { Button, Checkbox, Field } from '../controls'
 import { useT } from '../../i18n'
-import { preselected } from './preselect'
+import { preselected, skippedOf } from './preselect'
 
 const FILTER_FROM = 12
 
@@ -27,7 +27,7 @@ function Offer({ candidates }: { candidates: HistoryCandidate[] }) {
   const t = useT()
   const apply = useStore((s) => s.applyHistorySync)
   const close = useStore((s) => s.closeHistoryOffer)
-  const [picked, setPicked] = useState(() => preselected(candidates, Date.now()))
+  const [picked, setPicked] = useState(() => preselected(candidates))
   const [auto, setAuto] = useState(true)
   const [filter, setFilter] = useState('')
 
@@ -97,7 +97,7 @@ function Offer({ candidates }: { candidates: HistoryCandidate[] }) {
       <div className="sheet-actions">
         <Button onClick={() => close(true)}>{t('chrome.historySync.never')}</Button>
         <CloseButton label={t('chrome.historySync.later')} onClick={() => close(false)} />
-        <Button variant="primary" autoFocus disabled={picked.size === 0} onClick={() => void apply([...picked], auto)}>
+        <Button variant="primary" autoFocus disabled={picked.size === 0} onClick={() => void apply([...picked], auto, skippedOf(candidates, picked))}>
           {t('chrome.historySync.sync', { count: picked.size })}
         </Button>
       </div>

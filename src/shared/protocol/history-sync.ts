@@ -1,12 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 
-export type HistoryEngine = 'claude' | 'codex'
+export type HistoryEngine = 'claude' | 'codex' | 'antigravity'
 
 export type HistorySyncMode = 'unset' | 'auto' | 'off'
 
 export const HISTORY_SYNC_MAX_PATHS = 500
-
-export const HISTORY_RECENT_MS = 90 * 24 * 60 * 60 * 1000
 
 export interface HistoryCandidate {
   path: string
@@ -30,7 +28,7 @@ export interface HistorySyncResult {
 export interface HistorySyncApi {
   checkHistorySync(): Promise<HistorySyncCheck>
   scanHistory(): Promise<HistoryCandidate[]>
-  applyHistorySync(paths: string[], mode: 'auto' | 'off'): Promise<HistorySyncResult>
+  applyHistorySync(paths: string[], mode: 'auto' | 'off', skipped?: string[]): Promise<HistorySyncResult>
   getHistorySyncMode(): Promise<HistorySyncMode>
   setHistorySyncMode(mode: HistorySyncMode): Promise<void>
 }

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomUUID } from 'crypto'
 import { realpathSync } from 'fs'
-import { tmpdir } from 'os'
+import { homedir, tmpdir } from 'os'
 import { basename, join } from 'path'
 import {
   asProjectId,
@@ -22,6 +22,7 @@ import type { Ports } from '../ports'
 import { ExternalSessionImport, importProjectSessions } from '../history/session-import'
 import { logger } from '../platform/logger'
 import { claudeDirCwd, scanHistoryCatalog } from '../history/history-catalog'
+import { antigravityDataDirs } from '../history/antigravity-history'
 import { projectsRoot } from '../transcript/location'
 import { codexSessionsDir } from '../codex/rollout-watch'
 import { HistorySync } from './history-sync'
@@ -89,6 +90,7 @@ export class ProjectAdmin {
           scanHistoryCatalog({
             claudeProjectsRoot: projectsRoot(),
             codexSessionsRoot: codexSessionsDir(),
+            antigravityDataDirs: antigravityDataDirs(homedir()),
             excludeWithin: [tmpdir()],
             ...filter
           }),
