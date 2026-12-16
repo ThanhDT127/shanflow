@@ -831,5 +831,20 @@
   "rowSel.deleteLabel": "Xóa các phiên",
   "rowSel.deleteHead": "Xóa {count} phiên?",
   "rowSel.andMore": "và {count} phiên khác",
-  "rowSel.deleteTip": "Xóa các phiên và bản ghi của chúng"
+  "rowSel.deleteTip": "Xóa các phiên và bản ghi của chúng",
+  "historySync.title": "Đưa lịch sử làm việc vào ShanFlow",
+  "historySync.found": "Tìm thấy {projects, plural, other {# dự án}} với {sessions, plural, other {# phiên}} từ Claude Code và Codex trên máy này. Chọn những dự án cần thêm.",
+  "historySync.filter": "Lọc theo thư mục",
+  "historySync.all": "Chọn tất cả",
+  "historySync.none": "Bỏ chọn",
+  "historySync.listLabel": "Dự án tìm thấy",
+  "historySync.meta": "{count, plural, other {# phiên}} · {engines} · dùng lần cuối {when}",
+  "historySync.engine.claude": "Claude",
+  "historySync.engine.codex": "Codex",
+  "historySync.missing": "Không còn thư mục này trên máy",
+  "historySync.auto": "Tự thêm dự án mới mỗi lần mở ShanFlow",
+  "historySync.note": "ShanFlow chỉ đọc file lịch sử, không di chuyển hay sửa gì.",
+  "historySync.never": "Không, cảm ơn",
+  "historySync.later": "Để sau",
+  "historySync.sync": "{count, plural, =0 {Thêm dự án} other {Thêm # dự án}}"
 }

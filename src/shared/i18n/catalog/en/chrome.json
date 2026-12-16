@@ -831,5 +831,20 @@
   "rowSel.deleteLabel": "Delete sessions",
   "rowSel.deleteHead": "Delete {count} sessions?",
   "rowSel.andMore": "and {count} more",
-  "rowSel.deleteTip": "Deletes the sessions and their transcripts"
+  "rowSel.deleteTip": "Deletes the sessions and their transcripts",
+  "historySync.title": "Bring your history into ShanFlow",
+  "historySync.found": "Found {projects, plural, one {# project} other {# projects}} with {sessions, plural, one {# session} other {# sessions}} from Claude Code and Codex on this computer. Pick the ones to add.",
+  "historySync.filter": "Filter by folder",
+  "historySync.all": "Select all",
+  "historySync.none": "Select none",
+  "historySync.listLabel": "Projects found",
+  "historySync.meta": "{count, plural, one {# session} other {# sessions}} · {engines} · last used {when}",
+  "historySync.engine.claude": "Claude",
+  "historySync.engine.codex": "Codex",
+  "historySync.missing": "Folder not found on this computer",
+  "historySync.auto": "Add new projects automatically each time ShanFlow opens",
+  "historySync.note": "ShanFlow only reads your history files. Nothing is moved or changed.",
+  "historySync.never": "No, thanks",
+  "historySync.later": "Later",
+  "historySync.sync": "{count, plural, =0 {Add projects} one {Add # project} other {Add # projects}}"
 }
