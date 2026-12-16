@@ -56,7 +56,7 @@ function validateEnums(merged: AppSettings): void {
     merged.reviewDiffScope = 'changes'
   }
   if (merged.workedSections !== 'expanded') merged.workedSections = 'collapsed'
-  if (merged.sessionEngineIcons !== 'always') merged.sessionEngineIcons = 'hover'
+  if (merged.sessionEngineIcons !== 'hover') merged.sessionEngineIcons = 'always'
   if (merged.reviewMdView !== 'code' && merged.reviewMdView !== 'preview') {
     merged.reviewMdView = 'preview'
   }

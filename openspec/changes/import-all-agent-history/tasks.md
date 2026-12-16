@@ -40,3 +40,15 @@ Chỉ bắt đầu sau khi `proposal.md` được duyệt.
 ## 7. Bàn giao
 - [ ] 7.1 Commit lên nhánh local; hỏi bạn trước khi push hay mở PR tới `thebigseadev/shanflow`. Đã commit local, chưa push.
 - [ ] 7.2 Ghi Lesson nếu RCA ở bước 1 qua >= 2 vòng
+
+## 8. Hội thoại trùng và biểu tượng nền tảng (nhánh `fix/sidebar-duplicates-engine-icons`)
+RCA:
+- Rewind hoặc tiếp tục sau khi nén ngữ cảnh: Claude Code tạo file `.jsonl` mới và ghi dòng `derived-from` (`via: "fork"`) trỏ về file cũ. Mỗi file thành một dòng trên sidebar.
+- Ứng dụng Codex nhập hội thoại Claude thành thread Codex (lượt `external-import-turn-N`). ShanFlow nhập cả bản gốc lẫn bản sao.
+- Biểu tượng nền tảng ẩn khi mở app: lúc khởi động chỉ đọc trạng thái engine (`'read'`) nên Codex và Antigravity giữ `unknown`.
+- [x] 8.1 Bộ quét transcript đọc `derived-from` (SCAN_FORMAT 4). `discoverSessions` chỉ giữ file mới nhất của mỗi chuỗi.
+- [x] 8.2 Khi nhập, các dòng cũ của cùng chuỗi được gộp vào dòng mới nhất (giữ id, tên tự đặt, ghim). Dòng đang chạy không bị đụng.
+- [x] 8.3 Thread Codex được đánh dấu `copyOfClaude` khi có trong `externalAgentConfig/import/readHistories`, file Claude gốc còn trên đĩa và lượt mới nhất vẫn là lượt nhập. Bản sao không được thêm, bản sao cũ bị gỡ.
+- [x] 8.4 Mặc định `sessionEngineIcons` là `always`. Lựa chọn `hover` đã lưu vẫn được giữ.
+- [x] 8.5 Sau lần đọc nhanh lúc khởi động, engine nào còn `unknown` được kiểm tra đầy đủ.
+- [x] 8.6 Test: `duplicates.test.ts`, `thread-catalog.test.ts`, `engine-icons.test.ts`. 12 test fail khi chưa có phần sửa, pass khi có. Kiểm tra tay trong app: hết trùng, biểu tượng hiện ngay khi mở app.
