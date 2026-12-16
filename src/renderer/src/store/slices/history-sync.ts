@@ -72,7 +72,9 @@ export const historySyncEvents: EventHandlers<'projects.synced'> = {
         expanded: { ...s.expanded, ...Object.fromEntries(e.projectIds.map((id) => [id, true])) },
         scanning: { ...s.scanning, ...Object.fromEntries(e.projectIds.map((id) => [id, true])) },
         selectedProjectId: s.selectedProjectId ?? projects.find((p) => fresh.has(p.id))?.id ?? null,
-        view: s.view === 'firstrun' ? 'new' : s.view
+        view: s.view === 'firstrun' ? 'new' : s.view,
+        firstRun: false,
+        playgroundPicked: s.firstRun ? false : s.playgroundPicked
       }))
       get().refreshSessions()
     })

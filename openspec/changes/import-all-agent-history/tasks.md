@@ -8,9 +8,9 @@ Chỉ bắt đầu sau khi `proposal.md` được duyệt.
 - [x] 0.3 Thêm `vitest.config.ts` (alias `@shared`, `@main`) và `test/unit/`
 
 ## 1. Tái hiện "session bị trắng" (RCA trước khi sửa)
-- [ ] 1.1 (chưa làm: cần chạy app, bị chặn bởi lỗi build `node-pty`) Chạy `npm run dev` với dữ liệu thật của bạn, Add folder `D:\Works`, ghi nhận: dự án rỗng hay session mở ra trống
-- [ ] 1.2 Đọc log `electron-log`, chỉ ra `file:line` nguyên nhân
-- [ ] 1.3 Nếu là lỗi riêng: viết test đỏ, sửa, test xanh. Nếu là do dự án chưa được thêm: tính năng này giải quyết
+- [x] 1.1 Chạy `npm run dev` với profile app riêng (`--user-data-dir`) và lịch sử thật. Sau khi thêm dự án ở trạng thái mới cài, sidebar trống, trong khi store có đủ 3 dự án và 50 session. Mở session cũ thì nội dung hiện đủ, không trống.
+- [x] 1.2 Nguyên nhân: cờ `firstRun` (`store/slices/workspace.ts:147`) ẩn danh sách dự án (`components/Sidebar.tsx:109`). Cờ chỉ được tắt khi bắt đầu session mới (`store/slices/session-lifecycle.ts:114`).
+- [x] 1.3 Test đỏ `test/unit/history-sync/synced-event.test.ts`, sửa handler `projects.synced` để tắt `firstRun`, test xanh. Còn mở: thêm folder bằng tay ở trạng thái mới cài (`listed()` trong `workspace.ts`) vẫn giữ cờ `firstRun`. Đây là code gốc của tác giả, chờ bạn quyết có sửa không.
 
 ## 2. Main: quét (TDD)
 - [x] 2.1 Test U1-U6 đỏ -> viết `history/claude-cwd.ts` -> xanh
@@ -33,10 +33,10 @@ Chỉ bắt đầu sau khi `proposal.md` được duyệt.
 
 ## 6. Kiểm chứng
 - [x] 6.1 Test tích hợp I1-I3
-- [ ] 6.2 E2E E1-E5 (hoặc kiểm tra tay có ảnh). Chưa làm: app chưa chạy được trên máy này (thiếu VS Build Tools cho `node-pty`)
+- [ ] 6.2 E2E E1-E5 (hoặc kiểm tra tay có ảnh). Đã kiểm tay có ảnh: E1 (hộp thoại khi mới cài, thêm 3 dự án, sidebar hiện, mở session có nội dung) và mục Cài đặt. Chưa kiểm: mở lại app ở chế độ tự động, xóa dự án rồi quét lại, chế độ tắt.
 - [x] 6.3 `npm run typecheck`, `npx vitest run`, báo exit code và phần chưa kiểm được
 - [x] 6.4 Dọn code chết, không để TODO
 
 ## 7. Bàn giao
-- [ ] 7.1 Commit lên nhánh local; hỏi bạn trước khi push hay mở PR tới `thebigseadev/shanflow`
+- [ ] 7.1 Commit lên nhánh local; hỏi bạn trước khi push hay mở PR tới `thebigseadev/shanflow`. Đã commit local, chưa push.
 - [ ] 7.2 Ghi Lesson nếu RCA ở bước 1 qua >= 2 vòng
