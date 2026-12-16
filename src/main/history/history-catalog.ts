@@ -3,7 +3,7 @@ import { readdir, realpath, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import type { HistoryCandidate, HistoryEngine } from '@shared/protocol'
 import { isWithinPath, pathKey, samePath } from '../platform/path-key'
-import { rolloutCwd, rolloutThreadId } from '../codex/rollout-watch'
+import { isRolloutFile, rolloutFileCwd } from './codex-rollout-head'
 import { claudeTranscriptCwd } from './claude-cwd'
 import { logger } from '../platform/logger'
 
@@ -95,7 +95,7 @@ async function rolloutFiles(root: string, max: number): Promise<string[]> {
     for (const m of await descending(join(root, y)))
       for (const d of await descending(join(root, y, m))) {
         for (const f of await descending(join(root, y, m, d))) {
-          if (rolloutThreadId(f) === undefined) continue
+          if (!isRolloutFile(f)) continue
           out.push(join(root, y, m, d, f))
           if (out.length >= max) return out
         }
@@ -106,7 +106,7 @@ async function rolloutFiles(root: string, max: number): Promise<string[]> {
 async function codexHistory(root: string, max: number): Promise<Array<{ cwd: string; mtimeMs: number }>> {
   const files = await rolloutFiles(root, max)
   const found = await inBatches(files, async (file) => {
-    const [cwd, st] = await Promise.all([rolloutCwd(file).catch(() => undefined), stat(file).catch(() => undefined)])
+    const [cwd, st] = await Promise.all([rolloutFileCwd(file).catch(() => undefined), stat(file).catch(() => undefined)])
     return cwd === undefined || !st ? undefined : { cwd, mtimeMs: st.mtimeMs }
   })
   return found.filter((x) => x !== undefined)

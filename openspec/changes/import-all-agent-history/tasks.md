@@ -52,3 +52,4 @@ RCA:
 - [x] 8.4 Mặc định `sessionEngineIcons` là `always`. Lựa chọn `hover` đã lưu vẫn được giữ.
 - [x] 8.5 Sau lần đọc nhanh lúc khởi động, engine nào còn `unknown` được kiểm tra đầy đủ.
 - [x] 8.6 Test: `duplicates.test.ts`, `thread-catalog.test.ts`, `engine-icons.test.ts`. 12 test fail khi chưa có phần sửa, pass khi có. Kiểm tra tay trong app: hết trùng, biểu tượng hiện ngay khi mở app.
+- [x] 8.7 Codex nén rollout cũ thành `.jsonl.zst`. Trước đây bộ quét chỉ nhận `.jsonl`, nên bỏ sót 17/24 rollout và 4 project. Bộ quét giờ đọc cả `.jsonl.zst`: chỉ giải nén dòng đầu (tối đa 64 KB) để lấy `cwd`, file hỏng thì bỏ qua (`codex-rollout-head.ts`). Test: `compressed-rollouts.test.ts`, fail khi chưa có phần sửa, pass khi có. Kiểm tra trong app: thêm được cả 4 dự án trước đó bị sót.
