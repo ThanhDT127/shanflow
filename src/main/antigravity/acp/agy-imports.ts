@@ -1,10 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { existsSync } from 'node:fs'
 import { AGY_ACP_ID_PREFIX, AGY_DEFAULT_MODEL, agyAgentSessionId } from '@shared/antigravity'
 import type { ExternalSession } from '../../ports'
 import { AGY_IMPORTED_TURN, isUserStep, type LedgerEntry } from '../item-ids'
 import type { PromptLedgers } from '../ledger'
-import { changeStamp, conversationFile } from '../local/agy-data'
+import { changeStamp, findConversationFile } from '../local/agy-data'
 import { readAgySteps } from '../local/steps'
 import type { AgySummaries } from '../local/summaries'
 import { watchConversations } from '../local/watch'
@@ -13,7 +12,7 @@ import type { AgyOwnSessions } from './own-sessions'
 import type { AcpRecordStore } from './record'
 
 export interface AgyImportsDeps {
-  dataDir: () => string
+  dataDirs: () => readonly string[]
   summaries: AgySummaries
   own: AgyOwnSessions
   record: AcpRecordStore
@@ -58,7 +57,7 @@ export class AgyImports {
   public pending(cid: string): string | undefined {
     const agyId = agyIdOf(cid)
     if (!agyId || this.deps.record.has(cid)) return undefined
-    return existsSync(conversationFile(this.deps.dataDir(), agyId)) ? agyId : undefined
+    return findConversationFile(this.deps.dataDirs(), agyId) ? agyId : undefined
   }
 
   public folderOf(agyId: string): string | undefined {
@@ -66,7 +65,8 @@ export class AgyImports {
   }
 
   public steps(cid: string, agyId: string): AcpStep[] | undefined {
-    const file = conversationFile(this.deps.dataDir(), agyId)
+    const file = findConversationFile(this.deps.dataDirs(), agyId)
+    if (!file) return undefined
     const stamp = changeStamp(file)
     const last = this.read.get(cid)
     if (last?.stamp === stamp) return last.steps
@@ -91,10 +91,15 @@ export class AgyImports {
   }
 
   public watch(onSession: (agentSessionId: string, cwd: string) => void): () => void {
-    return watchConversations(this.deps.dataDir(), (agyId) => {
-      if (this.deps.own.has(agyId)) return
-      const folder = this.folderOf(agyId)
-      if (folder) onSession(agyAgentSessionId(importedCid(agyId)), folder)
-    })
+    const stops = this.deps.dataDirs().map((dir) =>
+      watchConversations(dir, (agyId) => {
+        if (this.deps.own.has(agyId)) return
+        const folder = this.folderOf(agyId)
+        if (folder) onSession(agyAgentSessionId(importedCid(agyId)), folder)
+      })
+    )
+    return () => {
+      for (const stop of stops) stop()
+    }
   }
 }

@@ -29,7 +29,7 @@ import { acpEnv, spawnAgy, type SpawnAgy } from './acp/process'
 import { AcpRecordStore } from './acp/record'
 import { AgyImports } from './acp/agy-imports'
 import { AgyOwnSessions } from './acp/own-sessions'
-import { agyAccountEmail, agyDataDir } from './local/agy-data'
+import { agyAccountEmail, agyDataDir, agyHistoryDirs } from './local/agy-data'
 import { AgySummaries } from './local/summaries'
 import { AcpRemote } from './acp/remote'
 import { AcpRun, type AcpRunDeps } from './acp/run'
@@ -79,7 +79,8 @@ export class AntigravityEngine implements ExternalEnginePort, CrossAgentRunner {
     const cache = new HistoryCache()
     this.ledgers = new PromptLedgers(saveDir())
     const dataDir = (): string => agyDataDir(deps.env.HOME ?? homedir(), deps.env, this.devOverrides)
-    const imports = new AgyImports({ dataDir, summaries: new AgySummaries(dataDir), own, record, ledgers: this.ledgers })
+    const dataDirs = (): string[] => agyHistoryDirs(deps.env.HOME ?? homedir(), deps.env, this.devOverrides)
+    const imports = new AgyImports({ dataDirs, summaries: new AgySummaries(dataDirs), own, record, ledgers: this.ledgers })
     this.records = new TurnRecords(saveDir)
     this.appTools = new AgyAppTools(deps.appTools)
     this.signIn = new AcpAuth({

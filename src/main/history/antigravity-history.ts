@@ -1,5 +1,4 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { join } from 'node:path'
 import { readDb, summariesFile } from '../antigravity/local/agy-data'
 import { agyFolderOf, agyTime } from '../antigravity/local/summaries'
 
@@ -20,12 +19,6 @@ export interface AgyFolderHistory {
   count: number
   newest: number
 }
-
-/** Antigravity keeps the desktop app's history and the CLI's history in separate folders. */
-export const antigravityDataDirs = (home: string): string[] => [
-  join(home, '.gemini', 'antigravity'),
-  join(home, '.gemini', 'antigravity-cli')
-]
 
 export function antigravityHistory(dataDirs: readonly string[], max = MAX_AGY_CONVERSATIONS): AgyFolderHistory[] {
   const seen = new Set<string>()

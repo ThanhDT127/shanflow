@@ -63,14 +63,21 @@ function summaryOf(r: Row): AgySummary | undefined {
 export class AgySummaries {
   private cached: { stamp: string; list: AgySummary[] } | undefined
 
-  public constructor(private readonly dataDir: () => string) {}
+  public constructor(private readonly dataDirs: () => readonly string[]) {}
 
   public all(): AgySummary[] {
-    const file = summariesFile(this.dataDir())
-    const stamp = changeStamp(file)
+    const files = this.dataDirs().map(summariesFile)
+    const stamp = files.map((f) => `${f}=${changeStamp(f)}`).join('|')
     if (this.cached?.stamp === stamp) return this.cached.list
-    const rows = readDb(file, (db) => db.prepare(QUERY).all() as unknown as Row[], [])
-    const list = rows.flatMap((r) => summaryOf(r) ?? [])
+    const seen = new Set<string>()
+    const list: AgySummary[] = []
+    for (const file of files)
+      for (const r of readDb(file, (db) => db.prepare(QUERY).all() as unknown as Row[], [])) {
+        const s = summaryOf(r)
+        if (!s || seen.has(s.agyId)) continue
+        seen.add(s.agyId)
+        list.push(s)
+      }
     this.cached = { stamp, list }
     return list
   }

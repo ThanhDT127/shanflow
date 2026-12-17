@@ -22,7 +22,7 @@ import type { Ports } from '../ports'
 import { ExternalSessionImport, importProjectSessions } from '../history/session-import'
 import { logger } from '../platform/logger'
 import { claudeDirCwd, scanHistoryCatalog } from '../history/history-catalog'
-import { antigravityDataDirs } from '../history/antigravity-history'
+import { agyHistoryDirs } from '../antigravity/local/agy-data'
 import { projectsRoot } from '../transcript/location'
 import { codexSessionsDir } from '../codex/rollout-watch'
 import { HistorySync } from './history-sync'
@@ -90,7 +90,7 @@ export class ProjectAdmin {
           scanHistoryCatalog({
             claudeProjectsRoot: projectsRoot(),
             codexSessionsRoot: codexSessionsDir(),
-            antigravityDataDirs: antigravityDataDirs(homedir()),
+            antigravityDataDirs: agyHistoryDirs(homedir(), process.env, false),
             excludeWithin: [tmpdir()],
             ...filter
           }),
