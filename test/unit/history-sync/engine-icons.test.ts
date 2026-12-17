@@ -12,8 +12,22 @@ describe('session engine icons setting', () => {
     expect(store({}).getSettings().sessionEngineIcons).toBe('always')
   })
 
-  it('keeps a saved choice of hover', () => {
-    expect(store({ sessionEngineIcons: 'hover' }).getSettings().sessionEngineIcons).toBe('hover')
+  it('shows the icons when hover was only the old default saved by an earlier build', () => {
+    const s = store({ sessionEngineIcons: 'hover', density: 'compact' })
+    expect(s.getSettings().sessionEngineIcons).toBe('always')
+    s.saveSettings({ themePref: 'dark' } as never)
+    expect(s.getSettings().sessionEngineIcons).toBe('always')
+  })
+
+  it('keeps hover once the user picks it, across later saves', () => {
+    const s = store({})
+    s.saveSettings({ sessionEngineIcons: 'hover' })
+    expect(s.getSettings().sessionEngineIcons).toBe('hover')
+    s.saveSettings({ themePref: 'dark' } as never)
+    expect(s.getSettings().sessionEngineIcons).toBe('hover')
+    expect(s.getSettings()).not.toHaveProperty('sessionEngineIconsChosen')
+    s.saveSettings({ sessionEngineIcons: 'always' })
+    expect(s.getSettings().sessionEngineIcons).toBe('always')
   })
 
   it('treats an unknown value as the default', () => {
