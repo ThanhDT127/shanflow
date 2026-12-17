@@ -1,10 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { useStore, inListedWorktree } from '../../store'
 import type { Session } from '@shared/protocol'
-import { isClaudeSession } from '@shared/engines'
+import { ENGINE_NAME, carryTargets, isClaudeSession, sessionEngine } from '@shared/engines'
 import { childrenOf, parentOf } from '../../store/nesting'
-import { IsoMark, NestUp } from '../icons'
+import { ENGINE_MARK, Fork, IsoMark, NestUp } from '../icons'
+import { engineAvailable } from '../composer/engine-models'
 import { RailMenu, RailSubMenu, type MenuPos } from './RailMenu'
 import { ArchiveGlyph, CompactGlyph, DeleteGlyph, RenameGlyph, ScheduleGlyph, TagGlyph, Tick } from './menu-glyphs'
 import { GroupChoices } from './GroupChoices'
@@ -68,6 +70,36 @@ function IdleCompactSetting({ session, onClose }: { session: Session; onClose: (
         {line(onOff(false), false)}
       </RailSubMenu>
     </>
+  )
+}
+
+function ForkToBand({ session, onClose }: { session: Session; onClose: () => void }) {
+  const t = useT()
+  const own = sessionEngine(session)
+  const targets = useStore(useShallow((s) => carryTargets(own).filter((e) => engineAvailable(s, e))))
+  const forkBefore = useStore((s) => s.forkBefore)
+  const forking = useStore((s) => s.forking)
+  if (!targets.length) return null
+  return (
+    <RailSubMenu className="rm-fork" icon={<Fork />} label={t('chrome.session.forkTo')}>
+      {targets.map((e) => {
+        const Mark = ENGINE_MARK[e]
+        return (
+          <button
+            key={e}
+            disabled={forking}
+            onClick={() => {
+              onClose()
+              log('rail-menu', { action: 'forkTo', sessionId: session.id, engine: e })
+              void forkBefore(session.id, null, e)
+            }}
+          >
+            <Mark className={`eng-mark ${e}`} aria-hidden="true" />
+            {ENGINE_NAME[e]}
+          </button>
+        )
+      })}
+    </RailSubMenu>
   )
 }
 
@@ -147,6 +179,7 @@ function MenuItems({ session, pos, onClose, onRename, openSheet }: MenuProps & {
         <ScheduleGlyph />
         {t('chrome.session.schedulePrompt')}
       </button>
+      <ForkToBand session={session} onClose={onClose} />
       {}
       {session.parentId && (
         <button onClick={() => { onClose(); log('rail-menu', { action: 'detach', sessionId: session.id }); openSheet({ kind: 'detach', at: pos, parentTitle: parent.title }) }}>

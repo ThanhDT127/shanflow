@@ -30,7 +30,7 @@ export type SlashRow =
   | ({ kind: 'agent' } & AtAgent)
 
 export type Menu =
-  | { kind: 'slash'; query: string; items: SlashRow[] }
+  | { kind: 'slash'; query: string; items: SlashRow[]; inline?: boolean }
   | { kind: 'at'; query: string; items: AtItem[]; capped?: boolean | undefined }
   | { kind: 'session'; query: string; items: SessionOption[] }
   | { kind: 'terminal'; query: string; items: TerminalInfo[] }

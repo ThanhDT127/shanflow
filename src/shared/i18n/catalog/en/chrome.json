@@ -810,6 +810,7 @@
   "session.startFailedWhy": "Couldn’t start the session. {why}",
   "session.startFailed": "Couldn’t start the session",
   "session.forkFailed": "Couldn’t fork this session",
+  "session.forkTo": "Fork into",
   "session.forkAfterTurn": "Fork after this turn ends",
   "vcs.trackFailed": "Couldn’t add to version control — {message}",
   "vcs.ignoreFailed": "Couldn’t add to .gitignore — {message}",

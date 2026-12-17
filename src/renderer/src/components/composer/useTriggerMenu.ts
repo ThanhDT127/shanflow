@@ -114,7 +114,7 @@ export function useTriggerMenu(
 
   const fast = useStore(fastOffered)
   useEffect(() => {
-    if (menu?.kind === 'slash' && !newProjectId) updateMenu(rich.current?.textBeforeCaret() ?? '')
+    if ((menu?.kind === 'slash' || openTrigger.current === 'slash') && !newProjectId) updateMenu(rich.current?.textBeforeCaret() ?? '')
   }, [liveCommands, fast])
 
   function refreshPalette() {
@@ -134,7 +134,7 @@ export function useTriggerMenu(
       .finally(() => setRefreshing(false))
   }
 
-  function slashMenu(trigger: Extract<Trigger, { kind: 'slash' }>): Menu {
+  function slashMenu(trigger: Extract<Trigger, { kind: 'slash' }>): Menu | null {
     if (openTrigger.current !== 'slash') {
       openTrigger.current = 'slash'
       if (newProjectId) refreshPalette()
@@ -157,6 +157,10 @@ export function useTriggerMenu(
     const agents = atAgentItems(agentsRef.current, paletteRef.current, !!newProjectId, q).map(
       (a): SlashRow => ({ kind: 'agent', ...a })
     )
+    if (trigger.inline) {
+      const items = [...skills, ...agents]
+      return items.length ? { kind: 'slash', query: trigger.query, items, inline: true } : null
+    }
     return { kind: 'slash', query: trigger.query, items: [...commands, ...skills, ...agents] }
   }
 
@@ -237,7 +241,7 @@ export function useTriggerMenu(
     if (menu.kind === 'slash') {
       const it = menu.items[index]
       if (!it) return
-      if (runPicked(it, engine, () => (r.replaceBeforeCaret(deleteCount, ''), closeAfterPick(false)), complete)) return
+      if (!menu.inline && runPicked(it, engine, () => (r.replaceBeforeCaret(deleteCount, ''), closeAfterPick(false)), complete)) return
       if (it.kind === 'agent') {
         log('commit', { kind: 'slash', pick: 'agent', name: it.name })
         r.insertAgentChip(deleteCount, it.name)

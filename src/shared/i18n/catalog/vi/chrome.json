@@ -810,6 +810,7 @@
   "session.startFailedWhy": "Không khởi động được phiên. {why}",
   "session.startFailed": "Không khởi động được phiên",
   "session.forkFailed": "Không phân nhánh được phiên này",
+  "session.forkTo": "Phân nhánh sang",
   "session.forkAfterTurn": "Phân nhánh sau khi lượt này kết thúc",
   "vcs.trackFailed": "Không thể thêm vào git — {message}",
   "vcs.ignoreFailed": "Không thêm được vào .gitignore — {message}",
