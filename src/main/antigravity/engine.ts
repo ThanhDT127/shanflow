@@ -122,7 +122,7 @@ export class AntigravityEngine implements ExternalEnginePort, CrossAgentRunner {
     this.sessionRemote = new AcpRemote({ sessions: this.sessions, profile, liveRun: (id) => [...this.runs].find((r) => r.params.sessionId === id), openRequest: (facts) => openRequestOf(this.runDeps, facts, facts.permissionMode), ...over.remote })
     const shared = { cache, record, ledgers: this.ledgers, records: this.records, saveDir }
     this.transcripts = new AcpTranscripts({ ...shared, answeredQuestions: deps.answeredQuestions, running: (cid) => this.running(cid), handoffs: () => this.handoffs, imports })
-    this.handoffs = new AcpHandoffs({ ...shared, history: async (id) => this.transcripts.items(id) })
+    this.handoffs = new AcpHandoffs({ ...shared, history: async (id) => this.transcripts.items(id), adopt: (cid) => imports.adopt(cid) })
     this.asides = new AcpAsides({
       spawn: (argv, env, cwd) => this.spawn(argv, env, cwd),
       env: deps.env,
