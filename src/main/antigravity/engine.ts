@@ -30,7 +30,7 @@ import { AcpRecordStore } from './acp/record'
 import { AgyImports, agyNativeId } from './acp/agy-imports'
 import { AgyOwnSessions } from './acp/own-sessions'
 import { agyAccountEmail, agyDataDir, agyHistoryDirs, findConversationFile } from './local/agy-data'
-import type { NativeHome } from '../session/native-home'
+import { agyNativeHome, type NativeHome } from '../session/native-home'
 import { AgySummaries } from './local/summaries'
 import { AcpRemote } from './acp/remote'
 import { AcpRun, type AcpRunDeps } from './acp/run'
@@ -205,10 +205,9 @@ export class AntigravityEngine implements ExternalEnginePort, CrossAgentRunner {
   public nativeHome(agentSessionId: string): NativeHome {
     if (!agentSessionId.startsWith(AGY_PREFIX)) return {}
     const cid = agyNativeId(agyConversationId(agentSessionId))
-    const file = findConversationFile(agyHistoryDirs(this.deps.env.HOME ?? homedir(), this.deps.env, this.devOverrides), cid)
+    const dirs = agyHistoryDirs(this.deps.env.HOME ?? homedir(), this.deps.env, this.devOverrides)
     const located = this.locate()
-    const resume = located.kind === 'found' ? { bin: located.path, args: ['--resume', cid] } : undefined
-    return { ...(file ? { file } : {}), ...(resume ? { resume } : {}) }
+    return agyNativeHome(findConversationFile(dirs, cid), dirs[0]!, located.kind === 'found' ? located.path : undefined, cid)
   }
 
   public dispose(): Promise<void> | undefined {

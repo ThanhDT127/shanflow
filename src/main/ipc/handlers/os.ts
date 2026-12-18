@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { execFile, type ExecFileOptions } from 'child_process'
+import { execFile, spawn, type ExecFileOptions } from 'child_process'
 import { stat } from 'fs/promises'
 import { pathToFileURL } from 'node:url'
 import { shell } from 'electron'
@@ -68,10 +68,17 @@ export function osHandlers(
       const n = native(sessionId)
       const spec = n?.home.resume && resumeTerminalSpec(process.platform, n.cwd, n.home.resume)
       if (!n || !spec) return false
+      // The terminal outlives this call: detach it and drop stdio, or the
+      // window would inherit the pipes and keep the call waiting until closed.
       return await new Promise<boolean>((res) => {
-        execFile(spec.cmd, spec.args, spec.options, (err) => {
-          if (err) rlog.warn(`openNativeSession failed (${spec.cmd}): ${err.message}`)
-          res(!err)
+        const child = spawn(spec.cmd, spec.args, { ...spec.options, detached: true, stdio: 'ignore', windowsHide: false })
+        child.once('error', (err) => {
+          rlog.warn(`openNativeSession failed (${spec.cmd}): ${err.message}`)
+          res(false)
+        })
+        child.once('spawn', () => {
+          child.unref()
+          res(true)
         })
       })
     },

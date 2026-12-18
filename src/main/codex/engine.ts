@@ -182,7 +182,7 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
     const threadId = codexThreadId(agentSessionId)
     const file = findCodexRollout(codexSessionsDir(), threadId)
     const bin = this.supervisor.current()?.binary
-    return { ...(file ? { file } : {}), ...(bin ? { resume: { bin, args: ['resume', threadId] } } : {}) }
+    return { ...(file ? { file } : {}), ...(bin ? { resume: { bin, args: ['resume', threadId, '--no-daemon'] } } : {}) }
   }
 
   public releaseManifest(manifest: unknown): void { this.installs.manifestRead(manifest) }

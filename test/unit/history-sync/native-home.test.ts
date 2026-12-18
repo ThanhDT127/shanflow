@@ -1,6 +1,6 @@
 import { join } from 'path'
 import { describe, expect, it } from 'vitest'
-import { MAX_ROLLOUT_DAY_DIRS, findCodexRollout, isSafeSessionId, resumeTerminalSpec } from '../../../src/main/session/native-home'
+import { MAX_ROLLOUT_DAY_DIRS, agyNativeHome, findCodexRollout, isSafeSessionId, resumeTerminalSpec } from '../../../src/main/session/native-home'
 
 const TID = '01a2830d-7822-70f1-91a5-4ef8581d7910'
 
@@ -59,6 +59,22 @@ describe('where a session lives in its own engine', () => {
 })
 
 describe('Antigravity conversation id behind a ShanFlow session', () => {
+  it('N6 accepts flags such as --no-daemon after the id', () => {
+    const spec = resumeTerminalSpec('win32', 'D:\\w', { bin: 'codex.exe', args: ['resume', TID, '--no-daemon'] })
+    expect(spec?.args.at(-1)).toBe(`& 'codex.exe' resume ${TID} --no-daemon`)
+  })
+
+  it('N7 offers agy --resume only for conversations in the CLI store', () => {
+    const cli = join('h', '.gemini', 'antigravity-cli')
+    const ide = join('h', '.gemini', 'antigravity')
+    const cid = 'd3538aa1-27b3-432b-a6d8-76c74f714053'
+    const inCli = join(cli, 'conversations', `${cid}.db`)
+    const inIde = join(ide, 'conversations', `${cid}.db`)
+    expect(agyNativeHome(inCli, cli, 'agy.exe', cid)).toEqual({ file: inCli, resume: { bin: 'agy.exe', args: ['--resume', cid] } })
+    expect(agyNativeHome(inIde, cli, 'agy.exe', cid)).toEqual({ file: inIde })
+    expect(agyNativeHome(undefined, cli, 'agy.exe', cid)).toEqual({})
+  })
+
   it('N5 maps an acp_ id to the agy conversation uuid', async () => {
     const { agyNativeId } = await import('../../../src/main/antigravity/acp/agy-imports')
     expect(agyNativeId('acp_d3538aa127b3432ba6d876c74f714053')).toBe('d3538aa1-27b3-432b-a6d8-76c74f714053')

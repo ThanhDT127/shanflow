@@ -2,8 +2,7 @@
 // Where a ShanFlow session lives in its own engine's app: the transcript file
 // the engine keeps, and the command that reopens it there.
 import { existsSync, readdirSync } from 'fs'
-import { join } from 'path'
-import type { ExecFileOptions } from 'child_process'
+import { join, resolve, sep } from 'path'
 
 export interface NativeResume {
   bin: string
@@ -61,10 +60,22 @@ export function claudeNativeHome(agentSessionId: string | undefined, transcript:
   }
 }
 
+/**
+ * agy's CLI resumes only conversations in its own store (the first data dir);
+ * the IDE's conversations show as a file but cannot be reopened with `agy --resume`.
+ */
+export function agyNativeHome(file: string | undefined, cliDir: string, bin: string | undefined, cid: string): NativeHome {
+  const inCli = !!file && resolve(file).toLowerCase().startsWith(resolve(cliDir).toLowerCase() + sep)
+  return {
+    ...(file ? { file } : {}),
+    ...(inCli && bin && isSafeSessionId(cid) ? { resume: { bin, args: ['--resume', cid] } } : {})
+  }
+}
+
 export interface TerminalSpec {
   cmd: string
   args: string[]
-  options: ExecFileOptions
+  options: { cwd?: string }
 }
 
 const psQuote = (s: string): string => `'${s.replace(/'/g, "''")}'`
