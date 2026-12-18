@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { isValidElement } from 'react'
 import type { DiffIgnore, DiffLayout, FileChange } from '@shared/protocol'
 import type { Chord } from '@shared/shortcuts/chord'
 import { VmMenu } from '../../components/lib/VmMenu'
@@ -122,6 +123,7 @@ export function DiffBar(p: {
   wrap: boolean
   onWrap: () => void
   extra?: React.ReactNode
+  side?: React.ReactNode
 }): React.JSX.Element {
   const t = useT()
   return (
@@ -172,6 +174,7 @@ function ViewGroup(p: Parameters<typeof DiffBar>[0]): React.JSX.Element {
         />
       )}
       {p.sync != null && <IconBtn d={SYNC} label={t('review.readerSettings.sync')} className="tg" pressed={p.sync} onClick={p.onSync} />}
+      {p.side}
       <span className="grow" />
       <span className="chg-count">
         {p.count ? t('review.reader.changeCount', { at: Math.min(p.cur, p.count - 1) + 1, count: p.count }) : t('review.reader.noChanges')}
@@ -193,6 +196,26 @@ function ViewGroup(p: Parameters<typeof DiffBar>[0]): React.JSX.Element {
 export interface SideTitle {
   base: React.ReactNode
   current: React.ReactNode
+}
+
+const plain = (n: React.ReactNode): string =>
+  typeof n === 'string' || typeof n === 'number'
+    ? String(n)
+    : Array.isArray(n)
+      ? n.map(plain).filter(Boolean).join(' ')
+      : isValidElement<{ children?: React.ReactNode }>(n)
+        ? plain(n.props.children)
+        : ''
+
+export function SideLabel({ t, one }: { t: SideTitle; one: 'add' | 'del' | null }): React.JSX.Element {
+  const tip = one === 'add' ? plain(t.current) : one === 'del' ? plain(t.base) : `${plain(t.base)} → ${plain(t.current)}`
+  return (
+    <span className="sl" data-tip={tip}>
+      {one !== 'add' && <span className="hd">{t.base}</span>}
+      {!one && ' → '}
+      {one !== 'del' && t.current}
+    </span>
+  )
 }
 
 export function SideTitles({ t, split, one }: { t: SideTitle; split: boolean; one: 'add' | 'del' | null }): React.JSX.Element {

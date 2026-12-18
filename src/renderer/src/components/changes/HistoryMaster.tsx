@@ -22,7 +22,7 @@ export function HistoryMaster(): React.JSX.Element {
   const openTmFile = useStore((s) => s.openTmFile)
   const tmFile = useStore((s) => s.tmFile)
   const beside = !!useListStop()?.beside
-  const readerShown = useStore((s) => beside || s.reviewFull)
+  const readerShown = useStore((s) => beside || s.reviewFull || s.reviewDocked)
   const requestTmGloss = useStore((s) => s.requestTmGloss)
 
   const filtered = useMemo(() => filterPoints(tmPoints, tmScope), [tmPoints, tmScope])

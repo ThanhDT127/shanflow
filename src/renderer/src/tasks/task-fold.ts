@@ -32,6 +32,7 @@ function started(e: Extract<TaskFoldEvent, { type: 'task.started' }>, turnOrdina
     command: e.command,
     commandGloss: e.commandGloss,
     ...(e.stopsTurn && { stopsTurn: true }),
+    ...(e.appRun && { appRun: true }),
     parentToolUseId: e.parentToolUseId,
     ownedBySubagent: e.ownedBySubagent,
     workflowName: e.workflowName,
@@ -119,10 +120,12 @@ export function markTaskStopped(tasks: TaskMap | undefined, taskId: string, at: 
   return { ...tasks, [taskId]: { ...t, ...stoppedByUser(at) } }
 }
 
+const endsWithTurn = (t: SessionTask): boolean => !t.isBackgrounded && isTaskInterruptible(t)
+
 export function stopTasksOnInterrupt(tasks: TaskMap | undefined, at: number): TaskMap | undefined {
-  if (!tasks || !Object.values(tasks).some(isTaskInterruptible)) return undefined
+  if (!tasks || !Object.values(tasks).some(endsWithTurn)) return undefined
   const stop = stoppedByUser(at)
-  return Object.fromEntries(Object.entries(tasks).map(([id, t]) => [id, isTaskInterruptible(t) ? { ...t, ...stop } : t]))
+  return Object.fromEntries(Object.entries(tasks).map(([id, t]) => [id, endsWithTurn(t) ? { ...t, ...stop } : t]))
 }
 
 export function findTask(tasks: TaskMap | undefined, ref: string): SessionTask | undefined {

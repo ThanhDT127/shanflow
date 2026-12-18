@@ -175,7 +175,7 @@ export class TurnRunner {
   }
 
   private settleOrphanedTurn(sessionId: string): void {
-    if (this.registry.liveRun(sessionId)) return
+    if (this.registry.liveRun(sessionId) || this.warmPark.parkedRun(sessionId)) return
     if (this.registry.isStopping(sessionId)) this.registry.advance(sessionId, 'settle')
     if (!this.seams.status.isRunning(sessionId)) return
     rlog.info(`[${sessionId.slice(0, 8)}] a parked run ended mid-turn → status settles stopped`)

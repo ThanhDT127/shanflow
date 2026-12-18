@@ -27,7 +27,7 @@ export function StopAllControl({
   children
 }: {
   tasks: Record<string, SessionTask> | undefined
-  onStopAll: () => void
+  onStopAll: (taskIds: string[]) => void
   children?: ReactNode
 }) {
   const t = useT()
@@ -55,7 +55,7 @@ export function StopAllControl({
   const commit = (): void => {
     log('roster.stopAll', { n })
     setConfirming(false)
-    onStopAll()
+    onStopAll(live.map((task) => task.taskId))
   }
 
   return (

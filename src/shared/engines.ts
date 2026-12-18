@@ -61,7 +61,7 @@ export const ENGINES: Readonly<Record<AgentEngine, EngineEntry>> = {
       nests: true,
       subAgents: true,
       unsend: true,
-      stopKeepsBackground: true,
+      stopEnds: 'agents',
       idleCompact: true,
       remote: 'claude-bridge'
     }
@@ -91,7 +91,7 @@ export const ENGINES: Readonly<Record<AgentEngine, EngineEntry>> = {
       nests: true,
       subAgents: true,
       unsend: false,
-      stopKeepsBackground: true,
+      stopEnds: false,
       idleCompact: false,
       remote: 'codex-env'
     }
@@ -121,7 +121,7 @@ export const ENGINES: Readonly<Record<AgentEngine, EngineEntry>> = {
       nests: true,
       subAgents: true,
       unsend: false,
-      stopKeepsBackground: false,
+      stopEnds: 'commands',
       idleCompact: false,
       remote: 'session-command'
     }

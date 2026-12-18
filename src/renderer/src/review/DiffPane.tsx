@@ -15,7 +15,7 @@ import { buildModel, foldStep, type Opened } from './reader/model'
 import { searchLines, splitRows, unifiedRows } from './reader/rows'
 import { SideBySide } from './reader/SideBySide'
 import { Unified } from './reader/Unified'
-import { DiffBar, FileActs, FileIdent, SideTitles, type FileStep, type SideTitle } from './reader/ReaderBar'
+import { DiffBar, FileActs, FileIdent, SideLabel, SideTitles, type FileStep, type SideTitle } from './reader/ReaderBar'
 import { useReaderNav, type FileNav } from './reader/useReaderNav'
 import { useNarrow } from './reader/useNarrow'
 import type { ViewNav } from './reader/views'
@@ -87,7 +87,7 @@ export function DiffPane({
   const findBarRef = useRef<HTMLDivElement>(null)
   useEffect(() => setOpened((o) => (o.size ? new Map() : o)), [selected?.path, opts.collapse])
 
-  const [rootRef, narrow, readerEl] = useNarrow()
+  const [rootRef, narrow, readerEl, stacked] = useNarrow()
   const one: 'add' | 'del' | null =
     selected?.changeType === 'A' || selected?.changeType === 'N' ? 'add' : selected?.changeType === 'D' ? 'del' : null
   const split = layout === 'split' && !one && !narrow
@@ -166,7 +166,7 @@ export function DiffPane({
   }
   return (
     <div
-      className={`review-diff reader${split ? ' split' : ' uni'}${opts.wrap ? ' wrap' : ''}${one ? ` one-${one}` : ''}`}
+      className={`review-diff reader${split ? ' split' : ' uni'}${opts.wrap ? ' wrap' : ''}${one ? ` one-${one}` : ''}${stacked ? ' r2-stacked' : ''}`}
       style={{ ['--gd' as string]: model!.digits } as React.CSSProperties}
       data-src-path={selected.path}
       data-src-commit={srcCommit}
@@ -202,6 +202,7 @@ export function DiffPane({
           wrap={opts.wrap}
           onWrap={() => onOpt('wrap')}
           extra={/\.md$/i.test(selected.fileName) && <MdToggle preview={preview} onMdView={onMdView} />}
+          side={!selected.binary && !preview && !split && <SideLabel t={titles} one={one} />}
         />
         {find.open && (
           <div className="dfind" ref={findBarRef}>

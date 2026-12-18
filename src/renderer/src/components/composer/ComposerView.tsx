@@ -20,7 +20,9 @@ import { chordLabel, keyTip } from '../lib/chords'
 import { openFileFromEvent } from '../lib/openFile'
 import { useT } from '../../i18n'
 import { TEST_IDS } from '../../testids'
-import { stopEndsBackgroundCommands } from '../../tasks/stop-scope'
+import { stopEndsBackground } from '../../tasks/stop-scope'
+
+const STOP_WITH = { commands: 'composer.send.stopWithCommands', agents: 'composer.send.stopWithAgents' } as const
 
 
 function Peeks({ refPeek, termPeek }: Pick<ComposerVM, 'refPeek' | 'termPeek'>) {
@@ -54,9 +56,9 @@ interface SendSeatProps {
 function SendSeat({ newSession, running, empty, onSend, onStop }: SendSeatProps) {
   const t = useT()
   const fix = useStore((s) => (newSession ? startFixKind(s) : null))
-  const endsCommands = useStore((s) => running && !!s.activeId && stopEndsBackgroundCommands(s, s.activeId))
+  const ends = useStore((s) => (running && s.activeId ? stopEndsBackground(s, s.activeId) : undefined))
   if (fix) return <StartFixSeat kind={fix} />
-  const stopLabel = endsCommands ? 'composer.send.stopWithCommands' : 'common.stop'
+  const stopLabel = ends ? STOP_WITH[ends] : 'common.stop'
   const label = t(running ? stopLabel : newSession ? 'composer.send.startSession' : 'common.send')
   return (
     <>
@@ -67,7 +69,7 @@ function SendSeat({ newSession, running, empty, onSend, onStop }: SendSeatProps)
         data-tip-delay="2000"
         data-tip={label}
         {...keyTip(running ? 'stop' : 'send')}
-        aria-label={t(running ? (endsCommands ? stopLabel : 'composer.send.stopAgent') : newSession ? 'composer.send.startTheSession' : 'common.send')}
+        aria-label={t(running ? (ends ? stopLabel : 'composer.send.stopAgent') : newSession ? 'composer.send.startTheSession' : 'common.send')}
         onClick={running ? onStop : onSend}
         disabled={!running && empty}
       >

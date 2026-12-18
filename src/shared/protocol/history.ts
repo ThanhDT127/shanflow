@@ -165,6 +165,7 @@ export type TaskEvent =
       ownedBySubagent?: boolean
       commandGloss?: string
       stopsTurn?: boolean
+      appRun?: boolean
       agentPath?: string
       startedAt?: number
       model?: ModelId

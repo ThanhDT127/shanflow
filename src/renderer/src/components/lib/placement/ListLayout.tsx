@@ -4,6 +4,7 @@ import { layoutRect } from '../../../fontScale'
 import { useT } from '../../../i18n'
 import { useEscape } from '../overlay/escape'
 import { DragEdge } from './DragEdge'
+import { liveWidth } from './liveWidth'
 import { clampList, LIST_RANGE, type ListTool, type ListWidth } from './listRange'
 
 export const LIST_STOP = 560
@@ -107,6 +108,7 @@ export function ListEdge({ list, box, room }: { list: ListWidth; box: () => HTML
       min={() => list.range.min}
       max={() => Math.min(list.range.max, roomOf())}
       width={() => layoutRect(box()!).width}
+      live={liveWidth(() => [[box(), 'width', (px) => `${px}px`]])}
       set={(px) => {
         const cap = Math.floor(roomOf())
         if (px == null || px < cap || layoutRect(box()!).width < cap - 1) list.set(px == null ? null : Math.min(px, cap))

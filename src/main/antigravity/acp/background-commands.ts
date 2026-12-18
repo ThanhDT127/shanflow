@@ -32,10 +32,6 @@ export class AgyBackgroundCommands {
     return this.rows.size
   }
 
-  public lines(): string[] {
-    return [...this.rows.values()].map((r) => r.command)
-  }
-
   public keep(c: BackgroundCommand): void {
     if (this.rows.has(c.taskId)) return
     this.rows.set(c.taskId, c)

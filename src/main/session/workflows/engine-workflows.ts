@@ -140,7 +140,7 @@ export class EngineWorkflows {
     const description = meta.description ?? title
     const { phases, phaseDetails, declared } = meta
     this.host.emit({ type: 'workflow.plan', sessionId, toolUseId: taskId, name: title, description, phases, ...(phaseDetails ? { phaseDetails } : {}), declared, script: capScript(script) })
-    this.host.emit({ type: 'task.started', sessionId, taskId, toolUseId: taskId, description, taskType: 'local_workflow', workflowName: title, startedAt: run.startedAt })
+    this.host.emit({ type: 'task.started', sessionId, taskId, toolUseId: taskId, description, taskType: 'local_workflow', appRun: true, workflowName: title, startedAt: run.startedAt })
     this.host.emit({ type: 'task.updated', sessionId, taskId, patch: { isBackgrounded: true } })
   }
 

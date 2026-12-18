@@ -281,6 +281,31 @@
 .reader .titles .now {
   color: var(--text-2);
 }
+.reader .bar .sl {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-label);
+  color: var(--text-2);
+}
+.reader .bar .sl .hd {
+  color: var(--text-3);
+}
+.reader .bar .sl .ref {
+  display: none;
+}
+.reader > .titles:not(.split) {
+  display: none;
+}
+:is(.lt-split:has(> .lt-col) > .lt-main, .rev-body:has(> .rev-files)) .reader:not(.r2-stacked) > .titles {
+  display: grid;
+}
+:is(.lt-split:has(> .lt-col) > .lt-main, .rev-body:has(> .rev-files)) .reader:not(.r2-stacked) .bar .sl {
+  display: none;
+}
 
 .reader .dbody {
   position: relative;

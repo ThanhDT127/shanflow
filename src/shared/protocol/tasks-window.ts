@@ -28,6 +28,7 @@ export interface TaskOrigin {
   ownedBySubagent?: boolean | undefined
   commandGloss?: string | undefined
   stopsTurn?: boolean | undefined
+  appRun?: boolean | undefined
   workflowName?: string | undefined
   prompt?: string | undefined
   skipTranscript?: boolean | undefined

@@ -326,6 +326,9 @@ body.pop-dragging * {
   min-width: 0;
   border-right: 0;
 }
+.lt-split > .lt-col:has(.tm-points) {
+  min-width: 300px;
+}
 .lt-split > .lt-main {
   position: relative;
   display: flex;

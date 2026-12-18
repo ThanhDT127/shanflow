@@ -100,11 +100,10 @@ export function newLive(host: LiveHost, session: AcpSession): Live {
     sessionId,
     conn,
     process,
-    get mcpCommands(): string[] {
-      return [...session.mcpCommands, ...session.background.lines()]
-    },
+    mcpCommands: session.mcpCommands,
     ended: host.ended,
     forceEnd: () => host.forceEnd(),
+    onCancel: () => session.background.close(),
     timings: deps.timings,
     kill: deps.kill
   })

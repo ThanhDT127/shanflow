@@ -1336,6 +1336,7 @@
 }
 .pfacet .rev-files.tm-points {
   width: auto;
+  max-width: none;
   flex: 1 1 auto;
   min-height: 0;
   border-right: 0;
@@ -1676,8 +1677,17 @@
   padding-left: 50px;
 }
 .tp-files .rfile .path {
+  display: flex;
   flex: 0 1 auto;
-  min-width: 4ch;
+  min-width: 0;
+}
+.tp-files .rfile .stem {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tp-files .rfile .ext {
+  flex: none;
 }
 .tp-files :is(.fk, .fd) {
   font-size: var(--fs-label);
@@ -1694,11 +1704,7 @@
   white-space: nowrap;
 }
 @container tm-list (max-width: 339px) {
-  .tp-files .fd {
-    display: none;
-  }
-}
-@container tm-list (max-width: 219px) {
+  .tp-files .fd,
   .tp-row .d-files {
     display: none;
   }

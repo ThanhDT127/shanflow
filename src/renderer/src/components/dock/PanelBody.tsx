@@ -9,6 +9,7 @@ import { DetailsSurface } from '../details/DetailsSurface'
 import { AsidesDock } from '../AsidesView'
 import { ToolEdge } from '../lib/placement/ToolEdge'
 import { dockTool } from '../../dockTool'
+import { dockLiveTargets } from '../../dockGeometry'
 
 const OTHER_FACETS: ReadonlySet<string> = new Set(['files', 'browser', 'details', 'asides', 'terminal'])
 
@@ -16,7 +17,7 @@ const dockPane = (): HTMLElement | null => document.querySelector('.dock-right >
 
 function DockEdge(): React.JSX.Element {
   const tool = useStore(dockTool)
-  return <ToolEdge className="panel-resizer" tool={tool} slot="dock" pane={dockPane} />
+  return <ToolEdge className="panel-resizer" tool={tool} slot="dock" pane={dockPane} targets={dockLiveTargets} />
 }
 
 export function PanelBody({ reviewDocked, tasksFacet }: { reviewDocked: boolean; tasksFacet: boolean }): React.JSX.Element {

@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { TaskEndStatus } from '@shared/protocol'
 import type { SdkMessage } from '../messages'
 import type { StartTurnParams } from '../types'
 import { asTaskFrame, isTerminalTaskStatus } from './sdk-frames'
@@ -32,8 +33,8 @@ export class BackgroundTaskTracker {
     return this.live.size
   }
 
-  public settleAsFailed(emit: StartTurnParams['emit'], sessionId: string, endTime: number): void {
-    for (const taskId of this.live) emit({ type: 'task.updated', sessionId, taskId, patch: { status: 'failed', endTime } })
+  public settle(emit: StartTurnParams['emit'], sessionId: string, endTime: number, status: TaskEndStatus = 'failed'): void {
+    for (const taskId of this.live) emit({ type: 'task.updated', sessionId, taskId, patch: { status, endTime } })
     this.live.clear()
   }
 }

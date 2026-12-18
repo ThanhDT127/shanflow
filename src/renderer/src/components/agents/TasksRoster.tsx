@@ -93,7 +93,7 @@ export function TasksRoster({
   data: RosterData
   head?: ReactNode
   onOpen: (taskId: string) => void
-  onStopAll: () => void
+  onStopAll: (taskIds: string[]) => void
   currentId?: string | undefined
 }) {
   const t = useT()

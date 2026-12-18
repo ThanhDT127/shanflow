@@ -47,14 +47,14 @@ export function handleAbort(host: OutcomeDeps): TurnOutcome {
   tlog.info(`[${host.sessionId.slice(0, 8)}] turn aborted (${reason})`)
   if (reason === 'stopped') host.announceInterrupted()
   host.checkpoints.flushAborted()
-  host.bgTasks.settleAsFailed(host.emit, host.sessionId, Date.now())
+  host.bgTasks.settle(host.emit, host.sessionId, Date.now())
   closeOpenRows(host)
   if (reason === 'stopped') host.status.turnSettled('idle')
   return { needsContinue: false, compacted: host.generations.compacted, deliberatelyEnded: true }
 }
 
 export function settleOpenWork(host: Pick<OutcomeDeps, 'sessionId' | 'emit' | 'bgTasks' | 'actions'>): void {
-  host.bgTasks.settleAsFailed(host.emit, host.sessionId, Date.now())
+  host.bgTasks.settle(host.emit, host.sessionId, Date.now())
   closeOpenRows(host)
 }
 

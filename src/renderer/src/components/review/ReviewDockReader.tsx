@@ -22,10 +22,11 @@ export function ReviewDockReader({ placement }: { placement: 'dock' | 'float' | 
   const head = useFileHead(rx)
   const t = useT()
   const stop = useListStop()!
-  const past = rx.tmOn || history
-  const back = past && !stop.wide
+  const back = history && !stop.wide
   const reading = useReadingPath(rx)
-  const lt = useChangesSlide(past ? undefined : reading)
+  const tmPath = useStore((s) => s.tmFile?.path ?? null)
+  const lt = useChangesSlide(history ? undefined : rx.tmOn ? tmPath : reading)
+  const listTitle = rx.tmOn ? t('review.window.history') : t('review.window.changes')
   const rootRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (full) rootRef.current!.focus({ preventScroll: true })
@@ -33,7 +34,7 @@ export function ReviewDockReader({ placement }: { placement: 'dock' | 'float' | 
   return (
     <div className="review-view review-dock" ref={rootRef} tabIndex={-1}>
       <ReviewReaderHead
-        title={lt.cover ? t('review.window.changes') : head.title}
+        title={lt.cover ? listTitle : head.title}
         fileActs={lt.cover ? null : head.fileActs}
         maximize={<SoloButton stop={stop} />}
         placement={placement}

@@ -55,7 +55,7 @@ export function BgTasksList({ bare = false, currentId }: { bare?: boolean; curre
   const plans = useStore((s) => (activeId ? s.workflowPlans[activeId] : undefined))
   const localRunning = useStore((s) => turnRunning(s, activeId))
   const openAgent = useStore((s) => s.openAgent)
-  const interrupt = useStore((s) => s.interrupt)
+  const stopTask = useStore((s) => s.stopTask)
   const stop = useListStop()
   const beside = !bare && !!stop?.beside
   const lt = useTasksSlide(currentId, true)
@@ -63,7 +63,9 @@ export function BgTasksList({ bare = false, currentId }: { bare?: boolean; curre
     <TasksRoster
       data={{ items, runs, tasks, plans, localRunning }}
       onOpen={openAgent}
-      onStopAll={() => void (activeId && interrupt(activeId))}
+      onStopAll={(ids) => {
+        if (activeId) for (const id of ids) void stopTask(activeId, id)
+      }}
       currentId={currentId}
       head={
         !bare && (

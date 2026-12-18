@@ -20,7 +20,7 @@ function windowActs(
   sessionId: string,
   stack: string[],
   dispatch: Dispatch<TasksWindowAction>
-): TaskDetailActs & { onStopAll: () => void } {
+): TaskDetailActs {
   return {
     onDrill: (taskId) => dispatch({ kind: 'drill', taskId }),
     onBack: stack.length > 1 ? () => dispatch({ kind: 'back' }) : undefined,
@@ -30,7 +30,6 @@ function windowActs(
       for (const id of taskIds) void window.api.stopTask(sessionId, id).catch(logFailedCall('stopTask'))
       dispatch({ kind: 'stopped', taskIds, at: Date.now() })
     },
-    onStopAll: () => void window.api.toMainWindow({ kind: 'stop-turn', sessionId }),
     onOutputFile: (path) => void window.api.openFileViewer({ path }),
     readOutput: (taskId) => window.api.getTaskOutput(sessionId, taskId).catch(() => null)
   }
@@ -61,7 +60,7 @@ function WindowRoster({ state, dispatch }: { state: TasksWindowState; dispatch: 
     <TasksRoster
       data={{ items: rosterItems(state.items), runs: state.runs, tasks: state.tasks, plans: state.plans, localRunning: state.localRunning }}
       onOpen={(taskId) => dispatch({ kind: 'open', sessionId, taskId })}
-      onStopAll={() => void window.api.toMainWindow({ kind: 'stop-turn', sessionId })}
+      onStopAll={windowActs(sessionId, state.stack, dispatch).onStop}
       currentId={openStack(state)[0]}
     />
   )

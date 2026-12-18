@@ -19,6 +19,16 @@ export function fingerprintDiff(oldFp: string, newFp: string): string {
   return changed.length ? `Δ ${changed.join(' · ')}` : 'no field diff'
 }
 
+export function fingerprintTouches(oldFp: string, newFp: string, keys: readonly string[]): boolean {
+  try {
+    const a = JSON.parse(oldFp) as Record<string, unknown>
+    const b = JSON.parse(newFp) as Record<string, unknown>
+    return keys.some((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))
+  } catch {
+    return true
+  }
+}
+
 const CACHE_NEUTRAL = ['bypass', 'skills', 'enableFileCheckpointing', 'fallbackModel']
 
 export function cachePrefixChanged(oldFp: string, newFp: string): boolean {

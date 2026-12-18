@@ -9,15 +9,21 @@ import { useListStop } from '../lib/placement/ListStop'
 export function useChangesSlide(path: string | null | undefined, beside = false): { toggle: ReactNode; slide: ReactNode; cover: boolean } {
   const stop = useListStop()!
   const opening = useStore((s) => (typeof s.pendingReviewOpen === 'object' ? s.pendingReviewOpen?.file : undefined))
+  const tm = useStore((s) => s.tmOn)
   return useListToggle({
     itemKey: path === undefined ? path : (opening ?? path),
     beside,
     onColumn: stop.wide ? stop.toggle : undefined,
-    list: { items: '.rfile', current: '.rfile.sel', width: stop.list, body: () => (
-      <div className="pfacet show">
-        <ChangesPanel />
-      </div>
-    ), },
+    list: {
+      items: tm ? '.tp-row, .tp-files > .rfile' : '.rfile',
+      current: tm ? '.tp-row.on' : '.rfile.sel',
+      width: stop.list,
+      body: () => (
+        <div className="pfacet show">
+          <ChangesPanel />
+        </div>
+      )
+    }
   })
 }
 

@@ -93,6 +93,7 @@ export class CrossAgents {
       description: req.description,
       subagentType: ENGINE_NAME[req.engine],
       taskType: 'local_agent',
+      appRun: true,
       prompt: req.prompt,
       startedAt: Date.now(),
       model: spec.model,

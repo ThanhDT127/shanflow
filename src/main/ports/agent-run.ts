@@ -17,6 +17,7 @@ import type {
   PlanUsage,
   PromptImage,
   SlashCommand,
+  TaskEndStatus,
   TaskOutputTail,
   WakeTask
 } from '@shared/protocol'
@@ -198,7 +199,7 @@ export interface AgentRun {
   done: Promise<{ needsContinue: boolean; compacted: boolean; carry?: PushPromptParams[] | undefined; deliberatelyEnded?: boolean }>
   steering?: SteerControl | undefined
   applyLiveMode?: ((mode: PermissionMode) => Promise<void>) | undefined
-  close?: (() => void) | undefined
+  close?: ((tasksEnd?: TaskEndStatus) => void) | undefined
   isOpenAndEmpty?: (() => boolean) | undefined
   hasPendingTurns?: (() => boolean) | undefined
   pendingGenerationStreaming?: (() => boolean) | undefined

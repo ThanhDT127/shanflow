@@ -10,6 +10,7 @@ export interface DragEdgeProps {
   max: () => number
   width: () => number
   set: (px: number | null) => void
+  live?: ((px: number | null) => void) | undefined
   className?: string | undefined
 }
 
@@ -17,7 +18,7 @@ const STEP = 16
 const BIG_STEP = 64
 const floor = (): number => PANEL_FLOOR_PX
 
-export function DragEdge({ side = 'left', label, min = floor, max, width, set, className }: DragEdgeProps): React.JSX.Element {
+export function DragEdge({ side = 'left', label, min = floor, max, width, set, live, className }: DragEdgeProps): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
   const sign = side === 'right' ? 1 : -1
   const vertical = side === 'top'
@@ -52,15 +53,22 @@ export function DragEdge({ side = 'left', label, min = floor, max, width, set, c
     const zoom = docZoom()
     const lo = min()
     const hi = Math.max(lo, max())
+    let last: number | null = null
+    el.setPointerCapture?.(e.pointerId)
     el.classList.add('drag')
     document.body.classList.add('edge-dragging', 'panel-dragging', ...(vertical ? ['edge-rows'] : []))
     const move = (ev: PointerEvent): void => {
       const w = Math.round(Math.max(lo, Math.min(w0 + (sign * ((vertical ? ev.clientY : ev.clientX) - x0)) / zoom, hi)))
-      set(w)
+      last = w
+      ;(live ?? set)(w)
       el.setAttribute('aria-valuenow', String(w))
     }
     const end = (): void => {
       endDrag.current = null
+      if (live && last != null) {
+        live(null)
+        set(last)
+      }
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', up)
@@ -68,8 +76,8 @@ export function DragEdge({ side = 'left', label, min = floor, max, width, set, c
       document.body.classList.remove('edge-dragging', 'panel-dragging', 'edge-rows')
     }
     const up = (): void => {
-      aria()
       end()
+      aria()
     }
     endDrag.current = end
     window.addEventListener('pointermove', move)

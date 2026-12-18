@@ -124,7 +124,10 @@ export class SdkTurn {
       done,
       steering: this.steer.control(),
       applyLiveMode: (mode) => this.steer.applyLiveMode(mode),
-      close: () => this.stop.close(),
+      close: (tasksEnd) => {
+        if (tasksEnd) this.bgTasks.settle(this.params.emit, this.sessionId, Date.now(), tasksEnd)
+        this.stop.close()
+      },
       isOpenAndEmpty: () => this.input.isOpenAndEmpty(),
       hasPendingTurns: () => generations.hasPendingTurns(),
       pendingGenerationStreaming: () => generations.headHasStreamed(),

@@ -16,6 +16,7 @@ import { CompactionTotals } from './compaction-totals'
 import { mapWorkflowAgents, workflowShape } from './workflow-agents'
 import {
   asTaskFrame,
+  isTerminalTaskStatus,
   type TaskFrameMsg,
   type TaskStartedMsg,
   type TaskUpdatedMsg,
@@ -99,7 +100,7 @@ export class TaskEventMapper {
     const frame = asTaskFrame(msg)
     if (!frame) return false
     if (frame.subtype === 'task_notification') this.settleNotification(frame, live)
-    else if (live) this.emitFrame(frame)
+    else if (live || (frame.subtype === 'task_updated' && isTerminalTaskStatus(frame.patch?.status))) this.emitFrame(frame)
     return true
   }
 
