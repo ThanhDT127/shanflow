@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { matchConversations } from '@shared/conversation-ref'
+import { matchConversations, matchProjects, projectFolderRef } from '@shared/conversation-ref'
 import { sessionEngine } from '@shared/engines'
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { activeCaps } from '../../store/context-window'
@@ -108,6 +108,18 @@ export function useTriggerMenu(
       engine: sessionEngine(s),
       project: s.projectId === me?.projectId ? undefined : projects.find((p) => p.id === s.projectId)?.name,
       at: s.lastActiveAt
+    }))
+  }
+
+  function projectItems(query: string): AtItem[] {
+    const { projects } = useStore.getState()
+    const lastActive = new Map<string, number>()
+    for (const s of allSessions) lastActive.set(s.projectId, Math.max(lastActive.get(s.projectId) ?? 0, s.lastActiveAt))
+    return matchProjects(projects, newProjectId ?? activeProject, query, (id) => lastActive.get(id) ?? 0).map((p) => ({
+      type: 'project',
+      id: p.id,
+      name: p.name,
+      path: p.path
     }))
   }
 
@@ -227,10 +239,10 @@ export function useTriggerMenu(
     if (trigger?.kind === 'at' && (activeId || newProjectId)) {
       openTrigger.current = 'at'
       const q = trigger.query
-      const convs = conversationItems(q)
+      const convs = [...conversationItems(q), ...projectItems(q)]
       setMenu((m) =>
         m && m.kind === 'at'
-          ? { ...m, query: q, items: [...convs, ...m.items.filter((it) => it.type !== 'conversation')] }
+          ? { ...m, query: q, items: [...convs, ...m.items.filter((it) => it.type !== 'conversation' && it.type !== 'project')] }
           : { kind: 'at', query: q, items: convs, capped: false }
       )
       const seq = ++fileSeq.current
@@ -280,6 +292,10 @@ export function useTriggerMenu(
       if (it.type === 'file' || it.type === 'folder') {
         log('commit', { kind: 'at', pick: it.type })
         r.insertFileRef(deleteCount, it.path, it.type, it.root)
+      } else if (it.type === 'project') {
+        log('commit', { kind: 'at', pick: 'project' })
+        const ref = projectFolderRef(it.path)
+        r.insertFileRef(deleteCount, ref.path, 'folder', ref.root)
       } else if (it.type === 'conversation') {
         log('commit', { kind: 'at', pick: 'conversation', id: it.id })
         r.insertConvRef(deleteCount, { sessionId: it.id, title: it.title })

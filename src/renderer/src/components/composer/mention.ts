@@ -198,6 +198,7 @@ export function mergeFileRefs<T extends { path: string; ignored?: boolean }>(
   folders: T[],
   query: string
 ): T[] {
+  if (!query.trim()) return [...folders, ...files]
   const exact = (it: T): boolean => !it.ignored && isWholeNameMatch(it.path, query)
   return [
     ...files.filter(exact),

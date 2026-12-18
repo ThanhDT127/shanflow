@@ -345,6 +345,7 @@
   "send.startTheSession": "Start the session",
   "token.conversation": "Conversation: {name}. Its turns are sent with the message",
   "at.conversations": "Conversations",
+  "at.projects": "Projects",
   "at.files": "Files & folders",
   "at.gitignored": "Gitignored",
   "at.none": "No matching files",

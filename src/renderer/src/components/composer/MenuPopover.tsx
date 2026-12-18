@@ -23,6 +23,7 @@ export type AtItem =
   | { type: 'agent'; name: string; description: string; scope?: 'project' | 'global'; model?: string }
   | { type: 'file'; path: string; ignored?: boolean; root?: string }
   | { type: 'folder'; path: string; ignored?: boolean; root?: string }
+  | { type: 'project'; id: string; name: string; path: string }
   | { type: 'conversation'; id: string; title: string; engine: AgentEngine; project?: string | undefined; at: number }
 
 export type AtAgent = Extract<AtItem, { type: 'agent' }>
@@ -44,6 +45,7 @@ export function menuLen(menu: Menu): number {
 
 const AT_GROUPS: { kinds: AtItem['type'][]; label: MessageKey; bounded: boolean }[] = [
   { kinds: ['conversation'], label: 'composer.at.conversations', bounded: true },
+  { kinds: ['project'], label: 'composer.at.projects', bounded: true },
   { kinds: ['file', 'folder'], label: 'composer.at.files', bounded: false }
 ]
 
@@ -55,7 +57,8 @@ const AT_GLYPH: Record<AtItem['type'], { Glyph: typeof AgentDiamond; cls: string
   agent: { Glyph: AgentDiamond, cls: 'gi-agent' },
   file: { Glyph: FileText, cls: 'gi-file' },
   folder: { Glyph: Folder, cls: 'gi-folder' },
-  conversation: { Glyph: Chat, cls: 'gi-conv' }
+  conversation: { Glyph: Chat, cls: 'gi-conv' },
+  project: { Glyph: Folders, cls: 'gi-folder' }
 }
 
 const AT_FS_CAP = 50
@@ -63,6 +66,7 @@ const AT_FS_CAP = 50
 function atName(it: AtItem): string {
   if (it.type === 'agent') return it.name
   if (it.type === 'conversation') return it.title
+  if (it.type === 'project') return it.name
   const base = it.path.replace(/\/$/, '').split('/').pop() ?? it.path
   return it.type === 'folder' ? base + '/' : base
 }
@@ -166,6 +170,13 @@ function AtRowMeta({ item }: { item: AtItem }) {
       )
     }
     return item.model ? <span className="op">{item.model}</span> : null
+  }
+  if (item.type === 'project') {
+    return (
+      <span className="op" data-tip={item.path}>
+        {item.path}
+      </span>
+    )
   }
   if (item.type === 'conversation') {
     const Mark = ENGINE_MARK[item.engine]

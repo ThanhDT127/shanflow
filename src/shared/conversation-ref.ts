@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 // An earlier conversation picked with @ in the composer travels with the
 // prompt as a fenced block of its exchanges, so any engine can read it.
-import type { HistoryItem, Session } from './protocol'
+import type { HistoryItem, Project, Session } from './protocol'
 
 /** Longest excerpt of one attached conversation; older exchanges are dropped first. */
 export const CONVERSATION_REF_MAX_CHARS = 24_000
@@ -88,4 +88,31 @@ export function matchConversations(sessions: readonly Session[], selfId: string 
     .filter((s) => s.id !== selfId && !s.archived && (!q || fold(s.title).includes(q)))
     .sort((a, b) => b.lastActiveAt - a.lastActiveAt)
     .slice(0, limit)
+}
+
+export const PROJECT_MENU_ROWS = 4
+
+/** Other projects whose name or folder matches, most recently used first. */
+export function matchProjects(
+  projects: readonly Project[],
+  selfId: string | undefined,
+  query: string,
+  lastActive: (projectId: string) => number,
+  limit = PROJECT_MENU_ROWS
+): Project[] {
+  const q = fold(query.trim())
+  return projects
+    .filter((p) => p.id !== selfId && (!q || fold(p.name).includes(q) || fold(folderOf(p.path)).includes(q)))
+    .sort((a, b) => lastActive(b.id) - lastActive(a.id) || a.name.localeCompare(b.name))
+    .slice(0, limit)
+}
+
+const folderOf = (path: string): string => path.replace(/\\/g, '/').replace(/\/+$/, '').split('/').pop() ?? path
+
+/** A project's absolute path as a folder chip: the parent becomes the chip's root. */
+export function projectFolderRef(path: string): { root: string | undefined; path: string } {
+  const clean = path.replace(/\\/g, '/').replace(/\/+$/, '')
+  const cut = clean.lastIndexOf('/')
+  if (cut <= 0 || /^[A-Za-z]:$/.test(clean)) return { root: undefined, path: `${clean}/` }
+  return { root: clean.slice(0, cut), path: `${clean.slice(cut + 1)}/` }
 }
