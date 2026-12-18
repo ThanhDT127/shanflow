@@ -1,4 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { matchConversations } from '@shared/conversation-ref'
+import { sessionEngine } from '@shared/engines'
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { activeCaps } from '../../store/context-window'
 import { useStore } from '../../store'
@@ -93,6 +95,20 @@ export function useTriggerMenu(
         status: statuses[s.id] ?? s.status,
         disabled: s.archived
       }))
+  }
+
+  function conversationItems(query: string): AtItem[] {
+    const { projects } = useStore.getState()
+    const self = newProjectId ? undefined : (activeId ?? undefined)
+    const me = allSessions.find((s) => s.id === self)
+    return matchConversations(allSessions, self, query).map((s) => ({
+      type: 'conversation',
+      id: s.id,
+      title: s.title,
+      engine: sessionEngine(s),
+      project: s.projectId === me?.projectId ? undefined : projects.find((p) => p.id === s.projectId)?.name,
+      at: s.lastActiveAt
+    }))
   }
 
   function firstSelectable(items: { disabled?: boolean }[]): number {
@@ -211,11 +227,16 @@ export function useTriggerMenu(
     if (trigger?.kind === 'at' && (activeId || newProjectId)) {
       openTrigger.current = 'at'
       const q = trigger.query
-      setMenu((m) => (m && m.kind === 'at' ? { ...m, query: q } : { kind: 'at', query: q, items: [], capped: false }))
+      const convs = conversationItems(q)
+      setMenu((m) =>
+        m && m.kind === 'at'
+          ? { ...m, query: q, items: [...convs, ...m.items.filter((it) => it.type !== 'conversation')] }
+          : { kind: 'at', query: q, items: convs, capped: false }
+      )
       const seq = ++fileSeq.current
       atTimer.current = setTimeout(() => {
         void loadAtItems(q, newProjectId, activeId!).then(({ items, capped }) => {
-          if (seq === fileSeq.current) setMenu((m) => (m && m.kind === 'at' ? { ...m, items, capped } : m))
+          if (seq === fileSeq.current) setMenu((m) => (m && m.kind === 'at' ? { ...m, items: [...convs, ...items], capped } : m))
         })
       }, AT_DEBOUNCE_MS)
       return
@@ -259,6 +280,9 @@ export function useTriggerMenu(
       if (it.type === 'file' || it.type === 'folder') {
         log('commit', { kind: 'at', pick: it.type })
         r.insertFileRef(deleteCount, it.path, it.type, it.root)
+      } else if (it.type === 'conversation') {
+        log('commit', { kind: 'at', pick: 'conversation', id: it.id })
+        r.insertConvRef(deleteCount, { sessionId: it.id, title: it.title })
       }
       closeAfterPick()
       return
