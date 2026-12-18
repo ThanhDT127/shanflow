@@ -2,7 +2,7 @@
 import type { EngineAuth, EngineLimits, EngineLimitWindow, PlanUsageSample } from '@shared/protocol'
 import { logger } from '../platform/logger'
 import { IDLE_SHUTDOWN_MS } from './idle-shutdown'
-import type { CodexLimitHistory } from './limit-history'
+import type { WeeklyLimitHistory } from '../stats/weekly-limit-history'
 import type { RateLimitFeed, ServerAccess } from './m3-seams'
 import { limitKey, mergeSnapshot, readSnapshots, toEngineLimits, walledWindows } from './rate-limit-windows'
 import type { ServerNotification } from './server/protocol/ServerNotification'
@@ -30,11 +30,12 @@ export class CodexRateLimits implements RateLimitFeed {
   private reading: Promise<EngineLimits | null> | undefined
   private shown: EngineLimits | undefined
   private authKey: string | undefined
+  private authState: EngineAuth['state'] | undefined
 
   public constructor(
     private readonly access: ServerAccess,
     private readonly now: () => number = Date.now,
-    private readonly weekly?: CodexLimitHistory
+    private readonly weekly?: WeeklyLimitHistory
   ) {}
 
   public observe(n: ServerNotification, _generation: number): void {
@@ -52,13 +53,9 @@ export class CodexRateLimits implements RateLimitFeed {
   }
 
   public read(): Promise<EngineLimits | null> {
-    if (this.isFresh() || this.heldWhileDown()) return Promise.resolve(this.current())
-    if (this.reading) return this.reading
-    const reading = this.refresh().finally(() => {
-      if (this.reading === reading) this.reading = undefined
-    })
-    this.reading = reading
-    return reading
+    const away = this.authState !== undefined && this.authState !== 'ready'
+    if (away || this.isFresh() || this.heldWhileDown()) return Promise.resolve(this.current())
+    return this.reading ?? this.startReading()
   }
 
   public history(): PlanUsageSample[] {
@@ -79,6 +76,7 @@ export class CodexRateLimits implements RateLimitFeed {
     const key = `${auth.account ?? ''}:${auth.state}`
     if (key !== this.authKey) this.unlatch()
     this.authKey = key
+    this.authState = auth.state
   }
 
   public forget(): void {
@@ -128,7 +126,15 @@ export class CodexRateLimits implements RateLimitFeed {
   private walled(): void {
     const windows = walledWindows(this.snapshots, this.now())
     for (const listener of this.wallListeners) listener(windows)
-    void this.refresh()
+    void this.startReading()
+  }
+
+  private startReading(): Promise<EngineLimits | null> {
+    const reading = this.refresh().finally(() => {
+      if (this.reading === reading) this.reading = undefined
+    })
+    this.reading = reading
+    return reading
   }
 
   private merge(snapshot: RateLimitSnapshot): void {

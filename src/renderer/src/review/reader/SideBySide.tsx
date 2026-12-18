@@ -17,8 +17,6 @@ export function SideBySide({
   sync,
   cur,
   onCur,
-  keep,
-  isOut,
   openAt,
   onFold,
   marks,
@@ -37,8 +35,8 @@ export function SideBySide({
   const leader = useRef<Side>('r')
 
   const draws: DrawChange[] = useMemo(
-    () => model.changes.map((c) => ({ kind: c.kind, out: isOut(c.index) })),
-    [model, isOut]
+    () => model.changes.map((c) => ({ kind: c.kind })),
+    [model]
   )
   const pane = (s: Side): HTMLDivElement | null => (s === 'l' ? paneL.current : paneR.current)
   const geo = (s: Side) =>
@@ -104,9 +102,9 @@ export function SideBySide({
     }
   }
 
-  const base = { tok, cur, isOut, onFold, onPick: onCur }
-  const ctxL: RowCtx = useMemo(() => ({ ...base, side: 'l', keep }), [tok, cur, isOut, onFold, onCur, keep])
-  const ctxR: RowCtx = useMemo(() => ({ ...base, side: 'r', openAt }), [tok, cur, isOut, onFold, onCur, openAt])
+  const base = { tok, cur, onFold, onPick: onCur }
+  const ctxL: RowCtx = useMemo(() => ({ ...base, side: 'l' }), [tok, cur, onFold, onCur])
+  const ctxR: RowCtx = useMemo(() => ({ ...base, side: 'r', openAt }), [tok, cur, onFold, onCur, openAt])
   const go = (b: number): void => {
     onCur(b)
     navRef.current?.toChange(b)

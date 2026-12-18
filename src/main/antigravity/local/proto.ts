@@ -71,3 +71,12 @@ export function textAt(b: Uint8Array | undefined, path: readonly number[]): stri
   const v = messageAt(b, path)
   return v ? decoder.decode(v) : ''
 }
+
+export function numberAt(b: Uint8Array | undefined, path: readonly number[]): number {
+  const v = fieldsOf(messageAt(b, path.slice(0, -1)) ?? new Uint8Array()).find((f) => f.n === path.at(-1))?.v
+  return typeof v === 'number' ? v : 0
+}
+
+export function timeAt(b: Uint8Array | undefined, path: readonly number[]): number {
+  return numberAt(b, [...path, 1]) * 1000 + Math.floor(numberAt(b, [...path, 2]) / 1e6)
+}

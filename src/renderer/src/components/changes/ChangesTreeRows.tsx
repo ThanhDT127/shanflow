@@ -32,7 +32,6 @@ export type CommitPick = {
   included: Set<string>
   onToggle: (path: string) => void
   exclude: (paths: string[]) => void
-  partial?: ((path: string) => boolean) | undefined
   setAll?: ((all: boolean) => void) | undefined
   onTrack?: ((path: string) => void) | undefined
 }
@@ -106,18 +105,16 @@ function Delta({ f }: { f: FileChange }): React.JSX.Element {
 
 function Keep({ path, commit }: { path: string; commit: CommitPick }): React.JSX.Element {
   const t = useT()
-  const inc = commit.included.has(path)
-  const mixed = inc && (commit.partial?.(path) ?? false)
-  const on = inc && !mixed
+  const on = commit.included.has(path)
   const toggle = (): void => {
-    vcsLog('stage.file', { path, include: !inc })
+    vcsLog('stage.file', { path, include: !on })
     commit.onToggle(path)
   }
   return (
     <span
-      className={`keep${on ? ' on' : mixed ? ' mixed' : ''}`}
+      className={`keep${on ? ' on' : ''}`}
       role="checkbox"
-      aria-checked={mixed ? 'mixed' : on}
+      aria-checked={on}
       data-tip={t('review.tree.include')}
       aria-label={t('review.keepFile.label', { path })}
       tabIndex={0}

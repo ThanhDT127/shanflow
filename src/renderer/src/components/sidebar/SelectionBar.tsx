@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import type { Session } from '@shared/protocol'
 import { useStore, inListedWorktree } from '../../store'
@@ -91,21 +91,9 @@ function VerbsMenu({ pos, rows, onClose }: { pos: { x: number; y: number }; rows
 
 function useTurnsOf(rows: readonly Session[]): number {
   const threads = useStore((s) => s.threads)
-  const [read, setRead] = useState<Record<string, number>>({})
-  useEffect(() => {
-    let live = true
-    for (const x of rows) {
-      if (useStore.getState().threads[x.id]) continue
-      window.api
-        .getHistory(x.id, { all: true })
-        .then((p) => live && setRead((r) => ({ ...r, [x.id]: p.items.filter((it) => it.kind === 'user').length })))
-        .catch(() => {})
-    }
-    return () => {
-      live = false
-    }
-  }, [rows])
-  return rows.reduce((n, x) => n + (threads[x.id] ? userTurns(threads[x.id]!) : (read[x.id] ?? 0)), 0)
+  const gaps = useStore((s) => s.historyGap)
+  if (rows.some((x) => !threads[x.id] || gaps[x.id])) return 0
+  return rows.reduce((n, x) => n + userTurns(threads[x.id]!), 0)
 }
 
 const SHOWN_NAMES = 5

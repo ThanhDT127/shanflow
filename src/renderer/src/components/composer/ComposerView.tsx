@@ -7,6 +7,7 @@ import { TrustPill } from './TrustPill'
 import { AddMenu } from './AddMenu'
 import { RichInput } from './RichInput'
 import { PageNotesChip } from './PageNotesChip'
+import { TurnHistory, useTurnList } from './TurnHistory'
 import { usePageNotes } from './usePageNotes'
 import { RefPeek } from './RefPeek'
 import { RefTip, useRefTip } from './RefTip'
@@ -19,6 +20,7 @@ import { chordLabel, keyTip } from '../lib/chords'
 import { openFileFromEvent } from '../lib/openFile'
 import { useT } from '../../i18n'
 import { TEST_IDS } from '../../testids'
+import { stopEndsBackgroundCommands } from '../../tasks/stop-scope'
 
 
 function Peeks({ refPeek, termPeek }: Pick<ComposerVM, 'refPeek' | 'termPeek'>) {
@@ -52,8 +54,10 @@ interface SendSeatProps {
 function SendSeat({ newSession, running, empty, onSend, onStop }: SendSeatProps) {
   const t = useT()
   const fix = useStore((s) => (newSession ? startFixKind(s) : null))
+  const endsCommands = useStore((s) => running && !!s.activeId && stopEndsBackgroundCommands(s, s.activeId))
   if (fix) return <StartFixSeat kind={fix} />
-  const label = t(running ? 'common.stop' : newSession ? 'composer.send.startSession' : 'common.send')
+  const stopLabel = endsCommands ? 'composer.send.stopWithCommands' : 'common.stop'
+  const label = t(running ? stopLabel : newSession ? 'composer.send.startSession' : 'common.send')
   return (
     <>
       {newSession && <span className="start-hint">{t('composer.send.startHint', { chord: chordLabel('send') })}</span>}
@@ -63,7 +67,7 @@ function SendSeat({ newSession, running, empty, onSend, onStop }: SendSeatProps)
         data-tip-delay="2000"
         data-tip={label}
         {...keyTip(running ? 'stop' : 'send')}
-        aria-label={t(running ? 'composer.send.stopAgent' : newSession ? 'composer.send.startTheSession' : 'common.send')}
+        aria-label={t(running ? (endsCommands ? stopLabel : 'composer.send.stopAgent') : newSession ? 'composer.send.startTheSession' : 'common.send')}
         onClick={running ? onStop : onSend}
         disabled={!running && empty}
       >
@@ -91,6 +95,7 @@ export function ComposerView({ cx }: { cx: ComposerVM }): React.JSX.Element {
     refPeek,
     termPeek,
     handleInput,
+    onCaretClick,
     onKey,
     onPaste,
     onBlur,
@@ -102,6 +107,7 @@ export function ComposerView({ cx }: { cx: ComposerVM }): React.JSX.Element {
   } = cx
   const marks = usePageNotes(newSession)
   const activeId = useStore((s) => s.activeId)
+  const turns = useTurnList(activeId ?? '')
   const nothingToSend =
     !text.trim() &&
     attach.images.length === 0 &&
@@ -130,6 +136,7 @@ export function ComposerView({ cx }: { cx: ComposerVM }): React.JSX.Element {
             data-testid={TEST_IDS.composerBox}
             onDrop={attach.dropFiles}
             onDragOver={(e) => e.preventDefault()}
+            onKeyDownCapture={turns.onKey}
             onMouseOver={refTip.onMouseOver}
             onMouseOut={refTip.onMouseOut}
           >
@@ -185,18 +192,13 @@ export function ComposerView({ cx }: { cx: ComposerVM }): React.JSX.Element {
               onPaste={onPaste}
               onRefClick={refPeek.open}
               onTermClick={termPeek.open}
+              onCaretClick={onCaretClick}
               onBlur={onBlur}
               onCompositionStart={onCompositionStart}
               onCompositionEnd={onCompositionEnd}
               onUndo={onUndo}
             />
-            {text.length > 0 && (
-              <span
-                className={`char-count${text.length > 8000 ? ' over' : text.length > 5000 ? ' near' : ''}`}
-              >
-                {text.length}
-              </span>
-            )}
+            {activeId && !newSession && <TurnHistory turns={turns} />}
             {}
             <div
               className="cbar"

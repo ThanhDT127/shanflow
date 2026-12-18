@@ -1123,9 +1123,6 @@
   min-height: 0;
   transition: grid-template-columns 0.2s ease;
 }
-.body.with-panel {
-  grid-template-columns: var(--sidebar-w) 1fr var(--panel-w);
-}
 .body.dock-static {
   transition: none;
 }

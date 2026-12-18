@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { mkdirSync } from 'node:fs'
+import { agyTooOld } from '@shared/antigravity'
 import type { EngineAuth, EngineBinaryInfo, EngineRecheck, EngineState } from '@shared/protocol'
 import { logger } from '../../platform/logger'
 import type { ProcessTable } from '../../platform/process-table'
@@ -8,6 +9,7 @@ import type { AgyLocation } from './locate'
 import { acpEnv, AcpProcess, AGY_ACP_ARGV, type LadderTimings, type SpawnAgy } from './process'
 import { ACP_LOCAL, AcpRpcError, isAuthRequired } from './wire/rpc-error'
 import { tierOf } from './session-open'
+import type { AgyUpdateOutcome } from './update'
 import type { InitializeParams, SessionState } from './wire/types'
 
 const TTL_MS = 60_000
@@ -23,6 +25,7 @@ export interface AcpAuthDeps {
   probeDir: string
   catalogFile: string
   email?: (() => string | undefined) | undefined
+  update?: (() => Promise<AgyUpdateOutcome>) | undefined
   ladder?: LadderTimings | undefined
   ttlMs?: number | undefined
   requestTimeoutMs?: number | undefined
@@ -43,6 +46,7 @@ export class AcpAuth {
   private probedAt = 0
   private probing: Promise<EngineAuth> | undefined
   private running: AcpProcess | undefined
+  private readonly quit = new AbortController()
   private version: string | undefined
   private catalog: AcpModel[]
   private readonly listeners = new Set<(auth: EngineAuth) => void>()
@@ -89,6 +93,7 @@ export class AcpAuth {
   }
 
   public dispose(): Promise<void> | undefined {
+    this.quit.abort()
     return this.running?.stop()
   }
 
@@ -99,7 +104,8 @@ export class AcpAuth {
   private async probe(): Promise<EngineAuth> {
     const located = this.deps.locate()
     if (located.kind === 'missing') return this.publish(this.authOf(located, { state: 'missing', detail: located.reason }))
-    const probed = await this.ask(located.path)
+    let probed = await this.ask(located.path)
+    if (probed.state === 'unsupported' && agyTooOld(this.version) && (await this.deps.update?.()) === 'updated') probed = await this.ask(located.path)
     if (probed.state === 'ready') {
       this.catalog = probed.models ?? []
       writeModels(this.deps.catalogFile, this.catalog)
@@ -117,7 +123,7 @@ export class AcpAuth {
     try {
       mkdirSync(this.deps.probeDir, { recursive: true })
       const { env, table, clientInfo, ladder, probeDir } = this.deps
-      proc = await AcpProcess.open(this.deps.spawn(path), { argv: [...AGY_ACP_ARGV], env: acpEnv(env), cwd: probeDir }, { table, clientInfo, ...(ladder ? { ladder } : {}) })
+      proc = await AcpProcess.open(this.deps.spawn(path), { argv: [...AGY_ACP_ARGV], env: acpEnv(env), cwd: probeDir }, { table, clientInfo, signal: this.quit.signal, ...(ladder ? { ladder } : {}) })
     } catch (err) {
       log.warn(`agy did not start: ${messageOf(err)}`)
       const unsupported = err instanceof AcpRpcError && err.code === ACP_LOCAL.badVersion
@@ -136,6 +142,7 @@ export class AcpAuth {
     const { conn } = proc
     const version = conn.agentInfo.version
     if (version) this.version = version
+    if (version && agyTooOld(version)) return { state: 'unsupported', detail: version }
     try {
       const state = await conn.request<SessionState>('session/new', { cwd: this.deps.probeDir, mcpServers: [] }, this.requestTimeout())
       if (conn.caps.sessionCapabilities?.close) await conn.request('session/close', { sessionId: state.sessionId }, this.requestTimeout()).catch(() => undefined)

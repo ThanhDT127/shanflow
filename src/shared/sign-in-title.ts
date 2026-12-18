@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { CODEX_CREDENTIALS_REJECTED_MESSAGE, CODEX_LOGIN_EXPIRED_MESSAGE, CODEX_SIGNED_OUT_MESSAGE } from './codex'
+import type { AuthReason } from './protocol'
 
 export const CLAUDE_SIGNED_OUT_TITLE = 'Claude is signed out'
 export const NO_CREDITS_TITLE = 'Your API account is out of credits'
@@ -15,10 +15,10 @@ export const CODEX_SIGN_IN_TITLE: Record<CodexSignInKind, string> = {
   'key': 'Codex turned down the API key'
 }
 
-export function codexSignInKind(message: string, apiKeyLogin: boolean): CodexSignInKind | null {
-  if (message === CODEX_SIGNED_OUT_MESSAGE) return 'signed-out'
-  if (message === CODEX_LOGIN_EXPIRED_MESSAGE) return 'expired'
-  return message === CODEX_CREDENTIALS_REJECTED_MESSAGE && apiKeyLogin ? 'key' : null
+export function codexSignInKind(reason: AuthReason | undefined, apiKeyLogin: boolean): CodexSignInKind | null {
+  if (reason === 'signed-out') return 'signed-out'
+  if (reason === 'expired') return 'expired'
+  return reason === 'rejected' && apiKeyLogin ? 'key' : null
 }
 
 export const AGY_SIGN_IN_TITLE = 'Antigravity is signed out'

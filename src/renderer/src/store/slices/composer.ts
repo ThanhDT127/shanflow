@@ -142,8 +142,8 @@ export const createComposerSlice: Slice<ComposerSlice> = (set, get) => ({
   },
 
   async loadSkills(projectId) {
-    const sid = get().sessions.find((s) => s.projectId === projectId)?.id
-    const items = sid ? await api.listPalette(sid).catch(() => []) : []
+    const items = await api.listProjectPalette(projectId).catch(() => null)
+    if (!items) return
     set((s) => ({ skills: { ...s.skills, [projectId]: fromPalette(items) } }))
   },
 

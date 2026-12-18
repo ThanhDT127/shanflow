@@ -327,6 +327,10 @@
   "bg.row.failed": "thất bại",
   "bg.row.stopped": "đã dừng",
   "bg.row.asked": "đã hỏi trong luồng",
+  "bg.stopTurn": "Dừng lượt",
+  "bg.stopTurnTip": "Dừng lượt này",
+  "bg.stopTurnQuestion": "Dừng lượt này?",
+  "bg.stopTurnAndCommandsQuestion": "Dừng lượt này và các lệnh chạy nền của nó?",
   "bg.stopTask": "Dừng tác vụ",
   "bg.stopAll.verb": "Dừng {count} tác vụ",
   "bg.stopAll.question": "Dừng {count} tác vụ?",
@@ -351,9 +355,6 @@
   "wf.spawning": "đang khởi tạo…",
   "wf.asksNamed": "{agent} cần bạn cấp quyền — hãy mở workflow để xem.",
   "wf.asksAnon": "Một agent cần bạn cấp quyền — hãy mở workflow để xem.",
-  "wf.placement": "Vị trí bảng workflow",
-  "wf.tasks": "Tác vụ",
-  "wf.monitor": "Theo dõi workflow",
   "wf.waiting": "Đang chờ bạn",
   "wf.waitingNamed": "{agent} đang chờ bạn xác nhận để tiếp tục. Các phần khác của workflow vẫn chạy bình thường; riêng agent này tạm dừng chờ bạn.",
   "wf.waitingAnon": "Một agent đang chờ bạn xác nhận để tiếp tục. Các phần khác của workflow vẫn chạy bình thường; riêng agent này tạm dừng chờ bạn.",
@@ -362,5 +363,8 @@
   "wf.stopQuestion": "Dừng {name}?",
   "wf.stopLabel": "Dừng workflow",
   "wf.stopTip": "Dừng workflow và toàn bộ agent bên trong",
-  "wf.taskFromMain": "Tác vụ từ agent chính"
+  "wf.taskFromMain": "Tác vụ từ agent chính",
+  "wf.planOpen": "Kế hoạch, {phase}",
+  "wf.phases": "Các giai đoạn",
+  "wf.script": "Script"
 }

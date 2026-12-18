@@ -33,7 +33,7 @@ function Health({ h }: { h: McpHealth }) {
   return <span className={h === 'ok' ? 'dot ok' : 'dot'} />
 }
 
-export function ConnectorsSection({ mcp, ctl }: { mcp: SessionMcp; ctl: OpenCtl }) {
+export function McpSection({ mcp, ctl }: { mcp: SessionMcp; ctl: OpenCtl }) {
   const [more, setMore] = useState(false)
   const on = mcp.servers.filter((s) => mcp.health(s)).sort((a, b) => rank(mcp.health(a)) - rank(mcp.health(b)))
   const folds = on.length > SHOWN + 1
@@ -41,13 +41,13 @@ export function ConnectorsSection({ mcp, ctl }: { mcp: SessionMcp; ctl: OpenCtl 
   return (
     <section className="dtl-sec">
       <div className="dtl-sh">
-        {t('chrome.details.connectors')}
+        {t('chrome.details.mcp')}
         <button
           type="button"
           className="act"
           aria-haspopup="dialog"
           aria-expanded={ctl.isOpen('mcp')}
-          data-tip={t('chrome.details.editConnectors')}
+          data-tip={t('chrome.details.editMcp')}
           onClick={(e) => ctl.toggle('mcp', e.currentTarget)}
         >
           {t('common.edit')}

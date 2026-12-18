@@ -1,10 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { AGY_SIGNED_OUT_MESSAGE } from '@shared/antigravity'
-import { CODEX_CREDENTIALS_REJECTED_MESSAGE } from '@shared/codex'
 import { sessionEngine } from '@shared/engines'
-import type { AgentEngine, AgentEvent, Session } from '@shared/protocol'
-import { AGY_SIGN_IN_TITLE, CLAUDE_SIGNED_OUT_TITLE, CODEX_SIGN_IN_TITLE, codexSignInKind } from '@shared/sign-in-title'
-import { isAuthError } from '../../transcript'
+import type { AgentEvent, Session } from '@shared/protocol'
+import { AGY_SIGN_IN_TITLE, AGY_VERIFY_TITLE, CLAUDE_SIGNED_OUT_TITLE, CODEX_SIGN_IN_TITLE, codexSignInKind } from '@shared/sign-in-title'
 import type { Ports, SessionStore, TurnNotices } from '../../ports'
 import type { GateRegistry } from '../gates/gate-registry'
 import type { SessionReads } from '../session-reads'
@@ -25,17 +22,16 @@ export interface TurnEndNoticeDeps {
 
 const NOTICE_MAX_CHARS = 140
 
-function failureLine(session: Session, error: string, deps: TurnEndNoticeDeps): Promise<string> {
-  return FAILURE_LINE[sessionEngine(session)](error, deps)
-}
-
-const FAILURE_LINE: Record<AgentEngine, (error: string, deps: TurnEndNoticeDeps) => Promise<string>> = {
-  claude: async (error) => (isAuthError(error) ? CLAUDE_SIGNED_OUT_TITLE : error),
-  codex: async (error, deps) => {
-    const kind = codexSignInKind(error, error === CODEX_CREDENTIALS_REJECTED_MESSAGE && (await deps.codexApiKeyLogin()))
-    return kind ? CODEX_SIGN_IN_TITLE[kind] : error
-  },
-  antigravity: async (error) => (error === AGY_SIGNED_OUT_MESSAGE ? AGY_SIGN_IN_TITLE : error)
+async function failureLine(session: Session, { error = '', authReason }: TurnFacts, deps: TurnEndNoticeDeps): Promise<string> {
+  if (!authReason) return error
+  switch (sessionEngine(session)) {
+    case 'claude': return CLAUDE_SIGNED_OUT_TITLE
+    case 'antigravity': return authReason === 'verify' ? AGY_VERIFY_TITLE : AGY_SIGN_IN_TITLE
+    case 'codex': {
+      const kind = codexSignInKind(authReason, authReason === 'rejected' && await deps.codexApiKeyLogin())
+      return kind ? CODEX_SIGN_IN_TITLE[kind] : error
+    }
+  }
 }
 
 export function subscribeTurnEndNotices(events: TurnEvents, deps: TurnEndNoticeDeps): void {
@@ -44,7 +40,7 @@ export function subscribeTurnEndNotices(events: TurnEvents, deps: TurnEndNoticeD
     const session = deps.sessions.getSession(sessionId)
     if (!session) return
     const failed = facts.error !== undefined
-    const text = failed ? failureLine(session, facts.error ?? '', deps) : deps.gist(sessionId).catch(() => '')
+    const text = failed ? failureLine(session, facts, deps) : deps.gist(sessionId).catch(() => '')
     void text.then((t) => {
       if (deps.notices.inFront()) deps.emit({ type: 'turn.notice', sessionId, failed, text: noticeLine(t) })
       else deps.notices.show(turnEndNotice(session.title, failed, t), sessionId)

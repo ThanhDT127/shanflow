@@ -1,16 +1,14 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useLayoutEffect, useRef, type UIEvent } from 'react'
 import { useStore } from '../../store'
-import { workflowAgentDrillId } from '../../store/workflow-agent-drill'
+import { WORKFLOW_PLAN_DRILL, workflowAgentDrillId } from '../../store/workflow-agent-drill'
 import { WorkflowAgentView } from './WorkflowAgentView'
+import { WorkflowPlanView } from './WorkflowPlanView'
 import { WorkflowRunView } from './WorkflowRunView'
 import { workflowAgent } from '../../tasks/workflow-progress'
 import { findTask, planFor } from '../../tasks/task-fold'
 import { workflowDisplayName, workflowLaunchError } from '../../tasks/workflow-anchor'
-import { keyText } from '../lib/chords'
-import { PlacementSwitcher } from '../lib/placement/PlacementSwitcher'
-import type { PlacementMode } from '../lib/placement/mode'
-import { TASKS_MODES } from './tasks-modes'
+import { TasksHeadControls } from './BgTasksList'
 import { useT } from '../../i18n'
 
 const BackGlyph = () => (
@@ -18,51 +16,34 @@ const BackGlyph = () => (
     <path d="M15 18l-6-6 6-6" />
   </svg>
 )
-const CloseGlyph = () => (
-  <svg viewBox="0 0 24 24">
-    <path d="M6 6l12 12M18 6L6 18" />
-  </svg>
-)
-const RUN_MODES: PlacementMode[] = [...TASKS_MODES, 'full']
-
-function RunPlacement({ full }: { full: boolean }) {
-  const t = useT()
-  const tasksAt = useStore((s) => s.tasksAt ?? 'dock')
-  const place = (m: PlacementMode): void => {
-    const s = useStore.getState()
-    s.setWorkflowFull(m === 'full')
-    if (m !== 'full') s.placeTasks(m)
-  }
-  return (
-    <PlacementSwitcher
-      placement={full ? 'full' : tasksAt}
-      allowedModes={RUN_MODES}
-      onPlacement={place}
-      label={t('schedules.wf.placement')}
-    />
-  )
-}
-
 const backToRun = (): void => {
   const s = useStore.getState()
   s.popAgentTo(s.agentStack.length - 2)
 }
 
+const crumbOf = (agentLabel: string | undefined, page: string): string => agentLabel ?? page
+
 export function WorkflowMonitor({
   taskId,
   agentIndex,
-  onClose
+  planOpen = false,
+  onClose,
+  lead,
+  slide,
+  heading
 }: {
   taskId: string
   agentIndex?: number | undefined
+  planOpen?: boolean
   onClose: () => void
+  lead: React.ReactNode
+  slide?: React.ReactNode
+  heading?: string | undefined
 }) {
   const t = useT()
   const activeId = useStore((s) => s.activeId)
   const tasks = useStore((s) => (activeId ? s.tasks[activeId] : undefined))
   const workflowPlans = useStore((s) => (activeId ? s.workflowPlans[activeId] : undefined))
-  const full = useStore((s) => s.workflowFull)
-  const rootRef = useRef<HTMLDivElement>(null)
   const paneRef = useRef<HTMLDivElement>(null)
   const backRef = useRef<HTMLButtonElement>(null)
   const runTop = useRef(0)
@@ -75,81 +56,67 @@ export function WorkflowMonitor({
   )
   const name = workflowDisplayName(plan, task)
   const agent = agentIndex === undefined ? undefined : workflowAgent(task, agentIndex)
-  const shownIndex = agent?.index
+  const page = agent ? agent.index : planOpen && plan ? WORKFLOW_PLAN_DRILL : undefined
+  const deep = page !== undefined
+  const crumb = crumbOf(agent?.label, page === WORKFLOW_PLAN_DRILL ? t('schedules.wf.plan') : name)
 
   useLayoutEffect(() => {
-    const scroller = full ? rootRef.current : paneRef.current
-    if (scroller) scroller.scrollTop = shownIndex === undefined ? runTop.current : 0
-    if (shownIndex !== undefined) backRef.current?.focus({ preventScroll: true })
+    if (paneRef.current) paneRef.current.scrollTop = page === undefined ? runTop.current : 0
+    if (page !== undefined) backRef.current?.focus({ preventScroll: true })
     else opener.current?.focus({ preventScroll: true })
-  }, [shownIndex, full])
+  }, [page])
 
   const remember = (e: UIEvent<HTMLElement>): void => {
-    if (shownIndex === undefined) runTop.current = e.currentTarget.scrollTop
+    if (page === undefined) runTop.current = e.currentTarget.scrollTop
   }
-  const openAgent = (index: number): void => {
+  const open = (drillId: string): void => {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    useStore.getState().drillAgent(workflowAgentDrillId(index))
+    useStore.getState().drillAgent(drillId)
   }
 
-  const pane = (
-    <div className={`wfm${full ? '' : ' dock'}`} ref={paneRef} onScroll={remember}>
-      <div className="wfm-win">
-        <header className="topbar">
-          {agent ? (
-            <button ref={backRef} className="back" aria-label={t('schedules.bg.backTo', { name })} onClick={backToRun}>
-              <BackGlyph /> <span className="bk-word">{name}</span>
-            </button>
-          ) : (
-            <button className="back" onClick={onClose}>
-              <BackGlyph /> {t('schedules.wf.tasks')}
-            </button>
-          )}
-          <span className="crumb">
-            <b>{agent?.label ?? name}</b>
-          </span>
-          <span className="wfm-place">
-            <RunPlacement full={full} />
-          </span>
-          <button className="close" aria-label={t('common.close')} data-tip={t('common.close')} data-key={keyText({ key: 'Escape' })} onClick={onClose}>
-            <CloseGlyph />
-          </button>
-        </header>
-
-        <div className="wfm-run" hidden={agent !== undefined}>
-          <WorkflowRunView
-            task={task}
-            plan={plan}
-            name={name}
-            launchError={task ? undefined : launchError}
-            onClose={onClose}
-            onOpenAgent={openAgent}
-          />
-        </div>
-
-        {agent && (
-          <WorkflowAgentView
-            key={agent.index}
-            task={task}
-            agent={agent}
-          />
-        )}
-      </div>
-    </div>
-  )
-  if (!full) return pane
   return (
-    <div
-      ref={rootRef}
-      className="wfmon"
-      onScroll={remember}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
-      }}
-    >
-      <aside className="wfmon-panel" role="dialog" aria-label={t('schedules.wf.monitor')}>
-        {pane}
-      </aside>
-    </div>
+    <>
+      <div className="wfm" ref={paneRef} onScroll={remember}>
+        <div className="wfm-win">
+          <header className="topbar">
+            {deep ? (
+              <button ref={backRef} className="back" aria-label={t('schedules.bg.backTo', { name })} onClick={backToRun}>
+                <BackGlyph /> <span className="bk-word">{name}</span>
+              </button>
+            ) : (
+              lead
+            )}
+            <span className="crumb">
+              <b>{heading ?? crumb}</b>
+            </span>
+            <span className="wfm-place">
+              <TasksHeadControls />
+            </span>
+          </header>
+
+          <div className="wfm-run" hidden={deep}>
+            <WorkflowRunView
+              task={task}
+              plan={plan}
+              name={name}
+              launchError={task ? undefined : launchError}
+              onClose={onClose}
+              onOpenAgent={(index) => open(workflowAgentDrillId(index))}
+              onOpenPlan={() => open(WORKFLOW_PLAN_DRILL)}
+            />
+          </div>
+
+          {agent && (
+            <WorkflowAgentView
+              key={agent.index}
+              task={task}
+              agent={agent}
+            />
+          )}
+          {page === WORKFLOW_PLAN_DRILL && plan && <WorkflowPlanView plan={plan} />}
+        </div>
+      </div>
+      {slide}
+    </>
   )
 }

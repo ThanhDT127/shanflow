@@ -96,6 +96,10 @@ export class RunRegistry {
     return resumed || this.runs.has(threadId) || this.stopFlows.has(threadId) || this.ledger.openIn([threadId]).length > 0
   }
 
+  public sinkOf(threadId: string): LateSink | undefined {
+    return this.lateSinks.get(threadId)
+  }
+
   public dropSession(sessionId: string): string[] {
     const threads = [...this.lateSinks].filter(([, sink]) => sink.sessionId === sessionId).map(([threadId]) => threadId)
     for (const threadId of threads) this.lateSinks.delete(threadId)

@@ -8,7 +8,8 @@ import { useNow } from '../lib/useNow'
 import { fmtElapsed, readyAddress, runDisabledReason, runVerb, settledEnd, stopRunTip, unseenTip } from './runMeta'
 import { getT, useT } from '../../i18n'
 import { WorktreeTag } from '../dock/terminal/WorktreeTag'
-import { RowState, type RowMark } from '../dock/terminal/RowState'
+import { NameState, RowState, type RowMark } from '../dock/terminal/RowState'
+import { RUN_MARK } from '../dock/terminal/ItemHead'
 
 export function SmartRunMark(props: SVGProps<SVGSVGElement>): React.JSX.Element {
   return (
@@ -58,12 +59,10 @@ export function SmartRunRowView({
 }): React.JSX.Element {
   const t = useT()
   const unseen = run.status === 'running' && run.service?.state === 'unseen'
-  const after = (
-    <>
-      {!pending && <RunStatus status={run.status} />}
-      <WorktreeTag name={worktree} />
-    </>
-  )
+  const mark = runMark(run, pending)
+  const address = pending ? null : readyAddress(run)
+  const after = <WorktreeTag name={worktree} />
+  const trash = onRemove && <RowTrash title={t('composer.run.remove')} onRemove={onRemove} />
   return (
     <div
       className={`srun-row${run.status === 'running' ? ' running' : ''}${selected ? ' sel' : ''}`}
@@ -76,22 +75,22 @@ export function SmartRunRowView({
         if (e.key === 'Enter' || e.key === ' ') onOpen()
       }}
     >
-      <span className="srun-lead">
-        <RowState mark={runMark(run, pending)} />
-        {!pending && run.status !== 'analyzing' && <RunAct run={run} onRun={onRun} onStop={onStop} waiting={runWaiting} />}
-      </span>
+      <RowState mark={mark} />
       {onRename ? (
-        <RenameableName name={run.name} editTitle={t('composer.run.rename')} onCommit={onRename} after={after} />
+        <RenameableName name={run.name} editTitle={t('composer.run.rename')} onCommit={onRename} after={after} tail={trash} />
       ) : (
         <span className="nm">
           <span className="pname">{run.name}</span>
           {after}
+          {trash}
         </span>
       )}
       <span className="rt">
-        <RunEnd run={run} pending={pending} onOpenAddress={onOpenAddress} />
+        <RunEnd run={run} pending={pending} />
       </span>
-      {onRemove && <RowTrash title={t('composer.run.remove')} onRemove={onRemove} />}
+      {address && <AddressLink address={address} onOpen={onOpenAddress} />}
+      <NameState mark={mark} />
+      {!pending && run.status !== 'analyzing' && <RunAct run={run} onRun={onRun} onStop={onStop} waiting={runWaiting} />}
     </div>
   )
 }
@@ -102,23 +101,6 @@ function runMark(run: SmartRunView, pending: RunPending | undefined): RowMark {
   if (run.status === 'stopped') return 'stop'
   if (run.status === 'success') return 'ok'
   return run.status === 'failed' ? 'fail' : 'idle'
-}
-
-function RunStatus({ status }: { status: SmartRunView['status'] }): React.JSX.Element | null {
-  const shape =
-    status === 'running' ? (
-      <circle cx="8" cy="8" r="4" fill="currentColor" />
-    ) : status === 'success' ? (
-      <path d="M3.5 8.4l3 3 6-6.8" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
-    ) : status === 'failed' ? (
-      <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" />
-    ) : null
-  if (!shape) return null
-  return (
-    <svg className={`run-st rs-${status}`} viewBox="0 0 16 16" aria-hidden="true">
-      {shape}
-    </svg>
-  )
 }
 
 function RunAct({
@@ -150,24 +132,14 @@ function RunAct({
       }}
       onKeyDown={(e) => e.stopPropagation()}
     >
-      <svg viewBox="0 0 10 10" aria-hidden="true">
-        {up ? <rect x="1.5" y="1.5" width="7" height="7" rx="1" /> : <path d="M2 1.5l6 3.5-6 3.5z" />}
-      </svg>
+      {up ? RUN_MARK.stop : RUN_MARK.play}
     </button>
   )
 }
 
-function RunEnd({
-  run,
-  pending,
-  onOpenAddress
-}: {
-  run: SmartRunView
-  pending: RunPending | undefined
-  onOpenAddress: (url: string) => void
-}): React.JSX.Element | null {
+function RunEnd({ run, pending }: { run: SmartRunView; pending: RunPending | undefined }): React.JSX.Element | null {
   if (pending) return <span className="rt-wait">{pendingWord(pending)}</span>
-  if (run.status === 'running') return <LiveEnd run={run} onOpenAddress={onOpenAddress} />
+  if (run.status === 'running') return <LiveEnd run={run} />
   const end = settledEnd(run)
   return end ? (
     <span className="el" data-tip={end.tip}>
@@ -186,23 +158,27 @@ export function AddrHost({ host }: { host: string }): React.JSX.Element {
   )
 }
 
-function LiveEnd({ run, onOpenAddress }: { run: SmartRunView; onOpenAddress: (url: string) => void }): React.JSX.Element {
+function AddressLink({ address, onOpen }: { address: { url: string; host: string }; onOpen: (url: string) => void }): React.JSX.Element {
   const t = useT()
-  const address = readyAddress(run)
-  if (address)
-    return (
-      <button
-        className="el addr"
-        data-tip={t('composer.run.openAddress', { host: address.host })}
-        onClick={(e) => {
-          e.stopPropagation()
-          onOpenAddress(address.url)
-        }}
-      >
-        <AddrHost host={address.host} />
-        <OpenMark />
-      </button>
-    )
+  return (
+    <button
+      className="el addr"
+      data-tip={t('composer.run.openAddress', { host: address.host })}
+      onClick={(e) => {
+        e.stopPropagation()
+        onOpen(address.url)
+      }}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
+      <AddrHost host={address.host} />
+      <OpenMark />
+    </button>
+  )
+}
+
+function LiveEnd({ run }: { run: SmartRunView }): React.JSX.Element | null {
+  const t = useT()
+  if (readyAddress(run)) return null
   if (run.service?.state === 'starting') return <span className="el">{t('composer.run.startingWord')}</span>
   return <TickingElapsed startedAt={run.startedAt ?? Date.now()} />
 }

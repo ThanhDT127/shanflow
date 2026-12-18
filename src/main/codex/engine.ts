@@ -116,12 +116,12 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
       download: deps.downloads?.pkg
     })
     const access = { current: () => supervisor.current(), ensure: () => this.feedServer() }
-    this.phone = new EngineRemote({ access, account: this.feeds.account, store: deps.remoteIntent, upkeep: this.upkeep, loaded, router, feeds: this.feeds })
+    this.phone = new EngineRemote({ access, account: this.feeds.account, store: deps.remoteIntent, upkeep: this.upkeep, loaded, router, feeds: this.feeds, processes: deps.processTable ?? psProcessTable })
     const catalog = new CodexThreadCatalog((mayStart) => (mayStart ? this.rpc() : this.supervisor.current()?.rpc))
     this.transcripts = new CodexTranscripts(this, deps, deps.turnWork, catalog)
     this.appTools = new ThreadAppTools(deps.appTools)
     this.sideFork = new CodexSideFork({ rpc: () => this.rpc(), router: this.router, appTools: this.appTools })
-    this.crossAgents = new CodexCrossAgents({ rpc: () => this.rpc(), router: this.router })
+    this.crossAgents = new CodexCrossAgents({ server: () => this.server(), router, ledger, reaper })
     const titles = new CodexSessionTitles({ rpc: () => this.rpc(), router: this.router, catalog: this.catalog })
     this.runDeps = {
       server: () => this.server(),
@@ -180,7 +180,7 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
 
   public onLimits(listener: (limits: EngineLimits) => void): () => void { return this.feeds.limits.onChange(listener) }
 
-  public limitHistory(): PlanUsageSample[] { return this.feeds.limits.history() }
+  public weeklyHistory(): PlanUsageSample[] { return this.feeds.limits.history() }
 
   public forget(): void { this.feeds.limits.forget() }
 
@@ -194,9 +194,7 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
     return this.crossAgents.runCrossAgent(spec, sink)
   }
 
-  public askAside(sessionId: string, source: CodexAsideSource, ask: AsideQuestion, stream: AsideStream): Promise<AsideAnswer | null> {
-    return this.sideFork.ask(sessionId, source, ask, stream)
-  }
+  public askAside(sessionId: string, source: CodexAsideSource, ask: AsideQuestion, stream: AsideStream): Promise<AsideAnswer | null> { return this.sideFork.ask(sessionId, source, ask, stream) }
 
   public dropSession(sessionId: string): void {
     this.usageTotals.delete(sessionId)
@@ -210,6 +208,7 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
   public get mcp(): EngineFeeds['mcp'] { return this.feeds.mcp }
   public get remote(): CodexEnginePort['remote'] { return this.phone.remote }
   public onForeignTurn(listener: Parameters<CodexEnginePort['onForeignTurn']>[0]): () => void { return this.phone.onForeignTurn(listener) }
+  public stopBackgroundCommand(sessionId: string, taskId: string): boolean { return this.upkeep.background.stop(sessionId, taskId) }
   public get signIn(): CodexEnginePort['signIn'] { return this.feeds.signIn }
 
   public async rpc(): Promise<RpcConnection> {

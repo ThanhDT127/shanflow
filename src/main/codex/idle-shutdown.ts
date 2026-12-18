@@ -3,8 +3,9 @@ import { logger } from '../platform/logger'
 import type { CommandReaper } from './command-reaper'
 import type { RunRegistry } from './run-registry'
 import type { CodexServerHandle } from './server/supervisor'
+import { IDLE_THREAD_MS } from './idle-threads'
 
-export const IDLE_SHUTDOWN_MS = 10 * 60_000
+export const IDLE_SHUTDOWN_MS = IDLE_THREAD_MS
 
 export interface IdleShutdownParts {
   supervisor: { current(): CodexServerHandle | undefined; recycle(beforeKill: (pid: number) => Promise<void>): Promise<void> }

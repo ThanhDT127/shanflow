@@ -15,6 +15,8 @@ export function sessionHandlers(
   | 'rewindSession'
   | 'previewRewindFiles'
   | 'warmNewSession'
+  | 'warmSession'
+  | 'warmNewThread'
   | 'getHistory'
   | 'getSubAgentRuns'
   | 'getSubAgentMeta'
@@ -62,8 +64,12 @@ export function sessionHandlers(
     warmNewSession: (projectId: string, options?: OptionOverrides) => {
       if (ctx.preWarmEnabled) ctx.manager.engine.preWarmNew(projectId, options)
     },
+    warmSession: (sessionId: string) => {
+      if (ctx.preWarmEnabled) ctx.manager.warmSession(sessionId)
+    },
+    warmNewThread: (projectId: string, setup: SessionSetup) => void (ctx.preWarmEnabled && ctx.manager.engine.newThreads.warm(projectId, setup)),
     getHistory: async (sessionId: string, opts?: { all?: boolean; tail?: boolean }) =>
-      ctx.toolImages.page(await ctx.manager.reads.getHistory(sessionId, opts)),
+      ctx.toolImages.page(ctx.extBrowsers.page(sessionId, await ctx.manager.reads.getHistory(sessionId, opts))),
     getSubAgentRuns: async (sessionId: string) => {
       const runs = Object.entries(await ctx.manager.reads.getSubAgentRuns(sessionId))
       return Object.fromEntries(await Promise.all(runs.map(async ([id, items]) => [id, await ctx.toolImages.items(items)] as const)))

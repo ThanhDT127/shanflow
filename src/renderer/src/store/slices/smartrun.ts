@@ -1,9 +1,13 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { SmartRunAgentTool, SmartRunAnswerOption, SmartRunPatch, SmartRunView } from '@shared/protocol'
+import type { SmartRunAgentTool, SmartRunAnswerOption, SmartRunPatch, SmartRunTyped, SmartRunView } from '@shared/protocol'
 import { trace } from '../../components/lib/trace'
 import { selectionAfterRemoving } from '../term-items'
-import type { EventHandlers, EventOf, Slice, StoreSet } from './kit'
+import { toolInWindow } from '../tool-scope'
+import type { EventHandlers, EventOf, Slice, StoreGet, StoreSet } from './kit'
 import { runWorktreeOf } from '../../components/smartrun/runFolder'
+import { asksFirst } from '../../components/smartrun/runMeta'
+import { usage } from '../../usage'
+import { restartRun, settlePending, startRun } from './smartrun-start'
 
 const api = window.api
 const log = trace('store')
@@ -36,14 +40,16 @@ export interface SmartRunSlice {
   smartRunPending: Record<string, SmartRunPending>
   smartRunPopup: string | null
   smartRunConfirm: string | null
-  newSmartRunFor: string | null
 
   loadSmartRuns(projectId: string): Promise<void>
   createSmartRun(projectId: string, name: string, description: string): Promise<string | null>
+  findHowToRun(projectId: string, brief?: string): Promise<void>
+  typeSmartRun(projectId: string, typed: SmartRunTyped): Promise<void>
   updateSmartRun(runId: string, patch: SmartRunPatch): void
   deleteSmartRun(runId: string): void
   reanalyzeSmartRun(runId: string): void
   runSmartRun(runId: string): void
+  confirmSmartRun(runId: string): void
   stopSmartRun(runId: string): void
   restartSmartRun(runId: string): void
   openRunAddress(url: string): void
@@ -51,7 +57,6 @@ export interface SmartRunSlice {
   answerSmartRun(runId: string, text: string): void
   openSmartRun(runId: string | null): void
   openSmartRunConfirm(runId: string | null): void
-  openNewSmartRun(projectId: string | null): void
 }
 
 type AgentFrame = Pick<
@@ -106,25 +111,21 @@ function sayYou(set: StoreSet, runId: string, text: string): void {
   }))
 }
 
-function settlePending(set: StoreSet, runId: string, pending: SmartRunPending): void {
-  set((s) => {
-    if (s.smartRunPending[runId] !== pending) return s
-    const { [runId]: _p, ...smartRunPending } = s.smartRunPending
-    return { smartRunPending }
-  })
+async function findHowToRun(set: StoreSet, get: StoreGet, projectId: string, brief = ''): Promise<void> {
+  const runId = await get().createSmartRun(projectId, '', brief)
+  if (!runId) return
+  if (brief) sayYou(set, runId, brief)
+  get().openSmartRun(runId)
 }
 
-function restartRun(set: StoreSet, runId: string): void {
-  log('restartSmartRun', { runId })
-  set((s) => ({
-    smartRunPending: { ...s.smartRunPending, [runId]: 'restarting' },
-    smartRunOutput: { ...s.smartRunOutput, [runId]: [] },
-    smartRunStopOutput: { ...s.smartRunStopOutput, [runId]: '' }
-  }))
-  void api
-    .restartSmartRun(runId)
-    .catch(() => {})
-    .finally(() => settlePending(set, runId, 'restarting'))
+async function typeSmartRun(get: StoreGet, projectId: string, typed: SmartRunTyped): Promise<void> {
+  log('typeSmartRun', { projectId, steps: typed.steps.length })
+  const res = await api.typeSmartRun(projectId, typed).catch(() => null)
+  if (!res) return
+  await get().loadSmartRuns(projectId)
+  get().enterSmartRun(res.runId)
+  if (get().smartRuns[projectId]?.find((r) => r.id === res.runId)?.status === 'running') return
+  get().runSmartRun(res.runId)
 }
 
 export const createSmartRunSlice: Slice<SmartRunSlice> = (set, get) => ({
@@ -135,7 +136,6 @@ export const createSmartRunSlice: Slice<SmartRunSlice> = (set, get) => ({
   smartRunPending: {},
   smartRunPopup: null,
   smartRunConfirm: null,
-  newSmartRunFor: null,
 
   loadSmartRuns: async (projectId) => {
     const runs = await api.listSmartRuns(projectId).catch(() => null)
@@ -149,6 +149,8 @@ export const createSmartRunSlice: Slice<SmartRunSlice> = (set, get) => ({
     const res = await api.createSmartRun(projectId, name, description, worktree).catch(() => null)
     return res?.runId ?? null
   },
+  findHowToRun: (projectId, brief) => findHowToRun(set, get, projectId, brief),
+  typeSmartRun: (projectId, typed) => typeSmartRun(get, projectId, typed),
   updateSmartRun: (runId, patch) => {
     api.updateSmartRun(runId, patch).catch(() => {})
   },
@@ -175,18 +177,16 @@ export const createSmartRunSlice: Slice<SmartRunSlice> = (set, get) => ({
     api.reanalyzeSmartRun(runId).catch(() => {})
   },
   runSmartRun: (runId) => {
-    log('runSmartRun', { runId })
-    set((s) => ({
-      smartRunPending: { ...s.smartRunPending, [runId]: 'starting' },
-      smartRunOutput: { ...s.smartRunOutput, [runId]: [] },
-      smartRunStopOutput: { ...s.smartRunStopOutput, [runId]: '' },
-      smartRunConfirm: s.smartRunConfirm === runId ? null : s.smartRunConfirm
-    }))
-    void api
-      .runSmartRun(runId)
-      .catch(() => {})
-      .finally(() => settlePending(set, runId, 'starting'))
+    const run = Object.values(get().smartRuns)
+      .flat()
+      .find((r) => r.id === runId)
+    if (!run || !asksFirst(run)) return startRun(set, runId, false)
+    const s = get()
+    if (toolInWindow(s, 'terminal')) s.openSmartRun(runId)
+    else if (s.smartRunPopup !== runId) s.enterSmartRun(runId)
+    get().openSmartRunConfirm(runId)
   },
+  confirmSmartRun: (runId) => startRun(set, runId, true),
   stopSmartRun: (runId) => {
     log('stopSmartRun', { runId })
     set((s) => ({ smartRunPending: { ...s.smartRunPending, [runId]: 'stopping' } }))
@@ -215,15 +215,14 @@ export const createSmartRunSlice: Slice<SmartRunSlice> = (set, get) => ({
   },
   openSmartRun: (runId) => {
     log('openSmartRun', { runId })
-    if (runId) get().showSide()
+    if (runId) {
+      usage.count('smartRun.opened')
+      get().showSide()
+    }
     set({ smartRunPopup: runId, smartRunConfirm: null })
   },
   openSmartRunConfirm: (runId) => {
     set({ smartRunConfirm: runId })
-  },
-  openNewSmartRun: (projectId) => {
-    if (projectId) get().showSide()
-    set({ newSmartRunFor: projectId })
   }
 })
 

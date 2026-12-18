@@ -59,6 +59,8 @@ export interface AsideReply {
 
 export interface AsideError {
   error: string
+  reason: 'refused' | 'busy' | 'replaced' | 'unopened' | 'unsupported' | 'no-answer'
+  refused?: string[] | undefined
 }
 
 export interface AsideMessageRef {
@@ -80,6 +82,8 @@ export interface AsideRecordExchange {
   lookups: AsideLookup[]
   tokens?: number | undefined
   stopped?: true | undefined
+  reason?: AsideError['reason'] | undefined
+  refused?: string[] | undefined
   failed?: true | undefined
   turnsAtAsk: number
 }

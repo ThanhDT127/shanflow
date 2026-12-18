@@ -11,14 +11,14 @@ import { withTerminalOutput } from '@shared/terminal-output'
 import type { ComposerDoc, QueuedPrompt, TerminalTag, ThreadItem } from '../types'
 import { appendItem, nextId } from '../helpers'
 import { filterThread, mapThread } from '../thread-ops'
-import { trackSteer, userBubble } from '../steer-state'
+import { userBubble } from '../steer-state'
 import { endRunPatch } from '../run-end'
 import { turnRunning } from '../session-status'
 import { returnToComposer } from '../composer-return'
 import type { StoreGet, StoreSet } from './kit'
 import { trace } from '../../components/lib/trace'
 import { dropSessionDeadlines } from './schedules'
-import { requestRise, requestSnap } from './thread-snap'
+import { showUserRow } from './user-row'
 import { dropQueued, keepQueued, showQueued } from './queue'
 import { commandRun } from './turn-context'
 
@@ -90,11 +90,6 @@ const asQueued = ({ text, images, files, mention, doc, pageNotes, terminalOutput
   terminalOutput
 })
 
-function clearDonePlan(get: StoreGet, id: string): void {
-  const steps = get().plans[id]
-  if (steps?.length && steps.every((p) => p.status === 'done')) get().clearPlans(id)
-}
-
 function recordOptimisticSend(set: StoreSet, get: StoreGet, id: string): void {
   if (turnRunning(get(), id)) return
   const run = { startedAt: Date.now(), outChars: 0, tokens: 0 }
@@ -114,10 +109,7 @@ function show(set: StoreSet, get: StoreGet, d: Draft): Shown {
 
 function showBubble(set: StoreSet, get: StoreGet, { itemId, payload: p }: Draft, steer: boolean): Shown {
   const id = p.sessionId
-  clearDonePlan(get, id)
-  appendItem(set, id, userBubble(itemId, p, steer))
-  set((s) => ({ ...requestSnap(s, id), ...(steer ? {} : requestRise(s, id, itemId)) }))
-  if (steer) set((s) => trackSteer(s, id, itemId, asQueued(p)))
+  showUserRow(set, get, id, { row: userBubble(itemId, p, steer), steer: steer ? asQueued(p) : undefined })
   recordOptimisticSend(set, get, id)
   return steer ? 'steer' : 'bubble'
 }

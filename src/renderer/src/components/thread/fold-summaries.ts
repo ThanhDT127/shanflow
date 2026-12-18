@@ -8,7 +8,7 @@ import {
   type GroupMember,
   type GroupSegment
 } from './units'
-import { isBrowserTool, isChromeTool } from '../browser/browserRow'
+import { isBrowserTool, isChromeExtTool, isChromeTool } from '../browser/browserRow'
 import { isComputerTool } from './actions/computerRow'
 import { clip, narrateAction } from '../lib/actionVerb'
 import { fmtTokens } from '../lib/format'
@@ -19,17 +19,28 @@ const STEP_NOUN: Partial<Record<ActionKind, string>> = {
   search: 'search',
   edit: 'edit',
   write: 'write',
-  bash: 'command'
+  bash: 'command',
+  other: 'tool',
+  skill: 'skill'
 }
-const NOUN_ORDER = ['read', 'search', 'edit', 'write', 'command', 'bgTask']
+const NOUN_ORDER = ['read', 'search', 'web', 'edit', 'write', 'command', 'bgTask', 'tool', 'skill']
 const MCP = 'mcp:'
+const EXT_NOUN: Record<string, string> = { Chrome: 'chromeCall', Edge: 'edgeCall', Brave: 'braveCall' }
+type Seg = Exclude<GroupSegment, { kind: 'think' }>
 
-function segmentNoun(seg: Exclude<GroupSegment, { kind: 'think' }>): string {
+function ownBrowser(seg: Seg): string | undefined {
+  if (seg.kind === 'rollup') return undefined
+  const { tool, name } = seg.item.card
+  return isBrowserTool(tool) ? 'Browser' : isChromeExtTool(tool) ? name : undefined
+}
+
+function segmentNoun(seg: Seg, mixed: boolean): string {
   if (seg.kind === 'rollup')
     return seg.items.some((it) => it.card.kind === 'write') ? 'write' : 'edit'
   const server = mcpServer(seg.item.card)
   if (server) {
     if (isBrowserTool(seg.item.card.tool)) return 'browserCall'
+    if (isChromeExtTool(seg.item.card.tool)) return (!mixed && EXT_NOUN[seg.item.card.name]) || 'browserCall'
     if (isComputerTool(seg.item.card.tool)) return 'computerCall'
     return isChromeTool(seg.item.card.tool) ? 'chromeCall' : `${MCP}${server}`
   }
@@ -46,9 +57,10 @@ function nounCount(noun: string, count: number): string {
 
 export function groupCounts(items: ActionItem[]): string[] {
   const byNoun = new Map<string, number>()
-  for (const seg of groupSegments(items)) {
-    if (seg.kind === 'think') continue
-    const noun = segmentNoun(seg)
+  const segs = groupSegments(items).filter((seg): seg is Seg => seg.kind !== 'think')
+  const mixed = new Set(segs.map(ownBrowser).filter(Boolean)).size > 1
+  for (const seg of segs) {
+    const noun = segmentNoun(seg, mixed)
     byNoun.set(noun, (byNoun.get(noun) ?? 0) + 1)
   }
   const nouns = [...byNoun.keys()].sort((a, b) => {

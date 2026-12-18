@@ -13,8 +13,6 @@ export interface RowCtx {
   side: PaneSide
   tok: (text: string) => Line
   cur: number
-  keep?: { isOut: (b: number) => boolean; toggle: (b: number) => void } | undefined
-  isOut: (b: number) => boolean
   openAt?: ((n: number) => void) | undefined
   onFold: (key: string, count: number) => void
   onPick: (b: number) => void
@@ -25,39 +23,6 @@ const FoldIcon = (): React.JSX.Element => (
     <path d="M3 4.5 6 2l3 2.5M3 7.5 6 10l3-2.5" />
   </svg>
 )
-
-function Keep({ b, ctx }: { b: number; ctx: RowCtx }): React.JSX.Element | null {
-  const t = useT()
-  if (!ctx.keep) return null
-  const out = ctx.keep.isOut(b)
-  return (
-    <>
-      <button
-        type="button"
-        className={`keep hk${out ? '' : ' on'}`}
-        role="checkbox"
-        aria-checked={!out}
-        data-tip={t('review.keep.tip')}
-        aria-label={t('review.keep.label', { n: b + 1 })}
-        onMouseDown={(e) => e.stopPropagation()}
-        onClick={(e) => {
-          e.stopPropagation()
-          ctx.keep!.toggle(b)
-        }}
-      >
-        <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth={2.2}>
-          <path d="M2 6.5L4.8 9 10 3.5" />
-        </svg>
-      </button>
-      {out && ctx.side === 'l' && <LeftOut />}
-    </>
-  )
-}
-
-function LeftOut(): React.JSX.Element {
-  const t = useT()
-  return <span className="lo-tag">{t('review.keep.leftOut')}</span>
-}
 
 function Num({ n, ctx }: { n: number | undefined; ctx: RowCtx }): React.JSX.Element {
   const t = useT()
@@ -81,7 +46,7 @@ function rowClass(r: Row, ctx: RowCtx): string {
   const b = r.b
   const base = r.k === 'nil' ? `r z nil k-${r.band}` : `r${r.band ? ` ${r.band}` : ''}`
   if (b == null) return base
-  return `${base} blk${b === ctx.cur ? ' cur' : ''}${ctx.isOut(b) ? ' left-out' : ''}`
+  return `${base} blk${b === ctx.cur ? ' cur' : ''}`
 }
 
 type LineRow = Extract<Row, { k: 'line' }>
@@ -105,7 +70,6 @@ export const PaneRow = memo(function PaneRow({
       <div className={cls} data-b={r.b}>
         {ctx.side === 'l' && (
           <span className="gut">
-            <span className="chk">{ctx.keep && <Keep b={r.b} ctx={ctx} />}</span>
             <span className="g" />
           </span>
         )}
@@ -117,7 +81,6 @@ export const PaneRow = memo(function PaneRow({
 export function EmptyGut({ side, className = '' }: { side: RowCtx['side']; className?: string }): React.JSX.Element {
   return (
     <span className={`gut${className && ` ${className}`}`}>
-      {side !== 'r' && <span className="chk" />}
       {side === 'u' && <span className="g o" />}
       <span className="g" />
     </span>
@@ -199,7 +162,6 @@ function CodeRow({
 }): React.JSX.Element {
   const b = r.b
   const pick = b != null ? () => ctx.onPick(b) : undefined
-  const chk = <span className="chk">{r.top && b != null && ctx.keep && <Keep b={b} ctx={ctx} />}</span>
   const tx = (
     <span className="tx">
       {r.sign && <span className="sg">{r.sign}</span>}
@@ -211,7 +173,6 @@ function CodeRow({
       <div className={cls} data-b={b} onClick={pick}>
         {tx}
         <span className="gut">
-          {chk}
           <span className="g">{r.o ?? ''}</span>
         </span>
       </div>
@@ -228,12 +189,10 @@ function CodeRow({
   return (
     <div className={cls} data-b={b} onClick={pick}>
       <span className="gut">
-        {chk}
         <span className="g o">{r.o ?? ''}</span>
         <Num n={r.n} ctx={ctx} />
       </span>
       {tx}
-      {r.top && b != null && ctx.keep?.isOut(b) && <LeftOut />}
     </div>
   )
 }

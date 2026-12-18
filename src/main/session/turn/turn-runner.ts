@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { randomUUID } from 'crypto'
 import type { ColdWriteReason, ModelId, OptionOverrides, PromptImage, Session, WakeTask } from '@shared/protocol'
 import { isUntitled, placeholderTitle } from '@shared/session-title'
 import { isBareCommand } from '@shared/slash-commands'
@@ -15,6 +16,7 @@ import type { AutoTitleController } from './turn-title'
 import type { RunCallbackFactory } from './run-callbacks'
 import type { TurnSeams } from './turn-seams'
 import { liveOptions } from './live-options'
+import { returnRefusedSteer } from './steer-recovery'
 import { requireSession } from '../session-lookup'
 import { logger } from '../../platform/logger'
 import { turnDims } from '../../analytics/usage-dims'
@@ -31,6 +33,7 @@ export interface TurnRequest {
   continuation?: { autoContinued: boolean; carry: PushPromptParams[] } | undefined
   clientMsgId?: string | undefined
   wake?: WakeTask[] | undefined
+  now?: boolean | undefined
 }
 
 export interface TurnRunnerParts {
@@ -198,7 +201,10 @@ export class TurnRunner {
     this.seams.events.publish('reviewSignal', sessionId, 'start')
     const session = requireSession(this.ports, sessionId)
     const warmNewAgentId = this.parts.spawner.consumeWarmNewAgentId(sessionId)
-    if (warmNewAgentId && !session.agentSessionId) session.agentSessionId = warmNewAgentId
+    if (warmNewAgentId && !session.agentSessionId) {
+      session.agentSessionId = warmNewAgentId
+      this.ports.sessionStore.upsertSession(session)
+    }
     const opts = this.config.effectiveOptions(session, perCall)
     const autoContinued = req.continuation?.autoContinued ?? false
     this.beginTurn(
@@ -208,14 +214,20 @@ export class TurnRunner {
       fingerprint
     )
     void (async () => {
-      await run.steering?.push({
-        prompt,
-        images,
-        ...liveOptions(opts, session),
-        autoCompactWindow: this.compaction.liveWindowFor(sessionId),
-        clientMsgId: req.clientMsgId,
-        ...(req.wake ? { wake: req.wake } : {})
-      })
+      try {
+        await run.steering?.push({
+          prompt,
+          images,
+          ...liveOptions(opts, session),
+          autoCompactWindow: this.compaction.liveWindowFor(sessionId),
+          clientMsgId: req.clientMsgId,
+          now: req.now,
+          ...(req.wake ? { wake: req.wake } : {})
+        })
+      } catch (err) {
+        returnRefusedSteer(this.seams, sessionId, { clientMsgId: req.clientMsgId ?? randomUUID(), text: prompt, images }, err)
+        return
+      }
       this.parts.titles.adoptGeneratedTitle(sessionId, prompt, run)
       for (const c of req.continuation?.carry ?? []) await run.steering?.push(c)
     })()

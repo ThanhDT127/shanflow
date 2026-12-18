@@ -19,9 +19,9 @@ export function SheetFrame({ title, wide, onClose, children }: { title: string; 
   )
 }
 
-export function CloseButton({ label, onClick }: { label: string; onClick: () => void }) {
+export function CloseButton({ label, disabled, onClick }: { label: string; disabled?: boolean; onClick: () => void }) {
   return (
-    <Button keys={{ key: 'Escape' }} onClick={onClick}>
+    <Button keys={{ key: 'Escape' }} disabled={disabled} onClick={onClick}>
       {label}
     </Button>
   )

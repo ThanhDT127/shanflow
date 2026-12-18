@@ -7,7 +7,6 @@ import { logger } from '../platform/logger'
 const log = logger('agent/mcp')
 
 const PROBE_TIMEOUT_MS = 5_000
-const PROBE_LIST_TIMEOUT_MS = 15_000
 const POLL_INTERVAL_MS = 200
 
 const delay = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
@@ -80,8 +79,4 @@ export async function testMcpServer(
 ): Promise<McpServerStatus> {
   const [res] = await runProbe([{ name, config }], cwd, PROBE_TIMEOUT_MS)
   return res && res.status !== 'pending' ? res : { name, status: 'failed' }
-}
-
-export async function probeMcpServers(servers: Probe[], cwd: string): Promise<McpServerStatus[]> {
-  return runProbe(servers, cwd, PROBE_LIST_TIMEOUT_MS)
 }

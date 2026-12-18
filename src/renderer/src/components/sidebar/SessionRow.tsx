@@ -17,10 +17,15 @@ import { RowMore, rowKeys } from './row-keys'
 import { endSelection, selectClick } from './row-select'
 import { multiSelected } from '../../store/slices/row-select'
 import { trace } from '../lib/trace'
-import { useT } from '../../i18n'
+import { useT, type T } from '../../i18n'
 import { TEST_IDS } from '../../testids'
 
 const log = trace('sidebar')
+
+const isoTip = (s: Session, iso: { branch?: string }, t: T): string => {
+  if (!s.enteredWorktree && s.worktree) return t('chrome.session.ownWorktree', { name: s.worktree.name })
+  return iso.branch ? t('chrome.session.isolatedOn', { branch: iso.branch }) : t('chrome.session.isolated')
+}
 
 export interface Reorder {
   manual: boolean
@@ -134,7 +139,7 @@ export function SessionRow({
           {iso && (
             <span
               className="iso"
-              data-tip={iso.branch ? t('chrome.session.isolatedOn', { branch: iso.branch }) : t('chrome.session.isolated')}
+              data-tip={isoTip(session, iso, t)}
             >
               <IsoMark />
             </span>

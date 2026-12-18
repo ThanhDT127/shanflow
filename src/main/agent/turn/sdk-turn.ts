@@ -92,7 +92,6 @@ export class SdkTurn {
     this.stop = new StopSurface({
       ...base,
       abort: this.abort,
-      bgTasks: this.bgTasks,
       onInterruptedPartial: params.onInterruptedPartial
     })
     this.steer = new SteerSurface({
@@ -134,7 +133,6 @@ export class SdkTurn {
       kill: () => this.stop.abort('killed'),
       hasBackgroundTasks: () => this.bgTasks.size > 0,
       backgroundTaskCount: () => this.bgTasks.size,
-      reapBackgroundTasks: () => this.stop.stopBackgroundTasks(),
       stopBackgroundTask: (taskId) => this.stop.stopBackgroundTask(taskId),
       readTaskOutput: (taskId) => controls.readTaskOutput(taskId),
       mcpServerStatus: () => controls.mcpServerStatus(),

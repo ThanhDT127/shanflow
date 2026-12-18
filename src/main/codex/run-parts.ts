@@ -70,7 +70,6 @@ export function buildRunParts(deps: CodexRunDeps, params: StartTurnParams, core:
     turnId,
     status,
     account: deps.account,
-    serverVersion: () => opener.serverVersion(),
     onInterruptedPartial: (itemId, text) => params.onInterruptedPartial?.(itemId, text)
   })
   const opener = new ThreadOpener(deps, params)

@@ -13,7 +13,7 @@ import {
   type AsidesKept,
   type Session
 } from '@shared/protocol'
-import type { AgentRun, AsideAnswer, AsideRecordStore, AsideStream, EngineAsideSource } from '../ports'
+import type { AgentRun, AsideAnswer, AsideRecordStore, AsideStream, EngineAsideSource, SideChatSpendLog } from '../ports'
 import { ASIDE_NEEDS_LOOKUP } from '../prompts/aside'
 import { LiveAsk, isAnswer, type AsideOutcome } from './aside-ask'
 import type { AsideForks } from './aside-forks'
@@ -23,7 +23,7 @@ export interface AsideHost {
   runningRun(sessionId: string): AgentRun | undefined
   parkedRun(sessionId: string): AgentRun | undefined
   requireSession(sessionId: string): Session
-  forkAside(sessionId: string, source: EngineAsideSource, ask: AsideQuestion, stream: AsideStream): Promise<AsideAnswer | null>
+  forkAside(sessionId: string, source: EngineAsideSource, ask: AsideQuestion, stream: AsideStream): Promise<AsideAnswer | AsideError | null>
   emit(event: AsideEvent): void
 }
 
@@ -31,6 +31,7 @@ export interface AsideParts {
   forks: AsideForks
   web: AsideWebGate
   records?: AsideRecordStore | undefined
+  spend?: SideChatSpendLog | undefined
 }
 
 const asideKey = (sessionId: string, asideId: string): string => `${sessionId}\n${asideId}`
@@ -45,13 +46,15 @@ export class AsideCoordinator {
 
   public async askAside(sessionId: string, ask: AsideAsk): Promise<AsideReply | AsideError> {
     const engine = sessionEngine(this.host.requireSession(sessionId))
-    if (!capsOf(engine).asides) return { error: `Side chats aren’t available on ${ENGINE_NAME[engine]} yet.` }
+    if (!capsOf(engine).asides) return { reason: 'unsupported', error: `Side chats aren’t available on ${ENGINE_NAME[engine]} yet.` }
     const key = asideKey(sessionId, ask.asideId)
     this.live.get(key)?.replace()
     const live = new LiveAsk(sessionId, ask, (e) => this.host.emit(e), this.parts.web)
     this.live.set(key, live)
     try {
-      return live.settle(await this.answer(sessionId, ask, live.stream))
+      const outcome = await this.answer(sessionId, ask, live.stream)
+      if (isAnswer(outcome)) this.recordSpend(sessionId, outcome)
+      return live.settle(outcome)
     } finally {
       if (this.live.get(key) === live) this.live.delete(key)
     }
@@ -122,8 +125,13 @@ export class AsideCoordinator {
     if (native?.askSideQuestion) {
       const answer = await native.askSideQuestion(ask, stream.signal)
       if (!isAnswer(answer) || !answer.text.includes(ASIDE_NEEDS_LOOKUP)) return answer
+      this.recordSpend(sessionId, answer)
       if (stream.signal.aborted) return null
     }
     return this.parts.forks.ask(sessionId, ask, stream)
+  }
+
+  private recordSpend(sessionId: string, { usage }: AsideAnswer): void {
+    if (usage && usage.inputTotal + usage.output > 0) this.parts.spend?.record(sessionId, usage)
   }
 }

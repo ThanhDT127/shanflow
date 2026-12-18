@@ -100,12 +100,18 @@ export function TasksRoster({
   const { items, tasks, localRunning } = data
   const [active, setActive] = useState<Set<Species>>(() => new Set())
   const [previousCollapsed, setPreviousCollapsed] = useState(true)
+  const [openedFor, setOpenedFor] = useState<string | undefined>()
   const [held, setHeld] = useState<readonly string[]>()
   const [carried, setCarried] = useState<CarriedRows>(() => ({ turn: userTurnCount(items), ids: new Set() }))
 
   const roster = deriveRoster(data, { held, filter: active, carried })
   if (roster.carried !== carried) setCarried(roster.carried)
   const { rows, groups } = roster
+  const inPrevious = groups.previous.some((r) => r.info.taskId === currentId)
+  if (inPrevious && currentId !== openedFor) {
+    setOpenedFor(currentId)
+    setPreviousCollapsed(false)
+  } else if (!inPrevious && openedFor !== undefined) setOpenedFor(undefined)
   const now = useNow(roster.running > 0)
   const acts: RowActs = { onOpen, currentId }
 
@@ -159,7 +165,7 @@ export function TasksRoster({
       </div>
 
       {stopBackgroundShown(tasks, localRunning) ? (
-        <StopAllControl tasks={tasks} where="roster" onStopAll={onStopAll}>
+        <StopAllControl tasks={tasks} onStopAll={onStopAll}>
           <BackgroundSpend rows={rows} />
         </StopAllControl>
       ) : (

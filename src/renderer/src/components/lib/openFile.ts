@@ -5,10 +5,11 @@ import { resolveActive } from '../../store/slices/glance'
 import { filesRoot } from '../../store/files-root'
 import { copyText } from './clipboard'
 import { isCmdOrCtrl } from './keyboard'
+import { relativeTo } from './viewerPath'
 
 export function openFileFromEvent(e: { metaKey: boolean; ctrlKey: boolean }, path: string, line?: number): void {
   const s = useStore.getState()
-  const open = isCmdOrCtrl(e) ? s.openFile : s.glanceFile
+  const open = isCmdOrCtrl(e) ? s.browseFile : s.glanceFile
   if (line === undefined) open(path)
   else open(path, line)
 }
@@ -51,7 +52,8 @@ export const linkFolders = {
     const s = useStore.getState()
     const abs = resolveActive(s, path)
     const root = filesRoot(s, s.sessions.find((x) => x.id === s.activeId)?.projectId)
-    if (root && abs.startsWith(`${root}/`)) s.browseFolder(abs.slice(root.length + 1))
+    const rel = root ? relativeTo(root, abs) : undefined
+    if (rel) s.browseFolder(rel)
     else void window.api.showInFinder(abs)
   },
   finder: (path: string): void => void window.api.showInFinder(resolveActive(useStore.getState(), path)),

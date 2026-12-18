@@ -49,6 +49,10 @@ export class AcpTranscripts implements ExternalTranscripts {
     return this.deps.imports?.discover(projectPath) ?? []
   }
 
+  public isWorkflowAgent(agentSessionId: string): boolean {
+    return this.deps.imports?.isWorkflowAgent(agyConversationId(agentSessionId)) ?? false
+  }
+
   public discoverExternal(projectPath: string): Promise<ExternalSession[] | null> {
     return Promise.resolve(this.discoverLocal(projectPath))
   }
@@ -77,6 +81,11 @@ export class AcpTranscripts implements ExternalTranscripts {
       ...(this.deps.running(cid) ? { running: true as const } : {}),
       media: mediaCopier(this.deps.saveDir, () => cid)
     })
+  }
+
+  public workflowAgentHistory(agentSessionId: string, agentId: string): HistoryItem[] {
+    const steps = this.deps.imports?.agentSteps(agentId) ?? []
+    return historyFromSteps(steps, { cwd: this.deps.ledgers.of(agyConversationId(agentSessionId)).cwd(), entries: importedEntries(steps), records: [] })
   }
 
   public async latestUsage(agentSessionId: string): Promise<UsageSnapshot | null> {

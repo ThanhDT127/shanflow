@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ActionEvent } from './actions'
 import type { PlanUsage } from './analytics'
-import type { BrowserEvent } from './browser'
+import type { BrowserEvent, ChromeExtensionStatus, ExtensionAskEvent } from './browser'
 import type { ComputerUseEvent } from './computer-use'
 import type { ChangesEvent } from './changes'
 import type { CommandsEvent } from './commands'
@@ -16,11 +16,12 @@ import type { ElicitationEvent } from './mcp-elicitation'
 import type { MessagingEvent } from './messaging'
 import type { ModelId } from './models'
 import type { NestingEvent } from './nesting'
-import type { FailureKind } from './notice'
+import type { AuthReason, FailureKind } from './notice'
 import type { ScheduleEvent } from './schedule'
 import type { NoteEvent } from './notes'
 import type { PluginsEvent } from './plugins'
 import type { PermissionEvent } from './permissions'
+import type { PhoneEvent } from './phone'
 import type { RemoteSyncEvent, RemoteSyncStatus } from './remote-sync'
 import type { SteerTraits } from './session-options'
 import type { SmartRunEvent } from './terminal'
@@ -52,20 +53,23 @@ export type SessionEvent =
   | (BaseEvent & { type: 'thinking.delta'; turnId: string; text: string; itemId?: string })
   | (BaseEvent & { type: 'api.retry'; attempt: number; maxRetries: number; delayMs: number })
   | (BaseEvent & { type: 'api.requesting' })
-  | (BaseEvent & { type: 'turn.interrupted'; turnId: string; checkpointUuid?: string })
+  | (BaseEvent & { type: 'turn.interrupted'; turnId: string; itemId?: string; checkpointUuid?: string })
   | (BaseEvent & { type: 'turn.unsend'; turnId: string; unsent: boolean })
   | (BaseEvent & { type: 'steer.folded'; clientMsgId: string; promptId?: string })
   | (BaseEvent & { type: 'steer.returned'; clientMsgId: string })
+  | (BaseEvent & { type: 'prompt.sent'; clientMsgId: string; text: string; receipt: 'started' | 'steered' | 'queued' })
   | (BaseEvent & {
       type: 'turn.error'
       turnId: string
       message: string
       failure: FailureKind
+      authReason?: AuthReason | undefined
       checkpointUuid?: string
       planLimit?: true
       itemId?: string
     })
   | (BaseEvent & { type: 'assistant.retracted'; turnId: string })
+  | (BaseEvent & { type: 'limit.autoContinued'; at: number; clientMsgId: string; text: string })
   | (BaseEvent & { type: 'conversation.reset' })
   | (BaseEvent & {
       type: 'status'
@@ -94,6 +98,8 @@ export type AppShellEvent =
   | { type: 'sessions.refreshed' }
   | { type: 'project.scanned'; projectId: string }
   | { type: 'quit.sheet'; facts: QuitFacts }
+  | { type: 'quit.ask' }
+  | { type: 'star.ask'; sessionId: string }
   | { type: 'settings.open'; tab: 'general' }
   | {
       type: 'rate.limit'
@@ -110,6 +116,7 @@ export type AppShellEvent =
   | { type: 'engine.auth'; auth: EngineAuth }
   | { type: 'engine.limits'; limits: EngineLimits }
   | { type: 'codex.remote'; status: RemoteSyncStatus }
+  | { type: 'chromeExtension.status'; status: ChromeExtensionStatus }
   | { type: 'mcp.rosterChanged' }
   | { type: 'update.state'; state: UpdateState | null }
   | { type: 'update.sheet'; view: UpdateSheetView; running: string }
@@ -132,8 +139,10 @@ export type AgentEvent =
   | SmartRunEvent
   | CommandsEvent
   | PluginsEvent
+  | PhoneEvent
   | RemoteSyncEvent
   | BrowserEvent
+  | ExtensionAskEvent
   | ComputerUseEvent
   | ToolWindowsEvent
   | AsideEvent

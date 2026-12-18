@@ -23,3 +23,13 @@ function shape(mark: Exclude<RowMark, 'wait'>): React.JSX.Element {
       return <path d="M4.8 4.8l6.4 6.4M11.2 4.8l-6.4 6.4" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" />
   }
 }
+
+export function NameState({ mark }: { mark: RowMark }): React.JSX.Element | null {
+  if (mark === 'idle' || mark === 'stop') return null
+  if (mark === 'wait') return <span className="n-st st-wait rt-spin" aria-hidden="true" />
+  return (
+    <span className={`n-st st-${mark}`} aria-hidden="true">
+      {mark === 'run' ? null : <svg viewBox="0 0 16 16">{shape(mark)}</svg>}
+    </span>
+  )
+}

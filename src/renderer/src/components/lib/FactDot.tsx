@@ -3,12 +3,23 @@ import { Fragment } from 'react'
 
 export const FactGap = ({ space = ' ' }: { space?: string }) => <span className="fact-gap">{space}</span>
 
-export const Dot = () => <span aria-hidden="true">·</span>
+export const Dot = () => (
+  <span className="fact-dot" aria-hidden="true">
+    ·
+  </span>
+)
 
 export const FactDot = () => (
   <>
     <FactGap />
     <Dot />
+    <FactGap />
+  </>
+)
+
+export const StateDot = ({ ok }: { ok: boolean }) => (
+  <>
+    <span className={ok ? 'state-dot ok' : 'state-dot'} aria-hidden="true" />
     <FactGap />
   </>
 )

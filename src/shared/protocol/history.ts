@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ActionCard } from './actions'
+import type { SentPageNote } from './browser-annotate'
 import type { FileChange } from './changes'
 import type { CompactFacts } from './compaction'
 import type { AgentEngine, BaseEvent } from './domain'
@@ -27,6 +28,7 @@ export type HistoryItem =
       attachedFiles?: string[]
       pastedSizes?: Record<string, number>
       terminalOutput?: TerminalOutputPart[]
+      pageNotes?: SentPageNote[]
       at?: number
       checkpointUuid?: string
       gloss?: TimelineGloss
@@ -56,8 +58,9 @@ export type HistoryItem =
   | { kind: 'carried'; id?: string; from: AgentEngine; entries: CarriedEntry[] }
 
 export type CarriedEntry =
-  | { kind: 'prompt' | 'answer' | 'tool' | 'summary'; text: string }
-  | { kind: 'gap'; count: number }
+  | { kind: 'prompt' | 'answer' | 'summary'; text: string }
+  | { kind: 'tool'; text: string; body?: string }
+  | { kind: 'gap'; count: number; steps?: true }
 
 export interface ReplayedWork {
   durationMs: number
@@ -126,6 +129,7 @@ export interface WorkflowAgentProgress {
   state: WorkflowAgentState
   error?: string
   model?: string
+  engine?: AgentEngine
   startedAt?: number
   promptPreview?: string
   tokens?: number
@@ -160,6 +164,7 @@ export type TaskEvent =
       parentToolUseId?: string
       ownedBySubagent?: boolean
       commandGloss?: string
+      stopsTurn?: boolean
       agentPath?: string
       startedAt?: number
       model?: ModelId
@@ -194,6 +199,7 @@ export type TaskEvent =
       name?: string
       description?: string
       phases: string[]
+      phaseDetails?: string[]
       declared: boolean
       script?: string
     })

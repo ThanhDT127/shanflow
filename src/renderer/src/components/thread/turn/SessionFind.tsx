@@ -6,35 +6,12 @@ import { focusFindField, useFindTarget } from '../../../shortcuts/findTargets'
 import { trace } from '../../lib/trace'
 import { openFoldHolding } from './TurnFold'
 import { useT } from '../../../i18n'
+import { findRanges, paintRanges } from '../../lib/findRanges'
 
 const log = trace('thread')
 
 const HL_ALL = 'session-find'
 const HL_CUR = 'session-find-cur'
-const MAX_HITS = 10_000
-
-const canHighlight = (): boolean => typeof Highlight !== 'undefined' && 'highlights' in CSS
-
-function computeRanges(root: HTMLElement, query: string): Range[] {
-  const q = query.toLowerCase()
-  const out: Range[] = []
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const hay = node.textContent?.toLowerCase()
-    if (!hay) continue
-    let from = 0
-    let idx: number
-    while ((idx = hay.indexOf(q, from)) !== -1) {
-      if (out.length === MAX_HITS) return out
-      const r = document.createRange()
-      r.setStart(node, idx)
-      r.setEnd(node, idx + q.length)
-      out.push(r)
-      from = idx + q.length
-    }
-  }
-  return out
-}
 
 export function SessionFind({
   sessionId,
@@ -104,14 +81,11 @@ export function SessionFind({
     if (!open || !query || !root) {
       ranges.current = []
       setTotal(0)
-      if (canHighlight()) {
-        CSS.highlights.delete(HL_ALL)
-        CSS.highlights.delete(HL_CUR)
-      }
+      paintRanges(HL_ALL, HL_CUR, [], 0)
       return
     }
     const prev = current()
-    ranges.current = computeRanges(root, query)
+    ranges.current = findRanges(root, query)
     setTotal(ranges.current.length)
     const at = prev
       ? ranges.current.findIndex((r) => r.startContainer === prev.startContainer && r.startOffset === prev.startOffset)
@@ -123,17 +97,7 @@ export function SessionFind({
   useEffect(() => setActiveIdx(0), [open, query])
 
   useEffect(() => {
-    if (!canHighlight()) return
-    const cur = current()
-    if (!cur) {
-      CSS.highlights.delete(HL_ALL)
-      CSS.highlights.delete(HL_CUR)
-      return
-    }
-    const all = new Highlight()
-    for (const r of ranges.current) all.add(r)
-    CSS.highlights.set(HL_ALL, all)
-    CSS.highlights.set(HL_CUR, new Highlight(cur))
+    paintRanges(HL_ALL, HL_CUR, ranges.current, Math.min(activeIdx, ranges.current.length - 1))
   }, [activeIdx, total, open, query, scan])
 
   useEffect(() => {

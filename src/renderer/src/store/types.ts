@@ -64,6 +64,7 @@ export type {
   PanelFacet,
   GlanceTarget,
   GlancePic,
+  GlanceMessage,
   FilesFile,
   ReviewOpenIntent,
   SettingsTab,

@@ -5,8 +5,8 @@ import { TERM_BOTTOM_FLOOR } from '../../../store/slices/term-layout'
 import { docZoom } from '../../../fontScale'
 import { DragEdge } from '../../lib/placement/DragEdge'
 import { useT } from '../../../i18n'
+import { LIST_STOP } from '../../lib/placement/ListStop'
 
-const WIDE_PX = 640
 const THREAD_KEEP_PX = 160
 
 const windowEl = (): HTMLElement | null => document.querySelector<HTMLElement>('.window')
@@ -23,7 +23,7 @@ export function TermBottomFrame({ children }: { children: (wide: boolean) => Rea
   const kept = useStore((s) => s.termBottomH)
   const setKept = useStore((s) => s.setTermBottomH)
   const [stop, setStop] = useState(Number.POSITIVE_INFINITY)
-  const [wide, setWide] = useState(true)
+  const [wide, setWide] = useState<boolean | null>(null)
   const h = Math.round(Math.max(TERM_BOTTOM_FLOOR, Math.min(kept, stop)))
   const hRef = useRef(h)
   hRef.current = h
@@ -40,7 +40,7 @@ export function TermBottomFrame({ children }: { children: (wide: boolean) => Rea
     const frame = ref.current!
     const measure = (): void => {
       setStop(stopPx(hRef.current))
-      setWide(frame.getBoundingClientRect().width / docZoom() >= WIDE_PX)
+      setWide(frame.getBoundingClientRect().width / docZoom() >= LIST_STOP)
     }
     measure()
     const ro = new ResizeObserver(measure)
@@ -63,7 +63,7 @@ export function TermBottomFrame({ children }: { children: (wide: boolean) => Rea
         width={() => hRef.current}
         set={setKept}
       />
-      {children(wide)}
+      {wide !== null && children(wide)}
     </div>
   )
 }

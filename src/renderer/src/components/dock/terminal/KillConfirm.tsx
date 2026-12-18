@@ -6,7 +6,6 @@ import { useStore } from '../../../store'
 import { useDismiss } from '../../lib/overlay/useDismiss'
 import { useConfirmKeys } from '../../lib/overlay/useConfirmKeys'
 import { disposeHost } from './termHosts'
-import { knowsForeground } from './termLive'
 import { useT } from '../../../i18n'
 import { richFormat } from '../../../i18n/rich'
 import { Button } from '../../controls'
@@ -20,7 +19,7 @@ export function useKill(info: TerminalInfo): { ask: () => Promise<void>; asking:
     killTerminal(info.projectId, info.terminalId)
   }
   const ask = async (): Promise<void> => {
-    if (info.exit || (!info.busy && knowsForeground(info))) return kill()
+    if (info.exit) return kill()
     const command = await window.api.terminalCommand(info.terminalId).catch(() => null)
     setAsking({ command })
   }

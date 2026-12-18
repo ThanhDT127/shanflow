@@ -42,7 +42,16 @@ export interface Lineage {
 export function buildLineage(deps: LineageDeps): Lineage {
   const { emit, ports, gates, messages, engine, config, worktrees, lifecycle, status, reads, ends } = deps
   const planner = new StartPlanner({ ports, worktrees, config, engines: new EngineGate(ports) })
-  const spawner = new SessionSpawner({ ports, planner, gate: gates.starts, lifecycle, engine, emit })
+  const spawner = new SessionSpawner({
+    ports,
+    planner,
+    gate: gates.starts,
+    lifecycle,
+    engine,
+    modeOf: (s) => config.effectiveOptions(s).permissionMode,
+    running: (id) => status.isRunning(id),
+    emit
+  })
   messages.attachSpawner(spawner)
   const tracker = new TurnOutcomeTracker(ports)
   const reporter = new ChildReporter({
@@ -52,6 +61,7 @@ export function buildLineage(deps: LineageDeps): Lineage {
     ends,
     history: (id) => reads.getHistory(id),
     deliver: (parentId, row, quiet) => messages.deliverReport(parentId, row, quiet),
+    tookSend: (childId) => messages.tookSend(childId),
     emit
   })
   deps.events.on('agentEvent', (e) => tracker.observe(e))

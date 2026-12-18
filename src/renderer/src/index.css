@@ -32,6 +32,10 @@
 @import './styles/asides.css';
 @import './styles/home.css';
 @import './styles/settings.css';
+@import './styles/settings-ext.css';
+@import './styles/settings-perm.css';
+@import './styles/settings-phone.css';
+@import './styles/settings-pgen.css';
 @import './styles/mcp.css';
 @import './styles/mcp-list.css';
 @import './styles/plugins.css';
@@ -62,6 +66,7 @@
 @import './styles/review.css';
 @import './styles/browser.css';
 @import './styles/browser-menu.css';
+@import './styles/browser-size.css';
 @import './styles/browser-suggest.css';
 @import './styles/browser-annotate.css';
 @import './styles/browser-window.css';

@@ -69,6 +69,12 @@ export interface ChildReportRow {
   gist: string
   findings?: CodeReviewOpenFinding[] | undefined
   report?: number | undefined
+  sent?: ChildSend | undefined
+}
+
+export interface ChildSend {
+  subject?: string | undefined
+  needsResponse?: true | undefined
 }
 
 export type UserNest =

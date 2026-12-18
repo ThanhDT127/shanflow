@@ -2,12 +2,16 @@
 import type { CanUseTool, PermissionResult } from '@anthropic-ai/claude-agent-sdk'
 import type { PermissionMode } from '@shared/protocol'
 import {
+  CHROME_EXT_TOOL_PREFIX,
+  CROSS_AGENT_TOOL,
+  START_WORKFLOW_TOOL,
   DELETE_SCHEDULE_TOOL,
   LIST_SCHEDULES_TOOL,
   READ_REPLY_TOOL,
   REPORT_CODE_REVIEW_TOOL,
   SAVE_SCHEDULE_TOOL,
   SEND_SESSION_TOOL,
+  STOP_SESSION_TOOL,
   UPDATE_PLAN_TOOL,
   WRAP_UP_TOOL
 } from '@shared/tool-kind'
@@ -27,7 +31,10 @@ const APP_GATED = new Set([
   WRAP_UP_TOOL,
   UPDATE_PLAN_TOOL,
   READ_REPLY_TOOL,
-  REPORT_CODE_REVIEW_TOOL
+  STOP_SESSION_TOOL,
+  REPORT_CODE_REVIEW_TOOL,
+  CROSS_AGENT_TOOL,
+  START_WORKFLOW_TOOL
 ])
 
 const PLAN_SAFE_TOOLS = new Set<string>([
@@ -41,7 +48,10 @@ const PLAN_SAFE_TOOLS = new Set<string>([
   WRAP_UP_TOOL,
   UPDATE_PLAN_TOOL,
   READ_REPLY_TOOL,
-  REPORT_CODE_REVIEW_TOOL
+  STOP_SESSION_TOOL,
+  REPORT_CODE_REVIEW_TOOL,
+  CROSS_AGENT_TOOL,
+  START_WORKFLOW_TOOL
 ])
 
 export function isBlockedInPlanMode(toolName: string): boolean {
@@ -64,7 +74,7 @@ function waitedOutNotice(toolName: string, outcome: Pick<PermissionOutcome, 'tim
 }
 
 function isSelfGated(toolName: string): boolean {
-  return isBrowserTool(toolName) || isTerminalTool(toolName) || isComputerTool(toolName)
+  return isBrowserTool(toolName) || isTerminalTool(toolName) || isComputerTool(toolName) || toolName.startsWith(CHROME_EXT_TOOL_PREFIX)
 }
 
 export function createCanUseTool(params: StartTurnParams, getPermissionMode: () => PermissionMode): CanUseTool {

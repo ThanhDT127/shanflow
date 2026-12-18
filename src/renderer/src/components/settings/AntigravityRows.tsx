@@ -3,10 +3,22 @@ import type { EngineAuth } from '@shared/protocol'
 import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import { AGY_INSTALL_URL } from '../engines/engine-copy'
-import { engineReason, engineStateWord } from '../engines/engine-words'
+import { agyOutdated, engineReason, engineStateWord } from '../engines/engine-words'
 import { payLong } from '../engines/pay-line'
+import { useCheckAgain } from '../newsession/EngineNotice'
 import { CheckAgain, Row } from './CodexRows'
 import { Button } from '../controls'
+
+function UpdateAgy() {
+  const checking = useStore((s) => s.engineChecking)
+  const update = useCheckAgain('antigravity')
+  const t = useT()
+  return (
+    <Button small disabled={checking} onClick={update}>
+      {t(checking ? 'chrome.engine.agy.updating' : 'chrome.engine.agy.update')}
+    </Button>
+  )
+}
 
 export function AgyStatusRow({ auth }: { auth: EngineAuth }) {
   const t = useT()
@@ -15,7 +27,7 @@ export function AgyStatusRow({ auth }: { auth: EngineAuth }) {
       label={t('settings.codex.status')}
       teach={engineReason(auth)}
       lines={[engineStateWord('antigravity', auth.state)]}
-      ctl={<CheckAgain engine="antigravity" />}
+      ctl={agyOutdated(auth) ? <UpdateAgy /> : <CheckAgain engine="antigravity" />}
     />
   )
 }

@@ -4,6 +4,7 @@ import { sessionEngine } from '@shared/engines'
 import type { AppToolServer, Ports, RunCallbacks, TurnCompleteInfo } from '../../ports'
 import type { CompactionWindowResolver } from '../compact/compaction-window'
 import type { RunRegistry } from '../run-registry'
+import type { EngineWorkflows } from '../workflows/engine-workflows'
 import type { CrossAgents } from '../cross-agent/cross-agents'
 import type { IdleParkController } from '../warm/idle-park'
 import type { WarmParkManager } from '../warm/warm-park'
@@ -17,6 +18,7 @@ import { UsageRecorder } from './turn-usage'
 type RunCallbackPorts = Pick<
   Ports,
   | 'browser'
+  | 'claudeSkills'
   | 'computer'
   | 'computerHost'
   | 'diagramValidator'
@@ -37,6 +39,7 @@ export interface RunCallbackParts {
   compaction: CompactionWindowResolver
   idlePark: IdleParkController
   unsend: Pick<StopUnsend, 'settle'>
+  workflows?: Pick<EngineWorkflows, 'start' | 'noteCard'> | undefined
   crossAgents?: Pick<CrossAgents, 'start' | 'noteCard'> | undefined
 }
 
@@ -51,7 +54,7 @@ export class RunCallbackFactory {
     private readonly parts: RunCallbackParts
   ) {
     this.usage = new UsageRecorder(ports, (id) => parts.registry.ctx(id)?.predictedReason)
-    this.appTools = appToolServers(seams, ports, config, parts.crossAgents)
+    this.appTools = appToolServers(seams, ports, config, parts)
   }
 
   public forSession(
@@ -92,6 +95,7 @@ export class RunCallbackFactory {
       onExitPlanModeResolved: (toolUseId, plan) => events.publish('exitPlanResolved', sessionId, toolUseId, plan),
       onWorktreeMove: (to) => events.publish('worktreeMoved', sessionId, to),
       listSkillNames: (path) => this.ports.files.skillNames(path),
+      onInitSkills: (cwd, names) => this.ports.claudeSkills?.noteInit(cwd, names),
       onRawSdkMessage: (raw) => this.ports.remoteBridge?.tee(sessionId, raw)
     }
   }
@@ -104,7 +108,10 @@ export class RunCallbackFactory {
   private emit(e: AgentEvent): void {
     if (e.type === 'usage' && this.usage.remember(e)) this.parts.warmPark.reArmAutoCompact(e.sessionId)
     if (e.type === 'question.asked' && e.async) this.seams.gates.asyncQuestions.asked(e.sessionId, e.requestId, e.questions)
-    if (e.type === 'action.started') this.parts.crossAgents?.noteCard(e.sessionId, e.action)
+    if (e.type === 'action.started') {
+      this.parts.crossAgents?.noteCard(e.sessionId, e.action)
+      this.parts.workflows?.noteCard(e.sessionId, e.action)
+    }
     this.seams.emit(e)
     this.seams.events.publish('agentEvent', e)
   }

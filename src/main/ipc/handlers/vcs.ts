@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ChangePick, PrDraft, PushFixRequest } from '@shared/protocol'
+import type { PrDraft, PushFixRequest } from '@shared/protocol'
 import type { HandlerContext, HandlersFor } from '../handler-context'
 
 export function vcsHandlers(
@@ -12,7 +12,6 @@ export function vcsHandlers(
   | 'trackFiles'
   | 'ignoreFiles'
   | 'commitChanges'
-  | 'commitPicks'
   | 'pushBranch'
   | 'runPushFix'
   | 'createPr'
@@ -26,8 +25,6 @@ export function vcsHandlers(
     ignoreFiles: (sessionId: string, paths: string[]) => ctx.manager.vcs.ignoreFiles(sessionId, paths),
     commitChanges: (sessionId: string, paths: string[], message: string) =>
       ctx.manager.vcs.commitChanges(sessionId, paths, message),
-    commitPicks: (sessionId: string, picks: ChangePick[], message: string) =>
-      ctx.manager.vcs.commitPicks(sessionId, picks, message),
     pushBranch: (sessionId: string) => ctx.manager.vcs.pushBranch(sessionId),
     runPushFix: (sessionId: string, req: PushFixRequest) => ctx.manager.vcs.runPushFix(sessionId, req),
     createPr: (sessionId: string, draft: PrDraft) => ctx.manager.vcs.createPr(sessionId, draft)

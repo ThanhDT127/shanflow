@@ -1,0 +1,454 @@
+/* Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0. */
+.sx-tabs {
+  position: sticky;
+  top: calc(-1 * var(--sp-5));
+  z-index: 2;
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  margin: calc(-1 * var(--sp-5)) calc(-1 * var(--sp-6)) 0;
+  padding: 0 var(--sp-6);
+}
+.sx-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: var(--fs-ui);
+  color: var(--text-2);
+  cursor: pointer;
+  position: relative;
+  white-space: nowrap;
+}
+.sx-tab svg {
+  width: 14px;
+  height: 14px;
+}
+.sx-tab-n {
+  font-size: var(--fs-label);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.sx-tab.on {
+  color: var(--text);
+  font-weight: var(--fw-medium);
+}
+.sx-tab.on::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--text);
+  border-radius: 1px;
+}
+.sx-tab.dim {
+  color: var(--text-3);
+}
+.sx-tab.dim svg {
+  opacity: 0.45;
+}
+
+.sx-tbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: var(--sp-4) 0 0;
+}
+.sx-tbar .filter-field {
+  flex: 1;
+  min-width: 0;
+}
+.sx-pane :is(.sx-tbar, .sx-k, .sx-head) .btn,
+.sx-pane .sx-i .btn.sx-more {
+  margin-top: 0;
+  flex: none;
+}
+.sx-note {
+  margin: var(--sp-3) 0 0;
+  font-size: var(--fs-label);
+  color: var(--text-3);
+  line-height: var(--lh-ui);
+}
+.sx-note a {
+  color: var(--text-2);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+.sx-g {
+  margin: var(--sp-5) 0 0;
+}
+.sx-from {
+  margin: var(--sp-6) 0 0;
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-label);
+  font-weight: var(--fw-medium);
+  color: var(--text-3);
+}
+.sx-from + .sx-g {
+  margin-top: var(--sp-3);
+}
+.sx-gh {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 0 6px 2px;
+  font-size: var(--fs-label);
+  color: var(--text-2);
+}
+.sx-gh b {
+  font-weight: var(--fw-medium);
+  color: var(--text);
+}
+.sx-gh a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+}
+.sx-gh-c {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.sx-gh-r {
+  margin-left: auto;
+  color: var(--text-3);
+}
+.sx-box {
+  border: 1px solid var(--border);
+  border-radius: var(--r-3);
+  overflow: hidden;
+}
+
+.sx-i {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto auto 24px;
+  align-items: center;
+  column-gap: 10px;
+  padding: 8px 8px 8px 12px;
+  min-height: 40px;
+  box-sizing: border-box;
+}
+.sx-i.ns {
+  grid-template-columns: minmax(0, 1fr) auto auto 24px;
+}
+.sx-pane:not(:has(.sx-more)) .sx-i {
+  grid-template-columns: 14px minmax(0, 1fr) auto auto;
+}
+.sx-pane:not(:has(.sx-more)) .sx-i.ns {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.sx-pane:not(:has(.sx-more)) .sx-nomore {
+  display: none;
+}
+.sx-i + .sx-i {
+  border-top: 1px solid var(--border);
+}
+.sx-i:hover {
+  background: var(--surface-hover);
+}
+.sx-s {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  justify-self: center;
+}
+.sx-s.ok {
+  background: var(--ok);
+}
+.sx-s.bad {
+  background: var(--danger);
+}
+.sx-s.wait {
+  background: var(--warn);
+}
+.sx-s.off {
+  background: transparent;
+  border: 1.5px solid var(--text-3);
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+}
+.sx-t {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.sx-t1 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.sx-t1 b {
+  font-size: var(--fs-ui);
+  font-weight: var(--fw-medium);
+  color: var(--text);
+  white-space: nowrap;
+}
+.sx-in {
+  min-width: 0;
+  font-size: var(--fs-label);
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sx-t2 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: var(--fs-label);
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sx-t2 code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-code-meta);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sx-t2.err {
+  color: var(--danger);
+}
+.sx-t2.ask {
+  color: var(--text-2);
+}
+.sx-globe {
+  display: inline-flex;
+  flex: none;
+}
+.sx-globe svg {
+  width: 11px;
+  height: 11px;
+}
+.sx-m {
+  font-size: var(--fs-label);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
+.sx-m.bad {
+  color: var(--danger);
+}
+.sx-k {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.sx-i .btn.sx-more {
+  width: 24px;
+  height: 24px;
+  color: var(--text-3);
+  opacity: 0;
+}
+.sx-i:hover .sx-more,
+.sx-i .sx-more:focus-visible,
+.sx-i .sx-more.open {
+  opacity: 1;
+}
+.sx-i .sx-more:hover {
+  color: var(--text);
+}
+.sx-more svg {
+  width: 14px;
+  height: 14px;
+}
+
+.sx-empty {
+  padding: 56px 0;
+  text-align: center;
+  font-size: var(--fs-ui);
+  color: var(--text-3);
+  line-height: var(--lh-ui);
+}
+.sx-empty b {
+  display: block;
+  color: var(--text-2);
+  font-weight: var(--fw-medium);
+  margin-bottom: 4px;
+}
+
+.sx-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 10px 12px;
+}
+.sx-head-t {
+  min-width: 0;
+  margin-right: auto;
+}
+.sx-head-t b {
+  font-size: var(--fs-ui);
+  font-weight: var(--fw-medium);
+}
+.sx-head-t span {
+  display: block;
+  font-size: var(--fs-label);
+  color: var(--text-3);
+}
+
+.sx-lnk {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--text-2);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+.sx-gh > .sx-lnk {
+  color: var(--text);
+  font-weight: var(--fw-medium);
+}
+.sx-lnk:hover {
+  color: var(--text);
+}
+
+.sx-i.op {
+  position: relative;
+}
+.sx-cv {
+  align-self: center;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-left: -2px;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.sx-cv::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.sx-cv:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.sx-cv svg {
+  display: block;
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  transition: transform var(--t-fast) var(--ease);
+}
+.sx-cv[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.sx-i.op :is(.sx-k, .sx-more) {
+  position: relative;
+  z-index: 1;
+}
+.sx-plg + .sx-plg,
+.sx-i + .sx-plg {
+  border-top: 1px solid var(--border);
+}
+.sx-plg.landed {
+  animation: sx-landed 1.8s var(--ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sx-plg.landed {
+    animation: none;
+  }
+}
+@keyframes sx-landed {
+  0%,
+  40% {
+    box-shadow: inset 0 0 0 2px var(--focus);
+  }
+  100% {
+    box-shadow: inset 0 0 0 2px transparent;
+  }
+}
+.sx-parts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 3px 14px;
+  margin: 0;
+  padding: 2px 12px 10px 34px;
+  font-size: var(--fs-label);
+  background: var(--surface-hover);
+}
+.sx-parts dt {
+  color: var(--text-3);
+}
+.sx-parts dd {
+  margin: 0;
+  color: var(--text-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sx-parts .q {
+  color: var(--text-3);
+}
+.sx-pane .sx-empty code {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--fs-code-meta);
+  overflow-wrap: anywhere;
+}
+.sx-pane .sx-empty .btn {
+  margin-top: var(--sp-3);
+}
+
+.sx-lock {
+  display: inline-flex;
+  color: var(--text-3);
+}
+.sx-lock svg {
+  width: 13px;
+  height: 13px;
+}
+.sx-managed {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.sx-managed svg {
+  width: 11px;
+  height: 11px;
+}
+.sx-view-h {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: var(--sp-4) 0 var(--sp-3);
+}
+.sx-view-h b {
+  font-size: var(--fs-ui);
+  font-weight: var(--fw-medium);
+}
+.sx-view-h .btn svg {
+  width: 14px;
+  height: 14px;
+}
+.sx-pane .mcp-notice {
+  margin-top: var(--sp-3);
+}

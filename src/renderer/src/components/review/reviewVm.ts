@@ -52,8 +52,8 @@ export interface ReviewVM extends DockHeadVM {
   pushOpen: boolean
   push: PushFlow
   included: Set<string>
-  leftOutChanges: Record<string, number[]>
   dockOpen: boolean
+  prOpen: boolean
   newSinceCommitOpen: number
   message: string
   draftBusy: boolean
@@ -93,9 +93,9 @@ export interface ReviewVM extends DockHeadVM {
   toggleInclude: (path: string) => void
   excludeFiles: (paths: string[]) => void
   trackFiles: (paths: string[]) => void
-  toggleChange: (path: string, index: number, total: number) => void
   openFile?: ((path: string, line: number) => void) | undefined
   openDock: (open: boolean) => void
+  setPrOpen: (pr: boolean) => void
   refreshCommitDock: () => void
   onDraft: () => void
   onCommit: (thenPush: boolean) => void | Promise<void>
@@ -115,8 +115,8 @@ export type CommitVM = Pick<
   | 'pushOpen'
   | 'push'
   | 'included'
-  | 'leftOutChanges'
   | 'dockOpen'
+  | 'prOpen'
   | 'newSinceCommitOpen'
   | 'message'
   | 'draftBusy'
@@ -134,6 +134,7 @@ export type CommitVM = Pick<
   | 'setPushOpen'
   | 'setMessage'
   | 'openDock'
+  | 'setPrOpen'
   | 'refreshCommitDock'
   | 'onDraft'
   | 'onCommit'

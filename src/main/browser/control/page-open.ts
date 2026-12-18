@@ -35,13 +35,12 @@ export class PageOpener {
   public async open(ctx: BrowserToolContext, url: string | undefined, how: OpenHow, signal: AbortSignal): Promise<AgentPage> {
     const href = url === undefined ? undefined : await this.deps.gate.admitLoad(ctx, url, signal)
     const same = how.reuse && href !== undefined ? this.samePage(ctx.sessionId, href) : undefined
-    if (same) {
-      if (how.foreground) this.reveal(same)
-      return this.load(await this.deps.enter(ctx, same, signal, 'current'), 'reload')
-    }
+    if (same) return this.load(await this.deps.enter(ctx, same, signal, 'current'), 'reload')
     const page = this.openNew(ctx.sessionId)
-    if (how.foreground) this.reveal(page)
-    if (href === undefined) return agentPage(page)
+    if (href === undefined) {
+      if (how.foreground) this.reveal(page)
+      return agentPage(page)
+    }
     return this.load(await this.deps.enter(ctx, page, signal, 'current'), { url: href })
   }
 

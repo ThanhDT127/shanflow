@@ -131,7 +131,7 @@ function CompactionRows() {
   )
 }
 
-export function ClaudePanel({ project, active }: { project?: Project | undefined; active: boolean }) {
+export function ClaudePanel({ active }: { project?: Project | undefined; active: boolean }) {
   const t = useT()
   useClaudeAccount(active)
   const setSupportedModels = useStore((s) => s.setSupportedModels)
@@ -149,7 +149,7 @@ export function ClaudePanel({ project, active }: { project?: Project | undefined
       <NewSessionRows />
       <CompactionRows />
       <SetGroup label={t('settings.tab.tools')}>
-        <ClaudeTools project={project} />
+        <ClaudeTools />
       </SetGroup>
     </>
   )

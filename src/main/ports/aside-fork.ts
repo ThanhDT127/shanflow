@@ -14,6 +14,7 @@ export type AsideForkParams = Pick<
   | 'rejectedMcpjson'
   | 'connectorsOff'
   | 'chrome'
+  | 'chromeExtension'
   | 'nextStepsOff'
   | 'expectedMcpServers'
   | 'spawnEnv'

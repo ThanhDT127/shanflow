@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { nextMove, PRESS_DIP_MS, type Point } from './cursorMotion'
+import { nextMove, PRESS_DIP_MS, type Point } from '@shared/cursor-motion'
 
 export interface HandCursor extends Point {
   seq: number

@@ -63,6 +63,10 @@ export function terminalDoc(part: TerminalOutputPart): InlineDoc {
   return { id: `term-${hash(`${part.name}\n${text}`)}`, text }
 }
 
+export function messageDoc(id: string, text: string): InlineDoc {
+  return { id: `msg-${id}-${hash(text)}`, text }
+}
+
 export const PASTED_NAME = 'Pasted text.txt'
 
 export function pastedDoc(text: string): InlineDoc {

@@ -33,6 +33,13 @@ export interface McpServerFull {
   declaredIn?: string
 }
 
+export interface McpServerEdit {
+  scope: McpConfigScope
+  name: string
+  config: McpServerConfig
+  before?: { scope: McpConfigScope; name: string }
+}
+
 export interface McpServerStatus {
   name: string
   status: 'connected' | 'failed' | 'needs-auth' | 'pending' | 'disabled'
@@ -45,7 +52,7 @@ export interface McpServerStatus {
   }[]
   scope?: string
   source?: string
-  config?: { type?: string; url?: string; command?: string; args?: string[]; id?: string }
+  config?: { type?: string; url?: string; command?: string; args?: string[]; id?: string; description?: string }
 }
 
 export type McpSource = 'user' | 'local' | 'project' | 'plugin' | 'managed' | 'connector' | 'agent'
@@ -78,6 +85,7 @@ export type McpDisableTier = 'session' | 'project' | 'everywhere'
 
 export interface McpServerView {
   name: string
+  description?: string
   toolPrefix?: string
   source: McpSource
   engineSource: string
@@ -129,24 +137,24 @@ export type McpAuthOutcome =
 
 export interface McpCatalogEntry {
   id: string
+  key: string
   name: string
-  verify: 'official' | 'community'
-  featured: boolean
-  transport: 'stdio' | 'sse' | 'http'
-  source: string
+  publisher: string
   desc: string
-  secret?: string
+  version: string
+  link?: string
+  transport: 'stdio' | 'sse' | 'http'
   url?: string
-  cmd?: string
-  args?: string
+  command?: string
+  args?: string[]
+  inputs: string[]
+  needsInput: boolean
 }
 
 export interface McpApi {
-  listMcpServers(projectId: string): Promise<McpServerInfo[]>
-  setSessionMcpDisabled(sessionId: string, disabled: string[]): Promise<void>
   setProjectMcpServerEnabled(projectId: string, name: string, enabled: boolean, scope?: EngineScope): Promise<void>
   listMcpServerConfigs(projectId: string): Promise<McpServerFull[]>
-  saveMcpServer(projectId: string, scope: McpConfigScope, name: string, config: McpServerConfig): Promise<void>
+  saveMcpServer(projectId: string, edit: McpServerEdit): Promise<void>
   removeMcpServer(projectId: string, scope: McpConfigScope, name: string): Promise<void>
   setMcpServerApproval(projectId: string, name: string, approved: boolean): Promise<void>
   mcpMoveNotice(projectId: string): Promise<string[]>
@@ -154,12 +162,13 @@ export interface McpApi {
   listMcpCatalog(query?: string): Promise<McpCatalogEntry[]>
   mcpRoster(projectId: string, scope?: EngineScope, read?: McpRosterRead): Promise<McpRoster>
   codexMcpRoster(projectId: string): Promise<McpRoster | null>
-  mcpStatus(sessionId: string): Promise<McpServerStatus[] | null>
+  engineMcpServer(engine: AgentEngine, name: string): Promise<McpServerConfig | null>
+  saveEngineMcpServer(engine: AgentEngine, name: string, config: McpServerConfig, before?: string): Promise<void>
+  removeEngineMcpServer(engine: AgentEngine, name: string): Promise<void>
   reconnectMcpServer(sessionId: string, name: string): Promise<McpServerStatus | null>
   signInMcpServer(projectId: string, name: string, scope?: EngineScope): Promise<McpAuthOutcome>
   signOutMcpServer(projectId: string, name: string): Promise<McpAuthOutcome>
   reconnectProjectMcpServer(projectId: string, name: string): Promise<McpServerStatus | null>
   predictColdWrite(sessionId: string): Promise<ColdWriteRisk>
   testMcpServer(projectId: string, scope: McpConfigScope, name: string): Promise<McpServerStatus>
-  mcpProbe(projectId: string): Promise<McpServerStatus[]>
 }

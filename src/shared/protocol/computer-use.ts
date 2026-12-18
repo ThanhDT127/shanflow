@@ -1,5 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentEngine, BaseEvent } from './domain'
+import type { ApprovalKind } from './permissions'
+
+export const COMPUTER_APPROVAL_KINDS = ['computerEnable', 'computerApps', 'computerAccess'] as const satisfies readonly ApprovalKind[]
+export type ComputerKind = typeof COMPUTER_APPROVAL_KINDS[number]
+export const isComputerApproval = (kind: ApprovalKind | undefined): kind is ComputerKind =>
+  COMPUTER_APPROVAL_KINDS.some((k) => k === kind)
 
 export type ComputerAppWarning = 'runs-commands' | 'files' | 'system-settings' | 'passwords'
 

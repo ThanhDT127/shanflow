@@ -212,6 +212,40 @@
   max-width: min(240px, 100%);
   max-height: 240px;
 }
+.pc-notes {
+  width: fit-content;
+  max-width: 76%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--fs-read);
+  line-height: var(--lh-read);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.pc-notes li {
+  display: flex;
+  gap: 8px;
+}
+.pc-notes .pn-slot {
+  flex: none;
+  height: 1lh;
+  display: grid;
+  align-items: center;
+}
+.pc-notes .pn-no {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--mk);
+  color: var(--mk-ink);
+  display: grid;
+  place-items: center;
+  font: var(--fw-bold) 9.5px / 1 var(--font-ui);
+}
 .pc-imgs .img-ref {
   display: inline-flex;
   align-items: center;
@@ -274,7 +308,7 @@
 .ta-group.show {
   opacity: 1;
 }
-.ta-group.held {
+.ta-btn.held {
   visibility: hidden;
 }
 .user-turn.withdrawing,
@@ -499,14 +533,16 @@ html[data-theme='light'] {
   height: 19px;
   padding: 0 var(--sp-2);
   background: var(--surface);
-  color: var(--text-2);
+  color: var(--text-3);
   font-size: var(--fs-read);
   white-space: nowrap;
-  opacity: 0;
+  transition: color var(--t-fast) var(--ease);
+}
+.tf-word {
+  display: none;
 }
 .answer-line.tf-toggle:is(:hover, :focus-visible) .tf-legend {
-  opacity: 1;
-  transition: opacity var(--t-fast) var(--ease) 80ms;
+  color: var(--text-2);
 }
 .tf-caret {
   margin-left: -1px;
@@ -514,31 +550,12 @@ html[data-theme='light'] {
   height: 12px;
   transform: rotate(-90deg);
 }
+.answer-line.tf-toggle:is(:hover, :focus-visible, .tf-hint) .tf-word {
+  display: inline;
+}
 .answer-line.tf-toggle.tf-hint .tf-legend {
-  gap: 0;
-  color: var(--text-3);
-  opacity: 1;
-  transition: none;
-}
-.answer-line.tf-toggle.tf-hint:is(:hover, :focus-visible) .tf-legend {
   color: var(--text-2);
-}
-.tf-hint .tf-word {
-  display: inline-block;
-  max-width: 0;
-  margin-left: 0;
-  overflow: hidden;
-  opacity: 0;
-  transition:
-    max-width var(--t-fast) var(--ease),
-    margin var(--t-fast) var(--ease),
-    opacity var(--t-fast) var(--ease);
-}
-.answer-line.tf-toggle.tf-hint:is(:hover, :focus-visible) .tf-word {
-  max-width: 6em;
-  margin-left: 6px;
-  opacity: 1;
-  transition-delay: 80ms;
+  transition: none;
 }
 .turn.assist.shut-s0 > .content > :not(.tf-row.tf-s0, .tf-row.tf-s0 ~ *),
 .turn.assist.shut-s1 > .content > .answer-turn ~ :not(.tf-row.tf-s1, .tf-row.tf-s1 ~ *),

@@ -50,9 +50,8 @@ export type Unit =
   | { kind: 'editRollup'; path: string; items: ActionItem[] }
   | { kind: 'wake'; item: WakeItem }
 
-const GROUPABLE_KINDS = new Set<ActionKind>(['read', 'search', 'bash'])
+const GROUPABLE_KINDS = new Set<ActionKind>(['read', 'search', 'web', 'bash', 'skill'])
 const MUTATION_KINDS = new Set<ActionKind>(['edit', 'write'])
-
 const MCP_TOOL = /^mcp__(.+?)__(.+)$/
 
 export function sameItems(a: readonly unknown[], b: readonly unknown[]): boolean {
@@ -136,7 +135,7 @@ export function toUnits(items: ThreadItem[], end?: StretchEnd): Unit[] {
     if (it.role !== 'action') return false
     if (GROUPABLE_KINDS.has(it.card.kind)) return true
     if (isSessionStart(it.card.tool) || isCodeReview(it.card.tool)) return false
-    if (mcpServer(it.card)) return true
+    if (it.card.kind === 'other') return it.card.seat !== 'own' && it.card.seat !== 'image'
     if (!MUTATION_KINDS.has(it.card.kind)) return false
     return !!it.card.subtitle || it.card.status === 'running' || isMutationItem(lastAction())
   }

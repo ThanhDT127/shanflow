@@ -14,11 +14,8 @@ export function filesShownAt(s: State): InAppPlacement | null {
   return s.panelFacet === 'files' && panelOpen(s) && isDockShownView(s.view) && !reviewDockShown(s) ? 'dock' : null
 }
 
-export function filesGiveWay(s: Pick<State, 'filesAt' | 'filesFile'>): Partial<State> {
-  return {
-    ...(s.filesAt ? { filesAt: null } : {}),
-    ...(s.filesFile ? { filesFile: null } : {})
-  }
+export function filesGiveWay(s: Pick<State, 'filesAt'>): Partial<State> {
+  return s.filesAt ? { filesAt: null } : {}
 }
 
 export interface FilesPlaceSlice {
@@ -100,7 +97,7 @@ export const createFilesPlaceSlice: Slice<FilesPlaceSlice> = (set, get) => ({
     const s = get()
     log('hideFiles', { at: filesShownAt(s) })
     if (s.panelFacet === 'files' && panelOpen(s)) s.toggleDockCollapsed()
-    set({ filesAt: null, filesFile: null })
+    set({ filesAt: null })
   },
 
   openFilesWindow: () => {
@@ -109,6 +106,7 @@ export const createFilesPlaceSlice: Slice<FilesPlaceSlice> = (set, get) => ({
     if (f) s.openFile(f.path, f.line)
     else void window.api.openFileViewer({ project: viewerProject(s) })
     s.hideFiles()
+    set({ filesFile: null })
   },
 
   toggleFiles: () => {

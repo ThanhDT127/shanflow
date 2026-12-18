@@ -15,7 +15,6 @@ export interface ScopeItem {
   label: string
   line: ScopeLine
   apart?: true
-  mode?: 'acceptEdits'
 }
 
 const CODE = '\u2063'
@@ -101,8 +100,7 @@ export function allowChoices(
       primary: {
         decision: 'allow-session',
         label: t('thread.allow.label.session'),
-        line: scopeLine(t('thread.allow.line.acceptEdits')),
-        mode: 'acceptEdits'
+        line: scopeLine(t('thread.allow.line.acceptEdits'))
       },
       items: [
         once,

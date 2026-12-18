@@ -9,6 +9,7 @@ export interface SmartRunRecord {
   id: string
   projectId: string
   worktree?: SmartRunWorktree
+  dir?: string
   name: string
   description: string
   type: SmartRunType
@@ -35,6 +36,7 @@ function migrate(raw: Record<string, unknown>): SmartRunRecord {
     id: String(raw.id),
     projectId: String(raw.projectId),
     ...(typeof wt?.path === 'string' && { worktree: { path: wt.path, name: String(wt.name ?? '') } }),
+    ...dirOf(raw.dir),
     name: typeof raw.name === 'string' ? raw.name : 'Run',
     description: typeof raw.description === 'string' ? raw.description : '',
     type: isRunType(raw.type) ? raw.type : typeOfContract(steps, consequence),
@@ -48,6 +50,8 @@ function migrate(raw: Record<string, unknown>): SmartRunRecord {
     ...(lastResult ? { lastResult } : {})
   }
 }
+
+const dirOf = (dir: unknown): { dir?: string } => (typeof dir === 'string' && dir ? { dir } : {})
 
 function lastResultOf(last: Partial<SmartRunResult> | undefined, steps: string[]): SmartRunResult | undefined {
   if (!last || typeof last.at !== 'number') return undefined
@@ -114,7 +118,7 @@ export class SmartRunStore {
   public update(
     runId: string,
     patch: Partial<
-      Pick<SmartRunRecord, 'name' | 'type' | 'steps' | 'stop' | 'consequence' | 'risk' | 'gates' | 'allowed' | 'lastResult'>
+      Pick<SmartRunRecord, 'name' | 'dir' | 'type' | 'steps' | 'stop' | 'consequence' | 'risk' | 'gates' | 'allowed' | 'lastResult'>
     >
   ): SmartRunRecord | undefined {
     const run = this.get(runId)

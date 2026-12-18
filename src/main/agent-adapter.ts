@@ -3,8 +3,8 @@ export { startTurn, reviveRun } from './agent/turn'
 export { openAsideFork } from './agent/aside-fork'
 export { claudeCrossAgents } from './agent/cross-agent-run'
 
-export { testMcpServer, probeMcpServers } from './agent/mcp-status'
-export { readMcpjsonSettingsSources, readSandboxSources } from './agent/settings-sources'
+export { testMcpServer } from './agent/mcp-status'
+export { readMcpjsonSettingsSources, readRuleSources, readSandboxSources } from './agent/settings-sources'
 export { openMcpRosterHandle } from './agent/mcp-roster-handle'
 export { runClaudeMcpCli } from './agent/mcp-cli'
 export { ClaudePlugins } from './agent/plugins/claude-plugins'
@@ -44,4 +44,4 @@ export {
   diagnoseSmartRunFailure
 } from './agent/helpers/smartrun-analyze'
 
-export { asideColdWriteTokens, type AsideUsageSlice } from './agent/turn/aside-responder'
+export { asideSpend, type AsideUsageSlice } from './agent/turn/aside-responder'

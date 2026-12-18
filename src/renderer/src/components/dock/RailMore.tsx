@@ -8,6 +8,7 @@ import { runCommand } from '../../shortcuts/router'
 import { trace } from '../lib/trace'
 import { useT } from '../../i18n'
 import { SwitchMark } from '../controls'
+import { openRepo, starGlyph } from '../growth/StarAsk'
 
 const log = trace('dock')
 
@@ -80,6 +81,17 @@ export function RailMore({ railRef, onClosed }: { railRef: React.RefObject<HTMLE
               <small>{t('files.rail.more.keepAwakeSub')}</small>
             </span>
             <SwitchMark on={awake} />
+          </button>
+          <div className="rail-div" />
+          <button
+            onClick={() => {
+              log('rail.star')
+              close()
+              openRepo()
+            }}
+          >
+            {starGlyph}
+            {t('files.rail.more.star')}
           </button>
         </RailMenu>
       )}

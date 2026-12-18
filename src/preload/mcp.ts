@@ -3,8 +3,6 @@ import type { BridgeFn, ElicitationApi, McpApi, PluginsApi } from '@shared/proto
 import { command } from './command'
 
 export const mcpCommands: { [K in keyof (McpApi & PluginsApi & ElicitationApi)]: BridgeFn<K> } = {
-  listMcpServers: command('listMcpServers'),
-  setSessionMcpDisabled: command('setSessionMcpDisabled'),
   setProjectMcpServerEnabled: command('setProjectMcpServerEnabled'),
   listMcpServerConfigs: command('listMcpServerConfigs'),
   saveMcpServer: command('saveMcpServer'),
@@ -21,7 +19,9 @@ export const mcpCommands: { [K in keyof (McpApi & PluginsApi & ElicitationApi)]:
   uninstallPlugin: command('uninstallPlugin'),
   trustPluginHooks: command('trustPluginHooks'),
   codexMcpRoster: command('codexMcpRoster'),
-  mcpStatus: command('mcpStatus'),
+  engineMcpServer: command('engineMcpServer'),
+  saveEngineMcpServer: command('saveEngineMcpServer'),
+  removeEngineMcpServer: command('removeEngineMcpServer'),
   reconnectMcpServer: command('reconnectMcpServer'),
   signInMcpServer: command('signInMcpServer'),
   signOutMcpServer: command('signOutMcpServer'),
@@ -29,5 +29,4 @@ export const mcpCommands: { [K in keyof (McpApi & PluginsApi & ElicitationApi)]:
   answerElicitation: command('answerElicitation'),
   predictColdWrite: command('predictColdWrite'),
   testMcpServer: command('testMcpServer'),
-  mcpProbe: command('mcpProbe')
 }

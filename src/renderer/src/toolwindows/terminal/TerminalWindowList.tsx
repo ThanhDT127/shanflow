@@ -4,9 +4,9 @@ import type { SmartRunView } from '@shared/protocol'
 import { TermRow } from '../../components/dock/terminal/TermRow'
 import { shellState } from '../../components/dock/terminal/shellState'
 import { disposeHost } from '../../components/dock/terminal/termHosts'
-import { SmartRunMark, SmartRunRowView } from '../../components/smartrun/SmartRunRowView'
-import { TerminalToolGlyph } from '../../components/icons'
-import { GroupHead } from '../../components/dock/terminal/GroupHead'
+import { SmartRunRowView } from '../../components/smartrun/SmartRunRowView'
+import { GroupHead, NewTerminalRow } from '../../components/dock/terminal/GroupHead'
+import { runRunning, runningFirst, shellRunning } from '../../components/dock/terminal/runningFirst'
 import { asksFirst } from '../../components/smartrun/runMeta'
 import { clearRunPending, markRunPending, selectInWindow, useTerminalWindow } from './terminalWindowState'
 import type { MessageKey } from '@shared/i18n'
@@ -23,20 +23,15 @@ const OPEN_NOTE: Record<string, MessageKey> = {
 
 export function runSmartRunInWindow(run: SmartRunView): void {
   markRunPending(run.id, 'starting')
-  void window.api.runSmartRun(run.id)
+  void window.api
+    .runSmartRun(run.id)
+    .catch(() => {})
+    .finally(() => clearRunPending(run.id, 'starting'))
 }
 
 export function stopSmartRunInWindow(run: SmartRunView): void {
   markRunPending(run.id, 'stopping')
   void window.api.stopSmartRun(run.id)
-}
-
-export function restartSmartRunInWindow(run: SmartRunView): void {
-  markRunPending(run.id, 'restarting')
-  void window.api
-    .restartSmartRun(run.id)
-    .catch(() => {})
-    .finally(() => clearRunPending(run.id, 'restarting'))
 }
 
 export const openRunAddressInWindow = (url: string): void => void window.open(url)
@@ -64,12 +59,8 @@ export function TerminalWindowList(): React.JSX.Element {
   return (
     <aside className="tw-list t-list" aria-label={t('files.terminal.group')}>
       <div className="term-group" role="group" aria-label={t('files.terminal.group')}>
-        <GroupHead
-          icon={<TerminalToolGlyph />}
-          label={t('files.terminal.group')}
-          add={{ label: t('files.terminal.new'), onClick: () => void onNew() }}
-        />
-        {terminals.map((term) => (
+        <GroupHead label={t('files.terminal.group')} count={terminals.length} />
+        {runningFirst(terminals, shellRunning).map((term) => (
           <TermRow
             key={term.terminalId}
             info={term}
@@ -87,7 +78,7 @@ export function TerminalWindowList(): React.JSX.Element {
             }
           />
         ))}
-        {terminals.length === 0 && <div className="grp-empty">{t('files.terminal.empty')}</div>}
+        <NewTerminalRow label={t('files.terminal.new')} onNew={() => void onNew()} />
         {note && (
           <div className="term-note" role="status">
             {t(note)}
@@ -95,9 +86,8 @@ export function TerminalWindowList(): React.JSX.Element {
         )}
       </div>
       <div className="srun-group" role="group" aria-label={t('files.terminal.runs')}>
-        <GroupHead icon={<SmartRunMark />} label={t('files.terminal.runs')} />
-        {runs.length === 0 && <div className="grp-empty">{t('composer.run.empty')}</div>}
-        {runs.map((run) => (
+        <GroupHead label={t('files.terminal.runs')} count={runs.length} />
+        {runningFirst(runs, runRunning).map((run) => (
           <SmartRunRowView
             key={run.id}
             run={run}

@@ -193,6 +193,9 @@
   gap: 6px;
   flex-wrap: wrap;
 }
+.dc-acts .ext-stores {
+  display: contents;
+}
 .dc-in {
   height: 26px;
   box-sizing: border-box;

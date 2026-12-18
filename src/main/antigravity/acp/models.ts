@@ -30,12 +30,22 @@ export function modelsOf(options: readonly SessionConfigOption[] | null | undefi
   }))
 }
 
-export function toSupportedModels(models: readonly AcpModel[]): SupportedModel[] {
-  const listed = models.filter((m) => agyModelId(m.value) !== AGY_DEFAULT_MODEL)
-  const target = listed.find((m) => m.current) ?? listed[0]
+export function toSupportedModels(models: readonly AcpModel[], windowOf: (slug: string) => number = () => 0): SupportedModel[] {
+  const listed = pickable(models)
+  const target = defaultOf(listed)
+  const window = (m: AcpModel | undefined): number => (m ? windowOf(m.value) || (m === target ? windowOf('') : 0) : windowOf(''))
+  const sized = (row: SupportedModel, w: number): SupportedModel => (w > 0 ? { ...row, contextWindow: w } : row)
   const entry = target ? { ...DEFAULT_ENTRY, resolvedModel: agyModelId(target.value) } : DEFAULT_ENTRY
-  return [entry, ...listed.map((m) => ({ value: agyModelId(m.value), displayName: m.name, description: m.description ?? '', ...EFFORT }))]
+  return [
+    sized(entry, window(target)),
+    ...listed.map((m) => sized({ value: agyModelId(m.value), displayName: m.name, ...(m.value === target?.value ? { isDefault: true } : {}), description: m.description ?? '', ...EFFORT }, window(m)))
+  ]
 }
+
+export const agyDefaultPick = (models: readonly AcpModel[]): string | undefined => defaultOf(pickable(models))?.value
+
+const pickable = (models: readonly AcpModel[]): AcpModel[] => models.filter((m) => agyModelId(m.value) !== AGY_DEFAULT_MODEL)
+const defaultOf = (listed: readonly AcpModel[]): AcpModel | undefined => listed.find((m) => m.current) ?? listed[0]
 
 export function readModels(file: string): AcpModel[] {
   try {

@@ -41,7 +41,7 @@ function stampHandoffWhenLastSettles(
 
 function endHeldPlan(s: State, sid: string): Partial<State> {
   const items = s.threads[sid]
-  if (!items || planWaitsOnTask(items, s.tasks[sid])) return s
+  if (!items || planWaitsOnTask(items, s, sid)) return s
   const working = turnRunning(s, sid) && !s.runPhase[sid]?.turnDone
   const ended = endPlans(items, working && turnPlanIndex(items) >= 0)
   return ended === items ? s : { threads: { ...s.threads, [sid]: ended } }
@@ -160,7 +160,7 @@ export const tasksEvents: EventHandlers<
     set((s) => {
       const prev = s.threads[sid] ?? []
       const i = turnPlanIndex(prev)
-      const items = [...(i < 0 && !planWaitsOnTask(prev, s.tasks[sid]) ? endPlans(prev, false) : prev)]
+      const items = [...(i < 0 && !planWaitsOnTask(prev, s, sid) ? endPlans(prev, false) : prev)]
       const cur = items[i]
       if (cur?.role === 'plan') items[i] = { ...cur, steps: e.steps }
       else items.push({ id: nextId(), role: 'plan', steps: e.steps })

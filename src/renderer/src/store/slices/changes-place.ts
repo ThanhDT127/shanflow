@@ -22,10 +22,11 @@ export interface ChangesPlaceSlice {
   reviewFull: boolean
   reviewFloat: boolean
   reviewDocked: boolean
+  reviewKept: { sid: string; file: string } | null
 
-  openReview(intent?: ReviewOpenIntent): Promise<void>
+  openReview(intent?: ReviewOpenIntent, keepReader?: boolean): Promise<void>
   closeReview(): void
-  showChanges(placement?: InAppPlacement): void
+  showChanges(placement?: InAppPlacement, reopen?: boolean): void
   placeChanges(placement: InAppPlacement, file: string | null): void
   hideChanges(): void
   toggleChanges(): void
@@ -47,10 +48,10 @@ function sessionView(s: State): { view?: 'session' } {
 function openAt(set: StoreSet, get: StoreGet, at: InAppPlacement, intent?: ReviewOpenIntent): Promise<void> {
   const s = get()
   const id = s.activeId
-  log('openReview', { at, intent: intent ? (intent === 'commit' ? 'commit' : 'file') : null })
+  log('openReview', { at, intent: typeof intent === 'object' ? 'file' : (intent ?? null) })
   s.showSide()
   s.rememberPlacement('changes', at)
-  const inPlace = intent === 'commit'
+  const inPlace = intent === 'commit' || intent === 'pr'
   set({
     reviewDocked: at !== 'full' && !inPlace,
     reviewFull: at === 'full',
@@ -64,7 +65,7 @@ function openAt(set: StoreSet, get: StoreGet, at: InAppPlacement, intent?: Revie
   if (inPlace && id) {
     s.claimReviewVcs(id)
     s.snapshotCommitBaseline(id)
-    s.setReviewCommitOpen(true)
+    s.setReviewCommitOpen(true, intent === 'pr')
   }
   return id ? get().loadChanges(id) : Promise.resolve()
 }
@@ -83,10 +84,14 @@ export const createChangesPlaceSlice: Slice<ChangesPlaceSlice> = (set, get) => (
   reviewFull: false,
   reviewFloat: false,
   reviewDocked: false,
+  reviewKept: null,
 
-  openReview: (intent) => {
+  openReview: (intent, keepReader) => {
     const s = get()
-    return openAt(set, get, s.reviewFull ? 'full' : s.reviewFloat ? 'float' : s.placements.changes, intent)
+    const keep = keepReader && s.reviewDocked
+    const done = openAt(set, get, s.reviewFull ? 'full' : s.reviewFloat ? 'float' : s.placements.changes, intent)
+    if (keep && !get().reviewFull) set({ reviewDocked: true })
+    return done
   },
 
   closeReview: () => {
@@ -95,7 +100,14 @@ export const createChangesPlaceSlice: Slice<ChangesPlaceSlice> = (set, get) => (
     else if (s.reviewFull) set({ reviewFull: false, pendingReviewOpen: null, dockCollapsed: false })
   },
 
-  showChanges: (placement) => showAt(set, get, placement ?? changesShownAt(get()) ?? get().placements.changes),
+  showChanges: (placement, reopen = false) => {
+    const s = get()
+    const at = placement ?? changesShownAt(s) ?? s.placements.changes
+    const kept = reopen ? keptFile(s) : null
+    if (s.reviewKept) set({ reviewKept: null })
+    if (kept) void openAt(set, get, at, { file: kept })
+    else showAt(set, get, at)
+  },
 
   placeChanges: (placement, file) => {
     const s = get()
@@ -109,7 +121,15 @@ export const createChangesPlaceSlice: Slice<ChangesPlaceSlice> = (set, get) => (
     const s = get()
     log('hideChanges', { at: changesShownAt(s) })
     if (s.panelFacet === 'changes' && panelOpen(s)) s.toggleDockCollapsed()
-    set({ reviewDocked: false, reviewFull: false, reviewFloat: false, pendingReviewOpen: null, gitHistory: null })
+    const file = changesShownAt(s) && (s.reviewDocked || s.reviewFull) ? s.reviewReadingPath : null
+    set({
+      reviewDocked: false,
+      reviewFull: false,
+      reviewFloat: false,
+      pendingReviewOpen: null,
+      gitHistory: null,
+      ...(changesShownAt(s) ? { reviewKept: file && s.activeId ? { sid: s.activeId, file } : null } : {})
+    })
     s.claimReviewVcs(null)
   },
 
@@ -125,7 +145,13 @@ export const createChangesPlaceSlice: Slice<ChangesPlaceSlice> = (set, get) => (
   }
 })
 
+function keptFile(s: State): string | null {
+  const k = s.reviewKept
+  if (!k || k.sid !== s.activeId) return null
+  return s.changes[k.sid]?.files.some((f) => f.path === k.file) ? k.file : null
+}
+
 registerToolSlot('changes', {
-  show: (s, p) => s.showChanges(p),
+  show: (s, p) => s.showChanges(p, true),
   hide: (s) => s.hideChanges()
 })

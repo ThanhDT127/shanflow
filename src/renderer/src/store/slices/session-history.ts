@@ -81,7 +81,7 @@ function enterSession(set: StoreSet, get: StoreGet, id: string): void {
     get().applyProjectDockPrefs(session.projectId)
   }
   api.resumeSession(id).catch(() => {})
-  set((s) => ({ inbox: { ...s.inbox, [id]: 0 } }))
+  if (get().inbox[id]) set((s) => ({ inbox: { ...s.inbox, [id]: 0 } }))
   api.markRead(id).catch(() => {})
   get().loadChanges(id)
   api.gitBranch(id).then((b) => set((s) => ({ branches: { ...s.branches, [id]: b } })))
@@ -115,7 +115,7 @@ function appliedRead(s: State, id: string, read: HistoryRead, thread: ThreadItem
   const running = turnRunning(s, id)
   const plan = running ? undefined : latestPlan(read.items)
   return {
-    threads: { ...s.threads, [id]: endPlans(thread, running || planWaitsOnTask(thread, s.tasks[id])) },
+    threads: { ...s.threads, [id]: endPlans(thread, running || planWaitsOnTask(thread, s, id)) },
     historyState: { ...s.historyState, [id]: running ? 'owed' : 'loaded' },
     historyGap: withGap(s.historyGap, id, read.gap),
     plans: plan ? { ...s.plans, [id]: plan } : s.plans,

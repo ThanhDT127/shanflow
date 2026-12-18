@@ -1,27 +1,24 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useMemo, useState } from 'react'
-import { DELETE_SCHEDULE_TOOL, SAVE_SCHEDULE_TOOL } from '@shared/tool-kind'
 import { useStore, type SessionTask, type ThreadItem } from '../../../store'
 import { isRewound, windowBlocks, windowStart } from '../blocks'
-
-const PLUMBING_TOOLS: ReadonlySet<string> = new Set([
-  'ToolSearch',
-  'mcp__diagram__check_mermaid',
-  SAVE_SCHEDULE_TOOL,
-  DELETE_SCHEDULE_TOOL
-])
 
 export const WINDOW = 30
 
 export function isThreadVisible(it: ThreadItem): boolean {
   if (it.role === 'user') return !it.steer
-  return !(it.role === 'action' && PLUMBING_TOOLS.has(it.card.tool ?? ''))
+  return !(it.role === 'action' && it.card.seat === 'plumbing')
 }
 
 function hiddenKey(tasks: Record<string, SessionTask> | undefined): string {
   const ids: string[] = []
   for (const t of Object.values(tasks ?? {})) if (t.skipTranscript && t.toolUseId) ids.push(t.toolUseId)
   return ids.join('\n')
+}
+
+export function shownThreadItems(items: ThreadItem[], tasks: Record<string, SessionTask> | undefined): ThreadItem[] {
+  const hidden = new Set(hiddenKey(tasks).split('\n'))
+  return items.filter((it) => isThreadVisible(it) && !(it.role === 'action' && hidden.has(it.id)))
 }
 
 export function useThreadBlocks(sessionId: string, items: ThreadItem[]) {

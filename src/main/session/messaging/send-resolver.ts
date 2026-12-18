@@ -3,11 +3,14 @@ import { randomUUID } from 'crypto'
 import {
   messagingProjectScope,
   type AgentEvent,
+  type ChildReportRow,
   type FamilyRelation,
   type MsgCandidate,
+  type SendCheckIn,
   type Session
 } from '@shared/protocol'
-import { familyRelation } from '@shared/nesting'
+import { familyRelation, startTitle } from '@shared/nesting'
+import { sessionEngine } from '@shared/codex'
 import type { PeerSendOptions, Ports } from '../../ports'
 import type { ConfirmVerdict, MessagingBroker, SendDraft } from './messaging'
 import type { AgentSessionRow } from './cross-session-tools'
@@ -53,6 +56,7 @@ export interface SendResolverDeps {
   loop: PeerLoopGuard
   bumpInbox: (targetId: string, fromId: string) => void
   inject: (targetId: string, message: InjectedMessage) => void
+  reportSend: (parentId: string, row: ChildReportRow, inTurn: boolean) => { queued: boolean }
   steerIn: (targetId: string, message: Omit<QueuedMessage, 'seq'>) => Promise<boolean>
 }
 
@@ -158,6 +162,7 @@ export class SendResolver {
     this.deps.ports.chatStore.appendMessage(from.id, target.id, { fromTitle: from.title, text: outBody, ...titled })
 
     const relation = familyRelation(from, target)
+    if (relation === 'parent') return this.reportToParent(send, outBody, auto)
     const msg: Omit<QueuedMessage, 'seq'> = {
       from: { title: from.title, project: project?.name ?? '' },
       fromId: from.id,
@@ -180,6 +185,23 @@ export class SendResolver {
       ...skipMark(auto, relation)
     })
     return said + skipNote(auto, relation)
+  }
+
+  private reportToParent(send: ConfirmedSend, body: string, auto: boolean): string {
+    const { from, target, title, needsResponse } = send
+    const row: ChildReportRow = {
+      childId: from.id,
+      title: startTitle(from.title, 0),
+      engine: sessionEngine(from),
+      outcome: { kind: 'finished' },
+      gist: body,
+      sent: { ...(title && { subject: title }), ...(needsResponse && { needsResponse: true as const }) }
+    }
+    const { queued } = this.deps.reportSend(target.id, row, this.deps.host.isMidTurn(from.id))
+    this.deps.ports.usage?.count('message.sent')
+    this.deps.emit({ type: 'message.sent', sessionId: from.id, targetTitle: target.title, queued, sendId: randomUUID(), ...(title && { title }), ...skipMark(auto, 'parent') })
+    const said = queued ? this.queuedSaid(target) : `Delivered to "${target.title}".`
+    return said + skipNote(auto, 'parent')
   }
 
   private async deliver(
@@ -218,6 +240,11 @@ export class SendResolver {
     return !!liveSteering(this.deps.host, targetId) && !this.deps.queue.isPaused(targetId)
   }
 
+  private checkIn(from: Session, target: Session, family: boolean): SendCheckIn | undefined {
+    const checkIn = this.deps.loop.checkIn(from.id, target.id)
+    return checkIn?.reason === 'loop' && family && this.deps.host.isBypass(from.id) ? undefined : checkIn
+  }
+
   private async confirmSend(
     from: Session,
     target: Session,
@@ -226,7 +253,7 @@ export class SendResolver {
   ): Promise<ConfirmVerdict & { auto: boolean }> {
     const family = !!familyRelation(from, target)
     const trusted = family || this.deps.host.isSendTrusted(from.id, target.id, target.projectId === from.projectId)
-    const checkIn = trusted ? this.deps.loop.checkIn(from.id, target.id) : undefined
+    const checkIn = trusted ? this.checkIn(from, target, family) : undefined
     const tag = `[${from.id.slice(0, 8)}] → [${target.id.slice(0, 8)}]`
     if (trusted && !checkIn && !draft.mentioned) {
       this.deps.loop.recordSend(from.id, target.id)

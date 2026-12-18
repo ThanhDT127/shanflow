@@ -6,6 +6,7 @@ import type { PlanUsage } from '@shared/protocol'
 export function usePlanUsage(open: boolean): PlanUsage | undefined {
   const plan = useStore((s) => s.planUsage)
   const setPlanUsage = useStore((s) => s.setPlanUsage)
+  const refreshPlanUsage = useStore((s) => s.refreshPlanUsage)
 
   useEffect(() => {
     if (useStore.getState().planUsage) return
@@ -16,8 +17,8 @@ export function usePlanUsage(open: boolean): PlanUsage | undefined {
   }, [setPlanUsage])
 
   useEffect(() => {
-    if (open) window.api.getPlanUsage().then((p) => p && setPlanUsage(p)).catch(() => {})
-  }, [open, setPlanUsage])
+    if (open) void refreshPlanUsage()
+  }, [open, refreshPlanUsage])
 
   return plan
 }

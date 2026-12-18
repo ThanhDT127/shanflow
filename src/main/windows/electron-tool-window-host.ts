@@ -5,9 +5,8 @@ import { CHANNELS, type ToolPush, type ToolWindowTool } from '@shared/protocol'
 import type { ToolWindowEnd, ToolWindowFrame, ToolWindowHandle, ToolWindowHost, ToolWindowOpenRequest } from '../ports'
 import { getMainWindow } from './main-window'
 import { blockReloadAccelerators, isDev, openLinksExternally, revealWindow, sharedWindowOptions } from './window-shared'
+import { TOOL_WINDOW_MIN } from './tool-window-size'
 
-const MIN_WIDTH = 720
-const MIN_HEIGHT = 440
 const FIRST_OPEN_OFFSET = 48
 
 const isHeadless = (): boolean => process.env.E2E_HEADLESS === '1'
@@ -81,8 +80,8 @@ export class ElectronToolWindowHost implements ToolWindowHost {
     const win = new BrowserWindow({
       ...shared,
       ...openingFrame(request),
-      minWidth: MIN_WIDTH,
-      minHeight: MIN_HEIGHT,
+      minWidth: TOOL_WINDOW_MIN.width,
+      minHeight: TOOL_WINDOW_MIN.height,
       webPreferences: { ...shared.webPreferences, ...own.webPreferences }
     })
     blockReloadAccelerators(win.webContents, own.blockedKey)

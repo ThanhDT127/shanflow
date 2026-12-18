@@ -13,6 +13,7 @@ export function SurfaceHead({
   dock = false,
   title,
   meta,
+  lead,
   back,
   actions,
   focusHint,
@@ -27,6 +28,7 @@ export function SurfaceHead({
   dock?: boolean | undefined
   title: ReactNode
   meta?: ReactNode | undefined
+  lead?: ReactNode | undefined
   back?: SurfaceHeadBack | undefined
   actions?: ReactNode | undefined
   focusHint?: ReactNode | undefined
@@ -40,6 +42,7 @@ export function SurfaceHead({
 }): React.JSX.Element {
   return (
     <div className={dock ? 'ladder-head dock' : 'ladder-head'}>
+      {lead}
       {back && (
         <button className="back-btn" data-tip={back.title} aria-label={back.title} onClick={back.onClick}>
           <svg viewBox="0 0 12 12">

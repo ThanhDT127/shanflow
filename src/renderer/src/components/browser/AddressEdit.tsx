@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { BrowserPage } from '@shared/protocol'
+import { keepsCookies } from '@shared/browser-levels'
 import { useStore } from './state/bound'
 import { addressText } from './address'
 import { pagesOf, suggest, typedTarget, type SuggestRow, type VisitedPage } from './suggest'
@@ -121,7 +122,7 @@ function useVisited(page: BrowserPage): { pages: VisitedPage[]; setPages: (p: Vi
   const load = useStore((s) => s.loadBrowserHistory)
   const kept = useStore((s) => {
     const projectId = s.sessions.find((x) => x.id === page.sessionId)?.projectId
-    return s.projects.find((p) => p.id === projectId)?.browserKeepCookies !== false
+    return keepsCookies(s.projects.find((p) => p.id === projectId), s)
   })
   const [pages, setPages] = useState<VisitedPage[]>([])
   useEffect(() => {

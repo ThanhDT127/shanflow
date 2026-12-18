@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { Fragment } from 'react'
 import type { AgentEngine } from '@shared/protocol'
 import { ENGINE_NAME } from '@shared/codex'
 import { useT } from '../../i18n'
 import type { SettingsTab } from '../../store/types'
 import { ENGINE_MARK } from '../icons/engine'
-import { TAB_TITLE } from './options'
+import { EXT_TABS, TAB_TITLE } from './options'
 import { useEngineStatus } from './EngineStatus'
 import { TEST_IDS } from '../../testids'
 
@@ -30,22 +31,25 @@ export function SettingsNav({
 }) {
   return (
     <>
-      {tabs.map((t) => {
+      {tabs.map((t, i) => {
         const engine = ENGINE_TAB[t]
         const Mark = engine && ENGINE_MARK[engine]
+        const rule = i > 0 && EXT_TABS.has(t) !== EXT_TABS.has(tabs[i - 1]!)
         return (
-          <button
-            key={t}
-            className={`nav-row${engine ? ' nav-sub' : ''}${activeTab === t ? ' here' : ''}`}
-            data-testid={TEST_IDS.settingsNavRow}
-            aria-current={activeTab === t ? 'true' : undefined}
-            onClick={() => onTab(t)}
-          >
-            {Mark && <Mark aria-hidden />}
-            {TAB_TITLE[t]}
-            {engine && <NavWarn engine={engine} />}
-            {t === 'archivedproj' && archivedCount > 0 && <span className="nav-count">{archivedCount}</span>}
-          </button>
+          <Fragment key={t}>
+            {rule && <div className="nav-rule" role="separator" />}
+            <button
+              className={`nav-row${engine ? ' nav-sub' : ''}${activeTab === t ? ' here' : ''}`}
+              data-testid={TEST_IDS.settingsNavRow}
+              aria-current={activeTab === t ? 'true' : undefined}
+              onClick={() => onTab(t)}
+            >
+              {Mark && <Mark aria-hidden />}
+              {TAB_TITLE[t]}
+              {engine && <NavWarn engine={engine} />}
+              {t === 'archivedproj' && archivedCount > 0 && <span className="nav-count">{archivedCount}</span>}
+            </button>
+          </Fragment>
         )
       })}
     </>

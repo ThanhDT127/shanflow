@@ -13,13 +13,15 @@ import { Button } from '../controls'
 
 export const SIGN_OUT_LATE_MS = 60_000
 
-export function AgySignOutSheet({ auth }: { auth: EngineAuth }) {
+export function AgySignOutSheet({ auth, switching }: { auth: EngineAuth; switching: boolean }) {
   const close = useStore((s) => s.closeSignIn)
+  const openSignIn = useStore((s) => s.openSignIn)
   const [attempt, setAttempt] = useState(0)
   const out = auth.state === 'signed-out'
   useEffect(() => {
-    if (out) close()
-  }, [out, close])
+    if (out && switching) openSignIn('sidebar', { engine: 'antigravity' })
+    else if (out) close()
+  }, [out, switching, close, openSignIn])
   return out ? null : <SignOutRun key={attempt} retry={() => setAttempt(attempt + 1)} />
 }
 

@@ -87,6 +87,7 @@ export interface VcsState {
   git: boolean
   remote: boolean
   gh: boolean
+  gitlab?: boolean
   branch: string | null
   unpushed: UnpushedCommit[]
   head: string | null
@@ -182,12 +183,6 @@ export interface PrDraft {
   assignees?: string[]
 }
 
-export interface ChangePick {
-  path: string
-  changes: number[] | 'all'
-  total?: number
-}
-
 export interface ReviewChanges {
   sessionId: string
   projectName: string
@@ -222,7 +217,6 @@ export interface VcsApi {
   trackFiles(sessionId: string, paths: string[]): Promise<VcsActionResult>
   ignoreFiles(sessionId: string, paths: string[]): Promise<VcsActionResult>
   commitChanges(sessionId: string, paths: string[], message: string): Promise<VcsActionResult>
-  commitPicks(sessionId: string, picks: ChangePick[], message: string): Promise<VcsActionResult>
   pushBranch(sessionId: string): Promise<PushResult>
   runPushFix(sessionId: string, req: PushFixRequest): Promise<PushFixResult>
   createPr(sessionId: string, draft: PrDraft): Promise<VcsActionResult>

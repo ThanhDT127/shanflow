@@ -12,6 +12,7 @@ interface WebviewElement extends HTMLElement {
 }
 
 const PRESS_TAKES_MS = 3000
+const STILL_FRAMES = 10
 
 export function BrowserHost({ away }: { away?: string | undefined }): React.JSX.Element {
   const bySession = useStore((s) => s.browserPages)
@@ -97,6 +98,8 @@ function useHostPlacement(host: React.RefObject<HTMLDivElement | null>, pages: r
   const key = pages.map((p) => `${p.id}:${p.jar}=${p.viewport ? `${p.viewport.width}x${p.viewport.height ?? ''}@${p.zoom}` : ''}`).join(' ')
   useEffect(() => {
     let frame = 0
+    let still = 0
+    let seen = ''
     const tick = (): void => {
       frame = 0
       const slot = visibleSlot()
@@ -105,19 +108,43 @@ function useHostPlacement(host: React.RefObject<HTMLDivElement | null>, pages: r
       const now = slot?.pageId ?? null
       if (now !== reported.current) window.api.browserShown(now).catch(() => {})
       reported.current = now
-      if (browserSlot()) frame = requestAnimationFrame(tick)
+      const at = slot ? [slot.pageId, slot.rect.x, slot.rect.y, slot.rect.width, slot.rect.height].join(' ') : ''
+      still = at === seen ? still + 1 : 0
+      seen = at
+      if (browserSlot() && still < STILL_FRAMES) frame = requestAnimationFrame(tick)
     }
     const kick = (): void => {
       cancelAnimationFrame(frame)
+      still = 0
       tick()
+      watchSlot()
     }
-    tick()
-    const off = subscribeBrowserSlot(kick)
+    const wake = (): void => {
+      still = 0
+      if (!frame && browserSlot()) frame = requestAnimationFrame(tick)
+    }
+    const dragging = (e: PointerEvent): void => void (e.buttons && wake())
+    const ro = new ResizeObserver(wake)
+    const watchSlot = (): void => {
+      ro.disconnect()
+      const slot = browserSlot()
+      if (slot) ro.observe(slot.el)
+    }
+    kick()
+    const offSlot = subscribeBrowserSlot(kick)
+    const offStore = useStore.subscribe(wake)
+    const wakes = ['transitionrun', 'animationstart', 'pointerdown', 'pointerup', 'keydown'] as const
     window.addEventListener('resize', kick)
+    for (const type of wakes) document.addEventListener(type, wake, true)
+    document.addEventListener('pointermove', dragging, true)
     return () => {
       cancelAnimationFrame(frame)
-      off()
+      offSlot()
+      offStore()
+      ro.disconnect()
       window.removeEventListener('resize', kick)
+      for (const type of wakes) document.removeEventListener(type, wake, true)
+      document.removeEventListener('pointermove', dragging, true)
     }
   }, [host, key])
 }

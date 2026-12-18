@@ -14,12 +14,13 @@ import type {
   SessionWorktree,
   WorktreeCloseAction
 } from '@shared/protocol'
-import { asProjectId, asSessionId, ownsWorktree, SCHEMA_VERSION, sessionRoot } from '@shared/protocol'
-import { aName, isClaudeSession, knownEngine, modelEngine, sessionEngine } from '@shared/engines'
-import { NEW_SESSION_TITLE } from '@shared/session-title'
+import { ownsWorktree, sessionRoot } from '@shared/protocol'
+import { aName, isClaudeSession, knownEngine, sessionEngine } from '@shared/engines'
 import type { Awaitable, Ports } from '../ports'
 import { logger } from '../platform/logger'
 import { requireSession } from './session-lookup'
+import { newSessionRecord } from './new-session-record'
+import type { NewThreadWarm } from './warm/new-thread-warm'
 import { SessionForkRewind } from './session-fork-rewind'
 import type { CrossEngineForkHost } from './cross-engine-fork'
 import { EnteredWorktrees } from './entered-worktree'
@@ -29,8 +30,6 @@ import { engineDims } from '../analytics/usage-dims'
 import { dayKey } from '../analytics/usage-day'
 
 const slog = logger('session-manager')
-
-const ENGINE_MODEL_KEYS = ['model', 'fallbackModel'] as const
 
 type SessionLifecyclePorts = Pick<
   Ports,
@@ -59,6 +58,7 @@ export interface SessionLifecycleHost {
     settleRevive: (sessionId: string) => Promise<void>
     detachForMove: (sessionId: string) => void
     takeWarmNewId: (projectId: string) => string | undefined
+    newThreads: Pick<NewThreadWarm, 'take'>
     isRunning: (sessionId: string) => boolean
     interrupt: (sessionId: string) => Promise<void>
     carrySeedParams: CrossEngineForkHost['carrySeedParams']
@@ -101,23 +101,13 @@ export class SessionLifecycle {
     if (!project) throw new Error(`Unknown project: ${projectId}`)
     const engine = setup?.engine ?? 'claude'
     const worktree = isolation ? await this.host.worktrees.createForSession(project, isolation) : undefined
-    const pooled = engine === 'claude' && !title?.trim() && !worktree
-    const pooledId = pooled ? this.host.engine.takeWarmNewId(projectId) : undefined
-    const now = Date.now()
+    const untitled = !title?.trim()
+    const pooledId = engine === 'claude' && untitled && !worktree ? this.host.engine.takeWarmNewId(projectId) : undefined
+    const warmedId = untitled ? this.host.engine.newThreads.take(projectId, worktree ? undefined : setup) : undefined
     const session: Session = {
-      id: asSessionId(pooledId ?? randomUUID()),
-      projectId: asProjectId(projectId),
-      projectPath: project.path,
-      title: title?.trim() || NEW_SESSION_TITLE,
-      ...(title?.trim() ? { customTitle: true } : {}),
-      ...(worktree ? { worktree } : {}),
-      status: 'idle',
-      createdAt: now,
-      lastActiveAt: now,
-      archived: false,
-      ...setupFields(engine, setup?.options),
-      ...(setup?.extraDirs?.length ? { extraDirs: setup.extraDirs } : {}),
-      schemaVersion: SCHEMA_VERSION
+      ...newSessionRecord(pooledId ?? warmedId ?? randomUUID(), project, setup),
+      ...(title?.trim() ? { title: title.trim(), customTitle: true } : {}),
+      ...(worktree ? { worktree } : {})
     }
     this.ports.sessionStore.upsertSession(session)
     this.ports.usage?.count('session.started', { engine })
@@ -154,6 +144,7 @@ export class SessionLifecycle {
     session.title = trimmed
     session.customTitle = true
     this.ports.sessionStore.upsertSession(session)
+    this.host.emit({ type: 'sessions.refreshed' })
     if (session.agentSessionId) {
       void this.ports.transcripts.renameAgentSession(session.agentSessionId, trimmed, sessionRoot(session))
     }
@@ -263,17 +254,3 @@ export class SessionLifecycle {
 
 const capitalized = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 
-function setupFields(engine: AgentEngine, options: OptionOverrides | undefined): Pick<Session, 'engine' | 'options'> {
-  const own = ownEngineOptions(engine, options)
-  return { ...(engine !== 'claude' ? { engine } : {}), ...(own ? { options: own } : {}) }
-}
-
-function ownEngineOptions(engine: AgentEngine, options: OptionOverrides | undefined): OptionOverrides | undefined {
-  if (!options) return undefined
-  const own: OptionOverrides = { ...options }
-  for (const key of ENGINE_MODEL_KEYS) {
-    const model = own[key]
-    if (model !== undefined && modelEngine(model) !== engine) delete own[key]
-  }
-  return Object.keys(own).length ? own : undefined
-}

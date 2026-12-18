@@ -1,11 +1,14 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { FailureKind, TurnFailure } from '@shared/protocol'
 
+export const isAgyVerifyReply = (text: string): boolean => /^\W*verification required\W*$/i.test(text.trim())
+
 export interface FailureEffect {
   reopen?: true | undefined
 }
 
 export interface FailureCopy {
+  authReason?: TurnFailure['authReason']
   failure: FailureKind
   message: string
   planLimit?: true | undefined
@@ -25,7 +28,8 @@ const RULES: readonly (readonly [RegExp, FailureCopy])[] = [
   [/Error 404\b|Status: NOT_FOUND/, { failure: 'overload', message: 'Gemini dropped the request. Try again.', passing: true }],
   [/network issue|error sending request|connection refused|ECONNREFUSED|ENOTFOUND/i, { ...other('Couldn’t reach Gemini.'), passing: true }],
   [/agent max token limit/i, { failure: 'context', message: 'The conversation is too long for this model.' }],
-  [/model output error/i, other('Gemini stopped without finishing (length or safety limit).')]
+  [/model output error/i, other('Gemini stopped without finishing (length or safety limit).')],
+  [/Output retries exhausted/i, other('Gemini couldn’t write a reply. Try again.')]
 ]
 
 export function knownFailure(text: string): FailureCopy | undefined {
@@ -35,5 +39,5 @@ export function knownFailure(text: string): FailureCopy | undefined {
 export const stoppedCopy = (): FailureCopy => other(AGY_STOPPED_MESSAGE, { reopen: true })
 
 export function failureNotice(copy: FailureCopy): TurnFailure {
-  return { kind: 'failed', failure: copy.failure, message: copy.message, ...(copy.planLimit ? { planLimit: true } : {}) }
+  return { kind: 'failed', ...(copy.authReason && { authReason: copy.authReason }), failure: copy.failure, message: copy.message, ...(copy.planLimit ? { planLimit: true } : {}) }
 }

@@ -4,7 +4,6 @@ import type {
   BranchInfo,
   ChangesSummary,
   DiffIgnore,
-  ChangePick,
   FileVsBranch,
   GitLogPage,
   HistoryItem,
@@ -153,7 +152,7 @@ export class VcsFacade {
 
   public async probeVcs(sessionId: string): Promise<VcsState> {
     const session = this.ports.sessionStore.getSession(sessionId)
-    if (!session) return { git: false, remote: false, gh: false, branch: null, unpushed: [], head: null }
+    if (!session) return { git: false, remote: false, gh: false, gitlab: false, branch: null, unpushed: [], head: null }
     return this.ports.vcs.probe(sessionRoot(session))
   }
 
@@ -231,10 +230,6 @@ export class VcsFacade {
 
   public async ignoreRootFiles(root: string, paths: string[]): Promise<void> {
     if (isFilesRoot(this.ports, root)) await this.ports.vcs.ignore(root, paths)
-  }
-
-  public async commitPicks(sessionId: string, picks: ChangePick[], message: string): Promise<VcsActionResult> {
-    return this.mutate(sessionId, (cwd) => this.ports.vcs.commitPicks(cwd, picks, message))
   }
 
   public async pushBranch(sessionId: string): Promise<PushResult> {

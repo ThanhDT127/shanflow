@@ -4,6 +4,16 @@ import type { CodexPairing as Pairing, RemoteDevice, RemoteSyncStatus } from '@s
 import { QrMark } from '../lib/QrMark'
 import { relAgo } from '../lib/rel-time'
 import { useT } from '../../i18n'
+import { Button } from '../controls'
+
+const QrGlyph = (): React.JSX.Element => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="3" width="7" height="7" rx="1" />
+    <rect x="14" y="3" width="7" height="7" rx="1" />
+    <rect x="3" y="14" width="7" height="7" rx="1" />
+    <path d="M14 14h3v3M21 14v.01M14 21h.01M17.5 21H21v-3.5" />
+  </svg>
+)
 
 const REFETCH_BEFORE_MS = 60_000
 const REFETCH_FLOOR_MS = 10_000
@@ -64,6 +74,7 @@ export function CodexPairing({ status }: { status: RemoteSyncStatus }): React.JS
   return (
     <>
       <p className="dtl-note">{t('chrome.pairing.note')}</p>
+      {status.desktopOpen === true && <p className="dtl-note warn">{t('chrome.pairing.desktopOpen')}</p>}
       <div className="dtl-rc-more dtl-rc-codex">
         {devices.length > 0 && (
           <ul className="dtl-rc-devs">
@@ -72,14 +83,15 @@ export function CodexPairing({ status }: { status: RemoteSyncStatus }): React.JS
             ))}
           </ul>
         )}
-        <button
-          type="button"
+        <Button
+          small
           className="dtl-rc-pair"
           aria-expanded={shownAt !== null}
           onClick={() => setShownAt((at) => (at === null ? devices.length : null))}
         >
+          <QrGlyph />
           {t('chrome.pairing.pair')}
-        </button>
+        </Button>
         {shownAt !== null && <PairingCard onClose={close} />}
       </div>
     </>

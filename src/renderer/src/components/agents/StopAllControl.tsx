@@ -2,6 +2,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { SessionTask } from '../../store/types'
 import { isTaskLive } from '../../tasks/task-status'
+import { isLiveBackgroundCommand } from '../../tasks/stop-scope'
 import { trace } from '../lib/trace'
 import { useConfirmKeys } from '../lib/overlay/useConfirmKeys'
 import { useDismiss } from '../lib/overlay/useDismiss'
@@ -10,27 +11,23 @@ import { Button } from '../controls'
 
 const log = trace('tasks')
 
-export function StopTaskButton({ onClick }: { onClick: () => void }) {
+export function StopTaskButton({ onClick, stopsTurn }: { onClick: () => void; stopsTurn: boolean }) {
   const t = useT()
   return (
-    <button className="stop-task" onClick={onClick} data-tip={t('schedules.bg.stopTask')}>
+    <button className="stop-task" onClick={onClick} data-tip={t(stopsTurn ? 'schedules.bg.stopTurnTip' : 'schedules.bg.stopTask')}>
       <span className="sq" aria-hidden="true" />
-      {t('common.stop')}
+      {t(stopsTurn ? 'schedules.bg.stopTurn' : 'common.stop')}
     </button>
   )
 }
 
 export function StopAllControl({
   tasks,
-  where,
   onStopAll,
-  lead,
   children
 }: {
   tasks: Record<string, SessionTask> | undefined
-  where: 'roster' | 'detail'
   onStopAll: () => void
-  lead?: ReactNode
   children?: ReactNode
 }) {
   const t = useT()
@@ -41,8 +38,12 @@ export function StopAllControl({
   useDismiss(confirming, footRef, () => setConfirming(false))
   useConfirmKeys(footRef, false)
 
-  const n = Object.values(tasks ?? {}).filter(isTaskLive).length
-  const verb = t('schedules.bg.stopAll.verb', { count: n })
+  const live = Object.values(tasks ?? {}).filter(isTaskLive)
+  const n = live.length
+  const stopsTurn = live.some((task) => task.stopsTurn)
+  const verb = stopsTurn ? t('schedules.bg.stopTurn') : t('schedules.bg.stopAll.verb', { count: n })
+  const turnQuestion = live.some(isLiveBackgroundCommand) ? 'schedules.bg.stopTurnAndCommandsQuestion' : 'schedules.bg.stopTurnQuestion'
+  const question = stopsTurn ? t(turnQuestion) : t('schedules.bg.stopAll.question', { count: n })
 
   useLayoutEffect(() => {
     const pop = popRef.current
@@ -52,14 +53,13 @@ export function StopAllControl({
   }, [confirming, verb])
 
   const commit = (): void => {
-    log(`${where}.stopAll`, { n })
+    log('roster.stopAll', { n })
     setConfirming(false)
     onStopAll()
   }
 
   return (
     <div className="bt-stopfoot" ref={footRef}>
-      {lead}
       <button
         ref={armRef}
         className="stop-all"
@@ -72,9 +72,9 @@ export function StopAllControl({
       </button>
       {children}
       {confirming && (
-        <div className="stop-pop confirm" role="dialog" aria-label={t('schedules.bg.stopAll.label')} ref={popRef} tabIndex={-1}>
+        <div className="stop-pop confirm" role="dialog" aria-label={stopsTurn ? question : t('schedules.bg.stopAll.label')} ref={popRef} tabIndex={-1}>
           <div className="sc-q">
-            <b>{t('schedules.bg.stopAll.question', { count: n })}</b>
+            <b>{question}</b>
           </div>
           <div className="sc-acts">
             <Button

@@ -5,6 +5,7 @@ import type { AgentEvent, AgentQuestion, ElicitationAnswer, ScheduleNote } from 
 import type { McpElicitationRequest, PermissionOutcome, ToolPermissionRequest, UserInputAsk } from '../../ports'
 import type { StatusFacts } from '../status/status-authority'
 import type { AsyncQuestions } from '../gates/async-questions'
+import type { ExtensionAskGate } from '../gates/extension-ask'
 import type { CrossSessionSends } from '../messaging/cross-session-tools'
 import type { OwnQueued } from '../messaging/queue-view'
 import type { TurnEvents } from './turn-events'
@@ -27,6 +28,7 @@ export interface TurnGates {
   dropHeldGates(sessionId: string): void
   readonly schedules: Pick<ScheduleGate, 'open'>
   note(sessionId: string, note: ScheduleNote): void
+  readonly extensionAsks?: Pick<ExtensionAskGate, 'ask' | 'connected' | 'dismiss'>
 }
 
 export interface AgentMessaging extends CrossSessionSends {

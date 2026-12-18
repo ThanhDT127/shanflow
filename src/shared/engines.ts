@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import {
+  DEFAULT_MODEL,
   DEFAULT_SETTINGS,
+  modelLabelFromRaw,
   type AgentEngine,
   type EngineCapabilities,
   type ExternalEngine,
@@ -20,6 +22,7 @@ export interface EngineEntry {
   readonly id: AgentEngine
   readonly name: string
   readonly prefix: '' | 'codex:' | 'agy:'
+  unlistedLabel(model: ModelId): string
   readonly defaultModel: ModelId
   readonly defaultThinking: ThinkingMode
   readonly settingsKeys?: {
@@ -38,7 +41,8 @@ export const ENGINES: Readonly<Record<AgentEngine, EngineEntry>> = {
     id: 'claude',
     name: 'Claude',
     prefix: '',
-    defaultModel: DEFAULT_SETTINGS.model,
+    unlistedLabel: modelLabelFromRaw,
+    defaultModel: DEFAULT_MODEL,
     defaultThinking: DEFAULT_SETTINGS.thinking,
     capabilities: {
       modes: ['default', 'acceptEdits', 'plan', 'auto', 'bypass'],
@@ -49,6 +53,7 @@ export const ENGINES: Readonly<Record<AgentEngine, EngineEntry>> = {
       mcp: 'claude-disk',
       asides: true,
       rewind: true,
+      restoreFiles: true,
       fork: true,
       carryTo: ['codex', 'antigravity'],
       limits: true,
@@ -56,6 +61,7 @@ export const ENGINES: Readonly<Record<AgentEngine, EngineEntry>> = {
       nests: true,
       subAgents: true,
       unsend: true,
+      stopKeepsBackground: true,
       idleCompact: true,
       remote: 'claude-bridge'
     }
@@ -64,6 +70,7 @@ export const ENGINES: Readonly<Record<AgentEngine, EngineEntry>> = {
     id: 'codex',
     name: 'Codex',
     prefix: CODEX_PREFIX,
+    unlistedLabel: (model) => model.slice(CODEX_PREFIX.length),
     defaultModel: CODEX_DEFAULT_MODEL,
     defaultThinking: CODEX_DEFAULT_THINKING,
     settingsKeys: { model: 'codexModel', thinking: 'codexThinking', compact: 'codexCompactAt' },
@@ -76,6 +83,7 @@ export const ENGINES: Readonly<Record<AgentEngine, EngineEntry>> = {
       mcp: 'engine',
       asides: true,
       rewind: true,
+      restoreFiles: false,
       fork: true,
       carryTo: ['claude', 'antigravity'],
       limits: true,
@@ -83,6 +91,7 @@ export const ENGINES: Readonly<Record<AgentEngine, EngineEntry>> = {
       nests: true,
       subAgents: true,
       unsend: false,
+      stopKeepsBackground: true,
       idleCompact: false,
       remote: 'codex-env'
     }
@@ -91,6 +100,7 @@ export const ENGINES: Readonly<Record<AgentEngine, EngineEntry>> = {
     id: 'antigravity',
     name: 'Antigravity',
     prefix: AGY_PREFIX,
+    unlistedLabel: (model) => model.slice(AGY_PREFIX.length).split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),
     defaultModel: AGY_DEFAULT_MODEL,
     defaultThinking: AGY_DEFAULT_THINKING,
     settingsKeys: { model: 'antigravityModel', thinking: 'antigravityThinking', compact: 'antigravityCompactAt' },
@@ -103,6 +113,7 @@ export const ENGINES: Readonly<Record<AgentEngine, EngineEntry>> = {
       mcp: 'none',
       asides: true,
       rewind: true,
+      restoreFiles: false,
       fork: true,
       carryTo: ['claude', 'codex'],
       limits: true,
@@ -110,6 +121,7 @@ export const ENGINES: Readonly<Record<AgentEngine, EngineEntry>> = {
       nests: true,
       subAgents: true,
       unsend: false,
+      stopKeepsBackground: false,
       idleCompact: false,
       remote: 'session-command'
     }

@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { SmartRunView } from '@shared/protocol'
 import { useStore } from '../../../store'
 import type { InWindowPlacement } from '../../lib/placement/mode'
 import { RunOutput, type RunOutputPart } from '../../smartrun/RunOutput'
-import { asksFirst } from '../../smartrun/runMeta'
-import { RunHeadButtons, RunHeadState } from '../../smartrun/RunHead'
+import { RunEdits, RunHeadButtons, RunHeadState } from '../../smartrun/RunHead'
+import { RemoveRunSheet } from '../../smartrun/SmartRunsGroup'
 import { SecondConfirm } from '../../smartrun/SecondConfirm'
 import { TermItemShell } from './TermItemShell'
 
@@ -40,14 +40,13 @@ export function RunItem({
 }): React.JSX.Element {
   const runSmartRun = useStore((s) => s.runSmartRun)
   const stopSmartRun = useStore((s) => s.stopSmartRun)
-  const restartSmartRun = useStore((s) => s.restartSmartRun)
   const openRunAddress = useStore((s) => s.openRunAddress)
   const openSmartRun = useStore((s) => s.openSmartRun)
-  const openSmartRunConfirm = useStore((s) => s.openSmartRunConfirm)
   const pending = useStore((s) => s.smartRunPending[run.id])
   const confirming = useStore((s) => s.smartRunConfirm === run.id && s.smartRunPopup !== run.id)
   const parts = useRunParts(run)
   const live = run.status === 'running'
+  const [removing, setRemoving] = useState(false)
 
   return (
     <TermItemShell
@@ -55,21 +54,21 @@ export function RunItem({
       wide={wide}
       aside={aside}
       className="run-detail"
+      itemKey={run.id}
       name={
         <span className="nm">
           <span className="pname">{run.name}</span>
         </span>
       }
+      edits={<RunEdits onEdit={() => openSmartRun(run.id)} onRemove={() => setRemoving(true)} />}
       state={<RunHeadState run={run} pending={pending} className="run-state" onOpenAddress={openRunAddress} />}
       buttons={
         <RunHeadButtons
           run={run}
           pending={pending}
           handlers={{
-            onRun: () => (asksFirst(run) ? openSmartRunConfirm(run.id) : runSmartRun(run.id)),
-            onStop: () => stopSmartRun(run.id),
-            onRestart: () => restartSmartRun(run.id),
-            onEdit: () => openSmartRun(run.id)
+            onRun: () => runSmartRun(run.id),
+            onStop: () => stopSmartRun(run.id)
           }}
         />
       }
@@ -77,6 +76,7 @@ export function RunItem({
       <div className="term-stage run-stage">
         {confirming ? <SecondConfirm run={run} /> : <RunOutput key={run.id} parts={parts} tail={endedTail(run)} live={live} />}
       </div>
+      {removing && <RemoveRunSheet run={run} onClose={() => setRemoving(false)} />}
     </TermItemShell>
   )
 }

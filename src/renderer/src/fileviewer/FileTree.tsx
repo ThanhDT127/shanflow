@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { resolveViewerPath } from '../components/lib/viewerPath'
 import { createContext, useCallback, useContext, useEffect, useRef } from 'react'
 import type { DirEntry } from '@shared/protocol'
 import { DirIcon, FileTypeIcon } from '../components/icons'
@@ -52,7 +53,7 @@ export function FileTree({
   const { menu, close: closeMenu, onContextMenu: onCtxMenu, onMenuKey } = useRowMenu()
   const gitFile = useGitFiles()
   const markOf = useCallback(
-    (rel: string) => gitMarkOf(gitFile(projectPath ? `${projectPath}/${rel}` : undefined)),
+    (rel: string) => gitMarkOf(gitFile(projectPath ? resolveViewerPath(projectPath, rel) : undefined)),
     [gitFile, projectPath]
   )
 

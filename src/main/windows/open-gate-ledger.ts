@@ -14,7 +14,7 @@ export class OpenGateLedger {
     const opened = openedCardId(e)
     if (opened !== undefined) return void this.cards.set(opened, { sessionId: (e as { sessionId: string }).sessionId, events: [e] })
     if (e.type === 'gate.deadline' || e.type === 'start.decided') this.cards.get(e.requestId)?.events.push(e)
-    if (e.type === 'gate.cancelled' || e.type === 'schedule.decided') this.cards.delete(e.requestId)
+    if (e.type === 'gate.cancelled' || e.type === 'gate.answered' || e.type === 'schedule.decided') this.cards.delete(e.requestId)
     if (e.type === 'status' && !e.status.startsWith('awaiting')) this.settleAll(e.sessionId)
     if (e.type === 'queue.state') this.keepQueue(e)
   }

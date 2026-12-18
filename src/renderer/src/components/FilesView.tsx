@@ -10,12 +10,9 @@ import { FvThread } from '../fileviewer/FvThread'
 import { FileTypeIcon } from './icons'
 import { GitWord, gitClass, gitMarkOf, gitPathTip } from './lib/gitStatus'
 import { useGitFiles } from './lib/useGitFiles'
+import { resolveViewerPath } from './lib/viewerPath'
 import { ESC, ownKeyTip } from './lib/keyHint'
 import { useT } from '../i18n'
-
-function resolveAbs(projectPath: string, rel: string): string {
-  return rel.startsWith('/') ? rel : `${projectPath}/${rel}`
-}
 
 export function FilesView(): React.JSX.Element {
   const relPath = useStore((s) => s.filesPath)
@@ -38,7 +35,7 @@ export function FilesView(): React.JSX.Element {
 
   const hasFile = !!relPath
   const hasSession = !!activeId
-  const absPath = relPath && root ? resolveAbs(root, relPath) : undefined
+  const absPath = relPath && root ? resolveViewerPath(root, relPath) : undefined
   const fileName = relPath?.split('/').pop() ?? ''
 
   const changeMode = (m: FilesMode): void => {
@@ -91,7 +88,7 @@ export function FilesView(): React.JSX.Element {
   if (hasFile && minimized) cls.push('has-min')
 
   return (
-    <div className={cls.join(' ')} onClick={onScrimClick}>
+    <div className={cls.join(' ')} data-region="main" tabIndex={-1} onClick={onScrimClick}>
       {hasSession && (
         <button
           className="fv-session-bar"
@@ -142,7 +139,7 @@ export function FilesView(): React.JSX.Element {
         <aside className="fv-rail" aria-label={project ? t('chrome.files.railLabel', { name: project.name }) : t('chrome.files.railLabelProject')}>
           <div className="fvr-head">
             <span className="fvr-title">{t('chrome.palette.scope.files')}</span>
-            {project && <FilesRootLabel name={project.name} worktree={worktree} />}
+            {project && <FilesRootLabel name={project.name} path={project.path} worktree={worktree} />}
           </div>
           <FileTreeBrowser
             root={root}

@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { stoppedId } from './terminal-notice'
 import type { AgentEvent } from '@shared/protocol'
 import { logger } from '../platform/logger'
 import type { StartTurnParams } from '../ports'
@@ -49,7 +50,7 @@ export interface RunCore {
 const live = (f: RunFlags): boolean => !f.latched && !f.ended && !f.silent
 
 const withAnchor = (e: AgentEvent, anchor: string | undefined): AgentEvent =>
-  e.type === 'turn.interrupted' && anchor !== undefined ? { ...e, checkpointUuid: anchor } : e
+  e.type === 'turn.interrupted' && anchor !== undefined ? { ...e, checkpointUuid: anchor, itemId: stoppedId(anchor) } : e
 
 export function stopHost(core: RunCore, sub: Pick<SubAgentsPort, 'openCards' | 'settleStopped'>): StopHost {
   const { deps, params } = core
@@ -66,8 +67,7 @@ export function stopHost(core: RunCore, sub: Pick<SubAgentsPort, 'openCards' | '
     runThreads: () => core.frames().runThreads(),
     openCards: () => [...core.normalizer().openCards(), ...sub.openCards()],
     unsettledCards: () => core.normalizer().unsettledCards(),
-    partial: () => core.normalizer().streamingPartial(),
-    onInterruptedPartial: (itemId, text) => params.onInterruptedPartial?.(itemId, text),
+    keepPartial: () => core.normalizer().keepPartial(params.onInterruptedPartial),
     server: () => core.server(),
     markUnloaded: (threadId) => deps.loaded.unmark(threadId),
     terminal: () => core.frames().terminal(TERMINAL_WAIT_MS),

@@ -31,6 +31,10 @@ export interface BrowserViewport {
   preset?: BrowserViewportPreset
 }
 
+export const BROWSER_SIZE_RANGE = { min: 200, max: 3840 } as const
+
+export type BrowserSizeChoice = BrowserViewportPreset | BrowserViewport | null
+
 export interface BrowserPage {
   id: string
   sessionId: string
@@ -87,14 +91,39 @@ export interface BrowserApi {
   browserGuestAttached(pageId: string, webContentsId: number): Promise<void>
   browserCursorArrived(seq: number): Promise<void>
   browserTakeOver(pageId: string): Promise<void>
-  browserSetViewport(pageId: string, preset: BrowserViewportPreset | null): Promise<void>
+  browserSetViewport(pageId: string, size: BrowserSizeChoice): Promise<void>
   browserZoom(pageId: string, step: BrowserZoomStep): Promise<void>
   browserSnapshot(pageId: string): Promise<BrowserImage | null>
   browserSavedSites(projectId: string): Promise<BrowserSavedSite[]>
   browserForgetSite(projectId: string, host: string): Promise<BrowserSavedSite[]>
-  browserSetKeepCookies(projectId: string, on: boolean): Promise<void>
-  browserSetChrome(projectId: string, on: boolean): Promise<void>
+  browserSetKeepCookies(projectId: string, on: boolean | null): Promise<void>
+  browserSetAppKeepCookies(on: boolean): Promise<void>
+  browserSetChrome(projectId: string, on: boolean | null): Promise<void>
   browserClearData(projectId: string): Promise<void>
+  chromeExtensionStatus(): Promise<ChromeExtensionStatus>
+  chromeExtensionShowFolder(): Promise<void>
+  chromeExtensionOpenStore(store: ExtensionStore): Promise<void>
+  chromeExtensionAnswerAsk(requestId: string, answer: ExtensionAskPress): Promise<void>
+}
+
+export type ExtensionStore = 'chrome' | 'edge'
+
+export type ExtensionAskPress = ExtensionStore | 'in-app'
+
+export type ExtensionAskOutcome = 'connected' | 'in-app' | 'dismissed'
+
+export type ExtensionAskEvent =
+  | (BaseEvent & { type: 'extension.asked'; requestId: string })
+  | (BaseEvent & { type: 'extension.closed'; requestId: string; outcome: ExtensionAskOutcome })
+
+export const EXTENSION_BROWSERS = ['Chrome', 'Edge', 'Brave'] as const
+export type ExtensionBrowser = (typeof EXTENSION_BROWSERS)[number]
+
+export interface ChromeExtensionStatus {
+  connected: boolean
+  browser?: ExtensionBrowser | undefined
+  folder: string
+  stores?: ExtensionStore[] | undefined
 }
 
 export type BrowserEvent =

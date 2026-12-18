@@ -152,6 +152,10 @@ export function threadConfig(cwd: string, additionalDirectories: string[]): Reco
   }
 }
 
+export function skillsConfig(off: string[] | undefined): Record<string, JsonValue> {
+  return off?.length ? { 'skills.config': off.map((path) => ({ path, enabled: false })) } : {}
+}
+
 const trustRootCache = new Map<string, string[]>()
 
 export function trustRoots(cwd: string): string[] {

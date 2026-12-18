@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type {
   AgentEvent,
+  AuthReason,
   AgentQuestion,
   AgentSummary,
   ApprovalFacts,
@@ -88,9 +89,19 @@ export interface TurnChangePoint {
   files: TurnChangeFile[]
 }
 
+export interface AsideUsage {
+  model?: string | undefined
+  inputTotal: number
+  cacheRead: number
+  cacheWrite: number
+  output: number
+  promptTokens?: number | undefined
+}
+
 export interface AsideAnswer {
   text: string
   tokens: number
+  usage?: AsideUsage | undefined
 }
 
 export interface AsideBusy {
@@ -138,6 +149,7 @@ export interface RunCallbacks {
   onExitPlanModeResolved?: ((toolUseId: string, plan: string) => void) | undefined
   onWorktreeMove?: ((to: EnteredWorktree | null) => void) | undefined
   listSkillNames?: ((projectPath: string) => Set<string>) | undefined
+  onInitSkills?: ((cwd: string, names: string[]) => void) | undefined
   checkDiagram?: ((code: string) => Promise<DiagramCheck>) | undefined
 }
 
@@ -147,7 +159,10 @@ export interface ReviveRunParams extends TurnConfig, RunCallbacks {
   spawnEnv?: Record<string, string> | undefined
   resume?: string | undefined
   resumeAt?: string | undefined
+  codexSkillsOff?: string[] | undefined
 }
+
+export type ResolvedTurnConfig = TurnConfig & Pick<ReviveRunParams, 'codexSkillsOff'>
 
 export interface StartTurnParams extends ReviveRunParams {
   prompt: string
@@ -160,7 +175,7 @@ export interface StartTurnParams extends ReviveRunParams {
 
 export type UnsendCandidate = { checkpointUuid: string } | { undelivered: true }
 
-export type TurnEnd = { end: 'completed' | 'interrupted' } | { end: 'failed' | 'planLimit'; message: string }
+export type TurnEnd = { end: 'completed' | 'interrupted' } | { end: 'failed' | 'planLimit'; message: string; authReason?: AuthReason | undefined }
 
 export type TurnCompleteInfo = TurnEnd & {
   turnId: string
@@ -192,8 +207,8 @@ export interface AgentRun {
   kill(): void
   hasBackgroundTasks?(): boolean
   backgroundTaskCount?(): number
-  reapBackgroundTasks?(): Promise<number>
   stopBackgroundTask?(taskId: string): Promise<void>
+  stopsTurn?(taskId: string): boolean
   readTaskOutput?(taskId: string): Promise<TaskOutputTail | null>
   mcpServerStatus?(): Promise<McpServerStatus[]>
   reconnectMcpServer?(name: string): Promise<void>

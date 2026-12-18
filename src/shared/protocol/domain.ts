@@ -2,6 +2,7 @@
 import type { AgentSessionId, GroupId, ProjectId, SessionId, WorkspaceId } from './brand'
 
 export const SCHEMA_VERSION = 1
+import type { ExtensionBrowser } from './browser'
 import type { BranchInfo } from './changes'
 import type { LastBurn, WarmDescriptor } from './cost'
 import type { RemoteSyncLink } from './remote-sync'
@@ -43,8 +44,8 @@ export interface Project {
   groupOrder?: string[] | undefined
   mcpOverridesMigratedAt?: number | undefined
   mcpMovedOff?: string[] | undefined
-  browserKeepCookies?: false | undefined
-  browserChrome?: false | undefined
+  browserKeepCookies?: boolean | undefined
+  browserChrome?: boolean | undefined
   schemaVersion?: number
 }
 
@@ -87,6 +88,7 @@ export interface Session {
   projectPath: string
   agentSessionId?: AgentSessionId
   engine?: AgentEngine
+  extBrowser?: ExtensionBrowser
   title: string
   customTitle?: boolean
   status: SessionStatus
@@ -110,6 +112,8 @@ export interface Session {
   enteredWorktree?: EnteredWorktree
   remoteSync?: RemoteSyncLink
   carried?: CarriedFrom
+  limitResetsAt?: number
+  autoContinued?: Record<string, number>
   schemaVersion?: number
 }
 
@@ -142,6 +146,7 @@ export interface IsolationSetup {
   base: string
   name: string
   adoptPath?: string
+  nested?: true
 }
 
 export interface WorktreeFacts {

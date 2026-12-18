@@ -48,6 +48,7 @@ export interface EngineCapabilities {
   mcp: 'claude-disk' | 'engine' | 'none'
   asides: boolean
   rewind: boolean
+  restoreFiles: boolean
   fork: boolean
   carryTo: readonly AgentEngine[]
   limits: boolean
@@ -55,6 +56,7 @@ export interface EngineCapabilities {
   nests: boolean
   subAgents: boolean
   unsend: boolean
+  stopKeepsBackground: boolean
   idleCompact: boolean
   remote: 'claude-bridge' | 'codex-env' | 'session-command' | false
 }

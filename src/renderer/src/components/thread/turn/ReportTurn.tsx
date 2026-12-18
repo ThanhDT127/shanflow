@@ -33,8 +33,8 @@ export const ReportTurn = memo(function ReportTurn({ item }: { item: UserItem })
   const rows = item.nest?.kind === 'report' ? item.nest.rows : []
   return (
     <div className="turn report" data-turn-id={item.id}>
-      {rows.map((row) => (
-        <ReportLine key={row.childId} row={row} at={item.at} />
+      {rows.map((row, i) => (
+        <ReportLine key={`${row.childId}-${i}`} row={row} at={item.at} />
       ))}
     </div>
   )
@@ -69,9 +69,11 @@ function ReportLine({ row, at }: { row: ChildReportRow; at: number | undefined }
         <NestUp />
         <span className="act-target">
           {richT(t, 'thread.report.reportedBack', { name: <span className="nm">{row.title}</span> })}
+          {row.sent?.subject && <span className="rp-subj">{row.sent.subject}</span>}
         </span>
         <span className="act-status">
           <Outcome outcome={row.outcome} engine={row.engine} />
+          {row.sent?.needsResponse && <span className="act-stat">{t('thread.report.asksReply')}</span>}
           <OpenFindings n={row.findings?.length ?? 0} />
           {at !== undefined && (
             <time className="act-stat t" dateTime={new Date(at).toISOString()} data-tip={absoluteTime(at)}>
@@ -124,7 +126,7 @@ function ReportBody({ row, onRest }: { row: ChildReportRow; onRest: () => void }
 
 function Outcome({ outcome, engine }: { outcome: ChildOutcome; engine: AgentEngine }) {
   const t = useT()
-  const openSettings = useStore((s) => s.openSettings)
+  const openSignIn = useStore((s) => s.openSignIn)
   const name = ENGINE_NAME[engine]
   switch (outcome.kind) {
     case 'finished':
@@ -154,7 +156,7 @@ function Outcome({ outcome, engine }: { outcome: ChildOutcome; engine: AgentEngi
           <span>
             {t('thread.report.signedOut', { name })}
             <FactDot />
-            <button type="button" className="fix" onClick={(e) => { e.stopPropagation(); openSettings(engine) }}>
+            <button type="button" className="fix" onClick={(e) => { e.stopPropagation(); openSignIn('thread', { engine }) }}>
               {t('thread.report.signIn')}
             </button>
           </span>

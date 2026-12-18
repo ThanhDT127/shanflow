@@ -34,7 +34,7 @@ const log = trace('store')
 
 export interface NewCaps {
   projectId: string
-  skills?: string[] | undefined
+  skillsOff?: string[] | undefined
   mcpOff: string[]
 }
 

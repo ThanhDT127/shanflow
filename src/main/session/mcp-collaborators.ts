@@ -2,7 +2,7 @@
 import { sessionRoot, type Session } from '@shared/protocol'
 import { isClaudeSession } from '@shared/engines'
 import type { AgentRun, Ports } from '../ports'
-import { McpCoordinator, type McpSessionOverrides } from './mcp-coordinator'
+import { McpCoordinator } from './mcp-coordinator'
 import { McpApprovalCache } from './mcp-approval-cache'
 import type { TurnEngine } from './turn/turn-engine'
 import { projectPath } from './session-lookup'
@@ -22,7 +22,6 @@ export function primedMcpApprovals(ports: Ports): McpApprovalCache {
 export function buildMcpCoordinator(
   ports: Ports,
   engine: McpEngine,
-  overrides: McpSessionOverrides,
   approvals: McpApprovalCache
 ): McpCoordinator {
   const claudeRuns = (keep: (s: Session) => boolean): AgentRun[] =>
@@ -42,5 +41,5 @@ export function buildMcpCoordinator(
     allRuns: () => claudeRuns(() => true),
     discardWarmNew: (id: string) => engine.discardWarmNewFor(id)
   }
-  return new McpCoordinator(ports, host, overrides, approvals)
+  return new McpCoordinator(ports, host, approvals)
 }

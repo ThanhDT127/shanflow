@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { execFile } from 'child_process'
 import { promisify } from 'util'
-import { join, relative } from 'path'
+import { join, relative, sep } from 'path'
 import { readdirSync } from 'fs'
 import type { DirEntry, FileRef } from '@shared/protocol'
 import { gitIsStub } from '../vcs/git-available'
@@ -40,7 +40,7 @@ function walk(root: string): string[] {
       if (e.isDirectory()) {
         if (!SKIP_DIRS.has(e.name)) stack.push(full)
       } else if (e.isFile()) {
-        files.push(relative(root, full))
+        files.push(relative(root, full).split(sep).join('/'))
         if (files.length >= MAX_FILES) break
       }
     }

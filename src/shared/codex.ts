@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { asAgentSessionId, type AgentSessionId, type EngineAuth, type ExternalEngine, type ModelId, type Session } from './protocol'
+import { asAgentSessionId, type AgentSessionId, type EngineAuth, type EngineSkill, type ExternalEngine, type ModelId, type Session } from './protocol'
 import { CODEX_DEFAULT_MODEL, CODEX_PREFIX, sessionEngine } from './engines'
 
 export {
@@ -26,6 +26,10 @@ export function codexWireModel(model: ModelId): string | undefined {
   return model.slice(CODEX_PREFIX.length) || undefined
 }
 
+export function codexSkillOn(skill: EngineSkill, projectOff: readonly string[]): boolean {
+  return skill.enabled && !projectOff.includes(skill.path)
+}
+
 export function isCodexAgentSessionId(id: string | undefined): boolean {
   return id?.startsWith(CODEX_PREFIX) ?? false
 }
@@ -44,10 +48,6 @@ export function codexThreadId(agentSessionId: string): string {
 
 export function isCodexSession(s: EngineFacts): boolean {
   return sessionEngine(s) === 'codex'
-}
-
-export function newerThanTestedNote(version: string, testedMax: string): string {
-  return `Codex ${version} is newer than the version ShanFlow was tested with (${testedMax}).`
 }
 
 export function enginesMixed(auth: Partial<Record<ExternalEngine, Pick<EngineAuth, 'state'>>>): boolean {

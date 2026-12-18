@@ -12,6 +12,8 @@ import {
   sharedWindowOptions
 } from './window-shared'
 import { forwardAppChords } from '../menu/forward-app-chords'
+import { viewerWindowClosed, viewerWindowOpened } from './viewer-windows'
+import { TOOL_WINDOW_MIN } from './tool-window-size'
 
 let reviewWindow: BrowserWindow | null = null
 let reviewReady = false
@@ -43,8 +45,8 @@ function createReviewWindow(): void {
     ...sharedWindowOptions(),
     width: 1100,
     height: 820,
-    minWidth: 720,
-    minHeight: 480
+    minWidth: TOOL_WINDOW_MIN.width,
+    minHeight: TOOL_WINDOW_MIN.height
   })
 
   blockReloadAccelerators(reviewWindow.webContents)
@@ -53,7 +55,9 @@ function createReviewWindow(): void {
   reviewWindow.on('ready-to-show', () => {
     if (reviewWindow) revealWindow(reviewWindow)
   })
+  viewerWindowOpened('changes')
   reviewWindow.on('closed', () => {
+    viewerWindowClosed('changes')
     reviewWindow = null
     reviewReady = false
     reviewSessionId = null

@@ -93,10 +93,10 @@ export function buildConfig(v: FormValues): McpServerConfig {
 export function configFromEntry(e: McpCatalogEntry): McpServerConfig {
   const desc = e.desc ? { description: e.desc } : {}
   if (e.transport === 'stdio') {
-    const a = splitArgs(e.args ?? '')
-    return { type: 'stdio', command: (e.cmd ?? '').trim(), ...(a.length ? { args: a } : {}), ...desc }
+    const a = e.args ?? []
+    return { type: 'stdio', command: e.command ?? '', ...(a.length ? { args: a } : {}), ...desc }
   }
-  return { type: e.transport, url: (e.url ?? '').trim(), ...desc }
+  return { type: e.transport, url: e.url ?? '', ...desc }
 }
 
 export function seedBlank(): FormSeed {
@@ -135,22 +135,16 @@ export function seedFromServer(s: McpServerFull): FormSeed {
   }
 }
 
-function secretRows(e: McpCatalogEntry): EnvRow[] {
-  if (!e.secret) return []
-  if (isRemote(e.transport)) return [{ key: 'Authorization', value: `Bearer \${${e.secret}}` }]
-  return [{ key: e.secret, value: '' }]
-}
-
-export function seedFromEntry(e: McpCatalogEntry): FormSeed {
+export function seedFromEntry(e: McpCatalogEntry, scope: McpConfigScope): FormSeed {
   return {
-    name: e.id,
-    scope: 'local',
+    name: e.key,
+    scope,
     editing: null,
     transport: e.transport,
-    command: e.cmd ?? '',
-    args: e.args ?? '',
+    command: e.command ?? '',
+    args: joinArgs(e.args ?? []),
     url: e.url ?? '',
-    description: e.desc ?? '',
-    envRows: secretRows(e)
+    description: e.desc,
+    envRows: e.inputs.map((key) => ({ key, value: '' }))
   }
 }

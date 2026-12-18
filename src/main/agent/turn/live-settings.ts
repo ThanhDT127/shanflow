@@ -93,22 +93,32 @@ export class LiveSettings {
   public async applyLive(p: PushPromptParams): Promise<void> {
     if (p.permissionMode) this.mode = p.permissionMode
     if (p.model) this.requested = p.model
-    const handle = this.handle()
-    try {
-      if (p.model) {
-        tlog.info(`[${this.tag}] pushPrompt setModel ${p.model} (was sdkModel=${this.spawn.model})`)
-        await handle?.setModel(p.model)
-      }
-      if (p.permissionMode) {
-        const mode = p.permissionMode === 'bypass' ? 'bypassPermissions' : p.permissionMode
-        await handle?.setPermissionMode(mode as SdkPermissionMode)
-      }
-      if (p.thinking) await handle?.applyFlagSettings({ effortLevel: LIVE_EFFORT[p.thinking] })
-      if (p.autoCompactWindow) await handle?.applyFlagSettings({ autoCompactWindow: p.autoCompactWindow })
-    } catch (e) {
-      tlog.warn(
-        `[${this.tag}] live setter failed (steer still delivered): ${e instanceof Error ? e.message : String(e)}`
-      )
+    for (const r of await Promise.allSettled(this.liveCalls(p))) {
+      if (r.status === 'rejected') this.warnLive(r.reason)
     }
+  }
+
+  private liveCalls(p: PushPromptParams): Promise<void>[] {
+    const handle = this.handle()
+    if (!handle) return []
+    const calls: Promise<void>[] = []
+    if (p.model) {
+      tlog.info(`[${this.tag}] pushPrompt setModel ${p.model} (was sdkModel=${this.spawn.model})`)
+      calls.push(handle.setModel(p.model))
+    }
+    if (p.permissionMode) {
+      const mode = p.permissionMode === 'bypass' ? 'bypassPermissions' : p.permissionMode
+      calls.push(handle.setPermissionMode(mode as SdkPermissionMode))
+    }
+    const flags: FlagPatch = {
+      ...(p.thinking ? { effortLevel: LIVE_EFFORT[p.thinking] } : {}),
+      ...(p.autoCompactWindow ? { autoCompactWindow: p.autoCompactWindow } : {})
+    }
+    if (Object.keys(flags).length) calls.push(handle.applyFlagSettings(flags))
+    return calls
+  }
+
+  private warnLive(e: unknown): void {
+    tlog.warn(`[${this.tag}] live setter failed (steer still delivered): ${e instanceof Error ? e.message : String(e)}`)
   }
 }

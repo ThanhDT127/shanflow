@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useState } from 'react'
-import type { AgentEngine, FailureKind } from '@shared/protocol'
+import type { AgentEngine, AuthReason, FailureKind } from '@shared/protocol'
 import { useStore, type ThreadItem, type ThreadNotice } from '../../store'
 import { signInCardKind } from '../../store/sign-in-state'
 import { OVERLOAD_TITLE } from '../engines/engine-copy'
@@ -79,8 +79,8 @@ function failureHead(failure: FailureKind, message: string, engine: AgentEngine)
   }
 }
 
-function AuthNotice({ id, message, engine }: { id: string; message: string; engine: AgentEngine }) {
-  const kind = useStore((s) => signInCardKind(engine, message, s))
+function AuthNotice({ id, message, engine, reason }: { reason: AuthReason | undefined; id: string; message: string; engine: AgentEngine }) {
+  const kind = useStore((s) => signInCardKind(engine, reason, s))
   return kind ? <SignInCard id={id} kind={kind} message={message} /> : <ContextNotice {...splitErrorLine(message)} />
 }
 
@@ -91,13 +91,19 @@ export function NoticeRow({ id, notice }: { id: string; notice: ThreadNotice }) 
     case 'stopped':
       return <InterruptNotice />
     case 'failed': {
-      if (notice.failure === 'auth') return <AuthNotice id={id} message={notice.message} engine={engine} />
+      if (notice.failure === 'auth') return <AuthNotice id={id} reason={notice.authReason} message={notice.message} engine={engine} />
       if (notice.failure === 'billing') return <BillingCard id={id} message={notice.message} />
       if (notice.failure === 'refusal' || notice.failure === 'model')
         return <ModelSwitchCard id={id} failure={notice.failure} message={notice.message} />
       if (notice.failure === 'engine') return <EngineFailureCard id={id} message={notice.message} />
       const row = <ContextNotice {...failureHead(notice.failure, notice.message, engine)} />
-      return notice.planLimit ? <PlanLimitNotice id={id}>{row}</PlanLimitNotice> : row
+      return notice.planLimit ? (
+        <PlanLimitNotice id={id} continuedAt={notice.autoContinuedAt}>
+          {row}
+        </PlanLimitNotice>
+      ) : (
+        row
+      )
     }
     case 'send-failed':
       return <ContextNotice {...splitErrorLine(notice.message)} />

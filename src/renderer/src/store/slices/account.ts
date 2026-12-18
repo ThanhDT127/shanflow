@@ -17,6 +17,7 @@ export interface AccountSlice {
   noticeBanners: Record<string, NoticeBanner[]>
   planUsage: PlanUsage | undefined
   setPlanUsage(planUsage: PlanUsage): void
+  refreshPlanUsage(): Promise<void>
   dismissNotice(sessionId: string, key: string): void
 }
 
@@ -26,6 +27,14 @@ export const createAccountSlice: Slice<AccountSlice> = (set) => ({
   planUsage: undefined,
 
   setPlanUsage: (planUsage) => set({ planUsage }),
+
+  async refreshPlanUsage() {
+    try {
+      const planUsage = await window.api.getPlanUsage()
+      if (planUsage) set({ planUsage })
+    } catch {
+    }
+  },
 
   dismissNotice: (sessionId, key) =>
     set((s) => {

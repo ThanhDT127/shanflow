@@ -3,10 +3,11 @@ import { useEffect } from 'react'
 import type { BrowserPage, ToolPush } from '@shared/protocol'
 import { pageTitle } from '../../components/browser/address'
 import { BrowserHost } from '../../components/browser/BrowserHost'
-import { ListToggle } from '../../components/browser/ListToggle'
+import { brwClass, useBrowserListToggle } from '../../components/browser/useBrowserListToggle'
 import { PageColumn } from '../../components/browser/PageColumn'
 import { PageView } from '../../components/browser/PageView'
 import { newPageIn } from '../../components/browser/newPage'
+import { useLocalListSplit } from '../../components/lib/placement/ListLayout'
 import { engineName } from '../../components/browser/state/bound'
 import { browserShownId } from '../../components/browser/state/shown'
 import { pressed } from '../toolKeys'
@@ -22,9 +23,12 @@ export function BrowserWindowView({ sessionId }: { sessionId: string }): React.J
   const t = useT()
   const pages = useStore((s) => s.browserPages[sessionId]) ?? NO_PAGES
   const id = useStore((s) => browserShownId(s, sessionId, true))
-  const listOff = useStore((s) => s.browserListOff)
   const engine = useStore((s) => engineName(s, sessionId))
   const page = pages.find((p) => p.id === id) ?? null
+  const of = { sessionId, pages, selected: page?.id ?? null }
+  const { stop, probe } = useLocalListSplit('browser', true, { host: '.tw-frame' })
+  const mode = !stop.wide ? 'narrow' : stop.beside ? 'beside' : 'hidden'
+  const lt = useBrowserListToggle(stop, mode, page?.id, of)
   useWindowSession(sessionId)
   useEffect(() => {
     document.title = page ? t('files.browser.windowTitle', { title: pageTitle(page) }) : t('files.browser.title')
@@ -35,16 +39,19 @@ export function BrowserWindowView({ sessionId }: { sessionId: string }): React.J
       <ToolWindowFrame
         tool="browser"
         scope={{ kind: 'session', sessionId }}
-        title={<span className="bw-title">{page ? pageTitle(page) : listOff ? t('files.browser.title') : t('files.browser.newPage')}</span>}
+        title={<span className="bw-title">{page ? pageTitle(page) : mode === 'beside' ? t('files.browser.newPage') : t('files.browser.title')}</span>}
         offered={['dock', 'full']}
         waiting={reason ? { dock: reason, full: reason } : undefined}
         beforeBack={() => handOff(sessionId)}
-        {...(listOff ? { lead: <ListToggle /> } : { aside: <PageColumn sessionId={sessionId} pages={pages} selected={page?.id ?? null} /> })}
+        lead={leadToggle(mode, !!page) && lt.toggle}
+        aside={mode === 'beside' ? <PageColumn {...of} toggle={lt.toggle} list={stop.list} /> : null}
       >
-        <div className={page ? 'brw brw-hole' : 'brw'}>
+        <div className={brwClass(lt.cover, page)}>
           <div className="bw-body">
             <PageView page={page} sessionId={sessionId} />
           </div>
+          {lt.slide}
+          {probe}
         </div>
       </ToolWindowFrame>
       <BrowserHost />
@@ -95,3 +102,5 @@ function runKey(sessionId: string, code: string): void {
   if (code === 'BracketLeft') return s.navigateBrowser(shown, 'back')
   if (code === 'BracketRight') s.navigateBrowser(shown, 'forward')
 }
+
+const leadToggle = (mode: string, page: boolean): boolean => mode === 'hidden' || (mode === 'narrow' && page)

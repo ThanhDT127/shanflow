@@ -46,16 +46,6 @@ function useRanOn(agent: WorkflowAgentProgress): { model: string | undefined; ef
   return { model, effort: useSubAgentEffort(agent.agentId, `${agent.state}:${agent.tokens ?? 0}`) }
 }
 
-function Metric({ cap, v }: { cap: string; v: string | undefined }) {
-  if (!v) return null
-  return (
-    <div className="metric">
-      <span className="cap">{cap}</span>
-      <span className="v">{v}</span>
-    </div>
-  )
-}
-
 function DockFact({ v }: { v: string | undefined }) {
   if (!v) return null
   return <span className="sd-v">{v}</span>
@@ -92,38 +82,19 @@ function AgentVitals({
     </>
   )
   return (
-    <>
-      <section className="strip">
-        <div className="liveblk">{state}</div>
-        <Metric cap={t('schedules.form.model')} v={model} />
-        <Metric cap={t('schedules.form.effort')} v={effort} />
+    <section className="strip-dock">
+      <div className="sd-r1">{state}</div>
+      <div className="sd-r2">
+        <DockFact v={model} />
+        <DockFact v={effort && t('schedules.bg.effort', { effort })} />
         {spend && (
           <>
-            <div className="metric">
-              <span className="cap">{t('schedules.insights.tokens')}</span>
-              <span className="v">{tokens ?? '—'}</span>
-            </div>
-            <div className="metric">
-              <span className="cap">{t('schedules.wf.col.tools')}</span>
-              <span className="v">{tools ?? '—'}</span>
-            </div>
+            <span className="sd-v">{withNodes(t('schedules.bg.tokens', { n: NODE[0] }), <b>{tokens ?? '—'}</b>)}</span>
+            <span className="sd-v">{withNodes(t('schedules.wf.toolsSlot', { count: tools ?? 0, n: NODE[0] }), <b>{tools ?? '—'}</b>)}</span>
           </>
         )}
-      </section>
-      <section className="strip-dock">
-        <div className="sd-r1">{state}</div>
-        <div className="sd-r2">
-          <DockFact v={model} />
-          <DockFact v={effort && t('schedules.bg.effort', { effort })} />
-          {spend && (
-            <>
-              <span className="sd-v">{withNodes(t('schedules.bg.tokens', { n: NODE[0] }), <b>{tokens ?? '—'}</b>)}</span>
-              <span className="sd-v">{withNodes(t('schedules.wf.toolsSlot', { count: tools ?? 0, n: NODE[0] }), <b>{tools ?? '—'}</b>)}</span>
-            </>
-          )}
-        </div>
-      </section>
-    </>
+      </div>
+    </section>
   )
 }
 

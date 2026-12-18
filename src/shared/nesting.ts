@@ -71,7 +71,9 @@ export function isSafeReviewTarget(target: ReviewTarget): boolean {
   return true
 }
 
-export type NotStartedWhy = { kind: 'declined' } | { kind: 'ended' } | { kind: 'failed'; message: string }
+export type NotStartedWhy = { kind: 'declined' } | { kind: 'ended' } | { kind: 'busy' } | { kind: 'failed'; message: string }
+
+export const MAX_RUNNING_CHILDREN = 4
 
 export type StartResultLine =
   | { verb: 'started'; title: string; childId: SessionId; engine: AgentEngine; access: string }
@@ -83,7 +85,8 @@ const REPORTS_BACK =
 const DO_IT_HERE = 'The user wants you to do this task yourself, in this session; its brief is below.'
 const WHY_TEXT: Record<Exclude<NotStartedWhy['kind'], 'failed'>, string> = {
   declined: "the user declined. Don't start it again, wait for it, or do it here unless they ask you to.",
-  ended: 'the call ended before the user decided.'
+  ended: 'the call ended before the user decided.',
+  busy: `${MAX_RUNNING_CHILDREN} of your nested sessions are already running, the most at once. Start it again when one of them finishes, or do it here.`
 }
 export const UNAVAILABLE_WHY: Record<EngineUnavailableReason, string> = {
   missing: "it isn't installed",

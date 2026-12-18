@@ -17,7 +17,8 @@ export function useRailGuide(): { up: boolean; close: () => void } {
   const away = useStore(railAway)
   const [up, setUp] = useState(false)
   useEffect(() => {
-    if (!session || !away || !due()) return
+    if (!session || !away) return setUp(false)
+    if (!due()) return
     const t = setTimeout(() => setUp(due()), SETTLE_MS)
     return () => clearTimeout(t)
   }, [session, away])

@@ -30,6 +30,7 @@ export * from './vcs-service'
 export * from './staging-service'
 export * from './presence-monitor'
 export * from './file-list'
+export * from './claude-skill-catalog'
 export * from './project-config-service'
 export * from './pty'
 export * from './timeline-service'
@@ -47,11 +48,14 @@ export * from './app-tool-host'
 export * from './diagram-validator'
 export * from './mcp-approval'
 export * from './engine-mcp-roster'
+export * from './engine-mcp-config'
 export * from './engine-plugins'
+export * from './engine-hooks'
 export * from './engine-palette'
 export * from './external-url-opener'
 export * from './nest-record-store'
 export * from './aside-record-store'
+export * from './side-chat-spend'
 export * from './browser'
 export * from './saved-sites'
 export * from './browser-jars'
@@ -61,7 +65,9 @@ export * from './browser-annotate'
 export * from './terminals'
 export * from './computer'
 export * from './computer-host'
+export * from './chrome-extension'
 export * from './bash-rules'
+export * from './claude-rules'
 export * from './machine-identity'
 export * from './usage-store'
 export * from './usage-transport'
@@ -92,6 +98,7 @@ import type { VcsService } from './vcs-service'
 import type { StagingService } from './staging-service'
 import type { PresenceMonitor } from './presence-monitor'
 import type { FileListPort } from './file-list'
+import type { ClaudeSkillCatalog } from './claude-skill-catalog'
 import type { ProjectConfigService } from './project-config-service'
 import type { Pty } from './pty'
 import type { TimelineService } from './timeline-service'
@@ -105,11 +112,14 @@ import type { UsageTurnSource } from './usage-turn-source'
 import type { AgentEngine } from '@shared/protocol'
 import type { McpApprovalRecord } from './mcp-approval'
 import type { EngineMcpRoster } from './engine-mcp-roster'
+import type { EngineMcpConfig } from './engine-mcp-config'
 import type { EnginePlugins } from './engine-plugins'
+import type { EngineHooks } from './engine-hooks'
 import type { EnginePalette } from './engine-palette'
 import type { ExternalUrlOpener } from './external-url-opener'
 import type { NestRecordStore } from './nest-record-store'
 import type { AsideRecordStore } from './aside-record-store'
+import type { SideChatSpendLog } from './side-chat-spend'
 import type { BrowserPort } from './browser'
 import type { SavedSites } from './saved-sites'
 import type { ScheduleStore } from './schedule-store'
@@ -117,10 +127,13 @@ import type { TerminalsPort } from './terminals'
 import type { FolderLifecycle } from './folder-lifecycle'
 import type { ComputerDesktop } from './computer'
 import type { ComputerHost } from './computer-host'
+import type { ChromeExtension } from './chrome-extension'
 import type { BashRules } from './bash-rules'
+import type { ClaudeRulesService } from './claude-rules'
 import type { TurnNotices } from './turn-notices'
 import type { EngineCarry } from './engine-carry'
 import type { UsageCounter } from './usage-counter'
+import type { WorkflowScript } from './workflow-script'
 import type { CrossAgentRunner } from './cross-agent'
 
 export interface Ports {
@@ -145,6 +158,7 @@ export interface Ports {
   staging: StagingService
   presence: PresenceMonitor
   files: FileListPort
+  claudeSkills?: ClaudeSkillCatalog
   projectConfig: ProjectConfigService
   pty: Pty
   providers?: ProviderPort
@@ -158,22 +172,28 @@ export interface Ports {
   usageTurns?: Partial<Record<AgentEngine, UsageTurnSource>>
   mcpApproval?: McpApprovalRecord
   mcpRosters?: Partial<Record<AgentEngine, EngineMcpRoster>>
+  mcpConfigs?: Partial<Record<AgentEngine, EngineMcpConfig>>
   enginePalette?: Partial<Record<AgentEngine, EnginePalette>>
   enginePlugins?: Partial<Record<AgentEngine, EnginePlugins>>
+  engineHooks?: Partial<Record<AgentEngine, EngineHooks>>
   urlOpener?: ExternalUrlOpener
   nestRecords?: NestRecordStore
   asideRecords?: AsideRecordStore
+  sideChatSpend?: SideChatSpendLog
   browser?: BrowserPort
   savedSites?: SavedSites
   schedules?: ScheduleStore
   terminals?: TerminalsPort
   folders?: FolderLifecycle
   bashRules?: BashRules
+  claudeRules?: ClaudeRulesService
   computer?: ComputerDesktop
   computerHost?: ComputerHost
+  chromeExtension?: ChromeExtension
   turnNotices?: TurnNotices
   carry?: EngineCarry
   usage?: UsageCounter
+  workflowScript?: WorkflowScript
   crossAgents?: Partial<Record<AgentEngine, CrossAgentRunner>>
 }
 export * from './tool-window-host'

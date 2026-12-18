@@ -96,10 +96,11 @@ export class AcpConnection {
 
   public async initialize(
     clientInfo: InitializeParams['clientInfo'],
-    signal: AbortSignal = AbortSignal.timeout(INITIALIZE_TIMEOUT_MS)
+    signal?: AbortSignal
   ): Promise<InitializeResult> {
     const params: InitializeParams = { protocolVersion: 1, clientCapabilities: CLIENT_CAPABILITIES, clientInfo }
-    const result = await this.request<InitializeResult>('initialize', params, signal)
+    const timeout = AbortSignal.timeout(INITIALIZE_TIMEOUT_MS)
+    const result = await this.request<InitializeResult>('initialize', params, signal ? AbortSignal.any([timeout, signal]) : timeout)
     if (result.protocolVersion !== 1) {
       const err = new AcpRpcError(ACP_LOCAL.badVersion, `agy speaks ACP v${String(result.protocolVersion)}, this app speaks v1`)
       this.close('badline', err)

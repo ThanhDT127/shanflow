@@ -48,6 +48,7 @@ function permissionsOf(host: ListenerHost, { session, pipeline }: Live): AcpPerm
     signal: host.signal,
     mode: () => host.mode(),
     requestPermission: (r) => params.requestPermission(session.shared ? { ...r, foreign: true } : r),
+    commandApproved: (id) => pipeline.commands.approved(id),
     known: (id) => pipeline.known(id),
     itemIdOf: (id) => normalizer.itemIdOfHook(id),
     denied: (call) => pipeline.denied(call),

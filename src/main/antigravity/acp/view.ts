@@ -1,10 +1,14 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { ActionCard, FileChange } from '@shared/protocol'
 import { lineDiff } from '@shared/line-diff'
+import { readImageData } from '../../allowed-root'
 import { resultLabel, summarize } from '../../tool-format'
 import type { ToolRef } from '../step-types'
-import { arg, fileChangeOf, isAppServer, toolCard, type ToolOutcome } from '../step-cards'
+import { AGY_PLAN_HANDBACK_TOOL, AGY_PLAN_HANDOFF_TOOL } from '@shared/tool-kind'
+import { arg, fileChangeOf, handOffText, isAppServer, toolCard, type ToolOutcome } from '../step-cards'
+import { AGY_FINISH_TOOL } from '../workflows'
 import type { StepView, ViewCtx } from '../steps'
 import type { AcpPayload, AcpStep, AcpStepUpdate } from './acp-step'
 import { imageDataUrl } from '../images'
@@ -75,7 +79,7 @@ function doneOutcome(tool: ToolRef, acp: AcpPayload, cwd: string): ToolOutcome {
     case 'edit_file':
       return { status: 'done', diff: diffChange(acp, cwd) }
     case 'view_file':
-      return { status: 'done', resultLabel: resultLabel('read', resultText(acp).replace(SHOWING_LINES, '')) }
+      return fileRead(tool, acp, cwd)
     case 'search_directory':
       return { status: 'done', resultLabel: resultLabel('search', resultText(acp)) }
     case 'delete_file':
@@ -84,9 +88,20 @@ function doneOutcome(tool: ToolRef, acp: AcpPayload, cwd: string): ToolOutcome {
     case 'read_url_content':
     case 'search_web':
       return { status: 'done', resultLabel: firstLine(resultText(acp)) || undefined }
+    case AGY_PLAN_HANDOFF_TOOL:
+    case AGY_PLAN_HANDBACK_TOOL:
+      return { status: 'done', output: handOffText(tool) || undefined }
+    case AGY_FINISH_TOOL:
+      return { status: 'done' }
     default:
       return generic(acp)
   }
+}
+
+function fileRead(tool: ToolRef, acp: AcpPayload, cwd: string): ToolOutcome {
+  const image = readImageData(resolve(cwd, arg(tool, 'path')))
+  if (image) return { status: 'done', images: [image] }
+  return { status: 'done', resultLabel: resultLabel('read', resultText(acp).replace(SHOWING_LINES, '')) }
 }
 
 function mcpDone(acp: AcpPayload): ToolOutcome {

@@ -8,7 +8,7 @@ import { useKill } from './KillConfirm'
 import { exitTitle, termHandle } from './termHosts'
 import { TermFind } from './TermFind'
 import { TermViewActions } from './TermViewActions'
-import { HEAD_MARK, HeadButton } from './ItemHead'
+import { HEAD_MARK, HeadButton, HeadEdits } from './ItemHead'
 import { TermItemShell } from './TermItemShell'
 import { WorktreeTag } from './WorktreeTag'
 import { useT } from '../../../i18n'
@@ -72,6 +72,7 @@ export function TerminalItem({
       wide={wide}
       aside={aside}
       className={exit ? 'exited' : ''}
+      itemKey={info.terminalId}
       shell
       asking={kill.asking}
       name={
@@ -87,13 +88,14 @@ export function TerminalItem({
           </span>
         )
       }
-      buttons={
-        exit && (
-          <HeadButton label={t('common.remove')} last onClick={() => void kill.ask()}>
+      edits={
+        <HeadEdits>
+          <HeadButton label={exit ? t('common.remove') : t('files.terminal.kill.tip')} onClick={() => void kill.ask()}>
             {HEAD_MARK.trash}
           </HeadButton>
-        )
+        </HeadEdits>
       }
+      buttons={null}
     >
       <div className="term-stage" ref={stage}>
         <Suspense fallback={<div className="term-view" />}>

@@ -29,8 +29,14 @@
   font-size: var(--fs-label);
 }
 .glance-path b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--git, var(--text));
   font-weight: var(--fw-medium);
+}
+.glance-reader:not(.docked) > .ladder-head {
+  height: 31px;
 }
 .qv-head {
   display: flex;
@@ -104,6 +110,12 @@
   min-height: 0;
   overflow: auto;
   position: relative;
+}
+.glance-find-pin {
+  position: sticky;
+  top: 0;
+  height: 0;
+  z-index: 5;
 }
 .glance-zoom {
   display: contents;
@@ -194,13 +206,11 @@
   order: 3;
   min-height: 0;
   margin-bottom: var(--sp-1);
+  margin-left: auto;
 }
-.glance-reader.docked .glance-path {
+.glance-reader.docked :is(.glance-path, .files-title) {
   flex: 1 1 0;
   line-height: calc(28px * var(--ui-k, 1));
-}
-.glance-reader.docked .seg {
-  margin-left: auto;
 }
 .glance-reader.docked .fv-back {
   margin-right: 0;
@@ -219,7 +229,18 @@
   font-weight: var(--fw-semibold);
   white-space: nowrap;
 }
-.ladder-float.files-float {
+.ladder-head:has(> .files-title + .fvr-root) {
+  height: 31px;
+}
+.ladder-head > .files-title + .fvr-root,
+.fvr-head .fvr-root {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.files-over:is(.ladder-float, .ladder-dock.full) {
   background: var(--panel);
 }
 .files-pick {
@@ -285,6 +306,7 @@
   transform: rotate(180deg);
 }
 .vm.place-dd .vm-btn {
+  height: 24px;
   gap: 3px;
   padding: 0 2px 0 4px;
 }
@@ -506,7 +528,7 @@ mark.fm.cur .sy-punct {
   border-left: 0;
   border-right: 1px solid var(--border);
 }
-:is(.panel, .files-float, .fv-tree-col) .fv-rail.glx-tree {
+:is(.panel, .files-over, .fv-tree-col, .lt-slide) .fv-rail.glx-tree {
   position: static;
   width: auto;
   left: auto;
@@ -591,7 +613,9 @@ mark.fm.cur .sy-punct {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  padding: var(--sp-1) var(--sp-2) var(--sp-2);
+  box-sizing: border-box;
+  height: calc(36px * var(--ui-k, 1));
+  padding: 0 var(--sp-2);
   border-bottom: 1px solid var(--border);
 }
 .fvr-controls .seg,
@@ -663,6 +687,7 @@ mark.fm.cur .sy-punct {
   color: var(--text-3);
 }
 .fvr-body {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow: auto;

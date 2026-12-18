@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useCallback, useMemo, type MutableRefObject } from 'react'
+import { useRef, type MutableRefObject } from 'react'
 import type { FileChange } from '@shared/protocol'
 import { ChangesBrowser } from '../changes/ChangesBrowser'
 import type { CommitPick } from '../changes/ChangesTreeRows'
 import { RecapRow } from '../changes/RecapRow'
 import { DockHead } from './DockHead'
-import { DiffPane, type ChangePicking } from '../../review/DiffPane'
+import { DiffPane } from '../../review/DiffPane'
 import { CommitFoot } from './CommitFoot'
 import { TimeMachine } from '../../review/tm/TimeMachine'
 import { HistoryBody } from '../../review/history/HistoryBody'
@@ -13,21 +13,22 @@ import type { SideTitle } from '../../review/reader/ReaderBar'
 import { fileSteps } from '../../review/reader/fileSteps'
 import { type ReviewVM } from './reviewVm'
 import { useTextAtRef } from '../../review/useTextAtRef'
-import { offBranch, supportsChangePick, type CommitReceipt } from './reviewLogic'
+import { offBranch, type CommitReceipt } from './reviewLogic'
 import { useT, type T } from '../../i18n'
 import { richT } from '../../i18n/rich'
+import { useWindowListToggle } from './useWindowListToggle'
+import { ListEdge } from '../lib/placement/ListStop'
+import type { ListWidth } from '../lib/placement/listRange'
 
 export function ReviewBody({
   rx,
   dock = false,
-  maximized = false,
-  boxBelow = true,
+  listBeside = false,
   openRef
 }: {
   rx: ReviewVM
   dock?: boolean
-  maximized?: boolean
-  boxBelow?: boolean
+  listBeside?: boolean
   openRef?: MutableRefObject<(() => void) | null> | undefined
 }): React.JSX.Element {
   const {
@@ -39,35 +40,21 @@ export function ReviewBody({
     selectFile,
     branchScoped,
     vcs,
-    dockOpen,
-    included,
-    leftOutChanges,
-    toggleChange,
     mdView,
     ignore,
     readerOpts,
     toggleReaderOpt,
     setMdViewPersist,
     setIgnorePersist,
-    setAllIncluded,
     notice
   } = rx
 
   const t = useT()
   const source = useReaderSource(rx)
   const steps = fileSteps(files, selected, selectFile)
-  const commitActive = !branchScoped && !!vcs?.git && dockOpen
-  const isOut = useCallback(
-    (path: string, b: number) => !included.has(path) || (leftOutChanges[path]?.includes(b) ?? false),
-    [included, leftOutChanges]
-  )
-  const perChange = useCallback((f: FileChange) => ignore === 'none' && supportsChangePick(f), [ignore])
-  const picking: ChangePicking = useMemo(
-    () => ({ active: commitActive, isOut, toggle: toggleChange, perChange }),
-    [commitActive, isOut, toggleChange, perChange]
-  )
 
   const box = !branchScoped && vcs?.git ? <CommitFoot cv={rx} vcs={vcs} /> : null
+  const win = useWindowListToggle(rx, dock, commitPick(rx))
   const past = pastBody(rx, dock)
   if (past) return past
   const { alone, receipt, blank } = bodyState(rx)
@@ -77,12 +64,13 @@ export function ReviewBody({
       <span className="vh" role="status" aria-live="polite">
         {notice}
       </span>
-      <div className={bodyClass({ dock, maximized, done: !!receipt })}>
+      <div className={bodyClass({ dock, done: !!receipt })}>
         {receipt ? (
           <CommitDone receipt={receipt} />
         ) : (
         <>
-        {!dock && <WindowList rx={rx} box={box} />}
+        {win.showList && <WindowList rx={rx} box={box} lead={win.listLead} list={win.stop.list} />}
+        {win.slide}
         {activeId != null && (alone ?? (
           <DiffPane
             sessionId={source.sessionId}
@@ -96,7 +84,6 @@ export function ReviewBody({
             onMdView={setMdViewPersist}
             onIgnore={setIgnorePersist}
             onOpt={toggleReaderOpt}
-            picking={branchScoped ? undefined : picking}
             fileNav={steps.nav}
             files={steps.step}
             startAt={rx.startAt}
@@ -104,28 +91,32 @@ export function ReviewBody({
             openFile={rx.openFile}
             srcCommit={vcs?.head}
             ownHead={!dock}
+            lead={win.itemLead}
             openRef={openRef}
             findings={rx.findings}
           />
         ))}
         </>
         )}
+        {win.probe}
       </div>
       {}
-      {(dock ? boxBelow : !!receipt) && box}
+      {!!receipt && !listBeside && box}
     </>
   )
 }
 
-function WindowList({ rx, box }: { rx: ReviewVM; box: React.ReactNode }): React.JSX.Element {
+function WindowList({ rx, box, lead, list }: { rx: ReviewVM; box: React.ReactNode; lead: React.ReactNode; list: ListWidth }): React.JSX.Element {
+  const ref = useRef<HTMLElement>(null)
   return (
-    <aside className="rev-files">
-      <DockHead rx={rx} />
+    <aside className="rev-files" ref={ref}>
+      <DockHead rx={rx} lead={lead} />
       <ChangesBrowser files={rx.files} selectedPath={rx.selected?.path} onSelect={rx.selectFile} commit={commitPick(rx)} />
       {!rx.branchScoped && !rx.dockOpen && rx.activeId != null && (
         <RecapRow sessionId={rx.activeId} onModeChange={rx.saveRecapMode} />
       )}
       {box}
+      <ListEdge list={list} box={() => ref.current} />
     </aside>
   )
 }
@@ -171,10 +162,8 @@ function pastBody(rx: ReviewVM, dock: boolean): React.JSX.Element | null {
   return <TimeMachine sessionId={rx.activeId} prefs={prefs} onExit={rx.toggleTm} />
 }
 
-function bodyClass(s: { dock: boolean; maximized: boolean; done: boolean }): string {
-  return ['rev-body', !s.done && s.dock && 'md-pane', s.maximized && 'maximized']
-    .filter(Boolean)
-    .join(' ')
+function bodyClass(s: { dock: boolean; done: boolean }): string {
+  return !s.done && s.dock ? 'rev-body md-pane' : 'rev-body'
 }
 
 function commitPick(rx: ReviewVM): CommitPick | null {
@@ -183,7 +172,6 @@ function commitPick(rx: ReviewVM): CommitPick | null {
     included: rx.included,
     onToggle: rx.toggleInclude,
     exclude: rx.excludeFiles,
-    partial: (p) => (rx.leftOutChanges[p]?.length ?? 0) > 0,
     setAll: rx.setAllIncluded,
     onTrack: (p) => rx.trackFiles([p])
   }

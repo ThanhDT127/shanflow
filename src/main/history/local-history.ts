@@ -4,7 +4,7 @@ import { promisify } from 'util'
 import { basename, dirname, join } from 'path'
 import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'fs/promises'
 import type { ChangeType, FileChange } from '@shared/protocol'
-import { DIFF, OMITTED, parseUnifiedDiff } from '../changes/diff-parse'
+import { DIFF, parseUnifiedDiff } from '../changes/diff-parse'
 import type { ChangesWatchers } from '../changes/changes-watcher'
 import { logger } from '../platform/logger'
 import { gitIsStub } from '../vcs/git-available'
@@ -12,12 +12,12 @@ import { gitIsStub } from '../vcs/git-available'
 const hlog = logger('local-history')
 
 const MAX_CAPTURE_BYTES = 1_048_576
-const MAX_DIFFED_FILES = 200
 const MAX_POINT_FILES = 1000
 const CAPTURE_CONCURRENCY = 4
+const STORM_QUIET_MS = 60_000
 
 export interface LocalHistoryGit {
-  dirtyPaths(cwd: string): Promise<string[] | null>
+  dirtyPaths(cwd: string, untracked?: boolean): Promise<string[] | null>
   ignoredPaths(cwd: string, paths: string[]): Promise<Set<string>>
   diffPaths(cwd: string, from: string | null, to: string | null): Promise<string>
   indexContent(cwd: string, relPath: string): Promise<Buffer | null>
@@ -45,6 +45,8 @@ interface ProjectState {
   pending: PendingWork
   passRunning: boolean
   resyncHolds: number
+  quietUntil: number
+  quietTimer: ReturnType<typeof setTimeout> | null
 }
 
 export class LocalHistoryCapture {
@@ -68,7 +70,9 @@ export class LocalHistoryCapture {
       release: this.deps.watchers.acquire(cwd, (paths) => this.enqueue(projectId, paths)),
       pending: { kind: 'none' },
       passRunning: false,
-      resyncHolds: 0
+      resyncHolds: 0,
+      quietUntil: 0,
+      quietTimer: null
     }
     this.projects.set(projectId, state)
   }
@@ -77,6 +81,7 @@ export class LocalHistoryCapture {
     const state = this.projects.get(projectId)
     if (!state) return
     state.release()
+    if (state.quietTimer) clearTimeout(state.quietTimer)
     this.projects.delete(projectId)
   }
 
@@ -122,6 +127,7 @@ export class LocalHistoryCapture {
       state.pending = { kind: 'rescan' }
     } else if (state.pending.kind === 'paths') {
       for (const p of paths) state.pending.paths.add(p)
+      if (state.pending.paths.size > MAX_POINT_FILES) state.pending = { kind: 'rescan' }
     } else if (state.pending.kind === 'none') {
       state.pending = { kind: 'paths', paths: new Set(paths) }
     }
@@ -129,7 +135,7 @@ export class LocalHistoryCapture {
   }
 
   private paused(state: ProjectState): boolean {
-    return state.resyncHolds > 0 || this.deps.turnActive(state.projectId)
+    return state.resyncHolds > 0 || Date.now() < state.quietUntil || this.deps.turnActive(state.projectId)
   }
 
   private kick(projectId: string): void {
@@ -163,7 +169,7 @@ export class LocalHistoryCapture {
   ): Promise<void> {
     let candidates: string[]
     if (work.kind === 'rescan') {
-      const dirty = await this.deps.git.dirtyPaths(state.cwd)
+      const dirty = await this.dirtyFew(state.cwd)
       if (dirty === null) return
       candidates = dirty
     } else {
@@ -174,14 +180,10 @@ export class LocalHistoryCapture {
       const ignored = await this.deps.git.ignoredPaths(state.cwd, candidates)
       candidates = candidates.filter((p) => !ignored.has(p))
     }
-    candidates.sort()
-    if (candidates.length > MAX_POINT_FILES) {
-      hlog.warn(`storm for ${projectId}: ${candidates.length} paths, recording first ${MAX_POINT_FILES}`)
-      candidates = candidates.slice(0, MAX_POINT_FILES)
-    }
+    if (candidates.length > MAX_POINT_FILES) return this.quiet(projectId, state, candidates.length)
     if (candidates.length === 0) return
+    candidates.sort()
 
-    const budget = { left: MAX_DIFFED_FILES }
     const rows: Array<FileChange | null> = new Array(candidates.length).fill(null)
     let next = 0
     const worker = async (): Promise<void> => {
@@ -189,7 +191,7 @@ export class LocalHistoryCapture {
         const i = next++
         const rel = candidates[i]
         if (rel === undefined) continue
-        rows[i] = await this.captureFile(state, rel, budget).catch((e) => {
+        rows[i] = await this.captureFile(state, rel).catch((e) => {
           hlog.debug(`capture skipped ${rel}: ${e instanceof Error ? e.message : e}`)
           return null
         })
@@ -201,11 +203,26 @@ export class LocalHistoryCapture {
     if (files.length > 0) this.deps.onExternalPoint(projectId, files)
   }
 
-  private async captureFile(
-    state: ProjectState,
-    rel: string,
-    budget: { left: number }
-  ): Promise<FileChange | null> {
+  private async quiet(projectId: string, state: ProjectState, paths: number): Promise<void> {
+    hlog.warn(`storm for ${projectId}: ${paths} paths, not recorded; next look in ${STORM_QUIET_MS / 1000}s`)
+    state.quietUntil = Date.now() + STORM_QUIET_MS
+    state.absent.clear()
+    await rm(this.shadowDir(projectId), { recursive: true, force: true })
+    if (state.quietTimer) clearTimeout(state.quietTimer)
+    state.quietTimer = setTimeout(() => {
+      state.quietTimer = null
+      state.quietUntil = 0
+      if (this.projects.get(projectId) === state) this.kick(projectId)
+    }, STORM_QUIET_MS)
+    state.quietTimer.unref?.()
+  }
+
+  private async dirtyFew(cwd: string): Promise<string[] | null> {
+    const all = await this.deps.git.dirtyPaths(cwd)
+    return all && all.length > MAX_POINT_FILES ? this.deps.git.dirtyPaths(cwd, false) : all
+  }
+
+  private async captureFile(state: ProjectState, rel: string): Promise<FileChange | null> {
     const live = join(state.cwd, rel)
     const shadow = join(this.shadowDir(state.projectId), rel)
     const liveStat = await stat(live).catch(() => null)
@@ -218,24 +235,22 @@ export class LocalHistoryCapture {
     const hasBaseline = await this.loadBaseline(state, rel, shadow)
     if (!liveStat) {
       if (!hasBaseline) return null
-      const raw = budget.left-- > 0 ? await this.deps.git.diffPaths(state.cwd, shadow, null) : null
+      const raw = await this.deps.git.diffPaths(state.cwd, shadow, null)
       await rm(shadow, { force: true })
       state.absent.add(rel)
       return row(rel, 'D', raw)
     }
-    return this.captureLive(state, rel, { live, shadow, size: liveStat.size, hasBaseline }, budget)
+    return this.captureLive(state, rel, { live, shadow, size: liveStat.size, hasBaseline })
   }
 
   private async captureLive(
     state: ProjectState,
     rel: string,
-    at: { live: string; shadow: string; size: number; hasBaseline: boolean },
-    budget: { left: number }
+    at: { live: string; shadow: string; size: number; hasBaseline: boolean }
   ): Promise<FileChange | null> {
     const { live, shadow, hasBaseline } = at
     if (hasBaseline && (await sameBytes(shadow, live, at.size))) return null
-    const raw =
-      budget.left-- > 0 ? await this.deps.git.diffPaths(state.cwd, hasBaseline ? shadow : null, live) : null
+    const raw = await this.deps.git.diffPaths(state.cwd, hasBaseline ? shadow : null, live)
     if (raw === '') return null
     await mkdir(dirname(shadow), { recursive: true })
     await copyFile(live, shadow)
@@ -276,8 +291,9 @@ export class LocalHistoryCapture {
   private async seedBaseline(projectId: string, cwd: string, absent: Set<string>): Promise<void> {
     try {
       await rm(join(this.deps.shadowRoot, projectId), { recursive: true, force: true })
-      const dirty = await this.deps.git.dirtyPaths(cwd)
-      if (dirty) await this.resyncPaths(projectId, cwd, dirty, absent)
+      const dirty = await this.dirtyFew(cwd)
+      if (dirty && dirty.length > MAX_POINT_FILES) hlog.warn(`baseline for ${projectId}: ${dirty.length} dirty paths, not copied`)
+      else if (dirty) await this.resyncPaths(projectId, cwd, dirty, absent)
     } catch (e) {
       hlog.warn(`baseline seed failed for ${projectId}: ${e instanceof Error ? e.message : e}`)
     }
@@ -296,11 +312,8 @@ function isCandidate(rel: string): boolean {
   return !rel.split('/').includes('..')
 }
 
-function row(rel: string, changeType: ChangeType, raw: string | null): FileChange {
-  const parsed =
-    raw === null
-      ? { hunks: [OMITTED], additions: 0, deletions: 0 }
-      : parseUnifiedDiff(raw)
+function row(rel: string, changeType: ChangeType, raw: string): FileChange {
+  const parsed = parseUnifiedDiff(raw)
   const dir = dirname(rel)
   return {
     path: rel,
@@ -334,11 +347,11 @@ function stdoutOf(e: unknown): string {
 
 export function defaultLocalHistoryGit(): LocalHistoryGit {
   return {
-    async dirtyPaths(cwd) {
+    async dirtyPaths(cwd, untracked = true) {
       if (gitIsStub()) return null
       try {
         const out = (
-          await exec('git', ['status', '--porcelain=v1', '--no-renames', '-uall', '-z'], {
+          await exec('git', ['status', '--porcelain=v1', '--no-renames', untracked ? '-uall' : '-uno', '-z'], {
             cwd,
             maxBuffer: MAX_GIT_BUFFER
           })

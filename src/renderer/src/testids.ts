@@ -20,6 +20,11 @@ export const TEST_IDS = {
   settingsNav: 'settings-nav',
   settingsNavRow: 'settings-nav-row',
   settingsPane: 'settings-pane',
+  extPane: 'ext-pane',
+  extEngineTab: 'ext-engine-tab',
+  extItem: 'ext-item',
+  extItemMore: 'ext-item-more',
+  permRule: 'perm-rule',
   commandPalette: 'command-palette',
   commandPaletteInput: 'command-palette-input',
   searchInput: 'search-input'

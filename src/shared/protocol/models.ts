@@ -49,6 +49,8 @@ export interface SupportedModel {
   displayName: string
   description: string
   displayVersion?: string
+  shortLabel?: string
+  isDefault?: boolean
   supportsEffort?: boolean
   supportedEffortLevels?: EffortLevel[]
   supportsAdaptiveThinking?: boolean

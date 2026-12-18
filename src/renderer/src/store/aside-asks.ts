@@ -61,7 +61,7 @@ async function request(sid: string, ask: AsideAsk): Promise<AsideReply | AsideEr
   try {
     return await api.askAside(sid, ask)
   } catch (e) {
-    return { error: e instanceof Error ? e.message : String(e) }
+    return { reason: 'no-answer', error: e instanceof Error ? e.message : String(e) }
   }
 }
 
@@ -69,7 +69,7 @@ function settled(x: AsideEntry, reply: AsideReply | AsideError): AsideEntry {
   const { askId: _a, askedAt: _t, partial: _p, spent: _s, ...kept } = declineWaiting(x)
   if ('error' in reply) {
     console.error('[aside] ask failed:', reply.error)
-    return { ...kept, failed: true }
+    return { ...kept, failed: true, reason: reply.reason, refused: reply.refused }
   }
   const lookups = reply.lookups.reduce(upsertLookup, kept.lookups)
   return { ...kept, answer: reply.text, lookups, tokens: reply.tokens || undefined, stopped: reply.stopped }

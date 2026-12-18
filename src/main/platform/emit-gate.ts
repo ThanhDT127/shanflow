@@ -15,6 +15,8 @@ const WARN_EVERY = 100
 
 export class EmitGate {
   private ready = false
+  private windowless = false
+  private full = false
   private pending: AgentEvent[] = []
 
   public constructor(
@@ -23,19 +25,22 @@ export class EmitGate {
   ) {}
 
   public emit(event: AgentEvent): void {
-    if (!this.ready) {
-      this.pending.push(event)
-      if (this.pending.length > MAX_PENDING) this.pending.shift()
-      if (this.pending.length % WARN_EVERY === 0) {
-        this.warn(`emit gate closed: ${this.pending.length} events buffered awaiting rendererReady`)
-      }
-      return
+    if (this.ready) return this.send(event)
+    if (this.windowless) return
+    if (this.pending.length === MAX_PENDING) {
+      this.pending.shift()
+      if (!this.full) this.warn(`emit gate closed: ${MAX_PENDING} events buffered, dropping the oldest from now on`)
+      this.full = true
     }
-    this.send(event)
+    this.pending.push(event)
+    if (!this.full && this.pending.length % WARN_EVERY === 0) {
+      this.warn(`emit gate closed: ${this.pending.length} events buffered awaiting rendererReady`)
+    }
   }
 
   public markReady(first: readonly AgentEvent[] = []): void {
     this.ready = true
+    this.full = false
     const buffered = new Set(this.pending)
     const backlog = [...first.filter((e) => !buffered.has(e)), ...this.pending]
     this.pending = []
@@ -48,6 +53,13 @@ export class EmitGate {
 
   public reset(): void {
     this.ready = false
+    this.windowless = false
+    this.full = false
     this.pending = []
+  }
+
+  public close(): void {
+    this.reset()
+    this.windowless = true
   }
 }

@@ -44,14 +44,14 @@ function ThinkingSentence({
   )
 }
 
-export function ThinkingRow({ item, live }: { item: ThinkingItem; live?: boolean | undefined }) {
+export function ThinkingRow({ item }: { item: ThinkingItem }) {
   const t = useT()
   const posture = useThinkingPosture()
   const claim = useStore((s) => s.thinkingClaims[item.id])
   const setThinkingClaim = useStore((s) => s.setThinkingClaim)
   const hidden = posture === 'hidden'
   const departure = useDeparture(item.id)
-  const m = useRibbonMotion({ item, hidden, claim, live, departure })
+  const m = useRibbonMotion({ item, hidden, claim, departure })
 
   const expandable = item.text.length > 0
   const open = expandable && (m.departing && m.byHand ? true : (claim ?? posture === 'expanded'))

@@ -30,13 +30,6 @@ export { providerSegmentReason } from './ProviderBar'
 
 const log = trace('composer')
 
-function rowTitle(m: SupportedModel, engine: AgentEngine, models: SupportedModel[]): string {
-  if (/default/i.test(m.displayName)) return modelShortLabel(m.value, models)
-  const sep = m.description.indexOf('·')
-  if (isExternalEngine(engine) || sep < 0) return m.displayName
-  return m.description.slice(0, sep).trim().replace(/\s*with 1M context/i, ' 1M')
-}
-
 type EmptyRowProps = { engine: AgentEngine; scoped: number; total: number; closeMenu: () => void }
 
 function EngineEmptyRow({ engine, scoped, total, closeMenu }: EmptyRowProps) {
@@ -117,16 +110,15 @@ function ModelPill({
   const { menuRef, onKeyDown, onTrigger } = usePillMenu(open && !!style, () => setPillMenu(() => null))
 
   const scoped = scopeModels(supportedModels, prov, engine)
-  const isLegacyModel = (m: SupportedModel): boolean => !!m.older || /·\s*Legacy\b/i.test(m.description)
-  const current = scoped.filter((m) => !isLegacyModel(m))
-  const legacy = scoped.filter(isLegacyModel)
+  const current = scoped.filter((m) => !m.older)
+  const legacy = scoped.filter((m) => m.older)
   const selectedIsLegacy = legacy.some((m) => m.value === model)
   const olderOpen = showOlder || selectedIsLegacy
 
   const usableProviders = engine !== 'claude' ? [] : providers.filter((p) => !providerSegmentReason(p))
 
   const renderRow = (m: SupportedModel) => {
-    const title = rowTitle(m, engine, supportedModels)
+    const title = modelShortLabel(m.value, supportedModels)
     const isCurrent = m.value === model
     return (
       <div key={m.value}>

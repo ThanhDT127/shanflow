@@ -1,18 +1,39 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { useEffect, useState } from 'react'
 import { ENGINE_NAME } from '@shared/codex'
-import type { AgentEngine, UsageEngine } from '@shared/protocol'
+import type { AgentEngine, ExternalEngine, PlanUsageSample, UsageEngine } from '@shared/protocol'
 import { useStore } from '../../store'
 import { ENGINE_MARK } from '../icons'
 import { useEngineLimits } from '../sidebar/useEngineLimits'
-import { usePlanUsage } from './usePlanUsage'
-import { useEngineLimitHistory } from './useEngineLimitHistory'
+import { usePlanHistory } from './usePlanHistory'
 import { PlanCard } from './PlanCard'
 import { PlanAllLines } from './PlanAllLines'
-import { claudePlan, codexPlan, hasCurve, weeklyBucket, type EnginePlan } from './plan-engines'
+import { claudePlan, hasCurve, limitsPlan, weeklyBucket, type EnginePlan } from './plan-engines'
 
 function PlanMark({ engine }: { engine: AgentEngine }): React.JSX.Element {
   const Mark = ENGINE_MARK[engine]
   return <Mark className="eng-ic" role="img" aria-label={ENGINE_NAME[engine]} />
+}
+
+interface ShownPlan {
+  plan: EnginePlan | null
+  history: PlanUsageSample[]
+  now: number
+}
+
+function useEnginePlan(engine: ExternalEngine, page: UsageEngine): ShownPlan {
+  const ready = useStore((s) => s.engineAuth[engine]?.state === 'ready')
+  const shown = ready && (page === engine || page === 'all')
+  const { limits, now } = useEngineLimits(engine, shown)
+  const history = usePlanHistory(engine, shown)
+  return { plan: limitsPlan(limits, now), history, now }
+}
+
+function pickedPlan(engine: UsageEngine, [codex, agy]: [ShownPlan, ShownPlan], claudeShown: boolean): ShownPlan | undefined {
+  if (engine === 'codex') return codex
+  if (engine === 'antigravity') return agy
+  const plans = [codex, agy].filter((e) => e.plan)
+  return engine === 'all' && !claudeShown && plans.length === 1 ? plans[0] : undefined
 }
 
 export function PlanSection({
@@ -26,22 +47,27 @@ export function PlanSection({
   planCard: boolean
   onPick: (engine: AgentEngine) => void
 }): React.JSX.Element | null {
-  const { plan, history, ready } = usePlanUsage()
-  const codexReady = useStore((s) => s.engineAuth.codex?.state === 'ready')
-  const { limits, now } = useEngineLimits('codex', codexReady && engine !== 'claude')
-  const codexHistory = useEngineLimitHistory('codex', codexReady && engine === 'codex')
+  const plan = useStore((s) => s.planUsage)
+  const refreshPlanUsage = useStore((s) => s.refreshPlanUsage)
+  const [read, setRead] = useState(false)
+  useEffect(() => {
+    void refreshPlanUsage().then(() => setRead(true))
+  }, [refreshPlanUsage])
+  const ready = read || plan !== undefined
+  const history = usePlanHistory('claude', plan !== undefined)
+  const codex = useEnginePlan('codex', engine)
+  const agy = useEnginePlan('antigravity', engine)
   const claude = plan ? claudePlan(plan) : null
-  const codex = codexPlan(limits, now)
+  const all = [claude, codex.plan, agy.plan].filter((p): p is EnginePlan => p !== null)
+  const picked = pickedPlan(engine, [codex, agy], !ready || claude !== null)
 
-  if (engine === 'antigravity') return null
-  if (engine === 'codex') {
-    if (!codex) return null
-    const curve = hasCurve(weeklyBucket(codex.weekly), codexHistory, now)
-    return <PlanCard reading={codex} history={codexHistory} curve={curve} ready mark={<PlanMark engine="codex" />} />
+  if (picked) {
+    if (!picked.plan) return null
+    const curve = hasCurve(weeklyBucket(picked.plan.weekly), picked.history, picked.now)
+    return <PlanCard reading={picked.plan} history={picked.history} curve={curve} ready mark={<PlanMark engine={picked.plan.engine} />} />
   }
-  const both = [claude, codex].filter((p): p is EnginePlan => p !== null)
-  if (engine === 'all' && mixed && both.length > 1)
-    return <PlanCard reading={null} history={[]} ready lines={<PlanAllLines plans={both} onPick={onPick} />} />
+  if (engine === 'all' && mixed && all.length > 1)
+    return <PlanCard reading={null} history={[]} ready lines={<PlanAllLines plans={all} onPick={onPick} />} />
   if (!planCard) return null
   return <PlanCard reading={claude} history={history} ready={ready} mark={mixed && <PlanMark engine="claude" />} />
 }

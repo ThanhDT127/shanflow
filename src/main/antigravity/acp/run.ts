@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomUUID } from 'node:crypto'
-import { AGY_ACP_ID_PREFIX, agyAgentSessionId, agyConversationId } from '@shared/antigravity'
+import { agyAgentSessionId, agyConversationId } from '@shared/antigravity'
 import type { AgentEvent, PermissionMode } from '@shared/protocol'
 import { coalesceDeltas, DELTA_COALESCE_MS, OUTPUT_COALESCE_MS, type CoalescedEmit } from '../../platform/delta-coalescer'
 import { logger } from '../../platform/logger'
@@ -9,7 +9,7 @@ import { steerTraits } from '../../steer-traits'
 import type { AgyTurnEnd } from '../errors'
 import type { LedgerEntry } from '../item-ids'
 import type { PromptLedger } from '../ledger'
-import { newConversationId, type RunKind } from '../conversation'
+import type { RunKind } from '../conversation'
 import { turnEndOf, TurnChanges } from '../turn-outcomes'
 import { StreamedTokens } from './streamed-tokens'
 import { AcpCompaction, isCompactionUpdate, runKindOf } from './compact'
@@ -21,7 +21,7 @@ import { failedEnd, failureOf, isPassing, spokenEnd } from './run-end'
 import { attachedTurn, type AttachedTurn } from './run-attached'
 import { clearConversation, compactHost, listenerHost, liveHost, steerHost, type RunParts } from './run-hosts'
 import { runListener } from './run-listener'
-import { newLive, newNormalizer, openSession, turnClock } from './run-open'
+import { newLive, newNormalizer, openSession, runCid, turnClock } from './run-open'
 import { AcpPrompts, IMAGES_LEFT_OUT } from './run-prompts'
 import { RunTitle } from './run-title'
 import type { AcpSession } from './sessions'
@@ -69,6 +69,7 @@ export class AcpRun implements AgentRun {
   private ending = false
   private ended = false
   public readonly generateSessionTitle = (): Promise<string | null> => this.title.named
+  public readonly stopsTurn = (taskId: string): boolean => !!this.live && this.live.workflows.has(taskId)
 
   public constructor(
     private readonly deps: AcpRunDeps,
@@ -81,7 +82,7 @@ export class AcpRun implements AgentRun {
     this.kind = runKindOf(params.prompt, deps.profile)
     this.mode = params.permissionMode
     this.emitter = coalesceDeltas((e) => this.emitNow(e), DELTA_COALESCE_MS, OUTPUT_COALESCE_MS)
-    this.cid = params.resume === undefined ? `${AGY_ACP_ID_PREFIX}${newConversationId()}` : agyConversationId(params.resume)
+    this.cid = runCid(deps, params)
     this.ledger = deps.ledgers.of(this.cid)
     this.window = deps.records.latestUsage(this.cid)?.contextWindow ?? 0
     this.normalizer = newNormalizer({ deps, params, turnId: this.turnId, ledger: this.ledger, cid: () => this.cid })

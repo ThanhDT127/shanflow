@@ -37,14 +37,14 @@ import {
   proposeStdinAnswers,
   steerSmartRun
 } from './agent-adapter'
-import { defaultPorts, toolWindowPorts } from './wiring'
+import { defaultPorts, toolWindowPorts, wirePhone } from './wiring'
 import { getContextStats } from './stats/context-stats'
 import { getUsageStats } from './stats/usage-stats'
 import { UsageStatsCache } from './stats/usage-stats-cache'
 import { readFileForViewer, resolveWithin } from './file-viewer/file-viewer'
 import { ChangesWatchers } from './changes/changes-watcher'
 import { LocalHistoryCapture, defaultLocalHistoryGit } from './history/local-history'
-import { emit, getMainWindow, hasLiveMainWindow, pushPtyData, reopenMainWindow, showSession, wireMainWindow } from './windows/main-window'
+import { emit, getMainWindow, hasLiveMainWindow, observeForPhone, pushPtyData, reopenMainWindow, showSession, wireMainWindow } from './windows/main-window'
 import { wireImages } from './boot/tool-images-wiring'
 import { ToolWindowRegistry } from './windows/tool-windows'
 import { TOOL_WINDOW_SPECS } from './windows/tool-window-specs'
@@ -68,8 +68,7 @@ const locales = wireLocales(ports, refreshAppMenu)
 ports.turnNotices = electronTurnNotices(showSession)
 ports.planUsage.recall(ports.planUsageCache?.get()?.usage.modelScoped ?? [])
 const nearLimit = wireNearLimit(ports, emit, ports.planUsage)
-const analytics = wireAnalytics(ports.analytics)
-ports.usage = analytics
+const { analytics, growth } = wireAnalytics(ports, emit)
 const updates = wireUpdates(ports.machine, emit, analytics, (manifest) => ports.codexEngine?.releaseManifest?.(manifest))
 const signedIn = signedInOnce(analytics)
 const claudeSignedIn = claudeSignInCounter(analytics, signedIn, { login: claudeLogin, account: claudeAccount })
@@ -84,7 +83,7 @@ const timelineConsumers = new TimelineConsumers({
   resyncCheckpoint: (projectId, files) => void localHistory.resyncCheckpoint(projectId, files)
 })
 
-const sessionEvents = fanOutSessionEvents({ emit, watchRegistry, nearLimit, toolWindows, usage: new UsageEventTap(analytics, ports.sessionStore, signedIn) })
+const sessionEvents = fanOutSessionEvents({ emit, watchRegistry, nearLimit, toolWindows, usage: new UsageEventTap(analytics, ports.sessionStore, signedIn), asks: growth })
 const agyQuota = limitFeed(ports, 'antigravity')
 const manager: SessionManager = new SessionManager(
   (e) => {
@@ -173,7 +172,7 @@ function reconcileLocalHistory(): void {
   for (const p of ports.projectStore.listProjects()) localHistory.start(p.id, p.path)
 }
 
-function readReviewFile(sessionId: string, relPath: string): FileContent {
+async function readReviewFile(sessionId: string, relPath: string): Promise<FileContent> {
   const session = manager.listSessions().find((s) => s.id === sessionId)
   if (!session) return { kind: 'missing', path: relPath }
   const abs = resolveWithin(sessionRoot(session), relPath)
@@ -187,9 +186,9 @@ const forgetClaude = (): void => {
   ports.planUsage.forget()
   manager.planUsageReader.forget()
 }
-
 const ctx: HandlerContext = {
   manager,
+  phone: wirePhone({ handlers: () => handlers, emit, observe: observeForPhone }),
   sessionStore: ports.sessionStore,
   projectStore: ports.projectStore,
   projectLinkStore: ports.projectLinks!,
@@ -204,6 +203,7 @@ const ctx: HandlerContext = {
   remoteSync: manager.remote,
   updates,
   analytics,
+  asks: growth.asks,
   quit: quitGate,
   watches: watchRegistry,
   timelineConsumers,
@@ -213,10 +213,11 @@ const ctx: HandlerContext = {
   antigravityEngine: ports.antigravityEngine,
   browser: ports.browser,
   computer: ports.computer,
+  chromeExtension: ports.chromeExtension,
   toolWindows,
   emit,
   getMainWindow,
-  ...wireImages(),
+  ...wireImages(ports),
   readReviewFile,
   detectAccount: async () => ({ claude: claudeAccount() }),
   claudeSignIn,
@@ -231,13 +232,14 @@ const ctx: HandlerContext = {
   }),
   contextStats: (filters) => getContextStats(ports.sessionStore, ports.projectStore, filters),
   usageStats: (filters) =>
-    usageCache.remember(filters, getUsageStats(ports.sessionStore, ports.projectStore, filters, ports.usageTurns)),
+    usageCache.remember(filters, getUsageStats([ports.sessionStore, ports.projectStore], filters, ports.usageTurns, ports.sideChatSpend)),
   cachedUsageStats: (filters) => usageCache.get(filters)
 }
 
 wireEngineEvents(ctx.codexEngine, emit, nearLimit.monitor, manager.projectAdmin)
 wireAccounts(ports, claudeEngineAccount(claudeSignIn, probedSignIn, forgetClaude), nearLimit.monitor, emit)
 ctx.codexEngine.remote.onStatus((status) => emit({ type: 'codex.remote', status }))
+ports.chromeExtension?.onStatus((status) => emit({ type: 'chromeExtension.status', status }))
 ports.antigravityEngine?.sessionRemote?.onStatus((sessionId, status) => emit({ type: 'sync.status', sessionId, status }))
 agyQuota?.onLimits((limits) => emit({ type: 'engine.limits', limits }))
 for (const engine of externalEngines(ports)) {
@@ -245,9 +247,7 @@ for (const engine of externalEngines(ports)) {
   countEngineAuth(engine, analytics, signedIn, engine.engine)
 }
 wireMcpRosterEvents(ports.mcpRosters, emit)
-
 const handlers = allHandlers(ctx)
-
 registerIpcChannels(handlers, (msg, senderId) => terminalWindow.input(msg, senderId), toolWindows)
 
 if (!app.isPackaged && process.env['CCUI_DEBUG_PORT']) {
@@ -275,7 +275,7 @@ const lifecycle = registerAppLifecycle({
   ensureProxy: () => ports.providers.ensureProxy(),
   reconcileLocalHistory,
   importSessions: () => manager.projectAdmin.importAllSessions(),
-  quitting: (via, busy) => analytics.quit(via, busy),
+  ...growth.quitHooks({ relaunches: () => quitGate.reopens || updates.restarting(), raiseWindow: () => reopenMainWindow('quit question') }),
   installUpdate: () => updates.installOnQuit(),
   shutdown: {
     disposeManager: () => {

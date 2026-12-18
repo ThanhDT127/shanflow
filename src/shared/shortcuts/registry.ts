@@ -112,7 +112,7 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
   { id: 'rail.files', label: 'Files', group: 'panels', mac: [{ ...A, key: 'e' }], router: true, menu: { name: 'view', accessKey: 'F' } },
   { id: 'rail.changes', label: 'Changes', group: 'panels', mac: [{ ...A, key: 'd' }], router: true, menu: { name: 'view', accessKey: 'G' }, synonyms: ['diff', 'review'] },
   { id: 'rail.terminal', label: 'Terminal', group: 'panels', mac: [{ ctrl: true, code: 'Backquote' }], router: true, forcedFromPage: true, menu: { name: 'view', accessKey: 'T' }, synonyms: ['shell'] },
-  { id: 'rail.tasks', label: 'Background Tasks', group: 'panels', mac: [{ ...AS, key: 'j' }], router: true, forcedFromPage: true, menu: { name: 'view', accessKey: 'K' } },
+  { id: 'rail.tasks', label: 'Background Tasks', group: 'panels', mac: [{ ...AS, key: 'u' }], router: true, forcedFromPage: true, menu: { name: 'view', accessKey: 'K' } },
   { id: 'newInPanel', label: 'New in Panel', group: 'panels', mac: [{ ...A, key: 't' }], router: true, forcedFromPage: true, synonyms: ['new terminal', 'new page', 'new side chat'] },
   { id: 'workflow', label: 'Current Workflow', group: 'panels', mac: [{ ...AS, key: 't' }], router: true, forcedFromPage: true, menu: { name: 'view', accessKey: 'W' }, synonyms: ['workflow', 'workflows'] },
   ...[1, 2, 3, 4, 5].map(

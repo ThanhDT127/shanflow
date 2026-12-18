@@ -1,7 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { PermissionMode } from '@shared/protocol'
 import type { SavedSites } from '../ports'
 
 export type GrantScope = 'once' | 'turn' | 'session'
+
+export function opensSites(mode: PermissionMode | undefined): boolean {
+  return mode === 'auto' || mode === 'bypass'
+}
 
 interface Grants {
   once: Set<string>
@@ -9,7 +14,7 @@ interface Grants {
   session: Set<string>
   opened: Set<string>
   denied: Set<string>
-  bypass: boolean
+  opens: boolean
 }
 
 const NONE_SAVED: Pick<SavedSites, 'has'> = { has: () => false }
@@ -36,9 +41,9 @@ export class SiteAccess {
     this.of(sessionId)[scope].add(host)
   }
 
-  public openUnderBypass(sessionId: string, host: string): boolean {
+  public openItself(sessionId: string, host: string): boolean {
     const grants = this.bySession.get(sessionId)
-    if (!grants?.bypass || grants.denied.has(host)) return false
+    if (!grants?.opens || grants.denied.has(host)) return false
     grants.opened.add(host)
     return true
   }
@@ -53,12 +58,12 @@ export class SiteAccess {
     return this.bySession.get(sessionId)?.denied.has(host) ?? false
   }
 
-  public setBypass(sessionId: string, bypass: boolean): void {
-    this.of(sessionId).bypass = bypass
+  public setOpensSites(sessionId: string, opens: boolean): void {
+    this.of(sessionId).opens = opens
   }
 
   public follows(sessionId: string, host: string): boolean {
-    return this.allows(sessionId, host, true) || this.openUnderBypass(sessionId, host)
+    return this.allows(sessionId, host, true) || this.openItself(sessionId, host)
   }
 
   public endTurn(sessionId: string): void {
@@ -72,7 +77,7 @@ export class SiteAccess {
     grants.turn.clear()
     grants.opened.clear()
     grants.denied.clear()
-    grants.bypass = false
+    grants.opens = false
   }
 
   public revoke(sessionId: string): void {
@@ -88,7 +93,7 @@ export class SiteAccess {
         session: new Set(),
         opened: new Set(),
         denied: new Set(),
-        bypass: false
+        opens: false
       }
       this.bySession.set(sessionId, grants)
     }

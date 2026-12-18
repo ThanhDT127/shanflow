@@ -58,6 +58,7 @@ export class StopFlow {
     const run = this.parts.registry.liveRun(sessionId) ?? this.parts.warmPark.parkedRun(sessionId)
     if (!run) return
     slog.info(`[${sessionId.slice(0, 8)}] stopTask(${taskId.slice(0, 8)})`)
+    if (run.stopsTurn?.(taskId)) return this.interrupt(sessionId)
     await bestEffort(slog, `[${sessionId.slice(0, 8)}] stopBackgroundTask (a per-task Stop must never fail)`, () =>
       run.stopBackgroundTask?.(taskId)
     )
@@ -105,8 +106,5 @@ export class StopFlow {
       this.seams.events.publish('steerRecovered', sessionId, recoveredSteer(v))
     }
     if (active || answering) await run.interrupt()
-    await bestEffort(slog, `[${sessionId.slice(0, 8)}] reapBackgroundTasks (a Stop must never fail)`, () =>
-      run.reapBackgroundTasks?.()
-    )
   }
 }

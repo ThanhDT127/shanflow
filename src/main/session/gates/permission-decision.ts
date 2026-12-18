@@ -40,7 +40,7 @@ export function validated(decision: PermissionDecision, request: PermissionReque
   if (decision === 'turn-off') return request.approvalKind === 'computerEnable' ? 'turn-off' : 'deny'
   if (decision === 'deny' || needsConfirm(request.danger)) return decision === 'deny' ? 'deny' : 'allow-once'
   let d = decision
-  if (d === 'allow-all-commands' && !isCommandTool(request.toolName)) d = 'allow-session'
+  if (d === 'allow-all-commands' && !isCommandTool(request.toolName, request.approvalKind)) d = 'allow-session'
   if ((d === 'allow-session' || d === 'allow-all-commands') && request.canSession === false) d = 'allow-once'
   if (d === 'allow-turn' && request.canTurn === false) d = 'allow-once'
   return d
@@ -63,7 +63,7 @@ function approvalFacts(
 ): ApprovalFacts & { approvalKind?: ApprovalKind } {
   const { summary: _summary, detail: _detail, ...facts } = approval ?? { summary: '', detail: '' }
   const command =
-    isCommandTool(toolName) && !approval?.stdin && typeof input.command === 'string'
+    isCommandTool(toolName, approval?.approvalKind) && !approval?.stdin && typeof input.command === 'string'
       ? commandPrefix(input.command)
       : undefined
   return { canTurn: true, canSession: true, ...facts, ...(command ? { commandPrefix: command } : {}) }

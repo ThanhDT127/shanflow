@@ -163,7 +163,7 @@ export class CodexRun implements AgentRun {
     for (const release of this.bindings.splice(0)) release()
     this.handle = handle
     this.threadId = threadId
-    if (opened) this.deps.loaded.mark(threadId, handle.generation, this.parts.opener.limit(handle))
+    if (opened) this.deps.loaded.mark(threadId, handle.generation, this.parts.opener.shape(handle))
     this.parts.frames.bind(threadId)
     const { sessionId, cwd } = this.params
     const listener: ThreadListener = {
@@ -182,11 +182,11 @@ export class CodexRun implements AgentRun {
 
   private startFailed(err: unknown): void {
     if (this.ended) return
-    const { message, failure } = failureNotice(startErrorCopy(err), this.parts.opener.serverVersion())
+    const { message, failure, authReason } = failureNotice(startErrorCopy(err))
     if (this.latched) log.info(`[${this.params.sessionId.slice(0, 8)}] start ended under Stop: ${message}`)
     else {
       this.returned = this.parts.steer.returnUnfolded()
-      this.reported = this.parts.outcomes.fail(message, failure)
+      this.reported = this.parts.outcomes.fail(message, failure, authReason)
     }
     this.abandon()
   }
@@ -219,8 +219,7 @@ export class CodexRun implements AgentRun {
   }
 
   private keepPartial(): void {
-    const partial = this.parts.normalizer.streamingPartial()
-    if (partial?.text.trim()) this.params.onInterruptedPartial?.(partial.itemId, partial.text)
+    this.parts.normalizer.keepPartial(this.params.onInterruptedPartial)
   }
 
   private abandon(): void {

@@ -3,13 +3,15 @@ import { useEffect, useState } from 'react'
 import type { SmartRunView } from '@shared/protocol'
 import { useStore } from '../../store'
 import { isShell, termShown } from '../../store/term-items'
+import { runRunning, runningFirst } from '../dock/terminal/runningFirst'
 import { inFolder, runWorktreeOf } from './runFolder'
 import { trace } from '../lib/trace'
 import { FactDot } from '../lib/FactDot'
 import { ConfirmSheet } from '../sidebar/FamilySheets'
-import { asksFirst } from './runMeta'
-import { SmartRunMark, SmartRunRowView } from './SmartRunRowView'
+import { SmartRunRowView } from './SmartRunRowView'
 import { GroupHead } from '../dock/terminal/GroupHead'
+import { CommandLine } from './CommandLine'
+import { findIcon } from './CommandLineMenus'
 import { useT } from '../../i18n'
 
 const log = trace('smartrun')
@@ -21,7 +23,7 @@ export function SmartRunsGroup({ projectId }: { projectId: string }): React.JSX.
   const runs = useStore((s) => s.smartRuns[projectId])
   const folder = useStore((s) => runWorktreeOf(s, s.activeId)?.path)
   const loadSmartRuns = useStore((s) => s.loadSmartRuns)
-  const openNewSmartRun = useStore((s) => s.openNewSmartRun)
+  const findHowToRun = useStore((s) => s.findHowToRun)
   const selectedId = useStore((s) => {
     const shown = termShown(s)
     return shown && !isShell(shown) ? shown.id : null
@@ -32,24 +34,33 @@ export function SmartRunsGroup({ projectId }: { projectId: string }): React.JSX.
   }, [projectId, loadSmartRuns])
 
   const list = inFolder(runs ?? [], folder)
-  const openNew = (): void => {
-    log('newrun.open', { projectId })
-    openNewSmartRun(projectId)
+  const find = (): void => {
+    log('find', { projectId })
+    void findHowToRun(projectId)
   }
   return (
     <div className="srun-group" role="group" aria-label={t('composer.run.group')}>
-      <GroupHead icon={<SmartRunMark />} label={t('composer.run.group')} add={{ label: t('composer.run.new'), onClick: openNew }} />
-      {list.map((run) => (
+      <GroupHead
+        label={t('composer.run.group')}
+        count={list.length}
+        add={list.length ? { label: t('composer.run.find'), icon: findIcon(), onClick: find } : undefined}
+      />
+      {runningFirst(list, runRunning).map((run) => (
         <SmartRunRow key={run.id} run={run} selected={run.id === selectedId} />
       ))}
-      {list.length === 0 && <div className="grp-empty">{t('composer.run.empty')}</div>}
+      <CommandLine projectId={projectId} />
+      {list.length === 0 && (
+        <button type="button" className="find-row" onClick={find}>
+          <span className="fr-ic">{findIcon()}</span>
+          {t('composer.run.find')}
+        </button>
+      )}
     </div>
   )
 }
 
 function SmartRunRow({ run, selected }: { run: SmartRunView; selected: boolean }): React.JSX.Element {
   const enterSmartRun = useStore((s) => s.enterSmartRun)
-  const openSmartRunConfirm = useStore((s) => s.openSmartRunConfirm)
   const runSmartRun = useStore((s) => s.runSmartRun)
   const stopSmartRun = useStore((s) => s.stopSmartRun)
   const openRunAddress = useStore((s) => s.openRunAddress)
@@ -63,11 +74,7 @@ function SmartRunRow({ run, selected }: { run: SmartRunView; selected: boolean }
         pending={pending}
         selected={selected}
         onOpen={() => enterSmartRun(run.id)}
-        onRun={() => {
-          if (!asksFirst(run)) return runSmartRun(run.id)
-          enterSmartRun(run.id)
-          openSmartRunConfirm(run.id)
-        }}
+        onRun={() => runSmartRun(run.id)}
         onStop={() => stopSmartRun(run.id)}
         onOpenAddress={openRunAddress}
         onRename={(name) => updateSmartRun(run.id, { name })}
@@ -78,7 +85,7 @@ function SmartRunRow({ run, selected }: { run: SmartRunView; selected: boolean }
   )
 }
 
-function RemoveRunSheet({ run, onClose }: { run: SmartRunView; onClose: () => void }): React.JSX.Element {
+export function RemoveRunSheet({ run, onClose }: { run: SmartRunView; onClose: () => void }): React.JSX.Element {
   const t = useT()
   const deleteSmartRun = useStore((s) => s.deleteSmartRun)
   const running = run.status === 'running'

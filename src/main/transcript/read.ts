@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { closeSync, fstatSync, openSync, readFileSync, readSync } from 'fs'
+import { open } from 'fs/promises'
 import type { TranscriptFrame } from '../history/transcript-frame'
 
 export const MAX_READ_BYTES = 8 * 1024 * 1024
@@ -28,6 +29,22 @@ export function readTrailing(file: string, maxBytes: number): TrailingRead {
 
 export function readTranscript(file: string): string {
   return readTrailing(file, MAX_READ_BYTES).raw
+}
+
+export async function readTranscriptAsync(file: string): Promise<string> {
+  const handle = await open(file, 'r')
+  try {
+    const size = (await handle.stat()).size
+    const length = Math.min(size, MAX_READ_BYTES)
+    const buf = Buffer.allocUnsafe(length)
+    const { bytesRead } = await handle.read(buf, 0, length, size - length)
+    const text = buf.toString('utf8', 0, bytesRead)
+    if (size <= MAX_READ_BYTES) return text
+    const nl = text.indexOf('\n')
+    return nl >= 0 ? text.slice(nl + 1) : text
+  } finally {
+    await handle.close()
+  }
 }
 
 export function parseFrameLine(line: string): TranscriptFrame | undefined {

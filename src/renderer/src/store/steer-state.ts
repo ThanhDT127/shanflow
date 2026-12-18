@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { unnamedFiles } from '@shared/attachments'
+import { sentNotes } from '@shared/page-notes'
 import type { QueuedPrompt, State, ThreadItem } from './types'
 import { trace } from '../components/lib/trace'
 import { landsAtFold } from './steer-tail'
@@ -26,6 +27,7 @@ export function userBubble(id: string, prompt: BubblePrompt, inFlight: boolean):
   const { text, files, doc, terminalOutput } = prompt
   const images = [...(prompt.images ?? []), ...(prompt.pageNotes?.images ?? [])]
   const named = unnamedFiles(text, files?.map((f) => f.name) ?? [])
+  const notes = prompt.pageNotes ? sentNotes(prompt.pageNotes) : []
   return {
     id,
     role: 'user',
@@ -35,6 +37,7 @@ export function userBubble(id: string, prompt: BubblePrompt, inFlight: boolean):
     at: Date.now(),
     ...(doc ? { doc } : {}),
     ...(terminalOutput?.length ? { terminalOutput } : {}),
+    ...(notes.length ? { pageNotes: notes } : {}),
     ...(inFlight ? { steer: 'steering' as const } : {})
   }
 }

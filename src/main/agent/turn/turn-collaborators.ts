@@ -1,12 +1,14 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { Options, Query, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { InputQueue } from '../../input-queue'
+import { loadRewindRoots } from '../../transcript/rewind-sidecar'
 import { readTranscript, seedPlanFromTranscript, transcriptPath } from '../../transcript'
 import { buildUserMessage, logImageTurn } from '../messages'
 import { createMessageBus } from '../message-bus'
 import { createBrowserServer } from '../browser-tools'
 import { createTerminalServer } from '../terminal-tools'
 import { createComputerServer } from '../computer-tools'
+import { createChromeExtServer } from '../chrome-ext-tools'
 import { logger } from '../../platform/logger'
 import type { StartTurnParams } from '../types'
 import { buildTurnOptions } from './options'
@@ -125,7 +127,7 @@ export async function seedResumedPlan({ cwd, resume }: StartTurnParams, actions:
   } catch {
     return
   }
-  const seed = await seedPlanFromTranscript(raw)
+  const seed = await seedPlanFromTranscript(raw, loadRewindRoots(resume))
   actions.seedPlan(seed.taskMap, seed.list)
 }
 
@@ -166,6 +168,7 @@ function buildRouter(seed: CollaboratorSeed, p: RouterParts): MessageRouter {
     actions: p.actions,
     requestedModel: () => p.settings.model(),
     skillNames: p.skillNames,
+    onInitSkills: (names) => params.onInitSkills?.(params.cwd, names),
     markFirstToken: () => timing.markFirst(),
     onCommandLifecycle: seed.onCommandLifecycle,
     onSdkInit: (agentSessionId) => {
@@ -186,6 +189,7 @@ function buildOptions(seed: CollaboratorSeed, settings: LiveSettings, router: Me
     browser: createBrowserServer(params.appTools, params.sessionId),
     terminal: createTerminalServer(params.appTools, params.sessionId),
     computer: createComputerServer(params.appTools, params.sessionId),
+    chromeExt: params.chromeExtension ? createChromeExtServer(params.appTools, params.sessionId) : undefined,
     abort: seed.abort,
     onStderr: seed.onStderr,
     onCompactSummary: (summary) => router.onCompactSummary(summary)

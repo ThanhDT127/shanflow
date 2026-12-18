@@ -40,6 +40,7 @@ export interface TurnHost {
   liveRun(sessionId: string): AgentRun | undefined
   turnTargetHint(sessionId: string): string | undefined
   isSendTrusted(fromSessionId: string, targetId: string, allApplies: boolean): boolean
+  isBypass(sessionId: string): boolean
 }
 
 export interface TurnStarter {
@@ -86,7 +87,8 @@ export class MessageHub {
               attachments: p.attachments,
               mention: p.mention,
               clientMsgId: p.clientMsgId,
-              delivery: p.steer ? 'steer' : 'fresh'
+              delivery: p.steer ? 'steer' : 'fresh',
+              now: p.now
             })
             .catch((err: unknown) =>
               dlog.warn(`[${id.slice(0, 8)}] queued prompt delivery failed (${err instanceof Error ? err.message : String(err)})`)
@@ -114,6 +116,7 @@ export class MessageHub {
       loop: this.loop,
       bumpInbox: (targetId, fromId) => this.inbox.bump(targetId, fromId),
       inject: (targetId, msg) => this.delivery.inject(targetId, msg),
+      reportSend: (parentId, row, inTurn) => this.reports.deliverSend(parentId, row, inTurn),
       steerIn: (targetId, msg) => this.delivery.steerIn(targetId, msg)
     })
   }
@@ -138,6 +141,10 @@ export class MessageHub {
 
   public deliverReport(parentId: string, row: ChildReportRow, quiet = false): void {
     this.reports.deliver(parentId, row, quiet)
+  }
+
+  public tookSend(childId: string): boolean {
+    return this.reports.tookSend(childId)
   }
 
   public takeHeldReport(sessionId: string): string | undefined {
@@ -200,7 +207,7 @@ export class MessageHub {
   public sendQueuedNow(sessionId: string, clientMsgId: string): void {
     const row = this.queue.ownItem(sessionId, clientMsgId)
     if (row && isBareCommand(row.text) && this.host.liveRun(sessionId)) return
-    this.queue.takeOwn(sessionId, clientMsgId, (item) => this.delivery.deliverOwn(sessionId, item))
+    this.queue.takeOwn(sessionId, clientMsgId, (item) => this.delivery.deliverOwn(sessionId, item, true))
   }
 
   public sendOwnNow(sessionId: string, text: string, answer?: QuestionAnswer): void {

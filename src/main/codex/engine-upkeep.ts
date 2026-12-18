@@ -1,10 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { ActiveTurns } from './active-turns'
-import type { CommandLedger } from './command-ledger'
+import { BackgroundCommands } from './background-commands'
+import type { CommandLedger, ReapTarget } from './command-ledger'
 import type { CommandReaper } from './command-reaper'
 import type { IdleDelays } from './env'
 import { IdleShutdown, type IdleShutdownParts } from './idle-shutdown'
 import { IdleThreads, type IdleThreadsParts } from './idle-threads'
+import { unloadedThreadOf } from './loaded-threads'
 import { reapOrphans } from './orphan-reap'
 import type { RunRegistry } from './run-registry'
 import type { ServerNotification } from './server/protocol/ServerNotification'
@@ -15,6 +17,7 @@ export type UpkeepParts = IdleShutdownParts &
 
 export class EngineUpkeep {
   public readonly activeTurns = new ActiveTurns()
+  public readonly background: BackgroundCommands
   private readonly shutdown: IdleShutdown
   private readonly threads: IdleThreads
   private recyclePending = false
@@ -22,16 +25,21 @@ export class EngineUpkeep {
   public constructor(private readonly parts: UpkeepParts, delays: IdleDelays = {}) {
     this.shutdown = new IdleShutdown(parts, delays.serverMs)
     this.threads = new IdleThreads({ ...parts, activeTurns: this.activeTurns }, delays.threadMs)
+    this.background = new BackgroundCommands({ ledger: parts.ledger, sinkOf: (id) => parts.registry.sinkOf(id), reap: (t) => this.reapOne(t) })
     parts.registry.watch({ bound: (id) => this.threads.bound(id), released: (id) => this.threads.released(id), settled: () => this.settled() })
   }
 
   public observe(n: ServerNotification): void {
-    this.shutdown.active()
+    if (unloadedThreadOf(n) === undefined) this.shutdown.active()
     this.activeTurns.observe(n)
+    this.background.observe(n)
   }
   public touch(): void { this.shutdown.touch() }
   public arm(): void { this.shutdown.arm() }
-  public dropThread(threadId: string): void { this.threads.dropped(threadId) }
+  public dropThread(threadId: string): void {
+    this.threads.dropped(threadId)
+    this.background.dropThread(threadId)
+  }
   public releaseThread(threadId: string): void { this.threads.released(threadId) }
 
   public recycleWhenIdle(): void {
@@ -46,6 +54,11 @@ export class EngineUpkeep {
     this.recycleIfIdle()
   }
 
+  private async reapOne(target: ReapTarget): Promise<void> {
+    const pid = this.parts.supervisor.current()?.pid
+    if (pid !== undefined) await this.parts.reaper.reap(pid, [target], this.parts.ledger.openOutside([]).filter((t) => t !== target))
+  }
+
   private recycleIfIdle(): void {
     if (!this.recyclePending || !this.parts.registry.idle()) return
     this.recyclePending = false
@@ -56,7 +69,7 @@ export class EngineUpkeep {
   public serverExited(exit: ServerExit): void {
     this.recyclePending = false
     const orphans = exit.crashed ? this.parts.ledger.openOutside([]) : []
-    for (const part of [this.activeTurns, this.threads, this.parts.loaded]) part.clear()
+    for (const part of [this.activeTurns, this.threads, this.parts.loaded, this.background]) part.clear()
     this.parts.registry.serverExited()
     if (orphans.length) void reapOrphans(this.parts.reaper, orphans, this.parts.reaper.table.cwdOf)
   }

@@ -1,17 +1,18 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { asideImages, type AsideQuestion } from '@shared/protocol'
+import { asideImages, type AsideError, type AsideQuestion } from '@shared/protocol'
 import { logger } from '../../platform/logger'
-import type { AsideAnswer, AsideStream, EngineAsideSource } from '../../ports'
-import { ASIDE_SIDE_BOUNDARY, cleanAside } from '../../prompts/aside'
-import type { AgyProfile } from './agy-profile'
+import type { AsideAnswer, AsideStream, AsideUsage, ResolvedAsideSource } from '../../ports'
+import { asideLeadingBlock, cleanAside } from '../../prompts/aside'
 import { withCapabilities } from './agy-profile'
 import { AsideTurn } from './aside-turn'
-import { AcpOneShots, type OneShot, type OneShotDeps } from './one-shots'
+import { AcpOneShots, sendPrompt, type PromptWire, type OneShotDeps } from './one-shots'
 import { PhaseClock } from './phase-clock'
-import type { AcpProcess } from './process'
 import { promptBlocks } from './prompt'
-import { openAcpSession, type OpenRequest, type SessionSettings } from './session-open'
-import type { PromptResult } from './wire/types'
+import type { Lent } from './session-lend'
+import { applySettings, type SessionSettings } from './session-open'
+import { ModeTable } from './modes'
+import type { SessionState, Usage } from './wire/types'
+import type { AcpConnection } from './wire/connection'
 
 export interface AsideFacts {
   cwd: string
@@ -20,10 +21,9 @@ export interface AsideFacts {
 }
 
 export interface AsideDeps extends OneShotDeps {
-  profile: AgyProfile
-  where: OpenRequest['where']
-  facts(sessionId: string, source: EngineAsideSource): AsideFacts
+  facts(source: ResolvedAsideSource): AsideFacts
   frame(thread: string): Promise<string | undefined>
+  lend(sessionId: string, thread: string, signal: AbortSignal): Promise<Lent | undefined>
 }
 
 interface AsideJob {
@@ -37,12 +37,6 @@ interface AsideJob {
 
 const log = logger('antigravity/acp-aside')
 
-function asideContext(frame: string | undefined, ask: AsideQuestion): string | undefined {
-  const exchanges = (ask.history ?? []).map((x) => `Q: ${x.question}\nA: ${x.response}`)
-  const parts = [frame && `${frame}\n\n${ASIDE_SIDE_BOUNDARY}`, ask.ref ? `The side chat is about:\n${ask.ref}` : undefined, exchanges.length ? `Earlier in this side chat:\n${exchanges.join('\n\n')}` : undefined]
-  return parts.filter(Boolean).join('\n\n') || undefined
-}
-
 export class AcpAsides {
   private readonly shots: AcpOneShots
 
@@ -54,23 +48,24 @@ export class AcpAsides {
     return this.shots.active
   }
 
-  public async ask(sessionId: string, source: EngineAsideSource, ask: AsideQuestion, stream: AsideStream): Promise<AsideAnswer | null> {
+  public async ask(sessionId: string, source: ResolvedAsideSource, ask: AsideQuestion, stream: AsideStream): Promise<AsideAnswer | AsideError | null> {
     if (stream.signal.aborted) return null
-    const facts = this.deps.facts(sessionId, source)
+    const facts = this.deps.facts(source)
     const clock = new PhaseClock('side chat', log)
-    let shot: OneShot | undefined
+    const lent = 'thread' in source ? await this.deps.lend(sessionId, source.thread, stream.signal) : undefined
+    if (stream.signal.aborted) return lent?.release(), null
+    if (lent) return this.forked(lent, { sessionId, facts, frame: '', ask, stream, clock })
     try {
-      shot = this.shots.start(facts.cwd, stream.signal)
-      const [frame, proc] = await Promise.all(['thread' in source ? this.deps.frame(source.thread) : undefined, shot.ready])
-      clock.mark('agy up')
-      if (stream.signal.aborted) return null
-      return await this.answer(proc, { sessionId, facts, frame, ask, stream, clock })
+      const context = 'thread' in source ? this.deps.frame(source.thread) : undefined
+      return await this.shots.prompt({ ...facts, mode: 'default' }, stream.signal, async (wire, frame) => {
+        clock.mark('session open')
+        return this.answer(wire, { sessionId, facts, frame, ask, stream, clock })
+      }, context)
     } catch (err) {
       if (!stream.signal.aborted) log.warn(`[${sessionId.slice(0, 8)}] side chat failed: ${err instanceof Error ? err.message : String(err)}`)
       return null
     } finally {
       clock.report(sessionId)
-      shot?.close()
     }
   }
 
@@ -78,27 +73,78 @@ export class AcpAsides {
     return this.shots.dispose()
   }
 
-  private async answer(proc: AcpProcess, { sessionId, facts, frame, ask, stream, clock }: AsideJob): Promise<AsideAnswer | null> {
-    const { conn } = proc
-    const { deps } = this
-    const profile = withCapabilities(deps.profile, conn.caps)
-    const opened = await openAcpSession(conn, profile, undefined, { cwd: facts.cwd, dirs: facts.dirs, specs: [], where: deps.where, settings: facts.settings, mode: 'default' })
-    deps.own?.(opened.acpSessionId)
-    clock.mark('session open')
-    const turn = new AsideTurn([facts.cwd, ...facts.dirs], stream, profile.toolNames, deps.where.home)
-    conn.onUpdate((_, update) => {
-      if (update.sessionUpdate === 'agent_message_chunk') clock.mark('first word')
-      turn.update(update)
+  private async forked(lent: Lent, job: AsideJob): Promise<AsideAnswer | AsideError | null> {
+    const { session } = lent
+    const { conn } = session
+    const { signal } = job.stream
+    let agyId: string | undefined
+    let spared: (() => void) | undefined
+    let detach: (() => void) | undefined
+    try {
+      const fork = await session.process.tree.spareNew(() => conn.request<SessionState & { sessionId: string }>('session/fork', { sessionId: session.acpSessionId, cwd: job.facts.cwd, mcpServers: [] }))
+      spared = fork.release
+      agyId = fork.value.sessionId
+      this.deps.own?.(agyId)
+      job.clock.mark('forked')
+      if (signal.aborted) return null
+      const modes = new ModeTable(session.profile, fork.value)
+      await applySettings(conn, agyId, modes, { settings: job.facts.settings, mode: 'default', signal })
+      const id = agyId
+      return await this.answer({ conn, agyId: id, listen: (l) => void (detach = session.lend(id, { ...l, closed: () => undefined })) }, job)
+    } catch (err) {
+      if (!signal.aborted) log.warn(`[${job.sessionId.slice(0, 8)}] side chat on a fork failed: ${err instanceof Error ? err.message : String(err)}`)
+      return null
+    } finally {
+      job.clock.report(job.sessionId)
+      if (agyId) void closeFork(conn, agyId, signal.aborted)
+      detach?.()
+      spared?.()
+      lent.release()
+    }
+  }
+
+  private async answer(wire: PromptWire, { sessionId, facts, frame, ask, stream, clock }: AsideJob): Promise<AsideAnswer | AsideError | null> {
+    const { conn, listen } = wire
+    const profile = withCapabilities(this.deps.profile, conn.caps)
+    const turn = new AsideTurn([facts.cwd, ...facts.dirs], stream, profile.toolNames, this.deps.where.home)
+    listen({
+      update: (update) => {
+        if (update.sessionUpdate === 'agent_message_chunk') clock.mark('first word')
+        turn.update(update)
+      },
+      request: (req) => turn.request(req)
     })
-    conn.onRequest((req) => turn.request(req))
-    const { blocks } = promptBlocks({ text: ask.question, images: asideImages(ask), carry: asideContext(frame, ask), takesImages: !!conn.caps.promptCapabilities?.image })
-    const result = await conn.request<PromptResult>('session/prompt', { sessionId: opened.acpSessionId, prompt: blocks }, stream.signal)
+    const { blocks } = promptBlocks({ text: ask.question, images: asideImages(ask), carry: asideLeadingBlock(ask, frame), takesImages: !!conn.caps.promptCapabilities?.image })
+    const result = await sendPrompt(wire, blocks, stream.signal)
+    clock.note(usageNote(result.usage))
     const tokens = result.usage?.totalTokens ?? 0
     if (tokens) stream.onTokens(tokens)
     const text = result.stopReason === 'end_turn' ? cleanAside(turn.answer) : null
-    if (text !== null) return { text, tokens }
+    if (text !== null) return { text, tokens, ...(result.usage ? { usage: asideUsage(result.usage, facts.settings) } : {}) }
     const refused = turn.refused.length ? `; turned down: ${turn.refused.join(' · ')}` : ''
-    if (!stream.signal.aborted) log.info(`[${sessionId.slice(0, 8)}] side chat ended ${result.stopReason} with no answer${refused}`)
-    return null
+    if (stream.signal.aborted) return null
+    log.info(`[${sessionId.slice(0, 8)}] side chat ended ${result.stopReason} with no answer${refused}`)
+    return turn.refused.length ? { error: 'refused', reason: 'refused', refused: turn.refused } : null
   }
+}
+
+function asideUsage(u: Usage, settings: SessionSettings): AsideUsage {
+  const cached = u.cachedReadTokens ?? 0
+  return {
+    model: settings.model ?? settings.defaultModel,
+    inputTotal: (u.inputTokens ?? 0) + cached,
+    cacheRead: cached,
+    cacheWrite: 0,
+    output: (u.outputTokens ?? 0) + (u.thoughtTokens ?? 0)
+  }
+}
+
+function usageNote(u: Usage | null | undefined): string {
+  if (!u) return 'no usage'
+  return `input ${u.inputTokens ?? 0} uncached, ${u.cachedReadTokens ?? 0} cache read, ${u.cachedWriteTokens ?? 0} cache write, output ${u.outputTokens ?? 0}`
+}
+
+async function closeFork(conn: AcpConnection, agyId: string, stopped: boolean): Promise<void> {
+  if (stopped) conn.notify('session/cancel', { sessionId: agyId })
+  if (conn.caps.sessionCapabilities?.close) await conn.request('session/close', { sessionId: agyId }).catch(() => undefined)
 }

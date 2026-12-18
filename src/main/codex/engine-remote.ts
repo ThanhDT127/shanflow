@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { ProcessTable } from '../platform/process-table'
 import type { CodexRemotePort, ForeignTurn } from '../ports'
 import type { AccountGate } from './account'
+import { codexDesktopRunning } from './codex-desktop'
 import type { EngineFeed, ServerAccess } from './m3-seams'
 import { CodexRemoteControl, type RemoteIntentStore } from './remote-control'
 import { RemoteWatch, type RemoteWatchDeps } from './remote-watch'
@@ -16,6 +18,7 @@ export interface EngineRemoteParts {
   router: Pick<ThreadRouter, 'markOwn' | 'markForeign'>
   feeds: { add(feed: EngineFeed): void }
   respawnMs?: number | undefined
+  processes?: ProcessTable | undefined
 }
 
 const memoryStore = (): RemoteIntentStore => {
@@ -31,7 +34,7 @@ export class EngineRemote {
   private readonly router: EngineRemoteParts['router']
 
   public constructor(parts: EngineRemoteParts) {
-    const { access, upkeep } = parts
+    const { access, upkeep, processes } = parts
     this.router = parts.router
     this.control = new CodexRemoteControl({
       access,
@@ -40,6 +43,7 @@ export class EngineRemote {
       recycleWhenIdle: () => upkeep.recycleWhenIdle(),
       cancelRecycle: () => upkeep.cancelRecycle(),
       connected: () => this.watcher.connected(),
+      ...(processes ? { desktopRunning: () => codexDesktopRunning(processes) } : {}),
       respawnMs: parts.respawnMs
     })
     this.watcher = new RemoteWatch({

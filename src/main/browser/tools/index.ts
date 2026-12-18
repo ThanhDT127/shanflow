@@ -11,6 +11,7 @@ import type {
   BrowserTurn
 } from '../../ports'
 import { BROWSER_SERVER } from '../../app-mcp-names'
+import { opensSites } from '../site-access'
 import { BrowserToolError, browserError } from '../errors'
 import { computer } from './computer-tool'
 import type { BrowserToolDeps, BrowserToolSpec, ToolOutput } from './context'
@@ -112,6 +113,7 @@ function contextOf(
     engine: deps.engineOf(call.origin),
     signal,
     bypass: mode === 'bypass',
+    opensSites: opensSites(mode),
     askSite: (site, op) => deps.askSite(call.origin, { ...site, tool: call.tool }, AbortSignal.any([signal, op])),
     askScript: (script, op) => deps.askScript(call.origin, script, AbortSignal.any([signal, op])),
     askUpload: async (upload, op) =>

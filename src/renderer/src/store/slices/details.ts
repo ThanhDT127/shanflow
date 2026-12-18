@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { PlacementMode } from '../../components/lib/placement/mode'
 import type { Slice } from './kit'
+import { hiddenBySide } from '../dock-visibility'
 
 export type DetailsOverlay = 'popover' | 'float' | 'full'
 
@@ -24,11 +25,13 @@ export const createDetailsSlice: Slice<DetailsSlice> = (set, get) => ({
       return s.revealFacet('details')
     }
     if (s.panelFacet === 'details' && !s.dockCollapsed) s.toggleDockCollapsed()
+    if (hiddenBySide(s, m)) s.showSide()
     set({ detailsAt: m })
   },
   toggleDetails: () => {
     const s = get()
-    if (s.detailsAt) set({ detailsAt: null })
+    if (hiddenBySide(s, s.detailsAt)) s.showSide()
+    else if (s.detailsAt) set({ detailsAt: null })
     else s.showFacet('details')
   },
   closeDetails: () => set({ detailsAt: null }),

@@ -1,0 +1,17 @@
+// Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { ChromeExtensionStatus, ExtensionAskOutcome, ExtensionStore } from '@shared/protocol'
+
+export type ChromeTabEvent =
+  | { kind: 'cdp'; tabId: number; method: string; params: unknown }
+  | { kind: 'detached'; tabId: number }
+
+export interface ChromeExtension {
+  status(): ChromeExtensionStatus
+  storePage(store: ExtensionStore): string | undefined
+  known(): boolean
+  onStatus(cb: (status: ChromeExtensionStatus) => void): () => void
+  request<T>(method: string, params: object, signal?: AbortSignal): Promise<T>
+  onTabEvent(cb: (event: ChromeTabEvent) => void): () => void
+}
+
+export type ExtensionAskReply = ExtensionAskOutcome | 'in-app-already'

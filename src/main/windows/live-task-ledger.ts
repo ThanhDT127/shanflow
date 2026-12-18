@@ -8,6 +8,7 @@ const SETTLED: ReadonlySet<TaskStatus> = new Set(['completed', 'failed', 'stoppe
 
 export class LiveTaskLedger {
   private readonly starts = new Map<string, TaskStarted>()
+  private readonly background = new Set<string>()
   private readonly plans = new Map<string, WorkflowPlanEvent>()
 
   public constructor(private readonly now: () => number = Date.now) {}
@@ -21,6 +22,11 @@ export class LiveTaskLedger {
         this.starts.set(key(e.sessionId, e.taskId), { ...e, startedAt: e.startedAt ?? this.now() })
         return
       case 'task.updated':
+        if (e.patch.isBackgrounded !== undefined) {
+          const id = key(e.sessionId, e.taskId)
+          if (e.patch.isBackgrounded && this.starts.has(id)) this.background.add(id)
+          else this.background.delete(id)
+        }
         if (e.patch.status !== undefined && SETTLED.has(e.patch.status)) this.forget(e.sessionId, e.taskId)
         return
       case 'task.notification':
@@ -32,7 +38,10 @@ export class LiveTaskLedger {
   public snapshot(): AgentEvent[] {
     return [...this.starts.values()].flatMap((start) => {
       const plan = start.toolUseId === undefined ? undefined : this.plans.get(start.toolUseId)
-      return plan ? [plan, start] : [start]
+      const events: AgentEvent[] = plan ? [plan, start] : [start]
+      const { sessionId, taskId } = start
+      if (this.background.has(key(sessionId, taskId))) events.push({ type: 'task.updated', sessionId, taskId, patch: { isBackgrounded: true } })
+      return events
     })
   }
 
@@ -40,6 +49,7 @@ export class LiveTaskLedger {
     const k = key(sessionId, taskId)
     const toolUseId = this.starts.get(k)?.toolUseId
     if (toolUseId !== undefined) this.plans.delete(toolUseId)
+    this.background.delete(k)
     this.starts.delete(k)
   }
 }

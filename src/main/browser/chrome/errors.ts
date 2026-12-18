@@ -1,0 +1,17 @@
+// Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { EXTENSION_UNAVAILABLE } from '@shared/extension-miss'
+import { BrowserToolError, clipPageUrl } from '../errors'
+
+export const chromeError = {
+  unavailable: () => new BrowserToolError('browser_unavailable', EXTENSION_UNAVAILABLE),
+  notTheirs: (tabId: string) =>
+    new BrowserToolError(
+      'tab_gone',
+      `Tab ${tabId} isn't one of this conversation's tabs. Call tabs_context to list them, or tabs_create to open one.`
+    ),
+  unsupported: (url: string) =>
+    new BrowserToolError('unsupported_address', `Only http and https pages can be used in the user's browser; ${clipPageUrl(url)} can't.`),
+  refused: (message: string) => new BrowserToolError('bad_input', `The browser refused: ${message}`)
+}
+
+export const CHROME_CHILD_REFUSAL = "Only the main conversation can use the user's browser. Return what you want done in it."

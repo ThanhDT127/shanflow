@@ -7,6 +7,7 @@ import { ladderYield } from '../lib/overlay/useAppPopover'
 import { Send } from '../icons'
 import { trace } from '../lib/trace'
 import { FactDot } from '../lib/FactDot'
+import { useListStop } from '../lib/placement/ListStop'
 import { useT } from '../../i18n'
 import { richT } from '../../i18n/rich'
 import { Button } from '../controls'
@@ -29,6 +30,7 @@ export function IntegrateMenu({
 }): React.JSX.Element {
   const t = useT()
   const openReview = useStore((s) => s.openReview)
+  const beside = !!useListStop()?.beside
   const openReviewScoped = useStore((s) => s.openReviewScoped)
   const [open, setOpen] = useState(false)
   const [facts, setFacts] = useState<BranchChanges | null>(null)
@@ -58,7 +60,7 @@ export function IntegrateMenu({
   const commitAndPr = (): void => {
     log('integrate.commit-pr', { sid: sessionId })
     setOpen(false)
-    void openReview('commit')
+    void openReview('commit', beside)
   }
 
   const n = facts?.summary.files.length ?? 0

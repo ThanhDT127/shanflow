@@ -69,12 +69,16 @@ export class SessionScheduleLauncher implements ScheduleLauncher {
     return this.deps.engine.isRunning(sessionId)
   }
 
+  public sessionBusy(sessionId: string): boolean {
+    return this.turnRunning(sessionId) || this.deps.queued().includes(sessionId)
+  }
+
   public sessionState(sessionId: string): RepeatSessionState {
     const session = this.deps.ports.sessionStore.getSession(sessionId)
     if (!session) return 'gone'
     if (session.archived) return 'archived'
     if (this.deps.config.effectiveOptions(session).permissionMode === 'bypass') return 'bypass'
-    return this.turnRunning(sessionId) || this.deps.queued().includes(sessionId) ? 'busy' : 'idle'
+    return this.sessionBusy(sessionId) ? 'busy' : 'idle'
   }
 
   public async launchTask(task: ScheduledTask, run: ScheduledRun): Promise<SessionId> {

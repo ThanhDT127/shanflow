@@ -36,7 +36,7 @@ export class ToolImages {
   }
 
   public card(card: ActionCard): ActionCard {
-    if (!card.images?.length || card.tool === 'ImageGeneration' || card.imageKeys) return card
+    if (!card.images?.length || card.seat === 'image' || card.imageKeys) return card
     const keys: string[] = []
     const images = card.images.map((src) => {
       const thumb = this.shrink(src)

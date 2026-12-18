@@ -9,6 +9,7 @@ import {
   type SupportedModel
 } from '@shared/protocol'
 import { resolveClaudeBinary, sdkSpawnEnv } from './env'
+import { withModelLabels } from './model-labels'
 import { withCuratedLegacy } from './curated-legacy'
 import type { PlanUsageMemory, SdkUsageResponse } from './plan-usage'
 import { dropProbe, loadProbe, saveProbe } from './saved-probe'
@@ -128,7 +129,7 @@ export function keepClaudeProbeAt(path: string): void {
   savedPath = path
   const saved = loadProbe(path)
   if (!saved) return
-  cache = saved.models
+  cache = saved.models.map(withModelLabels)
   cachedAt = saved.savedAt
   authRead = true
   authWithoutConnectors = saved.login ?? undefined
@@ -180,7 +181,7 @@ async function probeSupportedModels(cwd: string, planUsage: PlanUsageMemory): Pr
     await readAuth(handle, stale)
     if (stale()) return cache ?? []
     claude = { ...claude, ...(plan ? { plan } : {}), ...(await initFacts(handle)) }
-    cache = withCuratedLegacy(models.map(toSupported), plan)
+    cache = withCuratedLegacy(models.map(toSupported), plan).map(withModelLabels)
     cachedAt = Date.now()
     if (savedPath && authRead)
       saveProbe(savedPath, { savedAt: cachedAt, models: cache, login: authWithoutConnectors ?? null, account: claude })

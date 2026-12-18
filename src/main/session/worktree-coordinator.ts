@@ -68,7 +68,8 @@ export class WorktreeCoordinator {
   }
 
   private listed(projectId: string): ProjectWorktree[] {
-    return this.ports.worktreeMetaStore.listWorktreeMeta(projectId).filter(listedWorktree).map(listedOf)
+    const nested = new Set(this.ports.sessionStore.listAllSessions().filter((s) => s.parentId && ownsWorktree(s)).map((s) => s.worktree!.path))
+    return this.ports.worktreeMetaStore.listWorktreeMeta(projectId).filter((m) => listedWorktree(m) && !nested.has(m.path)).map(listedOf)
   }
 
   public async changedFilesForProject(projectId: string): Promise<number> {
@@ -187,7 +188,7 @@ export class WorktreeCoordinator {
       base: isolation.base,
       createdBranch: isolation.createBranch
     }
-    this.ports.worktreeMetaStore.upsertWorktreeMeta({ projectId: project.id, ...wt, createdAt: Date.now() })
+    this.ports.worktreeMetaStore.upsertWorktreeMeta({ projectId: project.id, ...wt, createdAt: Date.now(), ...(isolation.nested && { nested: true }) })
     this.emitList(project)
     return wt
   }
@@ -263,7 +264,7 @@ export class WorktreeCoordinator {
     const result: WorktreeEntry[] = []
     for (const w of managed) {
       const meta = this.ports.worktreeMetaStore.getWorktreeMeta(w.path)
-      if (meta?.agentEntered) continue
+      if (meta?.agentEntered || meta?.nested) continue
       const bound = sessions.find((s) => ownsPath(s, w.path))
       const entry: WorktreeEntry = {
         path: w.path,

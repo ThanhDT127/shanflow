@@ -8,9 +8,12 @@ import type {
 } from '@anthropic-ai/claude-agent-sdk'
 import type { ModelId } from '@shared/protocol'
 import {
+  CROSS_AGENT_TOOL,
+  START_WORKFLOW_TOOL,
   DELETE_SCHEDULE_TOOL,
   LIST_SCHEDULES_TOOL,
   READ_REPLY_TOOL,
+  STOP_SESSION_TOOL,
   REPORT_CODE_REVIEW_TOOL,
   SAVE_SCHEDULE_TOOL,
   START_SESSION_TOOL,
@@ -22,6 +25,7 @@ import { CHECK_MERMAID_TOOL, createDiagramServer } from '../diagram-tool'
 import { BROWSER_TOOL_RULE, CHROME_TOOL_RULE } from '../browser-tools'
 import { TERMINAL_TOOL_RULE } from '../terminal-tools'
 import { COMPUTER_SUBAGENT_GUARD, COMPUTER_TOOL_RULE } from '../computer-tools'
+import { CHROME_EXT_SUBAGENT_GUARD, CHROME_EXT_TOOL_RULE } from '../chrome-ext-tools'
 import type { createMessageBus } from '../message-bus'
 import type { StartTurnParams } from '../types'
 import { cachePrefixOptions } from './cache-prefix'
@@ -38,6 +42,7 @@ export interface TurnOptionDeps {
   browser?: McpSdkServerConfigWithInstance | undefined
   terminal?: McpSdkServerConfigWithInstance | undefined
   computer?: McpSdkServerConfigWithInstance | undefined
+  chromeExt?: McpSdkServerConfigWithInstance | undefined
   abort: AbortController
   onStderr: (chunk: string) => void
   onCompactSummary: (summary: string) => void
@@ -65,7 +70,7 @@ function elicitation(params: StartTurnParams): { onElicitation?: OnElicitation }
   return { onElicitation }
 }
 
-type AppServers = Record<'diagram' | 'browser' | 'terminal' | 'computer' | 'chrome', boolean>
+type AppServers = Record<'diagram' | 'browser' | 'terminal' | 'computer' | 'chrome' | 'chromeExt', boolean>
 
 function allowRules(servers: AppServers): string[] {
   return [
@@ -76,13 +81,22 @@ function allowRules(servers: AppServers): string[] {
     WRAP_UP_TOOL,
     UPDATE_PLAN_TOOL,
     READ_REPLY_TOOL,
+    STOP_SESSION_TOOL,
     REPORT_CODE_REVIEW_TOOL,
+    CROSS_AGENT_TOOL,
+    START_WORKFLOW_TOOL,
     ...(servers.diagram ? [CHECK_MERMAID_TOOL] : []),
     ...(servers.browser ? [BROWSER_TOOL_RULE] : []),
     ...(servers.terminal ? [TERMINAL_TOOL_RULE] : []),
     ...(servers.computer ? [COMPUTER_TOOL_RULE] : []),
-    ...(servers.chrome ? [CHROME_TOOL_RULE] : [])
+    ...(servers.chrome ? [CHROME_TOOL_RULE] : []),
+    ...(servers.chromeExt ? [CHROME_EXT_TOOL_RULE] : [])
   ]
+}
+
+function subAgentGuards(computer: unknown, chromeExt: unknown): Pick<NonNullable<Options['hooks']>, 'PreToolUse'> {
+  const guards = [...(computer ? [COMPUTER_SUBAGENT_GUARD] : []), ...(chromeExt ? [CHROME_EXT_SUBAGENT_GUARD] : [])]
+  return guards.length ? { PreToolUse: guards } : {}
 }
 
 function extraArgs(params: StartTurnParams): Pick<Options, 'extraArgs'> {
@@ -106,7 +120,7 @@ function flagSettings(params: StartTurnParams): NonNullable<Options['settings']>
 }
 
 export function buildTurnOptions(params: StartTurnParams, deps: TurnOptionDeps): Options {
-  const { bypass, sdkModel, canUseTool, messageBus, browser, terminal, computer, abort, onStderr } = deps
+  const { bypass, sdkModel, canUseTool, messageBus, browser, terminal, computer, chromeExt, abort, onStderr } = deps
   const check = params.checkDiagram
   return {
     ...cachePrefixOptions({
@@ -117,6 +131,7 @@ export function buildTurnOptions(params: StartTurnParams, deps: TurnOptionDeps):
       browser,
       terminal,
       computer,
+      chromeExt,
       disallowedTools: params.disallowedMcpTools,
       skills: params.skills,
       chrome: !!params.chrome,
@@ -126,7 +141,7 @@ export function buildTurnOptions(params: StartTurnParams, deps: TurnOptionDeps):
     permissionMode: (bypass ? 'bypassPermissions' : params.permissionMode) as NonNullable<Options['permissionMode']>,
     canUseTool,
     ...elicitation(params),
-    allowedTools: allowRules({ diagram: !!check, browser: !!browser, terminal: !!terminal, computer: !!computer, chrome: !!params.chrome }),
+    allowedTools: allowRules({ diagram: !!check, browser: !!browser, terminal: !!terminal, computer: !!computer, chrome: !!params.chrome, chromeExt: !!chromeExt }),
     includePartialMessages: true,
     agentProgressSummaries: true,
     abortController: abort,
@@ -148,7 +163,7 @@ export function buildTurnOptions(params: StartTurnParams, deps: TurnOptionDeps):
         }
       ],
       ...(check ? { Stop: [diagramRepairHook({ sessionId: params.sessionId, check, abort })] } : {}),
-      ...(computer ? { PreToolUse: [COMPUTER_SUBAGENT_GUARD] } : {})
+      ...subAgentGuards(computer, chromeExt)
     },
     ...(params.additionalDirectories?.length ? { additionalDirectories: params.additionalDirectories } : {}),
     ...(bypass ? { allowDangerouslySkipPermissions: true } : {}),

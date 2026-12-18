@@ -1,35 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { McpCapabilities, McpRoster, McpServerFull, McpServerView } from '@shared/protocol'
-import { CONFIG_FACT, MARK, STATE_TEXT, connectorsActHere, type McpMark } from './mcp-list-copy'
+import type { McpCapabilities, McpServerFull, McpServerView } from '@shared/protocol'
+import { connectorsActHere } from './mcp-list-copy'
 import type { RowLocal } from './useMcpRoster'
-import { getT } from '../../i18n'
 
 export const undecided = (s: Pick<McpServerFull, 'approval'>): boolean => !!s.approval && s.approval.state !== 'approved'
 
-export type Freshness = McpRoster['freshness']
-
-export interface RowFace {
-  mark: McpMark | 'unread'
-  text: string
-  bad: boolean
-}
-
 const rowState = (row: McpServerView, l: RowLocal) => l.state ?? row.state
-
-export function rowFace(row: McpServerView, l: RowLocal, freshness: Freshness): RowFace {
-  const state = rowState(row, l)
-  const t = getT()
-  if (l.signing || l.testing) return { mark: 'start', text: t(l.signing ? 'settings.mcp.row.signingIn' : 'settings.mcp.row.testing'), bad: false }
-  if (freshness === 'config-only' && !CONFIG_FACT.has(state) && !l.state) return { mark: 'unread', text: t('settings.mcp.row.notChecked'), bad: false }
-  const tools = l.tools ?? row.tools.length
-  const text =
-    row.approvedBy === 'until-quit' && (state === 'connected' || state === 'not-running')
-      ? t('settings.mcp.untilQuit')
-      : state === 'connected' && tools > 0
-        ? t('settings.mcp.row.connectedTools', { count: tools })
-        : STATE_TEXT[state]
-  return { mark: MARK[state], text, bad: state === 'failed' }
-}
 
 export const isOn = (row: McpServerView, l: RowLocal): boolean => rowState(row, l) !== 'disabled'
 
@@ -37,9 +13,6 @@ export const undecidedRow = (row: McpServerView): boolean => row.state === 'pend
 
 export const signsInHere = (row: McpServerView, kind: McpCapabilities['connectorKind']): boolean =>
   row.signIn === 'oauth' || (row.signIn === 'connector' && connectorsActHere(kind))
-
-export const readOnlyRow = (row: McpServerView, kind: McpCapabilities['connectorKind']): boolean =>
-  row.source === 'plugin' || row.source === 'managed' || (row.source === 'connector' && !connectorsActHere(kind))
 
 export const isRemote = (row: McpServerView): boolean => !!row.runs && 'url' in row.runs
 

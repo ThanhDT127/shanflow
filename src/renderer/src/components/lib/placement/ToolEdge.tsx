@@ -26,12 +26,13 @@ export function ToolEdge({
   className?: string | undefined
 }): React.JSX.Element {
   const t = useT()
+  const live = (): HTMLElement | null => pane() ?? (slot === 'float' ? document.querySelector<HTMLElement>('.ladder-float') : null)
   return (
     <DragEdge
       label={t('chrome.placement.resize')}
       className={className}
-      width={() => paneWidth(pane())}
-      max={() => paneStop(pane(), slot === 'float' ? 0 : THREAD_MIN_PX)}
+      width={() => paneWidth(live())}
+      max={() => paneStop(live(), slot === 'float' ? 0 : THREAD_MIN_PX)}
       set={(px) => setToolWidth(tool, slot, px)}
     />
   )

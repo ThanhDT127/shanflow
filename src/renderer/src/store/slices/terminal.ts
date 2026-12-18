@@ -3,9 +3,10 @@ import type { InAppPlacement, OpenTerminalResult, TerminalInfo, TerminalItemRef 
 import { trace } from '../../components/lib/trace'
 import type { PlacementMode } from '../../components/lib/placement/mode'
 import { showQuietly } from '../../components/dock/terminal/termHosts'
-import { termDockShown, terminalOnScreen } from '../dock-visibility'
-import { refOf, selectionAfterRemoving, termShown } from '../term-items'
+import { hiddenBySide, termDockShown, terminalOnScreen } from '../dock-visibility'
+import { type TermShown, refOf, selectionAfterRemoving, termShown } from '../term-items'
 import type { Slice, StoreGet, StoreSet } from './kit'
+import { usage } from '../../usage'
 
 const api = window.api
 const log = trace('store')
@@ -15,6 +16,7 @@ export type OpenTerminalFailure = Extract<OpenTerminalResult, { unavailable: tru
 export interface TerminalSlice {
   terminals: Record<string, TerminalInfo[]>
   termSel: TerminalItemRef | null
+  keepTermShown(item: TermShown): void
   termAt: Exclude<InAppPlacement, 'dock'> | null
   termPop: boolean
   termBottom: boolean
@@ -40,6 +42,11 @@ export interface TerminalSlice {
 export const createTerminalSlice: Slice<TerminalSlice> = (set, get) => ({
   terminals: {},
   termSel: null,
+  keepTermShown: (item) => {
+    const sel = get().termSel
+    const ref = refOf(item)
+    if (sel?.kind !== ref.kind || sel.id !== ref.id) set({ termSel: ref })
+  },
   termAt: null,
   termPop: false,
   termBottom: false,
@@ -105,14 +112,18 @@ export const createTerminalSlice: Slice<TerminalSlice> = (set, get) => ({
     }))
   },
   enterTerminal: (terminalId) => enter(set, get, { kind: 'shell', id: terminalId }),
-  enterSmartRun: (runId) => enter(set, get, { kind: 'run', id: runId }),
+  enterSmartRun: (runId) => {
+    usage.count('smartRun.opened')
+    enter(set, get, { kind: 'run', id: runId })
+  },
   backToTermList: () => set({ termSel: null, smartRunConfirm: null }),
   setTermAt: (placement) => setAt(set, get, placement),
   showTermBottom: () => toBottom(set, get),
   placeTerminal: (m) => place(set, get, m),
   toggleTerminalTool: () => {
     const s = get()
-    if (terminalOnScreen(s)) s.dismissTool('terminal')
+    if (hiddenBySide(s, s.termAt)) s.showSide()
+    else if (terminalOnScreen(s)) s.dismissTool('terminal')
     else s.summonTool('terminal')
   },
   closeTerminalTool: () => get().dismissTool('terminal')

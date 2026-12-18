@@ -1,19 +1,13 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useRef } from 'react'
-import { useStore, termDockShown, filesFullShown, panelOpen, browserOnScreen } from '../store'
+import { useStore, termDockShown, filesFullShown, panelOpen, browserOnScreen, reviewDockShown } from '../store'
 import type { State } from '../store/types'
 import { termShown } from '../store/term-items'
 import { PanelBody } from './dock/PanelBody'
 import { SmartRunPopup } from './smartrun/SmartRunPopup'
-import { NewSmartRunForm } from './smartrun/NewSmartRunForm'
 import { TerminalSurface } from './dock/terminal/TerminalSurface'
-import { FilesFullReader } from '../fileviewer/FilesFullReader'
-import { FullSheet } from './dock/FullSheet'
-import { FilesFloat } from '../fileviewer/FilesPane'
-import { useReviewReader } from './review/useReviewReader'
-import { useReviewExpand } from './review/useReviewExpand'
-import { ChangesFloat } from './review/ChangesFloat'
-import { useExpandStage, useFullSlide, type ExpandStage } from './dock/useExpandStage'
+import { FilesOver } from '../fileviewer/FilesOver'
+import { ChangesOver } from './review/ChangesOver'
+import { useExpandStage, type ExpandStage } from './lib/placement/useExpandStage'
 import { ToolRail } from './dock/ToolRail'
 import { BrowserSurface } from './browser/BrowserSurface'
 import { DetailsSurface } from './details/DetailsSurface'
@@ -23,15 +17,7 @@ function panelClass(termDocked: boolean): string {
   return `panel${termDocked ? ' term-docked' : ''}`
 }
 
-function resolveExpansion(
-  rev: ExpandStage | null,
-  files: ExpandStage | null
-): { stage: ExpandStage | null; reviewOwns: boolean } {
-  const revLive = rev != null && rev !== 'out'
-  const filesLive = files != null && files !== 'out'
-  const reviewOwns = revLive || (!filesLive && rev != null)
-  return { stage: reviewOwns ? rev : files, reviewOwns }
-}
+const live = (stage: ExpandStage | null): boolean => stage != null && stage !== 'out'
 
 function browserOverAt(s: State): 'popover' | 'float' | 'full' | null {
   if (s.browserFull) return 'full'
@@ -59,8 +45,8 @@ function OverThread() {
   const filesFloat = useStore((s) => s.filesAt === 'float')
   return (
     <>
-      {reviewFloat && <ChangesFloat key={activeId} />}
-      {filesFloat && <FilesFloat key={activeId} />}
+      {reviewFloat && <ChangesOver key={activeId} placement="float" />}
+      {filesFloat && <FilesOver key={activeId} placement="float" />}
       {termAt && <TerminalSurface placement={termAt} />}
       {browserAt && <BrowserSurface placement={browserAt} />}
       {detailsAt && <DetailsSurface placement={detailsAt} />}
@@ -71,50 +57,38 @@ function OverThread() {
 
 export function RightDock() {
   const dockCollapsed = useStore((s) => s.dockCollapsed)
-  const activeId = useStore((s) => s.activeId)
   const termDocked = useStore(termDockShown)
   const tasksFacet = useStore((s) => s.panelFacet === 'tasks')
-  const reviewDock = useReviewReader()
-  const reviewDocked = !!reviewDock
-  const revX = useReviewExpand()
+  const reviewDocked = useStore(reviewDockShown)
   const reviewFloat = useStore((s) => s.reviewFloat)
   const filesFloat = useStore((s) => s.filesAt === 'float')
-  const filesStage = useExpandStage(useStore(filesFullShown), useStore(panelOpen))
-  const { stage: expandStage, reviewOwns } = resolveExpansion(revX.stage, filesStage)
-  const revExpanded = reviewOwns && expandStage != null
-  const filesExpanded = !reviewOwns && expandStage != null
-  const sheetRef = useRef<HTMLDivElement>(null)
-  useFullSlide(expandStage, sheetRef)
-  const fullUp = expandStage != null && expandStage !== 'out'
+  const dockOpen = useStore(panelOpen)
+  const changesStage = useExpandStage(useStore((s) => s.reviewFull), dockOpen)
+  const filesStage = useExpandStage(useStore(filesFullShown), dockOpen)
+  const fullUp = live(changesStage) || live(filesStage)
+  const changesSheet = live(changesStage) || !live(filesStage) ? changesStage : null
+  const filesSheet = changesSheet ? null : filesStage
 
   return (
     <div className="dock-right">
       {(!dockCollapsed || reviewDocked) && !fullUp && (
         <aside className={panelClass(termDocked)}>
-          <PanelBody reviewDock={reviewDock} tasksFacet={tasksFacet} termDocked={termDocked} />
+          <PanelBody reviewDocked={reviewDocked} tasksFacet={tasksFacet} />
         </aside>
       )}
 
-      {expandStage != null && (
-        <FullSheet
-          tool={reviewOwns ? 'changes' : 'files'}
-          stage={expandStage}
-          sheetRef={sheetRef}
-          reader={reviewOwns ? revX.reader : <FilesFullReader key={activeId} />}
-        />
-      )}
+      {changesSheet && <ChangesOver placement="full" stage={changesSheet} />}
+      {filesSheet && <FilesOver placement="full" stage={filesSheet} />}
 
       <SmartRunPopup />
-      <NewSmartRunForm />
 
       <OverThread />
       <TermAtBottom />
 
-      {}
       <ToolRail
         reviewDocked={reviewDocked}
-        changesOut={revExpanded || reviewFloat || reviewDocked}
-        filesOut={filesExpanded || filesFloat}
+        changesOut={changesSheet != null || reviewFloat || reviewDocked}
+        filesOut={filesSheet != null || filesFloat}
       />
     </div>
   )

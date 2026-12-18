@@ -327,6 +327,10 @@
   "bg.row.failed": "failed",
   "bg.row.stopped": "stopped",
   "bg.row.asked": "asked in thread",
+  "bg.stopTurn": "Stop turn",
+  "bg.stopTurnTip": "Stop this turn",
+  "bg.stopTurnQuestion": "Stop this turn?",
+  "bg.stopTurnAndCommandsQuestion": "Stop this turn and its background commands?",
   "bg.stopTask": "Stop task",
   "bg.stopAll.verb": "{count, plural, one {Stop {count} task} other {Stop {count} tasks}}",
   "bg.stopAll.question": "{count, plural, one {Stop {count} task?} other {Stop {count} tasks?}}",
@@ -351,9 +355,6 @@
   "wf.spawning": "spawning…",
   "wf.asksNamed": "{agent} needs you to review a permission — open the run.",
   "wf.asksAnon": "An agent needs you to review a permission — open the run.",
-  "wf.placement": "Workflow run placement",
-  "wf.tasks": "Tasks",
-  "wf.monitor": "Workflow run monitor",
   "wf.waiting": "Waiting for you",
   "wf.waitingNamed": "{agent} is waiting on you — it needs your go-ahead to keep going. The rest of the run continues; this one’s paused, waiting for your call.",
   "wf.waitingAnon": "An agent is waiting on you — it needs your go-ahead to keep going. The rest of the run continues; this one’s paused, waiting for your call.",
@@ -362,5 +363,8 @@
   "wf.stopQuestion": "Stop {name}?",
   "wf.stopLabel": "Stop the workflow",
   "wf.stopTip": "Ends the run and its agents",
-  "wf.taskFromMain": "Task from main agent"
+  "wf.taskFromMain": "Task from main agent",
+  "wf.planOpen": "Plan, {phase}",
+  "wf.phases": "Phases",
+  "wf.script": "Script"
 }

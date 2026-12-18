@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { BROWSER_SERVER, CODEX_BUS_SERVER, COMPUTER_SERVER, DIAGRAM_APP_SERVER, TERMINAL_SERVER } from '../app-mcp-names'
+import { BROWSER_SERVER, CHROME_EXT_SERVER, CODEX_BUS_SERVER, COMPUTER_SERVER, DIAGRAM_APP_SERVER, TERMINAL_SERVER } from '../app-mcp-names'
 import { logger } from '../platform/logger'
 import type { AppToolEndpoint, AppToolHost, AppToolLease, AppToolReply, AppToolServer } from '../ports'
 import { EarlyCalls } from './early-calls'
@@ -14,7 +14,7 @@ export class AgyAppTools {
 
   public constructor(private readonly host: AppToolHost | undefined) {}
 
-  public async servers(sessionId: string, nextStepsOff: boolean): Promise<McpServerSpec[]> {
+  public async servers(sessionId: string, nextStepsOff: boolean, chromeExtension = false): Promise<McpServerSpec[]> {
     const lease = await this.lease(sessionId)
     if (!lease) return []
     lease.hide(nextStepsOff ? ['update_plan', 'wrap_up'] : ['update_plan'])
@@ -25,7 +25,8 @@ export class AgyAppTools {
       ...named(BROWSER_SERVER, lease.endpointFor(BROWSER_SERVER)),
       ...named(TERMINAL_SERVER, lease.endpointFor(TERMINAL_SERVER)),
       ...named(DIAGRAM_APP_SERVER, lease.endpointFor(DIAGRAM_APP_SERVER)),
-      ...named(COMPUTER_SERVER, lease.endpointFor(COMPUTER_SERVER))
+      ...named(COMPUTER_SERVER, lease.endpointFor(COMPUTER_SERVER)),
+      ...(chromeExtension ? named(CHROME_EXT_SERVER, lease.endpointFor(CHROME_EXT_SERVER)) : [])
     ]
   }
 

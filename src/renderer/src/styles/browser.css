@@ -1,4 +1,18 @@
 /* Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0. */
+.ext-stores {
+  display: inline-flex;
+  gap: 10px;
+}
+.ext-stores .btn {
+  gap: 5px;
+}
+.ext-stores-out {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  color: var(--text-2);
+}
+
 .brw-host {
   position: fixed;
   inset: 0;
@@ -40,17 +54,13 @@ body.panel-dragging .brw-host webview {
   pointer-events: none;
 }
 .dock-right .panel:has(.brw-hole) > .panel-resizer,
-.brw-hole :is(.ladder-head, .bw-list, .bw-addr, .bw-ctl, .bw-say) {
+.brw-hole :is(.ladder-head, .bw-list, .bw-addr, .bw-size, .sz-h, .bw-ctl, .bw-say, .list-edge) {
   pointer-events: auto;
 }
 .ladder-float.brw-hole,
 .ladder-popover.brw-hole {
   background: transparent;
   pointer-events: none;
-}
-.ladder-float.brw-hole > .ladder-head,
-.ladder-popover.brw-hole > .ladder-head {
-  background: var(--surface);
 }
 .brw-hole :is(.pop-grip, .float-edge) {
   pointer-events: auto;
@@ -76,11 +86,6 @@ body.panel-dragging .brw-host webview {
   position: relative;
   z-index: 1;
 }
-@container brw-head (max-width: 359px) {
-  .brw .back-btn .bk-txt {
-    display: none;
-  }
-}
 .bw-title {
   min-width: 0;
   font-size: var(--fs-label);
@@ -90,7 +95,7 @@ body.panel-dragging .brw-host webview {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ts-sw .bw-title {
+.bw-title.reg {
   font-weight: var(--fw-regular);
 }
 .bw-body {
@@ -120,8 +125,9 @@ body.panel-dragging .brw-host webview {
   background: var(--panel);
 }
 .bw-col {
+  position: relative;
   flex: none;
-  width: 236px;
+  max-width: calc(100% - 260px);
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -362,76 +368,27 @@ body.panel-dragging .brw-host webview {
 .bw-url.empty .h {
   color: var(--text-3);
 }
-.bw-chip {
+.bw-chip.zoom {
   display: inline-flex;
   align-items: center;
   flex: none;
-  gap: 4px;
-  max-width: calc(100% - var(--sp-2) - 6ch);
   height: calc(22px * var(--ui-k, 1));
-  margin-left: 6px;
-  padding: 0 3px 0 8px;
+  margin: 0 -9px 0 6px;
+  padding: 0 8px;
+  border: 0;
   border-radius: var(--r-pill);
   background: var(--surface-selected);
   color: var(--text-2);
   font: var(--fw-medium) var(--fs-label) / 1 var(--font-ui);
   font-variant-numeric: tabular-nums;
-  cursor: default;
-}
-.bw-chip + .bw-chip {
-  margin-left: 4px;
-}
-.bw-url > .bw-chip:last-child {
-  margin-right: -9px;
-}
-.bw-chip .wh {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.bw-chip .pct {
-  white-space: pre;
-  margin-left: -4px;
-}
-.bw-chip.tight .pct {
-  display: none;
-}
-.bw-chip button {
-  display: inline-flex;
-  flex: none;
-  padding: 3px;
-  border: 0;
-  border-radius: var(--r-pill);
-  background: none;
-  color: var(--text-3);
-  cursor: pointer;
-}
-.bw-chip button:hover {
-  color: var(--text);
-}
-.bw-chip svg {
-  width: 9px;
-  height: 9px;
-  stroke: currentColor;
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  fill: none;
-}
-.bw-chip.zoom {
-  padding: 0 8px;
-  border: 0;
   cursor: pointer;
 }
 .bw-chip.zoom:hover {
   color: var(--text);
 }
-.bw-chip [aria-disabled='true'],
 .bw-chip.zoom[aria-disabled='true'] {
   opacity: 0.5;
   cursor: default;
-}
-.bw-chip [aria-disabled='true']:hover {
-  color: var(--text-3);
 }
 .bw-chip.zoom[aria-disabled='true']:hover {
   color: var(--text-2);
@@ -440,7 +397,6 @@ body.panel-dragging .brw-host webview {
 .bw-url:focus-visible {
   border-color: var(--border-strong);
   box-shadow: none;
-  border-radius: var(--r-pill);
 }
 .bw-loading {
   position: absolute;
@@ -668,4 +624,7 @@ body.panel-dragging .brw-host webview {
   .bw-ripple {
     display: none;
   }
+}
+.brw.brw-cover .bw-view {
+  visibility: hidden;
 }

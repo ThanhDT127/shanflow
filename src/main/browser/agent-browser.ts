@@ -238,6 +238,7 @@ export class AgentBrowser implements BrowserAgent {
       throw browserError.userTookControl(now.id)
     }
     const hold = this.control.hold(now, handle)
+    if (hold.fresh) this.deps.model.emit({ type: 'browser.reveal', sessionId: now.sessionId, pageId: now.id })
     const op = this.pageOp(now, handle, AbortSignal.any([signal, hold.signal]))
     if (hold.fresh) await op.cursor(op.memo.point ?? centreOf(await currentViewport(op.cdp, op.memo.navSeq)), false)
     return op

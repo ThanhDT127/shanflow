@@ -2,7 +2,7 @@
 import type { BrowserNavTarget, BrowserPage, BrowserZoomStep } from '@shared/protocol'
 import type { AppState } from '../../keymap'
 import type { Binding, Bindings } from '../../shortcuts/router'
-import { browserShownId } from '../../store'
+import { browserSlot } from './browserSlot'
 import { focusComposer } from '../lib/composerRecovery'
 import { trace } from '../lib/trace'
 import { heldTip } from './heldTip'
@@ -15,7 +15,7 @@ const log = trace('app')
 
 function focusedPage(s: AppState): string | null {
   if (!browserFocused() || !s.activeId) return null
-  return browserShownId(s, s.activeId, s.browserFull)
+  return browserSlot()?.pageId ?? null
 }
 
 function shownPage(s: AppState, pageId: string): BrowserPage | undefined {

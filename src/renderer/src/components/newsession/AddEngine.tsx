@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { AgentEngine } from '@shared/protocol'
+import type { EngineNeed } from '../../store/engine-ready'
 import { ENGINE_NAME } from '@shared/engines'
 import { ENGINE_MARK } from '../icons'
 import { ENGINE_NEEDS, STATUS_WORD } from '../engines/engine-copy'
@@ -10,11 +11,11 @@ import { useT } from '../../i18n'
 
 
 interface Props {
-  missing: AgentEngine[]
+  needs: Partial<Record<AgentEngine, EngineNeed>>
   onAdd(engine: AgentEngine): void
 }
 
-export function AddEngine({ missing, onAdd }: Props) {
+export function AddEngine({ needs, onAdd }: Props) {
   const [open, setOpen] = useState(false)
   const wrap = useRef<HTMLSpanElement>(null)
   const plus = useRef<HTMLButtonElement>(null)
@@ -79,14 +80,14 @@ export function AddEngine({ missing, onAdd }: Props) {
       {open && (
         <div ref={pop} className={`ctl-pop pick-pop eng-pop open ${fit.className}`} style={fit.style} role="menu" aria-label={add}>
           <div className="bp-lbl">{add}</div>
-          {missing.map((engine) => {
+          {(Object.keys(needs) as AgentEngine[]).map((engine) => {
             const Mark = ENGINE_MARK[engine]
             return (
               <button key={engine} type="button" className="m-row" role="menuitem" aria-label={t('chrome.addEngine.add', { engine: ENGINE_NAME[engine] })} onClick={() => pick(engine)}>
                 <span className="nm">
                   <Mark className="mk" aria-hidden="true" />
                   {ENGINE_NAME[engine]}
-                  <span className="val">{STATUS_WORD.missing}</span>
+                  <span className="val">{STATUS_WORD[needs[engine] === 'add' ? 'missing' : 'signed-out']}</span>
                 </span>
                 <span className="desc">{ENGINE_NEEDS[engine]}</span>
               </button>

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { BrowserPage, BrowserViewport } from '@shared/protocol'
-import type { Point } from './cursorMotion'
+import type { Point } from '@shared/cursor-motion'
 
 export interface Rect {
   x: number
@@ -30,6 +30,7 @@ const TITLEBAR = 38
 const ADDRESS_ROWS = 79
 const RAIL = 52
 const MIN_SIDE = 1
+const SIZED_INSET = 12
 
 export function dockedPageRect(view: Size): Rect {
   const width = Math.min(Math.max(420, view.width - 704), 640)
@@ -39,11 +40,17 @@ export function dockedPageRect(view: Size): Rect {
 
 export function fitBox(slot: Rect, viewport: BrowserViewport | null, zoom: number): PageFit {
   if (!viewport) return { box: slot, scale: 1 }
+  const roomW = Math.max(1, slot.width - 2 * SIZED_INSET)
+  const roomH = Math.max(1, slot.height - 2 * SIZED_INSET)
   const width = viewport.width * zoom
-  const height = viewport.height === undefined ? slot.height / Math.min(1, slot.width / width) : viewport.height * zoom
-  const scale = Math.min(1, slot.width / width, slot.height / height)
+  const height = viewport.height === undefined ? roomH / Math.min(1, roomW / width) : viewport.height * zoom
+  const scale = Math.min(1, roomW / width, roomH / height)
   const x = slot.x + (slot.width - width * scale) / 2
-  return { box: { x, y: slot.y, width, height }, scale }
+  return { box: { x, y: slot.y + SIZED_INSET, width, height }, scale }
+}
+
+export function roomSize(slot: Size, zoom: number): Size {
+  return { width: Math.round((slot.width - 2 * SIZED_INSET) / zoom), height: Math.round((slot.height - 2 * SIZED_INSET) / zoom) }
 }
 
 export function placePages(

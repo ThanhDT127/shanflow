@@ -7,6 +7,7 @@ import { shownFile } from '../../review/tm/PointFiles'
 import { filterPoints } from '../../review/tm/timelineScope'
 import { BASE_TICK_MS } from '../../review/tm/transport'
 import { trace } from '../lib/trace'
+import { useListStop } from '../lib/placement/ListStop'
 
 const log = trace('tm')
 
@@ -20,12 +21,13 @@ export function HistoryMaster(): React.JSX.Element {
   const openTmPoint = useStore((s) => s.openTmPoint)
   const openTmFile = useStore((s) => s.openTmFile)
   const tmFile = useStore((s) => s.tmFile)
-  const besideReader = useStore((s) => s.reviewFull)
+  const beside = !!useListStop()?.beside
+  const readerShown = useStore((s) => beside || s.reviewFull)
   const requestTmGloss = useStore((s) => s.requestTmGloss)
 
   const filtered = useMemo(() => filterPoints(tmPoints, tmScope), [tmPoints, tmScope])
   const open = filtered[transport.sel]
-  const shownPath = besideReader && open ? shownFile(open, tmFile) : null
+  const shownPath = readerShown && open ? shownFile(open, tmFile) : null
 
   useEffect(() => {
     if (!transport.playing) return

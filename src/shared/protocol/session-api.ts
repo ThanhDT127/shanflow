@@ -10,7 +10,7 @@ export interface RewindFilesPreview {
   files: RewindFileEntry[]
   insertions: number
   deletions: number
-  unavailableReason?: 'nothing-to-restore' | 'session-not-live' | 'unclassified'
+  unavailableReason?: 'engine-unsupported' | 'nothing-to-restore' | 'session-not-live' | 'unclassified'
 }
 
 export interface RewindFileEntry {
@@ -51,6 +51,8 @@ export interface SessionApi {
   ): Promise<RewindResult>
   previewRewindFiles(sessionId: string, promptCheckpointUuid: string): Promise<RewindFilesPreview>
   warmNewSession(projectId: string, options?: OptionOverrides): Promise<void>
+  warmSession(sessionId: string): Promise<void>
+  warmNewThread(projectId: string, setup: SessionSetup): Promise<void>
   getHistory(sessionId: string, opts?: { all?: boolean; tail?: boolean }): Promise<HistoryPage>
   getSubAgentRuns(sessionId: string): Promise<Record<string, HistoryItem[]>>
   getSubAgentMeta(sessionId: string): Promise<Record<string, SubAgentMeta>>

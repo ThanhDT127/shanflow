@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { InAppPlacement, ToolWindowState } from '@shared/protocol'
-import { panelOpen, reviewDockShown } from '../dock-visibility'
+import { tasksDocked, tasksOnScreen } from '../dock-visibility'
 import { toolInWindow, windowHolds } from '../tool-scope'
 import { registerToolSlot } from '../tool-slot'
 import type { State } from '../types'
@@ -8,28 +8,15 @@ import { trace } from '../../components/lib/trace'
 import type { PlacementMode } from '../../components/lib/placement/mode'
 import type { Slice } from './kit'
 
+export { tasksDocked, tasksOnScreen }
+
 const log = trace('store')
 const api = window.api
 
-type TasksScreenState = Pick<
-  State,
-  'tasksAt' | 'panelFacet' | 'dockCollapsed' | 'sideHidden' | 'activeId' | 'view'
-> &
-  Pick<State, 'reviewDocked' | 'placements'>
-
-export type TasksOverlay = 'popover' | 'float'
-
-export function tasksDocked(s: Omit<TasksScreenState, 'tasksAt'>): boolean {
-  return s.panelFacet === 'tasks' && panelOpen(s) && !reviewDockShown(s)
-}
-
-export function tasksOnScreen(s: TasksScreenState): boolean {
-  return s.tasksAt !== null || tasksDocked(s)
-}
+export type TasksOverlay = 'popover' | 'float' | 'full'
 
 export interface TasksSurfaceSlice {
   agentStack: string[]
-  workflowFull: boolean
   tasksAt: TasksOverlay | null
 
   setTasksAt(at: TasksOverlay | null): void
@@ -40,7 +27,6 @@ export interface TasksSurfaceSlice {
   showAgentStack(stack: string[]): void
   popAgentTo(level: number): void
   closeAgent(): void
-  setWorkflowFull(full: boolean): void
   placeTasks(m: PlacementMode): void
   closeTasks(): void
 }
@@ -52,7 +38,7 @@ function overlayTasks(s: State, at: TasksOverlay): void {
 }
 
 function showTasksAt(s: State, at: InAppPlacement): void {
-  if (at === 'float') return overlayTasks(s, 'float')
+  if (at !== 'dock') return overlayTasks(s, at)
   s.setTasksAt(null)
   s.revealFacet('tasks')
 }
@@ -79,7 +65,6 @@ export const createTasksSurfaceSlice: Slice<TasksSurfaceSlice> = (set, get) => {
   }
   return {
     agentStack: [],
-    workflowFull: false,
     tasksAt: null,
 
     setTasksAt: (tasksAt) => {
@@ -96,17 +81,9 @@ export const createTasksSurfaceSlice: Slice<TasksSurfaceSlice> = (set, get) => {
       const s = get()
       const onTasks = tasksOnScreen({ ...s, sideHidden: false })
       if (onTasks && s.sideHidden) return s.showSide()
-      if (onTasks && s.agentStack.length) {
-        log('tasks.toggle', { action: 'detail→roster' })
-        set({ agentStack: [] })
-      } else if (onTasks) {
-        log('tasks.toggle', { action: 'close' })
-        s.dismissTool('tasks')
-      } else {
-        log('tasks.toggle', { action: 'open' })
-        s.summonTool('tasks')
-        set({ agentStack: [] })
-      }
+      log('tasks.toggle', { action: onTasks ? 'close' : 'open' })
+      if (onTasks) s.dismissTool('tasks')
+      else s.summonTool('tasks')
     },
 
     openAgent: (taskId) => {
@@ -117,19 +94,18 @@ export const createTasksSurfaceSlice: Slice<TasksSurfaceSlice> = (set, get) => {
         return
       }
       summon()
-      set({ agentStack: [taskId], workflowFull: false })
+      set({ agentStack: [taskId] })
     },
     drillAgent: (taskId) => set((s) => ({ agentStack: [...s.agentStack, taskId] })),
-    showAgentStack: (agentStack) => set({ agentStack, workflowFull: false }),
+    showAgentStack: (agentStack) => set({ agentStack }),
     popAgentTo: (level) => set((s) => ({ agentStack: level < 0 ? [] : s.agentStack.slice(0, level + 1) })),
     closeAgent: () => set({ agentStack: [] }),
-    setWorkflowFull: (workflowFull) => set({ workflowFull }),
 
     placeTasks: (m) => {
       log('tasks.place', { to: m })
       if (m === 'window') return void get().placeToolWindow('tasks')
       if (m === 'popover') overlayTasks(get(), 'popover')
-      else if (m === 'float' || m === 'dock') get().summonTool('tasks', m)
+      else if (m === 'float' || m === 'dock' || m === 'full') get().summonTool('tasks', m)
     },
     closeTasks: () => {
       log('tasks.close')

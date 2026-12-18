@@ -19,8 +19,13 @@ export const browserCommands: { [K in keyof BrowserApi]: BridgeFn<K> } = {
   browserSavedSites: command('browserSavedSites'),
   browserForgetSite: command('browserForgetSite'),
   browserSetKeepCookies: command('browserSetKeepCookies'),
+  browserSetAppKeepCookies: command('browserSetAppKeepCookies'),
   browserSetChrome: command('browserSetChrome'),
-  browserClearData: command('browserClearData')
+  browserClearData: command('browserClearData'),
+  chromeExtensionStatus: command('chromeExtensionStatus'),
+  chromeExtensionShowFolder: command('chromeExtensionShowFolder'),
+  chromeExtensionOpenStore: command('chromeExtensionOpenStore'),
+  chromeExtensionAnswerAsk: command('chromeExtensionAnswerAsk')
 }
 
 export const browserMenuCommands: { [K in keyof BrowserMenuApi]: BridgeFn<K> } = {

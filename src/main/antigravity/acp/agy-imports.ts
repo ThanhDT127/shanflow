@@ -1,5 +1,4 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { existsSync } from 'node:fs'
 import { AGY_ACP_ID_PREFIX, AGY_DEFAULT_MODEL, agyAgentSessionId } from '@shared/antigravity'
 import type { ExternalSession } from '../../ports'
 import { AGY_IMPORTED_TURN, isUserStep, type LedgerEntry } from '../item-ids'
@@ -8,7 +7,9 @@ import { changeStamp, conversationFile } from '../local/agy-data'
 import { readAgySteps } from '../local/steps'
 import type { AgySummaries } from '../local/summaries'
 import { watchConversations } from '../local/watch'
+import { historyFromSteps } from '../replay'
 import type { AcpStep } from './acp-step'
+import { renderHandoff } from './handoff-frame'
 import type { AgyOwnSessions } from './own-sessions'
 import type { AcpRecordStore } from './record'
 
@@ -21,6 +22,7 @@ export interface AgyImportsDeps {
 }
 
 const HEX_ID = /^[0-9a-f]{32}$/
+const AGY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 const KEPT_READS = 4
 
@@ -58,7 +60,12 @@ export class AgyImports {
   public pending(cid: string): string | undefined {
     const agyId = agyIdOf(cid)
     if (!agyId || this.deps.record.has(cid)) return undefined
-    return existsSync(conversationFile(this.deps.dataDir(), agyId)) ? agyId : undefined
+    return this.deps.summaries.byId(agyId) ? agyId : undefined
+  }
+
+  public isWorkflowAgent(cid: string): boolean {
+    const agyId = agyIdOf(cid)
+    return !!agyId && !this.deps.record.has(cid) && this.deps.summaries.isWorkflowAgent(agyId)
   }
 
   public folderOf(agyId: string): string | undefined {
@@ -66,7 +73,15 @@ export class AgyImports {
   }
 
   public steps(cid: string, agyId: string): AcpStep[] | undefined {
-    const file = conversationFile(this.deps.dataDir(), agyId)
+    const file = this.deps.summaries.byId(agyId)?.file
+    return file ? this.readCached(cid, file) : undefined
+  }
+
+  public agentSteps(agentId: string): AcpStep[] | undefined {
+    return AGY_ID.test(agentId) ? this.readCached(importedCid(agentId), conversationFile(this.deps.dataDir(), agentId)) : undefined
+  }
+
+  private readCached(cid: string, file: string): AcpStep[] | undefined {
     const stamp = changeStamp(file)
     const last = this.read.get(cid)
     if (last?.stamp === stamp) return last.steps
@@ -84,10 +99,15 @@ export class AgyImports {
     const steps = this.steps(cid, agyId)
     if (!steps) throw new Error('its history file can’t be read right now. Try again in a moment.')
     this.read.delete(cid)
-    const cwd = this.folderOf(agyId) ?? ''
-    this.deps.record.meta(cid, { acpSessionId: agyId, cwd, dirs: [], nextIndex: steps.length })
+    const summary = this.deps.summaries.byId(agyId)
+    const cwd = summary?.folder ?? ''
+    const entries = importedEntries(steps)
+    const carry = summary?.elsewhere ? renderHandoff(historyFromSteps(steps, { cwd, entries, records: [] }))?.text : undefined
+    const session = summary?.elsewhere ? { acpSessionId: '', pendingCarry: carry } : { acpSessionId: agyId }
+    if (summary?.elsewhere) this.deps.own.add(agyId)
+    this.deps.record.meta(cid, { ...session, cwd, dirs: [], nextIndex: steps.length })
     for (const step of steps) this.deps.record.step(cid, step)
-    this.deps.ledgers.of(cid).adopt(importedEntries(steps), cwd)
+    this.deps.ledgers.of(cid).adopt(entries, cwd)
   }
 
   public watch(onSession: (agentSessionId: string, cwd: string) => void): () => void {

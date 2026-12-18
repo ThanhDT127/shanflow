@@ -12,6 +12,7 @@ export interface TurnConfig {
   rejectedMcpjson?: string[] | undefined
   connectorsOff?: true | undefined
   chrome?: true | undefined
+  chromeExtension?: true | undefined
   nextStepsOff?: true | undefined
   userMcpServers?: Record<string, McpServerConfig>
   cwd: string
@@ -20,6 +21,7 @@ export interface TurnConfig {
   fallbackModel?: ModelId | undefined
   additionalDirectories?: string[]
   skills?: string[] | undefined
+  skillsOff?: string[] | undefined
   outputStyle?: string | undefined
   fastMode?: boolean | undefined
   extraDirs?: string[] | undefined

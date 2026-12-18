@@ -396,8 +396,27 @@
 .ad-prompt .brief-text > :last-child {
   margin-bottom: 0;
 }
+.ad-prompt:has(> .brief-foot) {
+  padding-bottom: 0;
+}
+.ad-prompt .brief-foot {
+  position: sticky;
+  bottom: 0;
+  margin: 0 -13px;
+  padding: 6px 13px 9px;
+  background: var(--card-2);
+  border-radius: 0 0 var(--r-3) var(--r-3);
+}
+.ad-prompt .brief-foot.stuck {
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+.ad-prompt .brief-end {
+  display: block;
+  height: 0;
+}
 .ad-prompt .brief-more {
-  margin-top: 6px;
+  margin: 0;
   padding: 0;
   border: 0;
   background: none;
@@ -410,6 +429,27 @@
 .ad-prompt .brief-more:hover {
   color: var(--text);
   text-decoration: underline;
+}
+.ad-prompt .brief-text p {
+  margin-bottom: 11px;
+}
+.ad-prompt .brief-text :is(ul, ol) {
+  margin: 0 0 11px;
+  padding-left: 1.4em;
+}
+.ad-prompt .brief-text li {
+  margin: 3px 0;
+}
+.ad-prompt .brief-text :is(h1, h2, h3, h4, h5, h6) {
+  margin: 14px 0 7px;
+  font-weight: var(--fw-semibold);
+  font-size: calc(1em * 14 / 13);
+}
+.ad-prompt .brief-text h1 {
+  font-size: calc(1em * 20 / 13);
+}
+.ad-prompt .brief-text h2 {
+  font-size: calc(1em * 16 / 13);
 }
 .ad-section-label {
   font-family: var(--font-ui);

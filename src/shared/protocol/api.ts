@@ -23,8 +23,10 @@ import type { GroupApi, WorkspaceApi } from './organization'
 import type { OsApi } from './os'
 import type { PluginsApi } from './plugins'
 import type { ProjectApi, ProjectConfigApi } from './project-config'
+import type { ClaudeRulesApi } from './claude-rules'
 import type { ProjectLinkApi } from './project-links'
 import type { RemoteSyncApi } from './remote-sync'
+import type { PhoneApi } from './phone'
 import type { ImageApi, SessionApi } from './session-api'
 import type { SearchApi } from './search'
 import type { SessionToolsApi } from './session-tools'
@@ -35,6 +37,7 @@ import type { TasksWindowApi } from './tasks-window'
 import type { TimeMachineApi } from './time-machine'
 import type { ToolWindowsApi } from './tool-windows'
 import type { UsageAnalyticsApi } from './usage-metrics'
+import type { GrowthAskApi } from './growth-asks'
 import type { WorktreeApi } from './worktree-api'
 
 export type Platform = 'darwin' | 'win32' | 'linux'
@@ -61,6 +64,7 @@ export interface Api
   extends CoreApi,
     UpdateApi,
     UsageAnalyticsApi,
+    GrowthAskApi,
     ProjectApi,
     ProjectLinkApi,
     SessionApi,
@@ -83,6 +87,7 @@ export interface Api
     SettingsApi,
     ProviderApi,
     ProjectConfigApi,
+    ClaudeRulesApi,
     McpApi,
     PluginsApi,
     ElicitationApi,
@@ -93,6 +98,7 @@ export interface Api
     SmartRunApi,
     CommandsApi,
     RemoteSyncApi,
+    PhoneApi,
     AgentsApi,
     NearLimitApi,
     EngineApi,

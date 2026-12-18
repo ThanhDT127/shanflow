@@ -130,6 +130,7 @@ function fromLive(s: McpServerStatus, sessionOff: ReadonlySet<string>, approval:
   const approvedBy = source === 'project' ? approvedByOf(s.name, approval) : undefined
   return {
     name: s.name,
+    ...(s.config?.description ? { description: s.config.description } : {}),
     toolPrefix: mcpToolPrefix(s.name),
     source,
     engineSource: raw,
@@ -157,6 +158,7 @@ function absentServer(decl: ConfigServerDecl, source: McpSource, state: McpServe
   const off = state === 'disabled'
   return {
     name: decl.name,
+    ...(cfg.description ? { description: cfg.description } : {}),
     toolPrefix: mcpToolPrefix(decl.name),
     source,
     engineSource: source,
@@ -189,7 +191,12 @@ function markInherited(view: McpServerView, decls: ProjectServerDecl[]): McpServ
 
 export function claudeRoster(input: ClaudeRosterInput): McpRoster {
   const sessionOff = new Set(input.sessionDisabled ?? [])
-  const listed = (input.live ?? []).map((s) => markInherited(fromLive(s, sessionOff, input.approval), input.projectServers ?? []))
+  const descriptions = new Map([...(input.projectServers ?? []), ...(input.ownServers ?? [])].map((s) => [s.name, s.config.description]))
+  const listed = (input.live ?? []).map((s) => {
+    const view = fromLive(s, sessionOff, input.approval)
+    const description = descriptions.get(s.name)
+    return markInherited({ ...view, ...(description ? { description } : {}) }, input.projectServers ?? [])
+  })
   const seen = new Set(listed.map((s) => s.name))
   const absent = [
     ...(input.projectServers ?? []).filter((d) => !seen.has(d.name)).map((d) => absentProjectServer(d, input.approval)),

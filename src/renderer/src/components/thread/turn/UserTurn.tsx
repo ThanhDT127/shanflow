@@ -89,12 +89,12 @@ function StartedBy({ parentId, parentTitle, at }: { parentId: string; parentTitl
   )
 }
 
-function ViewToggle({ markdown, onToggle }: { markdown: boolean; onToggle: () => void }) {
-  const label = useT()(markdown ? 'thread.user.viewRaw' : 'thread.user.viewFormatted')
+function ViewToggle({ formatted, onToggle }: ViewState) {
+  const label = useT()(formatted ? 'thread.user.viewRaw' : 'thread.user.viewFormatted')
   return (
     <span className="ta-group">
-      <button className="ta-btn" onClick={onToggle} aria-pressed={markdown} aria-label={label} data-tip={label}>
-        {markdown ? <Code /> : <RenderedPage />}
+      <button className="ta-btn" onClick={onToggle} aria-pressed={formatted} aria-label={label} data-tip={label}>
+        {formatted ? <Code /> : <RenderedPage />}
       </button>
     </span>
   )
@@ -106,7 +106,7 @@ function confirmAt(btn: Element): PopAt {
 }
 
 interface ViewState {
-  markdown: boolean
+  formatted: boolean
   onToggle: () => void
 }
 
@@ -127,7 +127,7 @@ function TurnActions({ item, view }: { item: UserItem; view: ViewState | undefin
   return (
     <div className="prompt-acts">
       {item.at && <PromptTime at={item.at} />}
-      <span className={`ta-group${running ? ' held' : ''}${rwAt ? ' show' : ''}`}>
+      <span className={`ta-group${rwAt ? ' show' : ''}`}>
         <IconCopyButton
           className="ta-btn"
           label={t('thread.user.copyPrompt')}
@@ -137,7 +137,7 @@ function TurnActions({ item, view }: { item: UserItem; view: ViewState | undefin
         {item.checkpointUuid && (
           <button
             ref={rwBtn}
-            className="ta-btn"
+            className={`ta-btn${running ? ' held' : ''}`}
             onClick={(e) => {
               const at = confirmAt(e.currentTarget)
               setRwAt((open) => (open ? null : at))
@@ -182,6 +182,22 @@ function NextReplyBody({ reply }: { reply: NextReply }) {
   )
 }
 
+function PageNotes({ item }: { item: UserItem }) {
+  if (!item.pageNotes?.length) return null
+  return (
+    <ol className="pc-notes">
+      {item.pageNotes.map((p) => (
+        <li key={p.n}>
+          <span className="pn-slot">
+            <span className="pn-no">{p.n}</span>
+          </span>
+          <span>{p.note}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
 const formatsWhole = (item: UserItem, text: string, folds: number, peers: ReadonlyMap<string, string>): boolean =>
   !item.doc && !folds && scanUserText(text, peers, item.terminalOutput ?? []).every((m) => m.kind === 'url')
 
@@ -198,13 +214,15 @@ export const UserTurn = memo(function UserTurn({ item, reply }: { item: UserItem
   const { paths, rest } = splitImageRefs(item.text)
   const sent = item.images ?? []
   const { text, tokens } = foldTokens(rest, sent, item.pastedSizes)
-  const [markdown, setMarkdown] = useState(() => formatsWhole(item, text, tokens.length, peers))
+  const [asMarkdown] = useState(() => formatsWhole(item, text, tokens.length, peers))
+  const [raw, setRaw] = useState(false)
+  const markdown = asMarkdown && !raw
   const imgs = [
     ...sent.map((src) => ({ src })),
     ...paths.slice(sent.length).map((path) => ({ path }))
   ]
 
-  const bubble = !!text || !imgs.length
+  const bubble = !!text || (!imgs.length && !item.pageNotes?.length)
   const special = specialBody(item, reply)
   return (
     <div
@@ -222,6 +240,7 @@ export const UserTurn = memo(function UserTurn({ item, reply }: { item: UserItem
                 ))}
               </div>
             )}
+            <PageNotes item={item} />
             {!!item.attachedFiles?.length && (
               <div className="attachments file-chips">
                 {item.attachedFiles.map((name, i) => (
@@ -238,7 +257,7 @@ export const UserTurn = memo(function UserTurn({ item, reply }: { item: UserItem
                   ) : markdown ? (
                     <MarkdownText text={quotesAsMarkdown(rest)} />
                   ) : (
-                    <UserBubble text={text} terminals={item.terminalOutput} doc={item.doc} tokens={tokens} />
+                    <UserBubble text={text} terminals={item.terminalOutput} doc={item.doc} tokens={tokens} raw={raw} />
                   )}
                 </div>
               </div>
@@ -250,10 +269,10 @@ export const UserTurn = memo(function UserTurn({ item, reply }: { item: UserItem
           view={
             text && !special
               ? {
-                  markdown,
+                  formatted: !raw,
                   onToggle: () => {
-                    log('user-view', { id: item.id, to: markdown ? 'raw' : 'markdown' })
-                    setMarkdown((v) => !v)
+                    log('user-view', { id: item.id, to: raw ? 'formatted' : 'raw' })
+                    setRaw((v) => !v)
                   }
                 }
               : undefined

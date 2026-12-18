@@ -40,6 +40,7 @@ export interface RepeatSessionInfo {
 export interface ScheduleLauncher {
   preflight(task: ScheduledTask): RunWhy | null
   turnRunning(sessionId: string): boolean
+  sessionBusy(sessionId: string): boolean
   sessionState(sessionId: string): RepeatSessionState
   launchTask(task: ScheduledTask, run: ScheduledRun): Promise<SessionId>
   fireRepeat(task: ScheduledTask, run: ScheduledRun, attended?: boolean): Promise<void>

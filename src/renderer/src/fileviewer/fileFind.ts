@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { trace } from '../components/lib/trace'
+import { foldCase } from '../components/lib/findRanges'
 import { focusFindField, useFindTarget } from '../shortcuts/findTargets'
 
 const log = trace('fileviewer')
@@ -19,11 +20,11 @@ export interface LineRange {
 
 export function computeMatches(text: string, query: string): Match[] {
   if (!query) return []
-  const q = query.toLowerCase()
+  const q = foldCase(query)
   const out: Match[] = []
   const lines = text.split('\n')
   for (let i = 0; i < lines.length; i++) {
-    const hay = lines[i]!.toLowerCase()
+    const hay = foldCase(lines[i]!)
     let from = 0
     let idx: number
     while ((idx = hay.indexOf(q, from)) !== -1) {

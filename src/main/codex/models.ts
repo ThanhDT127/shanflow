@@ -126,6 +126,7 @@ function defaultEntry(preferred: Model | undefined): SupportedModel {
   return {
     ...entry,
     resolvedModel: codexModelId(preferred.model),
+    shortLabel: houseName(preferred.displayName),
     description: `${houseName(preferred.displayName)} · Codex default`,
     supportedEffortLevels: effortLevels(preferred),
     ...(offersFast(preferred) ? { supportsFastMode: true } : {})
@@ -140,6 +141,7 @@ function supportedModel(m: Model, older: boolean): SupportedModel {
   return {
     value: codexModelId(m.model),
     displayName: houseName(m.displayName),
+    ...(m.isDefault ? { isDefault: true } : {}),
     description: m.description + retirementSuffix(m),
     supportsEffort: true,
     supportedEffortLevels: effortLevels(m),

@@ -16,6 +16,7 @@ const userItem = (h: Extract<HistoryItem, { kind: 'user' }>, id: string): Thread
   attachedFiles: h.attachedFiles,
   ...(h.pastedSizes ? { pastedSizes: h.pastedSizes } : {}),
   ...(h.terminalOutput ? { terminalOutput: h.terminalOutput } : {}),
+  ...(h.pageNotes ? { pageNotes: h.pageNotes } : {}),
   at: h.at,
   checkpointUuid: h.checkpointUuid,
   ...(h.nest ? { nest: h.nest } : {}),

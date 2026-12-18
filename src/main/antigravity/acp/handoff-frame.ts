@@ -3,6 +3,8 @@ import type { HistoryItem } from '@shared/protocol'
 import { carryBudget, renderCarry, type CarryText } from '../../transcript'
 import { FALLBACK_WINDOW } from './models'
 
+export const AGY_CARRY_BYTES = 160_000
+
 const USER_INPUT = new Set<HistoryItem['kind']>(['user', 'carried', 'question'])
 
 export function handoffItems(items: readonly HistoryItem[]): HistoryItem[] {
@@ -15,5 +17,5 @@ export function handoffItems(items: readonly HistoryItem[]): HistoryItem[] {
 }
 
 export function renderHandoff(items: readonly HistoryItem[], contextWindow = FALLBACK_WINDOW): CarryText | undefined {
-  return renderCarry(handoffItems(items), 'antigravity', carryBudget(contextWindow))
+  return renderCarry(handoffItems(items), 'antigravity', carryBudget(contextWindow), AGY_CARRY_BYTES)
 }

@@ -3,6 +3,7 @@ import type { WorktreeFacts } from '@shared/protocol'
 import type { GitWorktree } from '../vcs/worktree'
 
 export interface WorktreeGitService {
+  agentRepo?(cwd: string, destination?: string): Promise<{ head: string; roots: string[] } | undefined>
   list(projectPath: string): Promise<GitWorktree[]>
   add(projectPath: string, wtPath: string, branch: string, createOffBase?: string): Promise<string>
   remove(

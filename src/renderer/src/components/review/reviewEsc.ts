@@ -12,7 +12,6 @@ type StoreState = ReturnType<typeof useStore.getState>
 export function escHeldElsewhere(s: StoreState): boolean {
   const overlay =
     s.quitSheet ||
-    s.mcpOpen ||
     s.glance ||
     s.commandPalette ||
     s.magnify ||
@@ -47,7 +46,7 @@ export function escPerPlacement(file: string | null, back: () => void): boolean 
 function focusInReview(s: StoreState): boolean {
   const a = document.activeElement
   if (a?.closest('.review-view')) return true
-  return s.reviewFull && (!a || a === document.body || !!a.closest('.rev-x'))
+  return s.reviewFull && (!a || a === document.body || !!a.closest('.changes-over'))
 }
 
 export function reviewEscKey(e: KeyboardEvent, file: string | null): void {

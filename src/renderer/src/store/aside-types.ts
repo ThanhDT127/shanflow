@@ -18,7 +18,7 @@ export interface AsideQuote {
 }
 
 export type AsidePage =
-  | { at: 'list'; from?: string | undefined }
+  | { at: 'list' }
   | { at: 'aside'; id: string; quote?: AsideQuote | undefined }
   | { at: 'new'; back?: string | undefined; quote?: AsideQuote | undefined }
 

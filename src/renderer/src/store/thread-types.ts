@@ -25,6 +25,7 @@ import type {
   ScheduleProposal,
   SendCheckIn,
   SentMark,
+  SentPageNote,
   StartProposal,
   StartRecord,
   TerminalOutputPart,
@@ -55,6 +56,7 @@ export type ThreadItem =
       attachedFiles?: string[] | undefined
       pastedSizes?: Record<string, number> | undefined
       terminalOutput?: TerminalOutputPart[] | undefined
+      pageNotes?: SentPageNote[] | undefined
       at?: number | undefined
       steer?: 'steering' | 'folding' | undefined
       failed?: boolean | undefined

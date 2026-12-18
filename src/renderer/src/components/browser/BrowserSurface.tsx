@@ -6,10 +6,10 @@ import { toolInWindow } from '../../store/tool-scope'
 import { engineName } from './state/bound'
 import { PlacementFrame } from '../lib/placement/PlacementFrame'
 import type { InWindowPlacement, PlacementMode } from '../lib/placement/mode'
-import { useItemSwitcher } from '../lib/placement/ItemSwitcher'
+import { useListSplit } from '../lib/placement/ListStop'
 import { EqBars } from '../agents/bgGlyphs'
 import { pageTitle } from './address'
-import { ListToggle } from './ListToggle'
+import { useBrowserListToggle, brwClass, type BrowserListMode } from './useBrowserListToggle'
 import { PageColumn } from './PageColumn'
 import { PageList } from './PageList'
 import { PageView } from './PageView'
@@ -17,25 +17,19 @@ import { useT } from '../../i18n'
 
 const NO_PAGES: BrowserPage[] = []
 const MODES: PlacementMode[] = ['popover', 'float', 'dock', 'full', 'window']
-const BW_COL_W = 236
 
 const fieldOwnsEscape = (): boolean => document.activeElement?.matches('.brw input') === true
 
 export function BrowserSurface({ placement }: { placement: InWindowPlacement }): React.JSX.Element {
   const t = useT()
   const sessionId = useStore((s) => s.activeId)
-  const full = placement === 'full'
   const pop = useStore((s) => s.browserPop)
   const listOnly = placement === 'dock' && pop
-  const { pages, page: shown } = useShownPage(sessionId, full)
-  const page = listOnly ? null : shown
-  const close = useStore((s) => s.closeBrowser)
-  const column = useColumn(sessionId, pages, page, full)
+  const { pages, shown, page, mode, of, lt, lead, heldAway, probe, list } = useBrowserLayout(placement, sessionId, listOnly)
+  const closeBrowser = useStore((s) => s.closeBrowser)
   const onPlacement = usePlaceBrowser()
   const holder = useStore((s) => (sessionId && pages.some((p) => p.control === 'agent') ? engineName(s, sessionId) : null))
-  const narrow = placement === 'dock' || placement === 'float'
-  const { back, toList } = useBack(sessionId, pages, narrow ? page : null)
-  const sw = usePageSwitcher({ sessionId, pages, page, placement, listBeside: 'aside' in column })
+  const toList = useToList(sessionId)
   const away = useStore((s) => toolInWindow(s, 'browser'))
   const dismiss = useStore((s) => s.dismissTool)
   useEffect(() => {
@@ -44,29 +38,28 @@ export function BrowserSurface({ placement }: { placement: InWindowPlacement }):
   if (away) return <></>
   return (
     <PlacementFrame
-      className={page ? 'brw brw-hole' : 'brw'}
+      className={brwClass(lt.cover, page)}
       placement={placement}
       allowedModes={MODES}
       onPlacement={onPlacement}
       label={t('files.browser.title')}
-      title={<HeadTitle page={page} full={full} column={'aside' in column} name={sw.title} />}
-      {...column}
+      title={<HeadTitle page={page} lead={lead} held={heldAway} cover={lt.cover} beside={mode === 'beside'} />}
+      aside={mode === 'beside' && of ? <PageColumn {...of} toggle={lt.toggle} list={list} /> : null}
       widthTool="browser"
       draggable
       resizable
       closeInDock
-      onClose={placement === 'popover' ? toList : close}
+      onClose={placement === 'popover' ? toList : closeBrowser}
       ownsEscape={fieldOwnsEscape}
       closeTitle={placement === 'popover' ? t('files.browser.backToPages') : t('files.browser.close')}
       {...(holder ? { waiting: { window: t('files.browser.held.window', { engine: holder }) } } : {})}
-      {...back}
     >
       {sessionId ? (
         <BrowserBody
           sessionId={sessionId}
           pages={pages}
           page={page}
-          list={narrow && !page}
+          list={placement !== 'popover' && mode === 'narrow' && !page}
           selected={listOnly ? (shown?.id ?? null) : null}
         />
       ) : (
@@ -74,73 +67,49 @@ export function BrowserSurface({ placement }: { placement: InWindowPlacement }):
           <div className="ov-empty">{t('files.noSession')}</div>
         </div>
       )}
-      {sw.menu}
+      {lt.slide}
+      {probe}
     </PlacementFrame>
   )
 }
 
-function useBack(
-  sessionId: string | null,
-  pages: BrowserPage[],
-  page: BrowserPage | null
-): { back: { backLabel?: React.ReactNode; backTitle?: string; onBack?: () => void }; toList: () => void } {
-  const t = useT()
-  const showPage = useStore((s) => s.showBrowserPage)
-  const toList = (): void => {
-    if (sessionId) showPage(sessionId, null)
-  }
-  if (!page) return { back: {}, toList }
-  const heldAway = pages.some((p) => p.control === 'agent' && p.id !== page.id)
-  return { back: { backLabel: <><span className="bk-txt">{t('files.browser.pagesBack')}</span>{heldAway && <EqBars />}</>, backTitle: t('files.browser.backToPages'), onBack: toList }, toList }
+function useBrowserLayout(placement: InWindowPlacement, sessionId: string | null, listOnly: boolean) {
+  const { stop, probe } = useListSplit('browser', placement, true, { host: '.brw' })
+  const wide = stop.wide && placement !== 'popover' && !listOnly
+  const { pages, page: shown } = useShownPage(sessionId, wide)
+  const page = listOnly ? null : shown
+  const mode: BrowserListMode = !wide ? 'narrow' : stop.beside ? 'beside' : 'hidden'
+  const of = sessionId ? { sessionId, pages, selected: page?.id ?? null } : null
+  const lt = useBrowserListToggle(stop, mode, placement === 'popover' ? undefined : page?.id, of)
+  const led = leads(placement, mode, !!sessionId && !!page)
+  const lead = led || mode === 'hidden' ? lt.toggle : null
+  const heldAway = led && mode === 'narrow' && pages.some((p) => p.control === 'agent' && p.id !== page?.id)
+  return { pages, shown, page, mode, of, lt, lead, heldAway, probe, list: stop.list }
 }
 
-function usePageSwitcher(p: {
-  sessionId: string | null
-  pages: BrowserPage[]
-  page: BrowserPage | null
-  placement: InWindowPlacement
-  listBeside: boolean
-}) {
-  const { sessionId, pages, page, placement } = p
-  const wide = placement === 'full'
-  const on = placement === 'dock' || placement === 'float' || (wide && !p.listBeside)
-  return useItemSwitcher(<span className="bw-title">{page ? pageTitle(page) : ''}</span>, on && !!sessionId && !!page, {
-    rows: '.pl-row, .pl-new',
-    items: '.pl-row:not(.run)',
-    current: '.pl-row.on',
-    body: () => <PageList sessionId={sessionId!} pages={pages} selected={page?.id ?? null} />,
-    wideWidth: wide ? BW_COL_W : undefined
-  })
+const leads = (placement: InWindowPlacement, mode: BrowserListMode, open: boolean): boolean => open && mode !== 'beside' && placement !== 'popover'
+
+function useToList(sessionId: string | null): () => void {
+  const showPage = useStore((s) => s.showBrowserPage)
+  return () => {
+    if (sessionId) showPage(sessionId, null)
+  }
 }
 
 function usePlaceBrowser(): (m: PlacementMode) => void {
   const place = useStore((s) => s.placeBrowser)
   const toWindow = useStore((s) => s.placeToolWindow)
-  return useCallback((m: PlacementMode) => (m === 'window' ? void toWindow('browser') : m !== 'bottom' && place(m)), [place, toWindow])
+  return useCallback((m: PlacementMode) => (m === 'window' ? void toWindow('browser') : place(m as Exclude<PlacementMode, 'window' | 'bottom'>)), [place, toWindow])
 }
 
-function useColumn(sessionId: string | null, pages: BrowserPage[], page: BrowserPage | null, full: boolean): { aside?: React.JSX.Element } {
-  const off = useStore((s) => s.browserListOff)
-  if (!full || off || !sessionId) return {}
-  return { aside: <PageColumn sessionId={sessionId} pages={pages} selected={page?.id ?? null} /> }
-}
-
-function HeadTitle({
-  page,
-  full,
-  column,
-  name
-}: {
-  page: BrowserPage | null
-  full: boolean
-  column: boolean
-  name: React.ReactNode
-}): React.JSX.Element {
+function HeadTitle(p: { page: BrowserPage | null; lead: React.ReactNode; held: boolean; cover: boolean; beside: boolean }): React.JSX.Element {
   const t = useT()
+  const name = p.cover || !p.page ? (p.beside ? t('files.browser.newPage') : t('files.browser.title')) : pageTitle(p.page)
   return (
     <>
-      {full && !column && <ListToggle />}
-      {page ? name : <span className="bw-title">{column ? t('files.browser.newPage') : t('files.browser.title')}</span>}
+      {p.lead}
+      {p.held && <EqBars />}
+      <span className={p.lead && !p.cover && p.page ? 'bw-title reg' : 'bw-title'}>{name}</span>
     </>
   )
 }

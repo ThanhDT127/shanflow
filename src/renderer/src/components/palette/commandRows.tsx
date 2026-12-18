@@ -23,6 +23,8 @@ import { openWorkflow } from '../composer/app-commands'
 import { focusedProject } from '../../store/slices/project-focus'
 import { getT } from '../../i18n'
 import { PaletteIcon, type PaletteIconName } from './icons'
+import { boundRows, runBound } from './boundRows'
+import { placementRows } from './placementRows'
 import type { Searchable } from './match'
 
 type AppState = ReturnType<typeof useStore.getState>
@@ -71,14 +73,14 @@ function schedulePromptHere(s: AppState): void {
   s.openScheduleForm({ target: { kind: 'session', sessionId: session.id }, projectId: session.projectId })
 }
 
-function newSmartRun(s: AppState): void {
+function findHowToRun(s: AppState): void {
   const pid =
     s.sessions.find((x) => x.id === s.activeId)?.projectId ??
     focusedProject(s) ??
     s.selectedProjectId ??
     s.projects.find((p) => p.workspaceId === s.activeWorkspaceId)?.id
   if (!pid) return void s.addProject()
-  s.openNewSmartRun(pid)
+  void s.findHowToRun(pid)
 }
 
 export function openActions(s: AppState): Row[] {
@@ -87,7 +89,10 @@ export function openActions(s: AppState): Row[] {
     command('shortcuts', t('chrome.palette.shortcuts'), () => s.openSettings('shortcuts'), { icon: 'keys', words: ['keys', 'keymap', 'hotkeys'] }),
     command('scheduled', t('chrome.palette.scheduled'), () => s.openSchedules(), { icon: 'scheduled', words: ['tasks', 'repeats', 'cron'] }),
     command('insights', t('chrome.palette.insights'), () => s.openDashboard(), { icon: 'insights', words: ['usage', 'savings', 'cost', 'tokens'] }),
-    row('new-smart-run', t('chrome.palette.newSmartRun'), () => newSmartRun(s), { icon: 'plus', words: ['smart run', 'run', 'script', 'dev server'] })
+    row('new-smart-run', t('chrome.palette.findHowToRun'), () => findHowToRun(s), {
+      icon: 'plus',
+      words: ['run', 'commands', 'smart run', 'script', 'dev server']
+    })
   ]
 }
 
@@ -138,7 +143,7 @@ function goRows(s: AppState): Row[] {
   const t = getT()
   const projectId = s.sessions.find((x) => x.id === s.activeId)?.projectId ?? s.selectedProjectId
   return [
-    command('newSession', t('chrome.palette.newSession'), () => s.openNew(), {
+    command('newSession', t('chrome.palette.newSession'), () => runBound('newSession'), {
       icon: 'plus',
       also: s.projects.find((p) => p.id === projectId)?.name,
       words: ['create', 'start']
@@ -150,7 +155,7 @@ function goRows(s: AppState): Row[] {
     command('session.prev', t('chrome.palette.prevSession'), () => stepPlace(s, -1, true), { icon: 'prev' }),
     command('session.next', t('chrome.palette.nextSession'), () => stepPlace(s, 1, true), { icon: 'next' }),
     command('session.last', t('chrome.palette.lastSession'), () => lastSession(s), { icon: 'last', words: ['toggle', 'previous', 'back', 'switch'] }),
-    command('rail.files', t('chrome.palette.browseFiles'), () => (inSession(s) ? s.showFiles() : s.openFiles()), { icon: <FilesGlyph />, words: ['project tree'] })
+    command('rail.files', t('chrome.palette.browseFiles'), () => (inSession(s) ? s.summonTool('files') : s.openFiles()), { icon: <FilesGlyph />, words: ['project tree'] })
   ]
 }
 
@@ -212,5 +217,5 @@ function settingsRows(s: AppState): Row[] {
 }
 
 export function moreActions(s: AppState): Row[] {
-  return [...goRows(s), ...panelRows(s), ...sessionRows(s), ...viewRows(s), ...settingsRows(s)]
+  return [...goRows(s), ...boundRows(s), ...panelRows(s), ...placementRows(s), ...sessionRows(s), ...viewRows(s), ...settingsRows(s)]
 }

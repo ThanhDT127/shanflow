@@ -2,8 +2,7 @@
 import type { LanguagePref, UiLocale } from '../i18n/locales'
 import type { RecapMode } from './changes'
 import type { AgentEngine } from './domain'
-import { SCHEMA_VERSION } from './domain'
-import { DEFAULT_MODEL, type ModelId, type PermissionMode, type ThinkingMode } from './models'
+import { type ModelId, type PermissionMode, type ThinkingMode } from './models'
 import type { OptionPatch, SessionSort, ThinkingDisplay } from './session-options'
 
 export type ThemePref = 'light' | 'dark' | 'system'
@@ -86,9 +85,12 @@ export interface AppSettings extends EngineSettings, DisplaySettings {
   permissionMode: PermissionMode
   thinking: ThinkingMode
   suggestNextSteps?: boolean
+  autoContinueAtReset?: boolean
   notifyOnNeedsYou: boolean
   notifyOnTurnEnd: boolean
   computerUse?: 'on' | 'off'
+  browserKeepCookies?: boolean
+  browserChrome?: boolean
   sessionSort: SessionSort
   helperModel: ModelId
   autoCompactIdle: boolean
@@ -137,13 +139,16 @@ export const FONT_SIZE_RANGE: Record<FontSizeKey, { min: number; max: number }> 
   codeFontSize: { min: 10, max: 20 }
 }
 
+export const SETTINGS_SCHEMA_VERSION = 4
+
 export const DEFAULT_SETTINGS: AppSettings = {
   themePref: 'system',
   density: 'comfortable',
-  model: DEFAULT_MODEL,
+  model: 'opus',
   permissionMode: 'auto',
-  thinking: 'high',
+  thinking: 'medium',
   suggestNextSteps: true,
+  autoContinueAtReset: true,
   thinkingDisplay: 'hidden',
   notifyOnNeedsYou: true,
   notifyOnTurnEnd: false,
@@ -154,7 +159,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showOutsideWorktrees: false,
   sessionSort: 'time',
   helperModel: 'haiku',
-  autoCompactIdle: false,
+  autoCompactIdle: true,
   autoCompactCeiling: 0,
   reviewDiffLayout: 'unified',
   reviewDiffScope: 'changes',
@@ -167,5 +172,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   codeFontSize: 12,
   mutedTextContrast: 0,
   providers: {},
-  schemaVersion: SCHEMA_VERSION
+  schemaVersion: SETTINGS_SCHEMA_VERSION
 }

@@ -120,6 +120,7 @@ function validatePaths(merged: AppSettings): void {
 
 export class SettingsStore {
   private ephemeralEffort = new Map<string, 'max' | 'ultra'>()
+  private readonly saved: Array<() => void> = []
 
   public constructor(private readonly persist: Persistence) {}
 
@@ -142,7 +143,12 @@ export class SettingsStore {
   public saveSettings(partial: Partial<AppSettings>): AppSettings {
     this.data.settings = { ...this.getSettings(), ...withoutWorkflowTiers(partial) }
     this.persist.flush()
+    for (const listener of this.saved) listener()
     return this.getSettings()
+  }
+
+  public onSave(listener: () => void): void {
+    this.saved.push(listener)
   }
 
   public saveProjectSettings(projectId: string, patch: OptionPatch): Project | undefined {
@@ -182,15 +188,6 @@ export class SettingsStore {
     if (!project) return undefined
     if (value === null) delete project.dynamicWorkflows
     else project.dynamicWorkflows = value
-    this.persist.flush()
-    return project
-  }
-
-  public saveBrowserKeepCookies(projectId: string, on: boolean): Project | undefined {
-    const project = this.data.projects.find((p) => p.id === projectId)
-    if (!project) return undefined
-    if (on) delete project.browserKeepCookies
-    else project.browserKeepCookies = false
     this.persist.flush()
     return project
   }

@@ -1,8 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { basename } from 'node:path'
 import { parseAttachedFilesMarker, unnamedFiles } from '@shared/attachments'
-import { stripPageNotes } from '@shared/page-notes'
-import { splitTerminalOutput } from '@shared/terminal-output'
+import { splitSentText } from '@shared/page-notes'
 import type { HistoryItem, QuestionAnswer } from '@shared/protocol'
 import { parseInjectPrompt } from './inject-frame'
 import { reportItemId } from './item-ids'
@@ -44,8 +43,14 @@ export function userItem(text: string, images: readonly string[], at: { at?: num
       ...(peer.needsResponse !== undefined ? { needsResponse: peer.needsResponse } : {})
     }
   }
+  const { namedPaths: _paths, ...own } = decodeOwnText(text)
+  return { ...base, ...own }
+}
+
+export function decodeOwnText(text: string) {
   const { paths, strippedText } = parseAttachedFilesMarker(text)
   const attachedFiles = unnamedFiles(strippedText, paths.map((p) => basename(p)))
-  const typed = splitTerminalOutput(stripPageNotes(typedForm(paths.length ? strippedText : text)))
-  return { ...base, ...typed, ...(attachedFiles.length ? { attachedFiles } : {}) }
+  const typed = splitSentText(typedForm(paths.length ? strippedText : text))
+  const namedPaths = paths.filter((p) => strippedText.includes(`[${basename(p)}]`))
+  return { ...typed, ...(attachedFiles.length ? { attachedFiles } : {}), namedPaths }
 }

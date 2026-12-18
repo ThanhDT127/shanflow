@@ -10,6 +10,7 @@ import {
 } from '@shared/protocol'
 import { allBrowserCommands } from './browser'
 import { changesBridge } from './changes'
+import { claudeRuleCommands } from './claude-rules'
 import { command, listen } from './command'
 import { composerCommands } from './composer'
 import { asideCommands } from './asides'
@@ -19,6 +20,7 @@ import { mcpCommands } from './mcp'
 import { messagingCommands } from './messaging'
 import { organizationCommands } from './organization'
 import { osCommands } from './os'
+import { phoneCommands } from './phone'
 import { projectCommands } from './projects'
 import { remoteSyncCommands } from './remote-sync'
 import { sessionCommands } from './sessions'
@@ -44,6 +46,7 @@ const api: { [K in CommandName]: BridgeFn<K> } & PreloadNonCommand = {
   popupAppMenu: (at) => command('popupAppMenu')(at),
 
   ...projectCommands,
+  ...claudeRuleCommands,
   ...sessionCommands,
   ...usageCommands,
   ...organizationCommands,
@@ -59,6 +62,7 @@ const api: { [K in CommandName]: BridgeFn<K> } & PreloadNonCommand = {
   ...fileViewerBridge,
   ...terminalBridge,
   ...remoteSyncCommands,
+  ...phoneCommands,
   ...turnCommands,
   ...updateCommands,
   ...allBrowserCommands,

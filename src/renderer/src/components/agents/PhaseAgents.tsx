@@ -1,8 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { WorkflowAgentProgress } from '@shared/protocol'
+import { ENGINE_NAME } from '@shared/engines'
 import { agentFigures, STATUS_WORD, workflowAgentRowStatus, type AgentRowStatus } from '../../tasks/workflow-progress'
 import { EqBars } from './bgGlyphs'
 import { FactDot } from '../lib/FactDot'
+import { AgentEngineMark, AgentEngineWords } from '../engines/AgentEngineMark'
 import { getT, useT } from '../../i18n'
 
 export const CheckGlyph = () => (
@@ -85,7 +87,11 @@ function AgentRow({
         <span className={`mk st-${st}`} aria-hidden="true">
           <StatusMark st={st} />
         </span>
-        <span className="lbl">{agent.label}</span>
+        <span className="lbl">
+          {agent.engine && <AgentEngineWords engine={agent.engine} />}
+          {agent.label}
+        </span>
+        {agent.engine && <AgentEngineMark engine={agent.engine} />}
       </span>
       <span className={`ag-st st-${st}`}>{word}</span>
       <span className="ag-num">{tokens ?? '—'}</span>
@@ -110,7 +116,8 @@ function AgentRow({
   const className = rowClass ? `ag-r ${rowClass}` : 'ag-r'
   if (agent.agentId === undefined) return <div className={className}>{cells}</div>
   const status = word.toLowerCase()
-  const label = why ? t('schedules.wf.rowLabelWhy', { label: agent.label, status, why: why.split('\n')[0] ?? '' }) : t('schedules.wf.rowLabel', { label: agent.label, status })
+  const name = agent.engine ? `${t('thread.subAgentOn', { engine: ENGINE_NAME[agent.engine] })} ${agent.label}` : agent.label
+  const label = why ? t('schedules.wf.rowLabelWhy', { label: name, status, why: why.split('\n')[0] ?? '' }) : t('schedules.wf.rowLabel', { label: name, status })
   return (
     <button type="button" className={className} aria-label={label} onClick={() => onOpen(agent.index)}>
       {cells}

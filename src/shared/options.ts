@@ -52,8 +52,6 @@ export function engineDefaults(
   }
 }
 
-export const NEW_OPTS: OptionOverrides = { model: 'opus', thinking: 'medium' }
-
 export function newViewOptions(engine: AgentEngine, picks: OptionOverrides): OptionOverrides {
   const keys = ENGINES[engine].settingsKeys
   const { model, thinking, permissionMode } = keys ? { ...picks, model: picks[keys.model], thinking: picks[keys.thinking] } : picks
@@ -72,9 +70,11 @@ export function resolveSessionOptions(engine: AgentEngine, layers: OptionLayers)
     model,
     thinking: perCall?.thinking ?? session?.thinking ?? defaults.thinking,
     compactAt: perCall?.compactAt ?? session?.compactAt ?? project?.[compact] ?? (app[compact] || undefined),
+    ...(engine === 'codex' && project?.codexSkillsOff ? { codexSkillsOff: project.codexSkillsOff } : {}),
     permissionMode: resolved.permissionMode === 'plan' && !planAllowed(engine) ? 'default' : resolved.permissionMode,
     fallbackModel: undefined,
     skills: undefined,
+    skillsOff: undefined,
     outputStyle: undefined
   }
 }
@@ -102,12 +102,18 @@ export function resolveOptions(
     autoCompactIdle: pick('autoCompactIdle'),
     autoCompactCeiling: pick('autoCompactCeiling'),
     thinkingDisplay: pick('thinkingDisplay'),
-    skills: pick('skills'),
+    ...skillTier([perCall, session, project, appDefault]),
     fallbackModel: pick('fallbackModel'),
     network: projectOrApp('network'),
     outputStyle: pick('outputStyle'),
-    fastMode: sessionOnly('fastMode')
+    fastMode: sessionOnly('fastMode'),
+    mcpOff: sessionOnly('mcpOff')
   }
+}
+
+function skillTier(tiers: (OptionOverrides | undefined)[]): Pick<SessionOptions, 'skills' | 'skillsOff'> {
+  const tier = tiers.find((t) => t?.skillsOff !== undefined || t?.skills !== undefined)
+  return tier?.skillsOff !== undefined ? { skills: undefined, skillsOff: tier.skillsOff } : { skills: tier?.skills, skillsOff: undefined }
 }
 
 export function mergeOverrides(

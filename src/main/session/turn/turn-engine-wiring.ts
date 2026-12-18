@@ -9,6 +9,7 @@ import { RunRegistry } from '../run-registry'
 import { RunStatus } from '../run-status'
 import { WarmParkManager } from '../warm/warm-park'
 import { WarmPoolSpawner } from '../warm/warm-pool-spawner'
+import { NewThreadWarm } from '../warm/new-thread-warm'
 import { IdleParkController } from '../warm/idle-park'
 import { TurnRunner } from './turn-runner'
 import { TurnDispatcher } from './turn-dispatch'
@@ -19,7 +20,9 @@ import { RunCallbackFactory } from './run-callbacks'
 import { PromptMirror } from '../remote-sync/prompt-mirror'
 import { wireGateHandOff } from './gate-handoff'
 import { EnteredWorktrees } from '../entered-worktree'
-import { CrossAgents } from '../cross-agent/cross-agents'
+import { EngineWorkflows } from '../workflows/engine-workflows'
+import { CallCards, WORKFLOW_CARDS } from '../cross-agent/call-cards'
+import { CrossAgents, type CrossAgentHost } from '../cross-agent/cross-agents'
 import { wakeWithResult } from '../cross-agent/result-wake'
 import { EngineGate } from '../lineage/engine-gate'
 import { logger } from '../../platform/logger'
@@ -47,6 +50,8 @@ export interface TurnEngineParts {
   stops: StopFlow
   mirror: PromptMirror
   crossAgents: CrossAgents
+  workflows: EngineWorkflows
+  newThreads: NewThreadWarm
 }
 
 export function buildTurnEngineState(ports: Ports, config: TurnConfigResolver, events: TurnEvents): TurnEngineState {
@@ -71,12 +76,16 @@ export function buildTurnEngineCollaborators(
   const idlePark = new IdleParkController(registry, warmPark, seams)
   const titles = new AutoTitleController(ports, warmPark, seams)
   const unsend = new StopUnsend(ports, warmPark, (id) => titles.forgetSession(id), seams.emit)
-  const crossAgents = new CrossAgents(ports, new EngineGate(ports), {
+  const engines = new EngineGate(ports)
+  const host: CrossAgentHost = {
+    permissionMode: (session) => config.effectiveOptions(session, registry.ctx(session.id)?.perCall).permissionMode,
     emit: seams.emit,
     wake: (id, prompt, wake) =>
       wakeWithResult({ runs: registry, pushSteer: (s, p) => dispatch.pushSteer(s, p), runTurn: (req) => runner.runTurn(req) }, id, prompt, wake)
-  })
-  const callbacks = new RunCallbackFactory(ports, config, seams, { registry, warmPark, compaction, idlePark, unsend, crossAgents })
+  }
+  const crossAgents = new CrossAgents(ports, engines, host)
+  const workflows = new EngineWorkflows(ports, engines, host, new CallCards(WORKFLOW_CARDS))
+  const callbacks = new RunCallbackFactory(ports, config, seams, { registry, warmPark, compaction, idlePark, unsend, crossAgents, workflows })
   for (const server of callbacks.appTools) ports.appTools?.serve(server)
   const spawner = new WarmPoolSpawner(
     ports,
@@ -114,5 +123,5 @@ export function buildTurnEngineCollaborators(
   seams.events.on('agentEvent', (e) => {
     if (e.type === 'rate.limit') warmPark.notePlanLimit(e.status, e.resetsAt)
   })
-  return { spawner, idlePark, runner, dispatch, stops, mirror, crossAgents }
+  return { spawner, idlePark, runner, dispatch, stops, mirror, crossAgents, workflows, newThreads: new NewThreadWarm(ports, config) }
 }

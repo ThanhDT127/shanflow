@@ -6,19 +6,23 @@ import { REVIEW_RUNGS, type ReaderPlacement } from './placement'
 import { useCloseChanges, usePlaceChanges } from './usePlaceChanges'
 import { ChangesWorktree } from './ChangesWorktree'
 import { useT } from '../../i18n'
+import { useChangesSlide } from './useChangesSlide'
+import { useListStop } from '../lib/placement/ListStop'
 
 export function ChangesListPane({ placement }: { placement: ReaderPlacement }): React.JSX.Element {
   const t = useT()
   const tmOn = useStore((s) => s.tmOn)
-  const narrow = placement !== 'full'
+  const narrow = !useListStop()?.beside
   const onPlacement = usePlaceChanges(null)
   const close = useCloseChanges()
+  const lt = useChangesSlide(undefined, true)
   return (
     <>
       <SurfaceHead
         dock
         title={<span className="chg-title">{tmOn ? t('review.window.history') : t('review.window.changes')}</span>}
         meta={<ChangesWorktree />}
+        lead={narrow ? undefined : lt.toggle}
         placement={placement}
         allowedModes={narrow ? REVIEW_RUNGS : []}
         onPlacement={onPlacement}

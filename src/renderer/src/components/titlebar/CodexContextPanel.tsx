@@ -6,13 +6,14 @@ import { planShort } from '../engines/pay-line'
 import { fmtCount, type ContextReadout } from './context-readout'
 import { FactDot } from '../lib/FactDot'
 import { EngineCompactControl } from './EngineCompactControl'
+import { compactLine } from '../thread/turn/CompactionDivider'
 import { useT } from '../../i18n'
 import { NODE, withNodes } from '../../i18n/rich'
 
-const compactionTitle = (c: CompactMeta): string =>
+export const compactionTitle = (c: CompactMeta): string =>
   [
     c.preTokens != null && c.postTokens != null ? `${fmtCount(c.preTokens)} → ${fmtCount(c.postTokens)}` : null,
-    c.initiator
+    compactLine(c).word
   ]
     .filter(Boolean)
     .join(' · ')

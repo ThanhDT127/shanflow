@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { SessionTask } from '../../store/types'
 import { isTaskLive } from '../../tasks/task-status'
-import { StopAllControl, StopTaskButton } from './StopAllControl'
+import { StopTaskButton } from './StopAllControl'
 import { trace } from '../lib/trace'
 import { useT } from '../../i18n'
 
@@ -28,22 +28,9 @@ function RedirectButton({ onClick }: { onClick: () => void }) {
 export interface TaskFootActs {
   onRedirect: (task: SessionTask) => void
   onStop: (taskIds: string[]) => void
-  onStopAll: () => void
 }
 
-export function BgTaskFoot({
-  liveTask,
-  ownedLive,
-  tasks,
-  parked,
-  acts
-}: {
-  liveTask: SessionTask | undefined
-  ownedLive: SessionTask[]
-  tasks: Record<string, SessionTask> | undefined
-  parked: boolean
-  acts: TaskFootActs
-}) {
+export function BgTaskFoot({ liveTask, ownedLive, acts }: { liveTask: SessionTask | undefined; ownedLive: SessionTask[]; acts: TaskFootActs }) {
   const run = isTaskLive(liveTask) ? liveTask : undefined
   const redirect = run
     ? () => {
@@ -59,13 +46,11 @@ export function BgTaskFoot({
           acts.onStop(stoppable.map((t) => t.taskId))
         }
       : undefined
-  const lead = (
-    <>
-      {redirect && <RedirectButton onClick={redirect} />}
-      {stopRun && <StopTaskButton onClick={stopRun} />}
-    </>
-  )
-  if (parked) return <StopAllControl tasks={tasks} where="detail" lead={lead} onStopAll={acts.onStopAll} />
   if (!stopRun) return null
-  return <div className="bt-stopfoot">{lead}</div>
+  return (
+    <div className="bt-stopfoot">
+      {redirect && <RedirectButton onClick={redirect} />}
+      <StopTaskButton onClick={stopRun} stopsTurn={stoppable.some((t) => t.stopsTurn)} />
+    </div>
+  )
 }

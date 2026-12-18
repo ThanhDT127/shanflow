@@ -10,7 +10,6 @@ import { Thread } from './components/thread'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { RightDock } from './components/RightDock'
 import { BrowserHost } from './components/browser/BrowserHost'
-import { AgentDrillIn } from './components/agents/AgentDrillIn'
 import { FocusedConversation } from './components/FocusedConversation'
 import { MagnifySheet } from './components/thread/prose/MagnifySheet'
 import { AsidesView } from './components/AsidesView'
@@ -18,6 +17,7 @@ import { SelectionToolbar } from './components/SelectionToolbar'
 import { CommandPalette } from './components/CommandPalette'
 import { Glance } from './components/Glance'
 import { ExitSheet } from './components/ExitSheet'
+import { QuitAsk } from './components/growth/QuitAsk'
 import { UpdateSheet } from './components/titlebar/UpdateSheet'
 import { SignInSheet } from './components/signin/SignInSheet'
 import { NearLimitSheet } from './components/near-limit/NearLimitSheet'
@@ -36,8 +36,6 @@ const UsageDetail = lazy(() => import('./components/UsageDetail').then((m) => ({
 const SchedulesView = lazy(() => import('./components/schedules/SchedulesView').then((m) => ({ default: m.SchedulesView })))
 const FilesView = lazy(() => import('./components/FilesView').then((m) => ({ default: m.FilesView })))
 const Settings = lazy(() => import('./components/Settings').then((m) => ({ default: m.Settings })))
-const McpModal = lazy(() => import('./components/McpModal').then((m) => ({ default: m.McpModal })))
-const PluginsModal = lazy(() => import('./components/plugins/PluginsModal').then((m) => ({ default: m.PluginsModal })))
 const ScheduleForm = lazy(() => import('./components/schedules/ScheduleForm').then((m) => ({ default: m.ScheduleForm })))
 const NewWorktreeForm = lazy(() => import('./components/worktree/NewWorktreeForm').then((m) => ({ default: m.NewWorktreeForm })))
 const SignOutSheet = lazy(() => import('./components/signin/SignOutSheet').then((m) => ({ default: m.SignOutSheet })))
@@ -111,7 +109,6 @@ export default function App() {
               <Thread sessionId={activeId} />
             </ErrorBoundary>
           )}
-          {view === 'session' && <AgentDrillIn />}
           {view === 'session' && <FocusedConversation />}
           {view === 'session' && <MagnifySheet />}
           {view === 'session' && <SelectionToolbar />}
@@ -124,8 +121,6 @@ export default function App() {
       <BrowserHost away={browserAway} />
       <Suspense fallback={null}>
         <Settings />
-        <McpModal />
-        <PluginsModal />
       </Suspense>
       <CommandPalette />
       <Glance />
@@ -144,6 +139,7 @@ export default function App() {
       </Suspense>
       <UpdateSheet />
       <ExitSheet />
+      <QuitAsk />
       <HintToast />
       <HouseTooltip />
     </div>

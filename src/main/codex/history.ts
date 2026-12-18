@@ -20,7 +20,6 @@ import { CodexThreadRewind } from './thread-rewind'
 
 export interface CodexThreadsAccess {
   rpc(): Promise<RpcConnection>
-  runningVersion(): string | undefined
   markUnloaded(threadId: string): void
   settle(threadId: string, timeoutMs: number): Promise<void>
   rootRead(turns: readonly Turn[]): void
@@ -75,7 +74,6 @@ export class CodexTranscripts {
       this.remember(agentSessionId, root)
       const childOutcomes = await this.subAgents.outcomes(root.turns, reader)
       const work = this.turnWork && { ...this.turnWork.read(agentSessionId), ...this.turnWork.running?.(agentSessionId) }
-      const serverVersion = this.access.runningVersion()
       const records = this.sidecars.answeredQuestions?.(agentSessionId) ?? []
       const answered = answeredByTurn(records)
       const items = historyFromTurns(root.turns, {
@@ -83,7 +81,6 @@ export class CodexTranscripts {
         partials,
         childOutcomes,
         work,
-        serverVersion,
         answered,
         asyncSettled: asyncSettled(records)
       })

@@ -535,6 +535,29 @@ button.compact-mark:is(:hover, .is-open) .cm-chev {
   font: var(--fs-label) / 1.5 var(--font-mono);
   color: var(--text-3);
 }
+.compact-sum .ct .tl pre {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  color: var(--text-2);
+}
+.compact-sum .ct .more {
+  align-self: flex-start;
+  height: 24px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--r-2);
+  background: none;
+  cursor: pointer;
+  font: var(--fw-medium) var(--fs-label) / 1 var(--font-ui);
+  color: var(--text-2);
+}
+.compact-sum .ct .more:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
 .compact-sum .ct :is(.sum, .gap) {
   font-size: var(--fs-label);
   color: var(--text-3);
@@ -549,6 +572,63 @@ button.compact-mark:is(:hover, .is-open) .cm-chev {
   align-items: center;
   gap: 8px;
   margin-top: 12px;
+}
+.go-others.after-box {
+  margin-top: 18px;
+}
+.limit-auto {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 8px;
+  height: 20px;
+  margin-top: 8px;
+  font-size: var(--fs-ui);
+  color: var(--text-2);
+  cursor: pointer;
+  user-select: none;
+}
+.limit-auto:hover {
+  color: var(--text);
+}
+.limit-auto input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.limit-box {
+  display: grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  flex: none;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+}
+.limit-box svg {
+  display: none;
+  width: 9px;
+  height: 9px;
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.limit-auto input:checked + .limit-box {
+  border-color: var(--text-2);
+}
+.limit-auto input:checked + .limit-box svg {
+  display: block;
+}
+.limit-auto input:focus-visible + .limit-box {
+  box-shadow: var(--ring);
+}
+.limit-continued {
+  margin: 10px 0 0;
+  font-size: var(--fs-ui);
+  color: var(--text-3);
 }
 .go-others .lead {
   margin-right: 2px;

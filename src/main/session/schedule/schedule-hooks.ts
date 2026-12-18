@@ -19,7 +19,8 @@ export interface ScheduleHookDeps {
 
 export function subscribeScheduleHooks(events: TurnEvents, deps: ScheduleHookDeps): void {
   const sessions = deps.ports.sessionStore
-  events.on('userPrompted', (id) => {
+  events.on('userPrompted', (id, auto) => {
+    if (auto) return
     deps.gates.unattended.clear(id)
     if (markRunContinued(sessions, id)) deps.emit({ type: 'sessions.refreshed' })
   })

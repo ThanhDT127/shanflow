@@ -18,8 +18,10 @@ import { composerEvents } from './slices/composer'
 import { smartrunEvents } from './slices/smartrun'
 import { smartrunAgentEvents } from './slices/smartrun-agent'
 import { shellEvents } from './slices/shell'
+import { growthAskEvents } from './slices/growth-asks'
 import { worktreeEvents } from './slices/worktree'
 import { remoteSyncEvents } from './slices/remote-sync'
+import { promptEchoEvents } from './slices/prompt-echo'
 import { accountEvents } from './slices/account'
 import { nearLimitEvents } from './slices/near-limit'
 import { turnNoticeEvents } from './slices/turn-notices'
@@ -36,6 +38,7 @@ import { toolWindowsEvents } from './slices/tool-windows'
 import { pluginsEvents } from './slices/plugins'
 import { asidesEvents } from './slices/asides'
 import { updateEvents } from './slices/updates'
+import { limitContinueEvents } from './slices/limit-continue'
 
 export { clearChangeTimer } from './slices/review'
 
@@ -57,8 +60,10 @@ export const eventMaps = [
   smartrunEvents,
   smartrunAgentEvents,
   shellEvents,
+  growthAskEvents,
   worktreeEvents,
   remoteSyncEvents,
+  promptEchoEvents,
   accountEvents,
   nearLimitEvents,
   turnNoticeEvents,
@@ -73,7 +78,8 @@ export const eventMaps = [
   toolWindowsEvents,
   pluginsEvents,
   asidesEvents,
-  updateEvents
+  updateEvents,
+  limitContinueEvents
 ] as const
 
 type AllOf<U> = (U extends unknown ? (u: U) => void : never) extends (u: infer I) => void ? I : never

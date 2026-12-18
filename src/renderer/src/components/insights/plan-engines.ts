@@ -8,6 +8,7 @@ import type {
   PlanUsageSample
 } from '@shared/protocol'
 import type { MessageKey } from '@shared/i18n'
+import { FIVE_HOUR_WINDOW, WEEKLY_WINDOW, planWindows, type PlanWindow } from '@shared/plan-windows'
 import { getT } from '../../i18n'
 import { windowPoints } from './WeekCurve'
 
@@ -49,20 +50,25 @@ export function fmtLimitReset(resetsAt: string, windowMins: number | undefined):
   return getT().time(new Date(resetsAt), { hour: 'numeric', minute: '2-digit' })
 }
 
-const fromBucket = (name: string, b: PlanUsageBucket | null, windowMins?: number): PlanLimit | null =>
-  b && { name, used: b.utilization, resetsAt: b.resetsAt, ...(windowMins !== undefined && { windowMins }) }
+const limitOf = (name: string, w: PlanWindow, windowMins?: number): PlanLimit => ({
+  name,
+  used: w.bucket.utilization,
+  resetsAt: w.bucket.resetsAt,
+  ...(windowMins !== undefined && { windowMins })
+})
 
 export function claudePlan(plan: PlanUsage): EnginePlan {
   const t = getT()
-  const subs = [
-    fromBucket(t('schedules.insights.plan.weeklyModel', { model: 'Opus' }), plan.sevenDayOpus),
-    fromBucket(t('schedules.insights.plan.weeklyModel', { model: 'Sonnet' }), plan.sevenDaySonnet),
-    fromBucket(t('schedules.insights.plan.fiveHour'), plan.fiveHour, FIVE_HOUR_MINS)
-  ]
+  const windows = planWindows(plan)
+  const weekly = windows.find((w) => w.windowId === WEEKLY_WINDOW)
+  const fiveHour = windows.find((w) => w.windowId === FIVE_HOUR_WINDOW)
+  const perModel = windows.flatMap((w) =>
+    w.modelLabel === undefined ? [] : [limitOf(t('schedules.insights.plan.weeklyModel', { model: w.modelLabel }), w)]
+  )
   return {
     engine: 'claude',
-    weekly: fromBucket(t('schedules.insights.plan.weekly'), plan.sevenDay),
-    subs: subs.filter((s): s is PlanLimit => s !== null)
+    weekly: weekly ? limitOf(t('schedules.insights.plan.weekly'), weekly) : null,
+    subs: fiveHour ? [...perModel, limitOf(t('schedules.insights.plan.fiveHour'), fiveHour, FIVE_HOUR_MINS)] : perModel
   }
 }
 
@@ -78,12 +84,12 @@ const fromWindow = (w: EngineLimitWindow): PlanLimit => ({
   windowMins: w.windowMins
 })
 
-export function codexPlan(limits: EngineLimits | null | undefined, nowMs: number): EnginePlan | null {
+export function limitsPlan(limits: EngineLimits | null | undefined, nowMs: number): EnginePlan | null {
   const live = (limits?.windows ?? []).filter((w) => w.resetsAt === undefined || Date.parse(w.resetsAt) > nowMs)
-  if (live.length === 0) return null
+  if (!limits || live.length === 0) return null
   const weekly = live.find((w) => w.windowMins === WEEK_MINS)
   return {
-    engine: 'codex',
+    engine: limits.engine,
     weekly: weekly ? fromWindow(weekly) : null,
     subs: live.filter((w) => w !== weekly).map(fromWindow)
   }

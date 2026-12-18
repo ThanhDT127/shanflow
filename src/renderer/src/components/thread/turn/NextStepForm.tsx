@@ -1,13 +1,15 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { NextStep, NextStepButton } from '@shared/protocol'
 import { nextStepReplyText } from '@shared/next-step'
 import { useStore } from '../../../store'
+import { vcsOf } from '../../../store/slices/review-vcs'
 import { useThreadSession } from '../thread-engine'
 import { useT } from '../../../i18n'
 import { trace } from '../../lib/trace'
 import { FactDot } from '../../lib/FactDot'
 import { Button } from '../../controls'
+import { prHost } from '../../review/reviewLogic'
 
 const log = trace('thread')
 
@@ -71,6 +73,11 @@ export function NextStepForm({
   const t = useT()
   const sessionId = useThreadSession()
   const canPr = useStore((s) => s.sessions.find((x) => x.id === sessionId)?.worktree != null)
+  const gitlab = useStore((s) => vcsOf(s, sessionId)?.gitlab)
+  const probed = useStore((s) => vcsOf(s, sessionId) != null)
+  useEffect(() => {
+    if (canPr && !probed) void useStore.getState().probeReviewVcs(sessionId)
+  }, [canPr, probed, sessionId])
   const [done, setDone] = useState(() => stored(CLICKED_KEY).includes(id))
   const [closed, setClosed] = useState(() => stored(CLOSED_KEY).includes(id))
   const [replied, setReplied] = useState(false)
@@ -87,7 +94,7 @@ export function NextStepForm({
     }
     remember(CLICKED_KEY, id)
     setDone(true)
-    void useStore.getState().openReview('commit')
+    void useStore.getState().openReview('pr')
   }
 
   const close = (): void => {
@@ -142,7 +149,7 @@ export function NextStepForm({
               ) : (
                 <>
                   <PullRequest />
-                  {t('thread.next.openPr')}
+                  {t('thread.next.openPr', prHost(gitlab))}
                 </>
               )}
             </Button>

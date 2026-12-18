@@ -26,8 +26,10 @@ import { ownKeyTip } from '../lib/keyHint'
 import { SteerFloat } from './turn/SteerFloat'
 import { QueueTail } from './turn/QueueTail'
 import { QuestionSeat, openAsyncQuestions } from './turn/QuestionSeat'
+import { ExtensionAskCard } from './gates/ExtensionAskCard'
 import { SessionFind } from './turn/SessionFind'
 import { CompactBanner } from './turn/CompactBanner'
+import { StarAsk } from '../growth/StarAsk'
 import { AccountWalls } from './banners/AccountWalls'
 import { TurnSticky } from './turn/TurnSticky'
 import { SHOW_TURN_STICKY } from './hooks/useStickyTurn'
@@ -139,6 +141,7 @@ export function Thread({ sessionId }: { sessionId: string }) {
                   {(compacting || manualCompact) && <LiveCompactionDivider />}
                   <PlanCard sessionId={sessionId} draining={draining} />
                   <QuestionSeat open={openQuestions} />
+                  <ExtensionAskCard sessionId={sessionId} />
                 </div>
                 <SteerFloat sessionId={sessionId} />
                 <QueueTail sessionId={sessionId} />
@@ -155,6 +158,7 @@ export function Thread({ sessionId }: { sessionId: string }) {
             </div>
             <AccountWalls sessionId={sessionId} />
             <CompactBanner sessionId={sessionId} />
+            <StarAsk sessionId={sessionId} />
             <Composer />
           </OpenImageContext.Provider>
         </ExpandDiagramContext.Provider>

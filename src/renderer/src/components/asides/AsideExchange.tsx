@@ -86,7 +86,11 @@ function Settled({ sessionId, aside, entry, last }: { sessionId: string; aside: 
   if (entry.failed)
     return (
       <div className="aside-err">
-        {t('thread.aside.couldntAnswer')}
+        {entry.reason === 'refused'
+          ? t('thread.aside.refused', { tools: entry.refused?.join(', ') ?? '' })
+          : entry.reason && entry.reason !== 'no-answer'
+            ? t(`thread.aside.${entry.reason}`)
+            : t('thread.aside.couldntAnswer')}
         {last && (
           <button type="button" className="retry" onClick={() => retry(sessionId, aside.id)}>
             {t('thread.computer.button.tryAgain')}

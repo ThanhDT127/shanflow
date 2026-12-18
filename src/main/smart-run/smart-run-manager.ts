@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { SCHEMA_VERSION, type QuitProcess, type SmartRunPatch, type SmartRunView, type SmartRunWorktree } from '@shared/protocol'
+import type { SmartRunTyped } from '@shared/protocol'
 import type { SmartRunStore, SmartRunRecord } from './smart-run-store'
 import { SmartRunStdin } from './smart-run-stdin'
 import { SmartRunNarrative } from './smart-run-narrative'
@@ -8,6 +9,7 @@ import { NodeStepSpawner } from './node-step-spawner'
 import { openReply, type ReplyFields } from './smart-run-reply'
 import { asksOf, stepsLookRisky } from './risk'
 import { typeOfContract } from './run-type'
+import { folderIn, saveTyped } from './typed-run'
 import type { AgentFrame, SmartRunAgentHooks, SmartRunAnalysis } from './advisor'
 import { fenced, outputText } from './run-output-text'
 import type { SmartRunDeps } from './smart-run-types'
@@ -85,6 +87,12 @@ export class SmartRunManager {
     return { runId: run.id }
   }
 
+  public createTyped(projectId: string, typed: SmartRunTyped): { runId: string; created: boolean } {
+    const made = saveTyped(this.store, projectId, typed, typed.worktree?.path ?? this.deps.getProjectPath(projectId) ?? '')
+    if (made.created) this.snapshot(projectId)
+    return made
+  }
+
   public update(runId: string, patch: SmartRunPatch): void {
     const existing = this.store.get(runId)
     if (!existing) return
@@ -128,11 +136,12 @@ export class SmartRunManager {
     await Promise.all(runs.map((r) => this.delete(r.id)))
   }
 
-  public async run(runId: string): Promise<void> {
+  public async run(runId: string, confirmed = false): Promise<void> {
     const reading = this.engine.envReady()
     if (reading) await reading
     const run = this.store.get(runId)
     if (!run || this.analyzing.has(runId)) return
+    if (!confirmed && asksOf(run).some((a) => !run.allowed.includes(a.step))) return
     const cwd = this.folderOf(run)
     if (cwd) this.engine.run(runId, cwd)
   }
@@ -163,7 +172,7 @@ export class SmartRunManager {
   }
 
   private folderOf(run: SmartRunRecord): string | undefined {
-    return run.worktree?.path ?? this.deps.getProjectPath(run.projectId)
+    return folderIn(run.worktree?.path ?? this.deps.getProjectPath(run.projectId), run.dir)
   }
 
   private view(r: SmartRunRecord): SmartRunView {
@@ -172,6 +181,7 @@ export class SmartRunManager {
       id: r.id,
       projectId: r.projectId,
       ...(r.worktree && { worktree: r.worktree }),
+      ...(r.dir && { dir: r.dir }),
       name: r.name,
       description: r.description,
       type: r.type,

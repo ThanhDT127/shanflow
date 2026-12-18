@@ -7,7 +7,7 @@ import { CODEX_SIGN_IN_TITLE } from '@shared/sign-in-title'
 import { engineNeed } from '../../store/engine-ready'
 import { newEngineView, newViewEngine, startBlocked } from '../composer/engine-models'
 import { BUTTON, checkKindFor } from '../engines/engine-copy'
-import { engineReason } from '../engines/engine-words'
+import { agyOutdated, engineReason } from '../engines/engine-words'
 import { keyTip } from '../lib/chords'
 import { trace } from '../lib/trace'
 import type { MessageKey } from '@shared/i18n'
@@ -15,14 +15,16 @@ import { getT } from '../../i18n'
 
 const log = trace('app')
 
-type Fix = 'sign-in' | 'key' | 'settings' | 'check'
+type Fix = 'sign-in' | 'key' | 'settings' | 'check' | 'update'
 export type StartFixKind = `${AgentEngine}-${Fix}`
 
 export function startFixKind(s: State): StartFixKind | null {
   if (!s.activeId && engineNeed(s, newViewEngine(s)) === 'sign-in') return `${newViewEngine(s)}-sign-in`
   const engine = newEngineView(s)
   if (!engine || !startBlocked(s)) return null
-  const state = s.engineAuth[engine]!.state
+  const auth = s.engineAuth[engine]!
+  const state = auth.state
+  if (agyOutdated(auth)) return `${engine}-update`
   const fix: Fix = state === 'unsupported' ? 'settings' : state === 'cant-start' ? 'check' : engine === 'codex' ? 'key' : 'check'
   return `${engine}-${fix}`
 }
@@ -36,7 +38,8 @@ const LABEL: Record<Fix, MessageKey> = {
   'sign-in': 'chrome.startFix.signIn',
   key: 'chrome.engine.useAnotherKey',
   settings: 'chrome.engine.button.settings',
-  check: 'chrome.engine.button.check'
+  check: 'chrome.engine.button.check',
+  update: 'chrome.startFix.update'
 }
 
 function tipFor(kind: StartFixKind, s: State): string {
@@ -61,7 +64,7 @@ export function runStartFix(kind: StartFixKind): void {
 
 export function StartFixSeat({ kind }: { kind: StartFixKind }) {
   const tip = useStore((s) => tipFor(kind, s))
-  const checking = useStore((s) => kind.endsWith('-check') && s.engineChecking)
+  const checking = useStore((s) => (kind.endsWith('-check') || kind.endsWith('-update')) && s.engineChecking)
   return (
     <button
       type="button"
@@ -71,7 +74,7 @@ export function StartFixSeat({ kind }: { kind: StartFixKind }) {
       disabled={checking}
       onClick={() => runStartFix(kind)}
     >
-      {checking ? BUTTON.checking : getT()(LABEL[parse(kind)[1]])}
+      {checking ? (kind.endsWith('-update') ? getT()('chrome.engine.agy.updating') : BUTTON.checking) : getT()(LABEL[parse(kind)[1]])}
     </button>
   )
 }

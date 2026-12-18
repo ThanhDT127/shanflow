@@ -2,11 +2,11 @@
 import { existsSync } from 'fs'
 import type { UsageSnapshot } from '@shared/protocol'
 import { extractText } from '../tool-format'
-import { pruneDeadBranches, readTrailing, restoredSpend, transcriptFrames } from '../transcript'
+import { pruneDeadBranches, readTrailing, readTranscriptAsync, restoredSpend, transcriptFrames } from '../transcript'
 import { loadRewindRoots } from '../transcript/rewind-sidecar'
 import { collectSteps, runYielding, yieldToEventLoop } from '../transcript/stream'
 import type { FrameUsage, TranscriptFrame } from './transcript-frame'
-import { readTranscript, transcriptPath } from './transcript-read'
+import { transcriptPath } from './transcript-read'
 
 const USAGE_TAIL_BYTES = 256 * 1024
 
@@ -15,9 +15,9 @@ export async function latestUsage(projectPath: string, agentSessionId: string): 
   if (!existsSync(file)) return null
   try {
     const deadRoots = loadRewindRoots(agentSessionId)
-    const fromTail = deadRoots.length ? null : tailUsage(file, agentSessionId)
+    const fromTail = deadRoots.length ? null : await tailUsage(file, agentSessionId)
     if (fromTail) return fromTail
-    const raw = readTranscript(file)
+    const raw = await readTranscriptAsync(file)
     await yieldToEventLoop()
     const usage = usageOf(pruneDeadBranches(await runYielding(collectSteps(transcriptFrames(raw))), deadRoots))
     return usage && { ...usage, ...restoredSpend(raw, agentSessionId) }
@@ -26,13 +26,13 @@ export async function latestUsage(projectPath: string, agentSessionId: string): 
   }
 }
 
-function tailUsage(file: string, agentSessionId: string): UsageSnapshot | null {
+async function tailUsage(file: string, agentSessionId: string): Promise<UsageSnapshot | null> {
   const tail = readTrailing(file, USAGE_TAIL_BYTES)
   const usage = parseLatestUsage(tail.raw)
   if (!usage) return null
   const spend =
     restoredSpend(tail.raw, agentSessionId) ??
-    (tail.truncatedBytes ? restoredSpend(readTranscript(file), agentSessionId) : undefined)
+    (tail.truncatedBytes ? restoredSpend(await readTranscriptAsync(file), agentSessionId) : undefined)
   return { ...usage, ...spend }
 }
 

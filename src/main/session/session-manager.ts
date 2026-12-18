@@ -14,6 +14,7 @@ import { RewindFilesCoordinator } from './rewind-files-coordinator'
 import { WorktreeCoordinator } from './worktree-coordinator'
 import { WorktreeMove } from './worktree-move'
 import type { RemoteSyncCoordinator } from './remote-sync/remote-sync-coordinator'
+import { sessionEngine } from '@shared/codex'
 import { remoteOpenFacts, RemoteSyncRouter } from './remote-sync/remote-sync-router'
 import { ForeignTurnAttach } from './turn/foreign-turn'
 import type { WarmParkManager } from './warm/warm-park'
@@ -29,8 +30,10 @@ import type { Lineage } from './lineage/lineage-wiring'
 import type { ComposerReads } from './composer-reads'
 import type { AppSkillReads } from './app-skill-reads'
 import type { PluginCoordinator } from './plugin-coordinator'
+import { HooksCoordinator } from './hooks-coordinator'
 import type { StatusAuthority } from './status/status-authority'
 import { buildSessionCollaborators } from './session-collaborators'
+import type { LimitContinue } from './plan/limit-continue'
 import { SessionSweepRegistry } from './session-sweep'
 import { SessionScheduleLauncher } from './schedule/schedule-launcher'
 import { ScheduleCoreRef, type ScheduleSessionCore } from './schedule/schedule-core'
@@ -64,6 +67,8 @@ export class SessionManager {
   public readonly composerReads: ComposerReads
   public readonly appSkills: AppSkillReads
   public readonly plugins: PluginCoordinator
+  public readonly hooks: HooksCoordinator
+  private readonly limitContinue: LimitContinue
   private readonly sweeps = new SessionSweepRegistry()
   private readonly scheduleCore = new ScheduleCoreRef()
 
@@ -108,6 +113,8 @@ export class SessionManager {
     this.composerReads = c.composerReads
     this.appSkills = c.appSkills
     this.plugins = c.plugins
+    this.hooks = new HooksCoordinator(ports)
+    this.limitContinue = c.limitContinue
     this.registerSweeps()
     for (const project of ports.projectStore.listProjects()) {
       void this.worktrees.reconcile(project).catch(() => {})
@@ -122,7 +129,7 @@ export class SessionManager {
 
   public quitFacts(): QuitFacts {
     return {
-      running: this.engine.runCount(),
+      running: this.engine.runCount() + this.engine.crossAgents.running + this.engine.workflows.running,
       queued: this.messages.pendingCount(),
       large: this.engine.largeParkedSessionCount()
     }
@@ -153,6 +160,7 @@ export class SessionManager {
     this.dropForeignTurns()
     this.dropAgyForeign()
     this.asides.dispose()
+    this.limitContinue.dispose()
     this.engine.dispose()
     this.watcher.stop()
     this.projectAdmin.unwatchExternal()
@@ -198,6 +206,13 @@ export class SessionManager {
   public detachSession(childId: string): void { this.lifecycle.detachSession(childId) }
   public hasActiveTurn(sessionId: string): boolean { return this.engine.isRunning(sessionId) }
 
+  public warmSession(sessionId: string): void {
+    const session = this.ports.sessionStore.getSession(sessionId)
+    if (!session || sessionEngine(session) !== 'antigravity' || this.engine.isRunning(sessionId)) return
+    const facts = remoteOpenFacts(this.ports.sessionStore, this.config, sessionId)
+    if (facts) this.ports.antigravityEngine?.preWarm?.(facts)
+  }
+
   public hasActiveTurnInProject(projectId: string): boolean {
     for (const id of this.engine.runningIds())
       if (this.ports.sessionStore.getSession(id)?.projectId === projectId) return true
@@ -210,16 +225,18 @@ export class SessionManager {
 
   private registerSweeps(): void {
     this.sweeps.register('engine', 'engine.detachRun', (id) => this.engine.detachRun(id))
-    this.sweeps.register('content', 'mcp.dropSession', (id) => this.mcp.dropSession(id))
     this.sweeps.register('content', 'messages.dropSession', (id) => this.messages.dropSession(id))
     this.sweeps.register('content', 'lineage.dropSession', (id) => this.lineage.dropSession(id))
+    this.sweeps.register('content', 'workflows.dropSession', (id) => this.engine.workflows.dropSession(id))
     this.sweeps.register('content', 'crossAgents.dropSession', (id) => this.engine.crossAgents.dropSession(id))
     this.sweeps.register('content', 'gates.clearTrust', (id) => this.gates.clearTrust(id))
     this.sweeps.register('content', 'gates.unattended.clear', (id) => this.gates.unattended.clear(id))
     this.sweeps.register('content', 'gates.cardGrants.revoke', (id) => this.gates.cardGrants.revoke(id))
     this.sweeps.register('content', 'gates.asyncQuestions.drop', (id) => this.gates.asyncQuestions.drop(id))
+    this.sweeps.register('content', 'gates.extensionAsks.forget', (id) => this.gates.extensionAsks.forget(id))
     this.sweeps.register('content', 'statusAuthority.release', (id) => this.statusAuthority.release(id))
     this.sweeps.register('content', 'asides.dropSession', (id) => this.asides.dropSession(id))
+    this.sweeps.register('content', 'limitContinue.forget', (id) => this.limitContinue.forget(id))
     this.sweeps.register('content', 'remoteSync.dropSession', (id) => this.remoteSync.dropSession(id))
     this.sweeps.register('content', 'engine.dropSession', (id) => this.engine.dropSession(id))
     this.sweeps.register('content', 'externalEngines.dropSession', (id) => {

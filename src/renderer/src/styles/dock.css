@@ -23,7 +23,7 @@
 .window.side-hidden .dock-right {
   visibility: hidden;
 }
-.window.side-hidden .dock-right :is(.rev-x-sheet, .ladder-dock.full) {
+.window.side-hidden .dock-right .ladder-dock.full {
   visibility: visible;
 }
 .dock-right .panel {
@@ -150,9 +150,6 @@
 }
 .prail-badge.attn {
   color: var(--danger);
-}
-.prail-badge.inbox {
-  color: var(--msg);
 }
 .prail-badge.dot,
 .window.rail-folded .prail-badge.attn {
@@ -349,7 +346,7 @@
   top: var(--titlebar-h);
   right: 0;
   bottom: 0;
-  width: 52px;
+  width: calc(64px * var(--ui-k, 1));
   box-shadow: var(--shadow-2);
   animation: prail-peek-in var(--t-fast) var(--ease);
 }

@@ -17,6 +17,7 @@ function summaryOf(toolName: string, input: Record<string, unknown>): string {
     return n > 1 ? `asks you ${n} questions` : 'asks you a question'
   }
   if (toolName === 'ExitPlanMode') return 'proposes a plan'
+  if (toolName === 'Workflow') return typeof input.description === 'string' && input.description ? input.description : 'runs a workflow'
   if (toolName === SANDBOX_NETWORK) return 'a sandboxed command reaches a host'
   return `uses ${toolName}`
 }
@@ -34,6 +35,7 @@ function detailOf(toolName: string, input: Record<string, unknown>): string {
       .slice(0, 600)
   }
   if (toolName === 'ExitPlanMode') return typeof input.plan === 'string' ? input.plan : ''
+  if (toolName === 'Workflow') return typeof input.script === 'string' ? input.script : ''
   if (typeof input.command === 'string') return `$ ${input.command}`
   if (typeof input.file_path === 'string') return String(input.file_path)
   if (typeof input.url === 'string') return String(input.url)

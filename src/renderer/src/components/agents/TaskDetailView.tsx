@@ -57,6 +57,8 @@ export interface TaskDetailActs extends Omit<TaskFootActs, 'onRedirect'> {
 }
 
 export interface TaskDetailProps {
+  lead?: React.ReactNode
+  heading?: string | undefined
   data: TaskSessionData
   stack: string[]
   supportedModels: SupportedModel[]
@@ -144,7 +146,7 @@ export function TaskDetailView(props: TaskDetailProps) {
 
   return (
     <div className="bt-detail">
-      <BgTaskHead name={view.heading} parentName={view.parentName} onBack={acts.onBack} controls={props.controls} />
+      <BgTaskHead name={props.heading ?? view.heading} parentName={view.parentName} lead={props.lead} onBack={acts.onBack} controls={props.controls} />
       <TaskTop view={view} runState={runState} now={now} model={model ? modelFactLabel(model, props.supportedModels) : undefined} effort={props.effort} />
 
       <div className="bt-body" ref={scrollRef}>
@@ -190,8 +192,6 @@ export function TaskDetailView(props: TaskDetailProps) {
       <BgTaskFoot
         liveTask={liveTask}
         ownedLive={view.ownedLive}
-        tasks={data.tasks}
-        parked={parked}
         acts={{ ...acts, onRedirect: (task) => acts.onRedirect(task, view.subject) }}
       />
     </div>

@@ -17,6 +17,7 @@ const log = trace('mention')
 const keepPriorListOnFailure = (): void => {}
 
 const AT_DEBOUNCE_MS = 70
+const SESSION_MENU_CAP = 50
 
 async function loadAtItems(q: string, projectId: string | undefined, sessionId: string): Promise<{ items: AtItem[]; capped: boolean }> {
   const files = projectId
@@ -86,6 +87,7 @@ export function useTriggerMenu(
     const scope = messagingProjectScope(projectLinks, me.projectId)
     return allSessions
       .filter((s) => scope.has(s.projectId) && s.id !== me.id && (!q || s.title.toLowerCase().includes(q)))
+      .sort((a, b) => Number(!!a.archived) - Number(!!b.archived) || b.lastActiveAt - a.lastActiveAt)
       .map((s) => ({
         id: s.id,
         title: s.title,
@@ -193,7 +195,7 @@ export function useTriggerMenu(
     if (trigger?.kind === 'session' && activeId) {
       openTrigger.current = null
       const q = trigger.query
-      const items = matchSessions(q)
+      const items = matchSessions(q).slice(0, SESSION_MENU_CAP)
       setMenu({ kind: 'session', query: q, items })
       setHi(firstSelectable(items))
       return

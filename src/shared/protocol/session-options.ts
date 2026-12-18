@@ -19,6 +19,9 @@ export interface SessionOptions {
   autoCompactCeiling: number
   thinkingDisplay?: ThinkingDisplay | undefined
   skills?: string[] | undefined
+  skillsOff?: string[] | undefined
+  codexSkillsOff?: string[] | undefined
+  mcpOff?: string[] | undefined
   fallbackModel?: ModelId | undefined
   network?: NetworkMode | undefined
   codexModel?: ModelId | undefined

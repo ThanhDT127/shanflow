@@ -7,9 +7,10 @@ import { FilesPane } from '../../fileviewer/FilesPane'
 import { BrowserSurface } from '../browser/BrowserSurface'
 import { DetailsSurface } from '../details/DetailsSurface'
 import { AsidesDock } from '../AsidesView'
-import type { ReviewReaderVm } from '../review/useReviewReader'
 import { ToolEdge } from '../lib/placement/ToolEdge'
 import { dockTool } from '../../dockTool'
+
+const OTHER_FACETS: ReadonlySet<string> = new Set(['files', 'browser', 'details', 'asides', 'terminal'])
 
 const dockPane = (): HTMLElement | null => document.querySelector('.dock-right > .panel')
 
@@ -18,19 +19,12 @@ function DockEdge(): React.JSX.Element {
   return <ToolEdge className="panel-resizer" tool={tool} slot="dock" pane={dockPane} />
 }
 
-export function PanelBody({
-  reviewDock,
-  tasksFacet,
-  termDocked
-}: {
-  reviewDock: ReviewReaderVm | null
-  tasksFacet: boolean
-  termDocked: boolean
-}): React.JSX.Element {
+export function PanelBody({ reviewDocked, tasksFacet }: { reviewDocked: boolean; tasksFacet: boolean }): React.JSX.Element {
   const panelFacet = useStore((s) => s.panelFacet)
+  const changes = reviewDocked || (!tasksFacet && !OTHER_FACETS.has(panelFacet))
   const content =
-    reviewDock != null ? (
-      reviewDock.reader
+    changes ? (
+      <FacetPanel />
     ) : tasksFacet ? (
       <BgTasksSurface />
     ) : panelFacet === 'files' ? (
@@ -41,10 +35,8 @@ export function PanelBody({
       <DetailsSurface placement="dock" />
     ) : panelFacet === 'asides' ? (
       <AsidesDock />
-    ) : panelFacet === 'terminal' ? (
-      <TerminalSurface placement="dock" />
     ) : (
-      <FacetPanel />
+      <TerminalSurface placement="dock" />
     )
   return (
     <>

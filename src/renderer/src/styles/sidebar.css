@@ -357,7 +357,8 @@ html[data-theme='light'] .from-msg .user-bubble,
 .s-item:not(:hover, :focus-visible) > .s-dot.idle {
   display: none;
 }
-.sidebar.eng-always .s-item > .s-dot.idle {
+.sidebar.eng-always .s-item > .s-dot.idle,
+.s-item:has(> .iso) > .s-dot.idle {
   display: block;
 }
 .s-dot.wait {

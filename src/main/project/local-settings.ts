@@ -29,16 +29,20 @@ function excludeFromGit(projectPath: string, file: string): void {
   appendExcludeLine(join(gitDir, 'info', 'exclude'), `/${relative(dirname(gitDir), file).split(sep).join('/')}`)
 }
 
-export function editLocalSettings(projectPath: string, edit: (settings: LocalSettings) => void): void {
-  const dir = join(projectPath, '.claude')
-  const file = join(dir, 'settings.local.json')
+export function editSettingsFile(file: string, edit: (settings: LocalSettings) => void): boolean {
+  const dir = dirname(file)
   if (isLink(dir) || isLink(file)) throw new Error(`${file} is a symbolic link`)
-  const created = !existsSync(file)
   const settings = readSettings(file)
   const before = JSON.stringify(settings)
   edit(settings)
-  if (JSON.stringify(settings) === before) return
+  if (JSON.stringify(settings) === before) return false
   mkdirSync(dir, { recursive: true })
   atomicWriteSync(file, `${JSON.stringify(settings, null, 2)}\n`)
-  if (created) excludeFromGit(projectPath, file)
+  return true
+}
+
+export function editLocalSettings(projectPath: string, edit: (settings: LocalSettings) => void): void {
+  const file = join(projectPath, '.claude', 'settings.local.json')
+  const created = !existsSync(file)
+  if (editSettingsFile(file, edit) && created) excludeFromGit(projectPath, file)
 }

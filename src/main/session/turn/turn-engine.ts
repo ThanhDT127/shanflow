@@ -24,7 +24,9 @@ import type { TurnRunner } from './turn-runner'
 import type { SendExtras, SteerPush, TurnDispatcher } from './turn-dispatch'
 import type { PromptMirror } from '../remote-sync/prompt-mirror'
 import type { StopFlow } from './stop-flow'
+import type { EngineWorkflows } from '../workflows/engine-workflows'
 import type { CrossAgents } from '../cross-agent/cross-agents'
+import type { NewThreadWarm } from '../warm/new-thread-warm'
 import type { TurnEngineParts, TurnEngineState } from './turn-engine-wiring'
 
 export { PREWARM_DEBOUNCE_MS, WARM_FLOOR } from '../warm/warm-pool-spawner'
@@ -39,7 +41,9 @@ export class TurnEngine {
   private readonly dispatch: TurnDispatcher
   private readonly mirror: PromptMirror
   private readonly stops: StopFlow
+  public readonly workflows: EngineWorkflows
   public readonly crossAgents: CrossAgents
+  public readonly newThreads: NewThreadWarm
 
   public constructor(
     private ports: Ports,
@@ -56,6 +60,8 @@ export class TurnEngine {
     this.mirror = parts.mirror
     this.stops = parts.stops
     this.crossAgents = parts.crossAgents
+    this.workflows = parts.workflows
+    this.newThreads = parts.newThreads
   }
 
   public isRunning(sessionId: string): boolean {
@@ -149,12 +155,13 @@ export class TurnEngine {
   }
 
   public interrupt(sessionId: string, opts?: { unsend?: boolean }): Promise<void> {
-    this.crossAgents.stopAll(sessionId)
     return this.stops.interrupt(sessionId, opts)
   }
 
   public stopTask(sessionId: string, taskId: string): Promise<void> {
-    if (this.crossAgents.stop(sessionId, taskId)) return Promise.resolve()
+    if (this.crossAgents.stop(sessionId, taskId) || this.workflows.stop(sessionId, taskId)) return Promise.resolve()
+    const { codexEngine, antigravityEngine } = this.ports
+    if (codexEngine?.stopBackgroundCommand?.(sessionId, taskId) || antigravityEngine?.stopBackgroundCommand?.(sessionId, taskId)) return Promise.resolve()
     return this.stops.stopTask(sessionId, taskId)
   }
 
@@ -241,10 +248,10 @@ export class TurnEngine {
     return this.warmPark.parkedSessionIds().filter((id) => this.isLarge(id))
   }
 
-  public isLarge(sessionId: string): boolean {
+  public isLarge(sessionId: string, risk?: ColdWriteRisk): boolean {
     const { predictor } = this.warmPark
     const session = this.ports.sessionStore.getSession(sessionId)
-    return session !== undefined && predictor.overFloor(session) && predictor.compactionBurnReason(sessionId) === undefined
+    return session !== undefined && predictor.overFloor(session) && predictor.compactionBurnReason(sessionId, {}, risk) === undefined
   }
 
   public largeParkedSessionCount(): number {
@@ -260,6 +267,9 @@ export class TurnEngine {
   }
 
   public dispose(): void {
+    this.crossAgents.dispose()
+    this.workflows.dispose()
+    this.newThreads.discard()
     this.idlePark.disposeTimers()
     this.registry.dispose()
     this.warmPark.dispose()

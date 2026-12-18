@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { isComputerApproval, type ComputerKind } from '@shared/protocol'
 import type {
-  ApprovalKind,
   ComputerAppWarning,
   ComputerPermission,
   PermissionDecision,
@@ -10,11 +10,9 @@ import type { MessageKey } from '@shared/i18n'
 import { getT } from '../../../i18n'
 import type { ApprovalStatus } from './approval-copy'
 
-export type ComputerKind = Extract<ApprovalKind, 'computerEnable' | 'computerApps' | 'computerAccess'>
+export type { ComputerKind } from '@shared/protocol'
 
-const KINDS: ReadonlySet<ApprovalKind | undefined> = new Set<ComputerKind>(['computerEnable', 'computerApps', 'computerAccess'])
-
-export const isComputerCard = (request: PermissionRequest): boolean => KINDS.has(request.approvalKind)
+export const isComputerCard = (request: PermissionRequest): boolean => isComputerApproval(request.approvalKind)
 
 export const APP_WARNING: Record<ComputerAppWarning, MessageKey> = {
   'runs-commands': 'thread.computer.warning.runsCommands',

@@ -22,13 +22,18 @@ export function engineNeed(s: TileState, engine: AgentEngine): EngineNeed | null
   return auth?.state === 'signed-out' || (auth?.state === 'rejected' && auth.account !== 'apiKey') ? 'sign-in' : null
 }
 
-const externalTile = (s: TileState, engine: ExternalEngine): boolean => {
-  const state = s.engineAuth[engine]?.state
-  return state ? state !== 'missing' : s.supportedModels.some((m) => modelEngine(m.value) === engine)
-}
+const externalTile = (s: TileState, engine: ExternalEngine): boolean =>
+  s.engineAuth[engine] ? !engineNeed(s, engine) : s.supportedModels.some((m) => modelEngine(m.value) === engine)
 
 export function tileEngines(s: TileState): AgentEngine[] {
-  return [...(engineNeed(s, 'claude') === 'add' ? [] : (['claude'] as const)), ...EXTERNAL_ENGINES.filter((e) => externalTile(s, e))]
+  return [...(engineNeed(s, 'claude') ? [] : (['claude'] as const)), ...EXTERNAL_ENGINES.filter((e) => externalTile(s, e))]
 }
 
-export const missingEngines = (s: TileState): AgentEngine[] => ENGINE_IDS.filter((e) => engineNeed(s, e) === 'add')
+export function untiledEngines(s: TileState): Partial<Record<AgentEngine, EngineNeed>> {
+  const needs: Partial<Record<AgentEngine, EngineNeed>> = {}
+  for (const e of ENGINE_IDS) {
+    const need = engineNeed(s, e)
+    if (need) needs[e] = need
+  }
+  return needs
+}

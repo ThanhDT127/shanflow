@@ -94,9 +94,9 @@ export class ResultRouter {
     const { end, error } = resultEnd(msg, g.headStopRequested(), this.wallRejected())
     const refused = this.refused
     this.refused = false
-    if (error !== undefined) {
+    const failure = error === undefined ? undefined : refused ? 'refusal' : claudeFailure(error)
+    if (error !== undefined && failure) {
       const wall = end === 'planLimit' ? { planLimit: true as const } : {}
-      const failure = refused ? 'refusal' : claudeFailure(error)
       const prompt = this.work.openingPrompt()
       const anchor = prompt !== undefined ? { checkpointUuid: prompt } : {}
       this.deps.emit({
@@ -105,12 +105,13 @@ export class ResultRouter {
         turnId: g.currentTurnId(),
         message: error,
         failure,
+        ...(failure === 'auth' && { authReason: 'signed-out' as const }),
         ...anchor,
         ...wall
       })
     }
     const work = this.work.take()
-    g.complete(end, error, work && { ...work, ...(fallback && { fallback: true as const }) })
+    g.complete(end, error, work && { ...work, ...(fallback && { fallback: true as const }) }, failure === 'auth')
     this.deps.meter.newGeneration()
     this.deps.usage.newGeneration()
     if (end === 'normal' && !g.hasPendingTurns() && !g.pendingContinue) this.deps.status.turnSettled('idle')

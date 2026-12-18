@@ -5,6 +5,7 @@ import type {
   AgentEngine,
   IsolationSetup,
   OptionOverrides,
+  PermissionMode,
   Session,
   StartAnswer,
   StartProposal,
@@ -13,7 +14,7 @@ import type {
 } from '@shared/protocol'
 import { sessionRoot } from '@shared/protocol'
 import { modelEngine, planAllowed } from '@shared/engines'
-import { accessWord, startResultText, startTitle, unavailableNote, type StartResultLine } from '@shared/nesting'
+import { MAX_RUNNING_CHILDREN, accessWord, startResultText, startTitle, unavailableNote, type StartResultLine } from '@shared/nesting'
 import { stripWtPrefix } from '@shared/worktree-names'
 import type { Ports } from '../../ports'
 import type { SessionLifecycle } from '../session-lifecycle'
@@ -35,6 +36,8 @@ export interface SessionSpawnerDeps {
   gate: Pick<StartGateBroker, 'open'>
   lifecycle: Pick<SessionLifecycle, 'createSession'>
   engine: { runTurn(sessionId: string, prompt: string, perCall: OptionOverrides): void }
+  modeOf: (session: Session) => PermissionMode
+  running: (sessionId: string) => boolean
   emit: (e: AgentEvent) => void
 }
 
@@ -49,9 +52,18 @@ export class SessionSpawner implements SessionStarts {
     if (empty >= 0) return `Error: task ${empty + 1} has no brief. Nothing was started.`
     const proposals = await this.deps.planner.plan(parent, requests)
     const lines: (StartResultLine | undefined)[] = proposals.map(() => undefined)
+    const bypass = this.deps.modeOf(parent) === 'bypass'
+    const carded = bypass ? proposals.filter((p) => requests[p.index]?.suggested) : proposals
+    if (bypass) await this.startAll(parent, proposals.filter((p) => !carded.includes(p)), lines, signal)
+    if (carded.length) await this.ask(parent, carded, lines, signal)
+    const filled = proposals.map((p, i): StartResultLine => lines[i] ?? { verb: 'not-started', title: p.title, why: { kind: 'ended' } })
+    return startResultText(filled, notesFor(proposals))
+  }
+
+  private async ask(parent: Session, proposals: StartProposal[], lines: (StartResultLine | undefined)[], signal: AbortSignal): Promise<void> {
     const inflight: Promise<unknown>[] = []
     const decide = (answer: StartAnswer): Promise<StartRecord> => {
-      const proposal = proposals[answer.index]!
+      const proposal = proposals.find((p) => p.index === answer.index)!
       const run = this.decide(parent, proposal, answer).then((line) => {
         lines[answer.index] = line
         return recordOf(proposal.index, line)
@@ -59,10 +71,29 @@ export class SessionSpawner implements SessionStarts {
       inflight.push(run)
       return run
     }
-    await this.deps.gate.open(parentId, proposals, decide, signal)
+    await this.deps.gate.open(parent.id, proposals, decide, signal)
     await Promise.allSettled(inflight)
-    const filled = proposals.map((p, i): StartResultLine => lines[i] ?? { verb: 'not-started', title: p.title, why: { kind: 'ended' } })
-    return startResultText(filled, notesFor(proposals))
+  }
+
+  private async startAll(parent: Session, proposals: StartProposal[], lines: (StartResultLine | undefined)[], signal: AbortSignal): Promise<void> {
+    let running = this.runningChildren(parent.id)
+    for (const p of proposals) {
+      const line = await this.startUnasked(parent, p, signal.aborted, running)
+      if (line.verb === 'started') running++
+      lines[p.index] = line
+    }
+  }
+
+  private startUnasked(parent: Session, proposal: StartProposal, ended: boolean, running: number): Promise<StartResultLine> {
+    const { title } = proposal
+    if (ended) return Promise.resolve({ verb: 'not-started', title, why: { kind: 'ended' } })
+    if (running >= MAX_RUNNING_CHILDREN) return Promise.resolve({ verb: 'not-started', title, why: { kind: 'busy' } })
+    return this.decide(parent, proposal, { index: proposal.index, choice: 'start' })
+  }
+
+  private runningChildren(parentId: string): number {
+    const sessions = this.deps.ports.sessionStore.listAllSessions()
+    return sessions.filter((s) => s.parentId === parentId && !s.archived && this.deps.running(s.id)).length
   }
 
   private async decide(parent: Session, proposal: StartProposal, answer: StartAnswer): Promise<StartResultLine> {
@@ -109,7 +140,7 @@ export class SessionSpawner implements SessionStarts {
     const branch = proposal.worktreeBranch
     if (!branch) return undefined
     const base = (await this.deps.ports.changes.gitBranch(sessionRoot(parent))) ?? 'main'
-    return { branch, createBranch: true, base, name: stripWtPrefix(branch) }
+    return { branch, createBranch: true, base, name: stripWtPrefix(branch), nested: true }
   }
 }
 

@@ -11,6 +11,8 @@ export const sessionCommands: { [K in keyof (SessionApi & ImageApi & SearchApi)]
   rewindSession: command('rewindSession'),
   previewRewindFiles: command('previewRewindFiles'),
   warmNewSession: command('warmNewSession'),
+  warmSession: command('warmSession'),
+  warmNewThread: command('warmNewThread'),
   getHistory: command('getHistory'),
   getSubAgentRuns: command('getSubAgentRuns'),
   getSubAgentMeta: command('getSubAgentMeta'),

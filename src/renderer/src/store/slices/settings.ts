@@ -19,7 +19,7 @@ import type {
   ThinkingMode
 } from '@shared/protocol'
 import { DEFAULT_SETTINGS } from '@shared/protocol'
-import { NEW_OPTS, mergeOverrides } from '@shared/options'
+import { mergeOverrides } from '@shared/options'
 import { CODEX_DEFAULT_MODEL, CODEX_DEFAULT_THINKING } from '@shared/codex'
 import { ENGINES, EXTERNAL_ENGINES, modelEngine } from '@shared/engines'
 import type { State } from '../types'
@@ -94,6 +94,9 @@ export interface SettingsSlice {
   autoCompactIdle: boolean
   autoCompactCeiling: number
   suggestNextSteps: boolean
+  autoContinueAtReset: boolean
+  browserKeepCookies: boolean
+  browserChrome: boolean
   newSessionEngine: AgentEngine
   codexModel: ModelId
   codexThinking: ThinkingMode
@@ -108,7 +111,6 @@ export interface SettingsSlice {
   sessionSort: SessionSort
   supportedModels: SupportedModel[]
   providers: ProviderStatus[]
-  mcpDisabled: Record<string, string[]>
   ephemeralEffort: Record<string, 'max' | 'ultra'>
 
   setNewSessionEngine(engine: AgentEngine): void
@@ -136,6 +138,7 @@ export interface SettingsSlice {
   setAutoCompactIdle(on: boolean): void
   setAutoCompactCeiling(tokens: number): void
   setSuggestNextSteps(on: boolean): void
+  setAutoContinueAtReset(on: boolean): void
   setNotifyOnNeedsYou(on: boolean): void
   setNotifyOnTurnEnd(on: boolean): void
   setHelperModel(m: ModelId): void
@@ -144,10 +147,10 @@ export interface SettingsSlice {
   setSessionOption(sessionId: string, patch: OptionPatch): void
   setProjectSetting(projectId: string, patch: OptionPatch): void
   setDynamicWorkflows(projectId: string, value: 'on' | 'off' | null): void
-  setBrowserKeepCookies(projectId: string, on: boolean): void
-  setBrowserChrome(projectId: string, on: boolean): void
-  toggleSessionMcp(sessionId: string, name: string): void
-  setSessionMcp(sessionId: string, names: string[], on: boolean): void
+  setBrowserKeepCookies(projectId: string, on: boolean | null): void
+  setAppBrowserKeepCookies(on: boolean): void
+  setBrowserChrome(projectId: string, on: boolean | null): void
+  setAppBrowserChrome(on: boolean): void
   effectiveOptions(sessionId: string | null, engine?: AgentEngine): SessionOptions
   newOpts: OptionOverrides
   setNewOpts(patch: OptionOverrides): void
@@ -165,12 +168,15 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
   mutedTextContrast: 0,
   model: DEFAULT_SETTINGS.model,
   permissionMode: DEFAULT_SETTINGS.permissionMode,
-  thinking: 'high',
-  autoCompactIdle: false,
+  thinking: DEFAULT_SETTINGS.thinking,
+  autoCompactIdle: true,
   autoCompactCeiling: 0,
   suggestNextSteps: true,
+  autoContinueAtReset: true,
+  browserKeepCookies: true,
+  browserChrome: true,
   newSessionEngine: 'claude',
-  newOpts: NEW_OPTS,
+  newOpts: {},
   setNewOpts: (patch) => set((s) => ({ newOpts: { ...s.newOpts, ...patch } })),
   codexModel: CODEX_DEFAULT_MODEL,
   codexThinking: CODEX_DEFAULT_THINKING,
@@ -183,7 +189,6 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
   sessionSort: 'time',
   supportedModels: [],
   providers: [],
-  mcpDisabled: {},
   ephemeralEffort: {},
 
   setNewSessionEngine: (newSessionEngine) => {
@@ -331,6 +336,10 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
     set({ suggestNextSteps })
     bestEffort(api.saveSettings({ suggestNextSteps }), 'saveSettings')
   },
+  setAutoContinueAtReset: (autoContinueAtReset) => {
+    set({ autoContinueAtReset })
+    bestEffort(api.saveSettings({ autoContinueAtReset }), 'saveSettings')
+  },
   setNotifyOnNeedsYou: (notifyOnNeedsYou) => {
     set({ notifyOnNeedsYou })
     bestEffort(api.saveSettings({ notifyOnNeedsYou }), 'saveSettings')
@@ -395,32 +404,29 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
   },
 
   setBrowserKeepCookies: (projectId, on) => {
-    const flag = (keep: boolean) => (s: State) => ({
-      projects: s.projects.map((p) => (p.id === projectId ? { ...p, browserKeepCookies: keep ? undefined : (false as const) } : p))
+    const was = get().projects.find((p) => p.id === projectId)?.browserKeepCookies
+    const flag = (keep: boolean | undefined) => (s: State) => ({
+      projects: s.projects.map((p) => (p.id === projectId ? { ...p, browserKeepCookies: keep } : p))
     })
-    set(flag(on))
-    api.browserSetKeepCookies(projectId, on).catch(() => set(flag(!on)))
+    set(flag(on ?? undefined))
+    api.browserSetKeepCookies(projectId, on).catch(() => set(flag(was)))
+  },
+
+  setAppBrowserKeepCookies: (on) => {
+    set({ browserKeepCookies: on })
+    api.browserSetAppKeepCookies(on).catch(() => set({ browserKeepCookies: !on }))
   },
 
   setBrowserChrome: (projectId, on) => {
     set((s) => ({
-      projects: s.projects.map((p) => (p.id === projectId ? { ...p, browserChrome: on ? undefined : false } : p))
+      projects: s.projects.map((p) => (p.id === projectId ? { ...p, browserChrome: on ?? undefined } : p))
     }))
     bestEffort(api.browserSetChrome(projectId, on), 'browserSetChrome')
   },
 
-  toggleSessionMcp: (sessionId, name) => {
-    const cur = get().mcpDisabled[sessionId] ?? []
-    const next = cur.includes(name) ? cur.filter((n) => n !== name) : [...cur, name]
-    set((s) => ({ mcpDisabled: { ...s.mcpDisabled, [sessionId]: next } }))
-    bestEffort(api.setSessionMcpDisabled(sessionId, next), 'setSessionMcpDisabled')
-  },
-
-  setSessionMcp: (sessionId, names, on) => {
-    const cur = get().mcpDisabled[sessionId] ?? []
-    const next = on ? cur.filter((n) => !names.includes(n)) : [...new Set([...cur, ...names])]
-    set((s) => ({ mcpDisabled: { ...s.mcpDisabled, [sessionId]: next } }))
-    bestEffort(api.setSessionMcpDisabled(sessionId, next), 'setSessionMcpDisabled')
+  setAppBrowserChrome: (browserChrome) => {
+    set({ browserChrome })
+    bestEffort(api.saveSettings({ browserChrome }), 'saveSettings')
   },
 
   effectiveOptions: (sessionId, engine) => effectiveOptions(get(), sessionId, engine)

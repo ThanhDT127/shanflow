@@ -16,7 +16,7 @@ export interface StreamDeps {
     'currentTurnId' | 'adoptSelfStartedTurn' | 'markHeadStreamed' | 'markHeadProduced'
   >
   meter: Pick<ContextMeter, 'commitMessage' | 'setCurMsgTokens' | 'outputTokens'>
-  actions: Pick<ActionTracker, 'onToolStart' | 'onToolInput'>
+  actions: Pick<ActionTracker, 'onToolStart' | 'onToolInput' | 'sweepEarlyOpen'>
   markFirstToken: () => void
   isLive: () => boolean
   reopen: () => void
@@ -91,6 +91,7 @@ export class StreamEventRouter {
     this.text = ''
     this.thinking.reset()
     this.openToolBlocks.clear()
+    this.deps.actions.sweepEarlyOpen()
   }
 
   private countTokens(outputTokens: number): void {

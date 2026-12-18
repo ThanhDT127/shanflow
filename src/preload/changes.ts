@@ -37,7 +37,6 @@ export const changesBridge: ChangesApi & VcsApi & ReviewApi & TimeMachineApi = {
   trackFiles: command('trackFiles'),
   ignoreFiles: command('ignoreFiles'),
   commitChanges: command('commitChanges'),
-  commitPicks: command('commitPicks'),
   pushBranch: command('pushBranch'),
   runPushFix: command('runPushFix'),
   createPr: command('createPr'),

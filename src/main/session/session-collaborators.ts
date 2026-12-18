@@ -7,7 +7,7 @@ import { GateRegistry } from './gates/gate-registry'
 import { StatusAuthority } from './status/status-authority'
 import { PlanDecisionCoordinator } from './plan/plan-decision-coordinator'
 import { MessageHub } from './messaging/messaging-delivery'
-import { type McpCoordinator, McpSessionOverrides } from './mcp-coordinator'
+import type { McpCoordinator } from './mcp-coordinator'
 import type { McpApprovalCache } from './mcp-approval-cache'
 import { buildMcpCoordinator, primedMcpApprovals } from './mcp-collaborators'
 import { TurnConfigResolver } from './turn/turn-config'
@@ -19,6 +19,7 @@ import { WorktreeCoordinator } from './worktree-coordinator'
 import { buildRemoteSync, type RemoteSyncCoordinator } from './remote-sync/remote-sync-host'
 import { republishFacts, subscribeRemoteSync } from './remote-sync/remote-sync-taps'
 import { SessionWatcher, projectsInTranscriptDir } from './session-watcher'
+import { applySessionMode } from './session-mode'
 import { TurnEngine } from './turn/turn-engine'
 import { TurnEvents } from './turn/turn-events'
 import type { TurnEnds } from './turn/turn-ends'
@@ -39,6 +40,8 @@ import { wireBrowser } from './browser-wiring'
 import type { ScheduleCoreRef } from './schedule/schedule-core'
 import { subscribeScheduleHooks } from './schedule/schedule-hooks'
 import { wireTurnEndNotices } from './turn/turn-end-notices'
+import { wireLimitContinue } from './plan/limit-continue-wiring'
+import type { LimitContinue } from './plan/limit-continue'
 
 export interface SessionCollaborators extends FeatureCoordinators {
   config: TurnConfigResolver
@@ -55,7 +58,10 @@ export interface SessionCollaborators extends FeatureCoordinators {
   composerReads: ComposerReads
   appSkills: AppSkillReads
   plugins: PluginCoordinator
+  limitContinue: LimitContinue
 }
+
+type TappedCollaborators = Omit<SessionCollaborators, 'limitContinue'>
 
 export interface SessionCollaboratorDeps {
   emit: (event: AgentEvent) => void
@@ -75,7 +81,6 @@ interface TurnCore {
   engine: TurnEngine
   gates: GateRegistry
   messages: MessageHub
-  mcpOverrides: McpSessionOverrides
   mcpApprovals: McpApprovalCache
 }
 
@@ -108,8 +113,8 @@ export function buildSessionCollaborators(
     onDetached: (parentId, childId) => bundle.lineage.onDetached(parentId, childId),
     scheduleCore: deps.scheduleCore
   })
-  const reads = new SessionReads(ports, (id) => requireSession(ports, id), core.gates.asyncQuestions, core.engine.crossAgents)
-  const bundle: SessionCollaborators = {
+  const reads = new SessionReads(ports, (id) => requireSession(ports, id), core.gates.asyncQuestions, core.engine)
+  const bundle: TappedCollaborators = {
     config: core.config,
     events: core.events,
     status: core.status,
@@ -127,16 +132,14 @@ export function buildSessionCollaborators(
     plugins: new PluginCoordinator(ports)
   }
   subscribeTurnTaps(manager, deps, bundle)
-  return bundle
+  return { ...bundle, limitContinue: wireLimitContinue(bundle.events, { ...bundle, ports, emit }) }
 }
 
 function buildTurnCore(deps: SessionCollaboratorDeps): TurnCore {
   const { emit, ports } = deps
   const events = new TurnEvents()
-  const mcpOverrides = new McpSessionOverrides()
   const mcpApprovals = primedMcpApprovals(ports)
   const config = new TurnConfigResolver(ports, {
-    disabledFor: (id) => mcpOverrides.disabledFor(id),
     approvalOf: (path) => mcpApprovals.current(path)
   })
   const state = buildTurnEngineState(ports, config, events)
@@ -151,9 +154,10 @@ function buildTurnCore(deps: SessionCollaboratorDeps): TurnCore {
     usage: ports.usage,
     deadlineMs: Number(process.env.SHANFLOW_UNATTENDED_DEADLINE_MS) || undefined,
     sendPrompt: (id, prompt) => engine.sendPrompt(id, prompt),
-    sendOwnPrompt: (id, text, answer) => messages.sendOwnNow(id, text, answer)
+    sendOwnPrompt: (id, text, answer) => messages.sendOwnNow(id, text, answer),
+    acceptEdits: (id) => applySessionMode(ports, (s) => engine.liveRun(s), id, 'acceptEdits')
   })
-  const messages = buildMessageHub(deps, state, gates)
+  const messages = buildMessageHub(deps, state, gates, config)
   const seams = {
     emit,
     gates,
@@ -176,10 +180,15 @@ function buildTurnCore(deps: SessionCollaboratorDeps): TurnCore {
   })
   events.on('steerTakenBack', (id, clientMsgId) => messages.requeueTakenBack(id, clientMsgId))
   const { ends } = parts.idlePark
-  return { config, events, ends, status, statusAuthority, engine, gates, messages, mcpOverrides, mcpApprovals }
+  return { config, events, ends, status, statusAuthority, engine, gates, messages, mcpApprovals }
 }
 
-function buildMessageHub(deps: SessionCollaboratorDeps, state: TurnEngineState, gates: GateRegistry): MessageHub {
+function buildMessageHub(
+  deps: SessionCollaboratorDeps,
+  state: TurnEngineState,
+  gates: GateRegistry,
+  config: TurnConfigResolver
+): MessageHub {
   const { emit, ports } = deps
   const { status, registry } = state
   return new MessageHub(emit, ports, gates.messaging, {
@@ -189,11 +198,15 @@ function buildMessageHub(deps: SessionCollaboratorDeps, state: TurnEngineState, 
     hasOpenGate: (id) => gates.hasOpenGate(id),
     liveRun: (id) => status.liveRun(id),
     turnTargetHint: (id) => status.turnTargetHint(id),
-    isSendTrusted: (from, targetId, allApplies) => gates.isTrusted(from, targetId, allApplies)
+    isSendTrusted: (from, targetId, allApplies) => gates.isTrusted(from, targetId, allApplies),
+    isBypass: (id) => {
+      const session = ports.sessionStore.getSession(id)
+      return !!session && config.effectiveOptions(session).permissionMode === 'bypass'
+    }
   })
 }
 
-function subscribeTurnTaps(manager: SessionManager, deps: SessionCollaboratorDeps, bundle: SessionCollaborators): void {
+function subscribeTurnTaps(manager: SessionManager, deps: SessionCollaboratorDeps, bundle: TappedCollaborators): void {
   const events = bundle.events
   events.on('changePoint', (id, point) => bundle.timeline.onTurnChangePoint(id, point))
   if (deps.onReviewSignal) events.on('reviewSignal', deps.onReviewSignal)
@@ -219,7 +232,7 @@ function buildFeatureCoordinators(
   core: TurnCore
 ): FeatureCoordinators {
   const { emit, ports, onReviewSignal, onTimelinePush, sweepSessionState } = deps
-  const { engine, mcpOverrides, mcpApprovals } = core
+  const { engine, mcpApprovals } = core
   const worktrees = new WorktreeCoordinator(ports, emit)
   const projectAdmin = new ProjectAdmin(ports, {
     emit,
@@ -244,7 +257,7 @@ function buildFeatureCoordinators(
     (dir) => projectsInTranscriptDir(transcriptRoots(ports), dir),
     (dir) => projectAdmin.unknownFolder(dir)
   )
-  const mcp = buildMcpCoordinator(ports, engine, mcpOverrides, mcpApprovals)
+  const mcp = buildMcpCoordinator(ports, engine, mcpApprovals)
   const timeline = new TimelineCoordinator(ports, onTimelinePush, (sessionId, pointId, checkpointUuid, gloss) =>
     emit({ type: 'changePoint.gloss', sessionId, pointId, checkpointUuid, gloss })
   )

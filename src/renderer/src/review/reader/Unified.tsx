@@ -14,8 +14,6 @@ export function Unified({
   wrap,
   cur,
   onCur,
-  keep,
-  isOut,
   openAt,
   onFold,
   marks,
@@ -28,8 +26,8 @@ export function Unified({
   const tops = useRef<Tops>(new Float64Array(1))
   const ov = useRef<HTMLDivElement>(null)
   const draws: DrawChange[] = useMemo(
-    () => model.changes.map((c) => ({ kind: c.kind, out: isOut(c.index) })),
-    [model, isOut]
+    () => model.changes.map((c) => ({ kind: c.kind })),
+    [model]
   )
   const { hits, ticks, below } = useFindingMarks(p.rows, findings, (row) => navRef.current?.toRow(rowKey(0, row)))
   const draw = useFrame(() => {
@@ -54,15 +52,15 @@ export function Unified({
     }
   }
   const ctx: RowCtx = useMemo(
-    () => ({ side: 'u', tok, cur, isOut, onFold, onPick: onCur, keep, openAt }),
-    [tok, cur, isOut, onFold, onCur, keep, openAt]
+    () => ({ side: 'u', tok, cur, onFold, onPick: onCur, openAt }),
+    [tok, cur, onFold, onCur, openAt]
   )
   const go = (b: number): void => {
     onCur(b)
     navRef.current?.toChange(b)
   }
   return (
-    <div className={`dbody uni${keep ? ' keeping' : ''}`}>
+    <div className="dbody uni">
       {probe}
       <ReaderPane
         pane={0}

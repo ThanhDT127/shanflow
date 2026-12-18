@@ -10,7 +10,6 @@
   --ed: var(--surface);
   --gt: var(--panel);
   --b-mod: color-mix(in srgb, var(--mod-text) 15%, var(--ed));
-  --b-mod-out: color-mix(in srgb, var(--mod-text) 5%, var(--ed));
   --cols: 12px minmax(0, 1fr) 30px minmax(0, 1fr) 12px;
 }
 .md-pane .review-diff.reader,
@@ -46,8 +45,7 @@
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 6px var(--sp-3);
+  padding: 0 var(--sp-3);
   border-bottom: 1px solid var(--border);
 }
 .reader .bar .row {
@@ -55,7 +53,13 @@
   align-items: center;
   gap: 2px;
   min-width: 0;
-  height: calc(26px * var(--ui-k, 1));
+  height: calc(36px * var(--ui-k, 1) - 1px);
+}
+.reader .bar .row.r1 {
+  height: calc(36px * var(--ui-k, 1));
+  margin-inline: calc(-1 * var(--sp-3));
+  padding-inline: var(--sp-3);
+  border-bottom: 1px solid var(--border);
 }
 .reader .bar {
   container: rbar / inline-size;
@@ -98,8 +102,8 @@
   .reader .bar .row.r2:has(.g1 .vm) {
     flex-direction: column;
     align-items: stretch;
-    height: auto;
-    gap: 2px;
+    justify-content: space-around;
+    height: calc(72px * var(--ui-k, 1) - 1px);
   }
   .reader .bar .r2:has(.g1 .vm) .grp {
     display: flex;
@@ -136,7 +140,7 @@
 .reader .dfind {
   display: flex;
   align-items: center;
-  margin-top: 2px;
+  padding-bottom: 6px;
 }
 .reader .dfind > * {
   flex: 1;
@@ -240,7 +244,7 @@
   display: grid;
   grid-template-columns: var(--cols);
   align-items: center;
-  height: calc(26px * var(--ui-k, 1));
+  height: calc(36px * var(--ui-k, 1));
   background: var(--card-2);
   border-bottom: 1px solid var(--border);
   font-size: var(--fs-label);
@@ -405,22 +409,6 @@
   color: var(--text-3);
   user-select: none;
 }
-.reader .chk {
-  position: relative;
-  width: 0;
-  flex: none;
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  padding-top: 3px;
-}
-.reader.keeping .chk {
-  width: 22px;
-}
-.reader .chk .keep:not(.on, :hover) {
-  border-color: var(--text-3);
-}
-
 .reader .seam {
   grid-column: 3;
   display: block;
@@ -449,9 +437,6 @@
 }
 .reader .seam .e-del {
   stroke: color-mix(in srgb, var(--del-text) 45%, transparent);
-}
-.reader .seam .left-out {
-  opacity: 0.35;
 }
 
 .reader .r.mod {
@@ -524,53 +509,8 @@
   background: none;
   border-color: transparent;
 }
-.reader .r.z .chk {
-  padding-top: 0;
-}
-.reader .r.z .keep {
-  margin-top: -7px;
-}
 .reader .blk.cur .g {
   color: var(--text);
-}
-.reader .blk.left-out .tx,
-.reader .blk.left-out .g {
-  opacity: 0.4;
-}
-.reader .blk.left-out.mod {
-  --band: var(--b-mod-out);
-}
-.reader .blk.left-out.add {
-  --band: color-mix(in srgb, var(--add-bg) 45%, var(--ed));
-}
-.reader .blk.left-out.del {
-  --band: color-mix(in srgb, var(--del-bg) 45%, var(--ed));
-}
-.reader .blk.left-out.nil::after {
-  opacity: 0.4;
-}
-.reader .lo-tag {
-  position: absolute;
-  z-index: 2;
-  height: calc(16px * var(--ui-k, 1));
-  padding: 0 6px;
-  border-radius: var(--r-1);
-  white-space: nowrap;
-  background: var(--card);
-  border: 1px solid var(--border);
-  color: var(--text-2);
-  font: var(--fw-medium) var(--fs-label) / calc(14px * var(--ui-k, 1)) var(--font-ui);
-}
-.reader .pl .lo-tag {
-  right: calc(100% + 4px);
-  top: 1px;
-}
-.reader .pl .r.z .lo-tag {
-  top: -8px;
-}
-.reader .pu .lo-tag {
-  right: var(--sp-3);
-  top: 2px;
 }
 
 .reader .r.fold {
@@ -656,7 +596,4 @@
   left: 1px;
   right: 1px;
   opacity: 1;
-}
-.reader .ov i.left-out {
-  opacity: 0.2;
 }

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { RemoteSyncStatus } from '@shared/protocol'
+import type { PhoneStatus, RemoteSyncStatus } from '@shared/protocol'
 import { historyToThreadItems } from '../../thread/history-items'
 import { appendItem } from '../helpers'
 import { isMachineRemote } from '../remote-status'
@@ -15,11 +15,18 @@ export interface RemoteSyncSlice {
   startRemoteSync(sessionId: string): Promise<void>
   stopRemoteSync(sessionId: string): Promise<void>
   seedRemoteSync(sessionId: string): Promise<void>
+  phone: PhoneStatus | null
+  hydratePhone(): Promise<void>
 }
 
 export const createRemoteSyncSlice: Slice<RemoteSyncSlice> = (set, get) => ({
   remoteSync: {},
   codexRemote: CODEX_OFF,
+  phone: null,
+  hydratePhone: async () => {
+    const status = await api.phoneStatus().catch(() => null)
+    if (status) set({ phone: status })
+  },
   startRemoteSync: async (sid) => {
     if (isMachineRemote(get(), sid)) return startCodex(set, sid)
     set((s) => ({ remoteSync: { ...s.remoteSync, [sid]: { state: 'connecting' } } }))
@@ -52,19 +59,10 @@ async function seedCodex(set: StoreSet, get: StoreGet, sid: string): Promise<voi
   if (st) set((s) => (s.codexRemote === before ? { codexRemote: st } : {}))
 }
 
-export const remoteSyncEvents: EventHandlers<'sync.status' | 'sync.inbound' | 'sync.prompt' | 'codex.remote'> = {
+export const remoteSyncEvents: EventHandlers<'sync.status' | 'sync.prompt' | 'codex.remote' | 'phone.status'> = {
+  'phone.status': (set, _get, e) => set({ phone: e.status }),
   'sync.status': (set, _get, e) =>
     set((s) => ({ remoteSync: { ...s.remoteSync, [e.sessionId]: e.status } })),
-  'sync.inbound': (set, get, e) => {
-    if (get().threads[e.sessionId] === undefined) return
-    appendItem(set, e.sessionId, {
-      id: e.clientMsgId,
-      role: 'user',
-      text: e.text,
-      at: Date.now()
-    })
-    set((s) => requestSnap(s, e.sessionId))
-  },
   'sync.prompt': (set, get, e) => {
     if (get().threads[e.sessionId] === undefined) return
     for (const item of historyToThreadItems([e.item], () => e.item.id ?? '')) appendItem(set, e.sessionId, item)

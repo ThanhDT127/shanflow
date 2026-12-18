@@ -11,6 +11,7 @@ import { FileLinkFolderContext, FileLinkOpenContext, LinkOpenContext } from './c
 import { linkFolders, openFileFromEvent } from './components/lib/openFile'
 import { FileMenu } from './components/thread/prose/FileMenu'
 import { FileLinkMenuContext } from './components/thread/prose/useFileMenu'
+import { GitFilesFromStore } from './components/lib/GitFilesFromStore'
 import { restoreToolWidths } from './components/lib/placement/widths'
 import { bindKeepAwake } from './store/keep-awake'
 import { bindUsageWatch } from './store/usage-watch'
@@ -40,8 +41,6 @@ for (const type of ['dragover', 'drop'] as const) {
 
 const savedSidebar = localStorage.getItem('sidebarWidth')
 if (savedSidebar) document.documentElement.style.setProperty('--sidebar-w', savedSidebar)
-const savedPanel = localStorage.getItem('panelWidth')
-if (savedPanel) document.documentElement.style.setProperty('--panel-w', savedPanel)
 restoreToolWidths()
 
 trace('app')('boot', { window: 'main' })
@@ -53,7 +52,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <FileLinkOpenContext.Provider value={openFileFromEvent}>
         <FileLinkMenuContext.Provider value={FileMenu}>
           <FileLinkFolderContext.Provider value={linkFolders}>
-            <App />
+            <GitFilesFromStore>
+              <App />
+            </GitFilesFromStore>
           </FileLinkFolderContext.Provider>
         </FileLinkMenuContext.Provider>
       </FileLinkOpenContext.Provider>

@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type {
   AgentEngine,
+  EngineScope,
   McpAuthOutcome,
   McpConfigScope,
   McpRoster,
@@ -47,12 +48,14 @@ const signedInKey = (engine: AgentEngine, name: string): string => `${engine}:${
 
 const scopeOf = (row: McpServerView): McpConfigScope => row.source as McpConfigScope
 
-export function useMcpRoster(projectId: string, sessionId: string | undefined) {
+export function useMcpRoster(projectId: string | undefined, engine: AgentEngine, active: boolean) {
   const [roster, setRoster] = useState<McpRoster | null>(null)
   const [readAt, setReadAt] = useState(0)
-  const [reading, setReading] = useState(true)
+  const [reading, setReading] = useState(false)
   const [readFailed, setReadFailed] = useState(false)
   const [local, setLocal] = useState<Record<string, RowLocal>>({})
+  const readFor = useRef<string | null>(null)
+  const scope: EngineScope | undefined = engine === 'claude' || !projectId ? undefined : { engine, projectId }
 
   const patch = (name: string, next: RowLocal | null): void =>
     setLocal((prev) => {
@@ -63,8 +66,9 @@ export function useMcpRoster(projectId: string, sessionId: string | undefined) {
     })
 
   const read = (): Promise<void> => {
+    if (!projectId) return Promise.resolve()
     setReading(true)
-    return api.mcpRoster(projectId, sessionId).then(
+    return api.mcpRoster(projectId, scope).then(
       (r) => {
         setRoster(r)
         setReadAt(Date.now())
@@ -86,20 +90,23 @@ export function useMcpRoster(projectId: string, sessionId: string | undefined) {
   }
 
   useEffect(() => {
-    setLocal({})
-    setRoster(null)
+    if (!active || !projectId) return
+    if (readFor.current !== projectId) {
+      readFor.current = projectId
+      setLocal({})
+      setRoster(null)
+    }
     void read()
-  }, [projectId, sessionId])
+  }, [projectId, active])
 
   const rev = useStore((s) => s.mcpRosterRev)
   const pushes = !!roster?.capabilities.pushesStatus
   useEffect(() => {
-    if (!pushes || rev === 0) return
-    api.mcpRoster(projectId, sessionId, 'cached').then(setRoster, (err: unknown) => log.warn('roster-push-read-failed', { projectId, err: String(err) }))
-  }, [rev, pushes, projectId, sessionId])
+    if (!pushes || rev === 0 || !projectId) return
+    api.mcpRoster(projectId, scope, 'cached').then(setRoster, (err: unknown) => log.warn('roster-push-read-failed', { projectId, err: String(err) }))
+  }, [rev, pushes, projectId])
 
-  const engine = roster?.engine ?? 'claude'
-  const deps: RowDeps = { projectId, sessionId, engine, local, patch, setLocal, read }
+  const deps: RowDeps = { projectId: projectId ?? '', scope, engine, local, patch, setLocal, read }
 
   const rowLocal = (row: McpServerView): RowLocal => ({
     ...(signedIn.has(signedInKey(engine, row.name)) ? { signedIn: true } : {}),
@@ -120,7 +127,7 @@ export function useMcpRoster(projectId: string, sessionId: string | undefined) {
 
 interface RowDeps {
   projectId: string
-  sessionId: string | undefined
+  scope: EngineScope | undefined
   engine: AgentEngine
   local: Record<string, RowLocal>
   patch: (name: string, next: RowLocal | null) => void
@@ -128,7 +135,7 @@ interface RowDeps {
   read: () => Promise<void>
 }
 
-function writeActions({ projectId, sessionId, local, patch, setLocal, read }: RowDeps) {
+function writeActions({ projectId, scope, engine, local, patch, setLocal, read }: RowDeps) {
   const writeFailed = (name: string) => (err: unknown) => {
     log.error('write-failed', { name, err: String(err) })
     patch(name, { failed: true })
@@ -137,7 +144,7 @@ function writeActions({ projectId, sessionId, local, patch, setLocal, read }: Ro
     log('toggle', { name: row.name, enabled: on })
     const was = local[row.name]
     patch(row.name, { state: on ? 'not-running' : 'disabled', decided: on, failed: false })
-    api.setProjectMcpServerEnabled(projectId, row.name, on, sessionId).catch((err: unknown) => {
+    api.setProjectMcpServerEnabled(projectId, row.name, on, scope).catch((err: unknown) => {
       setLocal((prev) => ({ ...prev, [row.name]: { ...was, failed: true } }))
       log.error('write-failed', { name: row.name, err: String(err) })
     })
@@ -157,8 +164,9 @@ function writeActions({ projectId, sessionId, local, patch, setLocal, read }: Ro
     }, writeFailed(row.name))
   }
   const remove = (row: McpServerView): void => {
-    log('remove', { name: row.name, scope: row.source })
-    api.removeMcpServer(projectId, scopeOf(row), row.name).then(() => {
+    log('remove', { name: row.name, scope: row.source, engine })
+    const removed = engine === 'claude' ? api.removeMcpServer(projectId, scopeOf(row), row.name) : api.removeEngineMcpServer(engine, row.name)
+    removed.then(() => {
       patch(row.name, { removed: true, failed: false })
       void read()
     }, writeFailed(row.name))
@@ -173,11 +181,11 @@ const signedInOutcome = (out: McpAuthOutcome): RowLocal =>
       ? { signing: false, terminal: out.command }
       : { signing: false, error: out.kind === 'failed' ? out.error : '' }
 
-function signInActions({ projectId, sessionId, engine, patch, setLocal }: RowDeps) {
+function signInActions({ projectId, scope, engine, patch, setLocal }: RowDeps) {
   const signIn = (row: McpServerView): void => {
     log('sign-in', { name: row.name })
     patch(row.name, { signing: true, error: '', terminal: '' })
-    api.signInMcpServer(projectId, row.name, sessionId).then((out) =>
+    api.signInMcpServer(projectId, row.name, scope).then((out) =>
       setLocal((prev) => {
         if (!prev[row.name]?.signing) return prev
         if (out.kind === 'signed-in') signedIn.add(signedInKey(engine, row.name))

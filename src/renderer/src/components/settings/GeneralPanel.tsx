@@ -47,6 +47,8 @@ export function GeneralPanel() {
   const setShowOutsideWorktrees = useStore((s) => s.setShowOutsideWorktrees)
   const suggestNextSteps = useStore((s) => s.suggestNextSteps)
   const setSuggestNextSteps = useStore((s) => s.setSuggestNextSteps)
+  const autoContinueAtReset = useStore((s) => s.autoContinueAtReset)
+  const setAutoContinueAtReset = useStore((s) => s.setAutoContinueAtReset)
 
   const write = <T,>(key: string, value: T, apply: (v: T) => void): void => {
     log('write', { scope: 'app', key, value })
@@ -206,7 +208,16 @@ export function GeneralPanel() {
         />
       </SettingRow>
 
+      <SettingRow label={t('settings.general.autoContinue.label')} teach={t('settings.general.autoContinue.teach')}>
+        <Switch
+          ariaLabel={t('settings.general.autoContinue.label')}
+          on={autoContinueAtReset}
+          onChange={(v) => write('autoContinueAtReset', v, setAutoContinueAtReset)}
+        />
+      </SettingRow>
+
       <SettingRow label={t('settings.general.notifyNeeds.label')} teach={t('settings.general.notifyNeeds.teach')}>
+
         <Switch
           ariaLabel={t('settings.general.notifyNeeds.label')}
           on={notifyOnNeedsYou}

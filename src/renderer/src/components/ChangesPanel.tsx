@@ -24,6 +24,7 @@ import { shownDiff } from '../review/history/historyModel'
 import { useCommitDock } from './review/useCommitDock'
 import { CommitFoot } from './review/CommitFoot'
 import { useT } from '../i18n'
+import { useListStop } from './lib/placement/ListStop'
 
 function PanelHead({ rx }: { rx: DockHeadVM }): React.JSX.Element | null {
   return rx.changes?.isGit || rx.worktree != null ? <DockHead rx={rx} /> : null
@@ -36,7 +37,6 @@ function useFacetCommitPick(
 ): CommitPick | null {
   const commitOpen = useStore((s) => s.reviewVcs.commitOpen)
   const included = useStore((s) => s.reviewVcs.included)
-  const leftOutChanges = useStore((s) => s.reviewVcs.leftOutChanges)
   const toggle = useStore((s) => s.toggleReviewInclude)
   const exclude = useStore((s) => s.excludeReviewFiles)
   const setAll = useStore((s) => s.setAllReviewIncluded)
@@ -46,7 +46,6 @@ function useFacetCommitPick(
     included,
     onToggle: toggle,
     exclude,
-    partial: (p) => (leftOutChanges[p]?.length ?? 0) > 0,
     setAll,
     onTrack: (p) => {
       if (activeId) void track(activeId, [p])
@@ -81,9 +80,8 @@ function FacetRowMenu(props: {
   )
 }
 
-function useReaderSaysDone(branchScoped: boolean): boolean {
-  const done = useStore((s) => s.reviewFull && s.reviewVcs.committedCount != null)
-  return done && !branchScoped
+function useReaderSaysDone(branchScoped: boolean, beside: boolean): boolean {
+  return useStore((s) => beside && s.reviewVcs.committedCount != null) && !branchScoped
 }
 
 function EmptyList(props: {
@@ -128,7 +126,7 @@ function PanelFoot(props: {
       pushBusy={dock.push.busy}
       commitBlocked={dock.branchScoped && !dock.changes?.files.length ? t('chrome.changes.nothingToCommit') : undefined}
       onCommit={onCommit}
-      onOpenPr={() => dock.openReview('commit')}
+      onOpenPr={() => dock.openReview('pr')}
       onPush={dock.push.push}
     />
   )
@@ -166,15 +164,16 @@ export function ChangesPanel(): React.JSX.Element {
   const watchSessionChanges = useStore((s) => s.watchSessionChanges)
   const unwatchSessionChanges = useStore((s) => s.unwatchSessionChanges)
   const commitOpen = useStore((s) => s.reviewVcs.commitOpen)
-  const readingPath = useStore((s) => (s.reviewFull ? s.reviewReadingPath : null))
+  const beside = !!useListStop()?.beside
+  const readerShown = useStore((s) => beside || s.reviewFull)
+  const readingPath = useStore((s) => (readerShown || s.reviewDocked ? s.reviewReadingPath : null))
   const tmOn = useStore((s) => s.tmOn)
-  const full = useStore((s) => s.reviewFull)
   const [treeMenu, setTreeMenu] = useState<TreeMenuTarget | null>(null)
   const findings = useLatestFindings(activeId)
 
   const dock = useChangesDockVm(activeId)
   const { worktree, changes, branchScoped, revScope } = dock
-  const readerSaysDone = useReaderSaysDone(branchScoped)
+  const readerSaysDone = useReaderSaysDone(branchScoped, beside)
   const commit = useFacetCommitPick(activeId, branchScoped, dock.vcs)
   const setRevScope = (sc: ReviewScope): void => {
     clearChangesScope()
@@ -229,7 +228,7 @@ export function ChangesPanel(): React.JSX.Element {
         {head}
         <CommitScope
           history={dock.history}
-          selectedPath={full ? commitFileOnScreen(dock.history) : undefined}
+          selectedPath={readerShown ? commitFileOnScreen(dock.history) : undefined}
           onRowContext={setTreeMenu}
           marks={findings?.marks}
         />

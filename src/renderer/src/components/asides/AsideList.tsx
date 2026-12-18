@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { Fragment, useState, type KeyboardEvent } from 'react'
+import { Fragment, type KeyboardEvent } from 'react'
 import { useStore } from '../../store'
 import type { Aside } from '../../store/types'
 import { byActivity, inFlight, waitingLookup } from '../../store/aside-model'
@@ -42,12 +42,12 @@ function focusNeighbour(row: HTMLElement): void {
   ;(rows[at + 1] ?? rows[at - 1])?.focus()
 }
 
-function AsideRow({ sessionId, aside, current, menu }: { sessionId: string; aside: Aside; current: boolean; menu: boolean }) {
+function AsideRow({ sessionId, aside, current }: { sessionId: string; aside: Aside; current: boolean }) {
   const openAside = useStore((s) => s.openAside)
   const deleteAside = useStore((s) => s.deleteAside)
   const t = useT()
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
-    if (e.key === 'Backspace' && e.shiftKey && !menu) {
+    if (e.key === 'Backspace' && e.shiftKey) {
       e.preventDefault()
       focusNeighbour(e.currentTarget)
       deleteAside(sessionId, aside.id)
@@ -81,16 +81,14 @@ function AsideRow({ sessionId, aside, current, menu }: { sessionId: string; asid
   )
 }
 
-export function AsideList({ sessionId, list, from, menu = false }: { sessionId: string; list: Aside[]; from: string | undefined; menu?: boolean }) {
-  const [opening] = useState(() => byActivity(list).map((a) => a.id))
-  const ordered = menu ? [...list].sort((a, b) => opening.indexOf(a.id) - opening.indexOf(b.id)) : byActivity(list)
+export function AsideList({ sessionId, list, from }: { sessionId: string; list: Aside[]; from: string | undefined }) {
   return (
     <div className="aside-list">
-      {byDay(ordered, Date.now()).map((g) => (
+      {byDay(byActivity(list), Date.now()).map((g) => (
         <Fragment key={g.label}>
           <div className="day">{g.label}</div>
           {g.asides.map((a) => (
-            <AsideRow key={a.id} sessionId={sessionId} aside={a} current={a.id === from} menu={menu} />
+            <AsideRow key={a.id} sessionId={sessionId} aside={a} current={a.id === from} />
           ))}
         </Fragment>
       ))}

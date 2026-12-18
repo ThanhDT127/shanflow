@@ -21,10 +21,10 @@ export class ThreadAppTools {
 
   public constructor(private readonly host: AppToolHost | undefined) {}
 
-  public async open(sessionId: string, nextStepsOff = false): Promise<AppToolsOpen> {
+  public async open(sessionId: string, nextStepsOff = false, chromeExtension = false): Promise<AppToolsOpen> {
     const lease = await this.host?.lease(sessionId).catch(() => undefined)
     if (lease === undefined) return NO_APP_TOOLS
-    return { config: appToolsConfig(lease, nextStepsOff), bound: (threadId) => this.bind(threadId, sessionId, lease), discard: () => lease.revoke() }
+    return { config: appToolsConfig(lease, nextStepsOff, chromeExtension), bound: (threadId) => this.bind(threadId, sessionId, lease), discard: () => lease.revoke() }
   }
 
   public attach(threadId: string, runId: string): () => void {

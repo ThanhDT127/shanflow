@@ -36,6 +36,7 @@ export interface RouterDeps extends ResultDeps {
   onSdkInit: (agentSessionId: string) => void
   onCommandLifecycle: (state: string, uuid: string) => void
   skillNames: () => ReadonlySet<string>
+  onInitSkills?: ((names: string[]) => void) | undefined
 }
 
 export class MessageRouter {
@@ -205,6 +206,8 @@ export class MessageRouter {
       this.deps.onSdkInit(msg.session_id)
       rlog.debug(`[${this.sessionId.slice(0, 8)}] init agentSessionId=${msg.session_id.slice(0, 8)}`)
     }
+    const skills = (msg as { skills?: string[] }).skills
+    if (skills) this.deps.onInitSkills?.(skills)
     const plugins = (msg as { plugins?: Array<{ source?: string }> }).plugins
     const on = plugins?.filter((p) => !p.source?.endsWith('@builtin')).length
     if (on !== undefined) this.deps.emit({ type: 'session.plugins', sessionId: this.sessionId, on })

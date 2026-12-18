@@ -5,12 +5,15 @@ import { trace } from '../lib/trace'
 
 const log = trace('composer')
 
-export function useSkillSwitches(
-  key: string | undefined,
-  open: boolean,
-  read: () => Promise<EngineSkill[] | null>,
+interface SkillSwitchInputs {
+  key: string | undefined
+  open: boolean
+  read: () => Promise<EngineSkill[] | null>
   write: (path: string, on: boolean) => Promise<void>
-) {
+  isOn?: (skill: EngineSkill) => boolean
+}
+
+export function useSkillSwitches({ key, open, read, write, isOn: onFromSource }: SkillSwitchInputs) {
   const [skills, setSkills] = useState<EngineSkill[] | null>(null)
   const [flipped, setFlipped] = useState<Record<string, boolean>>({})
   const [unsaved, setUnsaved] = useState<string | null>(null)
@@ -37,7 +40,7 @@ export function useSkillSwitches(
     }
   }, [open, key])
 
-  const isOn = (skill: EngineSkill): boolean => flipped[skill.path] ?? skill.enabled
+  const isOn = (skill: EngineSkill): boolean => onFromSource ? onFromSource(skill) : flipped[skill.path] ?? skill.enabled
 
   const toggle = (skill: EngineSkill): void => {
     if (!key) return

@@ -4,24 +4,24 @@ import type { ServerNotification } from './server/protocol/ServerNotification'
 export class LoadedThreads {
   private readonly loaded = new Map<string, number>()
   private readonly bareLoads = new Map<string, number>()
-  private readonly limits = new Map<string, number | undefined>()
+  private readonly shapes = new Map<string, string | undefined>()
 
   public has(threadId: string, generation: number): boolean {
     return this.loaded.get(threadId) === generation
   }
 
-  public limitOf(threadId: string): number | undefined {
-    return this.limits.get(threadId)
+  public shapeOf(threadId: string): string | undefined {
+    return this.shapes.get(threadId)
   }
 
   public bare(threadId: string, generation: number): boolean {
     return this.bareLoads.get(threadId) === generation
   }
 
-  public mark(threadId: string, generation: number, limit?: number | undefined): void {
+  public mark(threadId: string, generation: number, shape?: string | undefined): void {
     this.bareLoads.delete(threadId)
     this.loaded.set(threadId, generation)
-    this.limits.set(threadId, limit)
+    this.shapes.set(threadId, shape)
   }
 
   public markBare(threadId: string, generation: number): void {
@@ -31,13 +31,13 @@ export class LoadedThreads {
   public unmark(threadId: string): void {
     this.loaded.delete(threadId)
     this.bareLoads.delete(threadId)
-    this.limits.delete(threadId)
+    this.shapes.delete(threadId)
   }
 
   public clear(): void {
     this.loaded.clear()
     this.bareLoads.clear()
-    this.limits.clear()
+    this.shapes.clear()
   }
 }
 

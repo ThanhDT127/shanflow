@@ -15,7 +15,7 @@ export function useGlanceReader(): React.JSX.Element | null {
       line={glance.line}
       inline={glance.inline}
       diff={glance.diff}
-      onWalk={glance.walk && step}
+      onWalk={glance.walk || glance.messages ? step : undefined}
       onOpenWindow={promote}
       placement="popover"
       onClose={close}

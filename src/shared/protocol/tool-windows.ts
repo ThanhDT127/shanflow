@@ -36,6 +36,9 @@ export type ToolAct =
 export type ToolWindowsEvent =
   | { type: 'toolWindows.changed'; windows: ToolWindowState[]; placed?: ToolPlaced }
   | { type: 'toolWindows.act'; act: ToolAct }
+  | { type: 'toolWindows.viewers'; open: ViewerWindow[] }
+
+export type ViewerWindow = Extract<ToolWindowTool, 'files' | 'changes'>
 
 export interface ToolPlaced {
   tool: ToolWindowTool

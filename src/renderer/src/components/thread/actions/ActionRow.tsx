@@ -12,6 +12,8 @@ import { fmtDuration } from '../../lib/format'
 import type { ActionItem } from '../units'
 import { useStore } from '../../../store'
 import { isBrowserTool } from '../../browser/browserRow'
+import { extensionAskRecord } from '@shared/extension-ask'
+import { ExtensionAskLine } from '../gates/ExtensionAskCard'
 import { ToolPics, cardPics } from './ToolPics'
 import { getT, useT } from '../../../i18n'
 
@@ -83,7 +85,8 @@ export const ActionRow = memo(function ActionRow({
   const head = rowHeader(item)
   const doorway = useBrowserDoorway(card)
 
-  return (
+  const asked = extensionAskRecord(card, item.output)
+  const row = (
     <div className={`act${open ? ' open' : ''}`}>
       <div className={`act-h${plan ? ' expandable' : ''}`} onClick={plan ? toggle : undefined}>
         <ToolMark kind={card.kind} tool={card.tool} />
@@ -111,4 +114,12 @@ export const ActionRow = memo(function ActionRow({
       {open && plan && <ActionBody item={item} plan={plan} nested={nested} />}
     </div>
   )
+  if (!asked) return row
+  return (
+    <>
+      {row}
+      <ExtensionAskLine record={asked} />
+    </>
+  )
 })
+

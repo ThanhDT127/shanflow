@@ -91,3 +91,26 @@ export function buildTaskNotification(end: CrossAgentEnd): string {
     '</task-notification>'
   ].join('\n')
 }
+
+export interface WorkflowEnd {
+  taskId: string
+  title: string
+  status: TaskEndStatus
+  result: string
+  durationMs: number
+  agents: number
+}
+
+export function buildWorkflowNotification(end: WorkflowEnd): string {
+  return [
+    NOTIFICATION_OPEN,
+    `<task-id>${end.taskId}</task-id>`,
+    `<tool-use-id>${end.taskId}</tool-use-id>`,
+    `<status>${end.status}</status>`,
+    `<duration_ms>${end.durationMs}</duration_ms>`,
+    `<agent_count>${end.agents}</agent_count>`,
+    `<summary>Workflow "${end.title}" ${ENDED[end.status]}</summary>`,
+    `<result>${end.result}</result>`,
+    '</task-notification>'
+  ].join('\n')
+}

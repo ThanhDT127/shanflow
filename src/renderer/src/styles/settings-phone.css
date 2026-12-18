@@ -1,0 +1,37 @@
+/* Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0. */
+.phone-qr {
+  gap: 20px;
+  align-items: center;
+}
+.phone-qr-plate {
+  flex: none;
+  padding: 8px;
+  border-radius: var(--r-3);
+  background: white;
+  line-height: 0;
+}
+.phone-qr-mark {
+  width: 168px;
+  height: 168px;
+}
+.phone-qr-left {
+  font-variant-numeric: tabular-nums;
+}
+.phone-devices-h {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin: 0 0 8px;
+}
+.phone-devices-n {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.phone-empty {
+  padding: 14px;
+  color: var(--text-3);
+}
+.phone-row-btns {
+  display: flex;
+  gap: 8px;
+}

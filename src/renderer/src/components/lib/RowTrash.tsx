@@ -13,7 +13,7 @@ export function RowTrash({ title, onRemove }: { title: string; onRemove: () => v
       }}
       onKeyDown={(e) => e.stopPropagation()}
     >
-      <Trash2 />
+      <Trash2 sw={1.6} />
     </button>
   )
 }

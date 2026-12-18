@@ -2,6 +2,7 @@
 import type { AppSettings } from '@shared/protocol'
 import type { AnsweredQuestionEntry, AppToolHost } from '../ports'
 import type { ProcessTable } from '../platform/process-table'
+import type { LimitHistoryStore } from '../stats/weekly-limit-history'
 import type { AgyProfile } from './acp/agy-profile'
 import type { AcpAuthDeps } from './acp/auth'
 import type { FileExists } from './acp/locate'
@@ -27,6 +28,7 @@ export interface AntigravityEngineDeps {
   env: NodeJS.ProcessEnv
   appTools?: AppToolHost | undefined
   answeredQuestions?: ((agentSessionId: string) => AnsweredQuestionEntry[]) | undefined
+  limitHistory?: LimitHistoryStore | undefined
   processTable?: ProcessTable | undefined
   platformName?: NodeJS.Platform | undefined
   overrides?: AcpOverrides | undefined

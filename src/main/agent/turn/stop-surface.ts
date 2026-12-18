@@ -3,7 +3,7 @@ import type { Query, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { InputQueue } from '../../input-queue'
 import { logger } from '../../platform/logger'
 import type { StartTurnParams } from '../types'
-import { stopBackgroundTasks, type BackgroundTaskTracker, type StopTaskHandle } from './background-tasks'
+import { stopBackgroundTasks, type StopTaskHandle } from './background-tasks'
 import type { GenerationTracker } from './generations'
 import type { MessageRouter } from './route'
 
@@ -19,7 +19,6 @@ export interface StopDeps {
   handle: () => Query | undefined
   input: InputQueue<SDKUserMessage>
   abort: AbortController
-  bgTasks: BackgroundTaskTracker
   generations: GenerationTracker
   router: Pick<MessageRouter, 'suspend' | 'streamingPartial' | 'openingPrompt'>
   onInterruptedPartial: StartTurnParams['onInterruptedPartial']
@@ -87,17 +86,9 @@ export class StopSurface {
     this.deps.abort.abort(reason)
   }
 
-  public stopBackgroundTasks(): Promise<number> {
-    return this.stopTasks(this.deps.bgTasks.ids())
-  }
-
   public async stopBackgroundTask(taskId: string): Promise<void> {
-    await this.stopTasks([taskId])
-  }
-
-  private stopTasks(ids: string[]): Promise<number> {
     const tag = this.deps.sessionId.slice(0, 8)
-    return stopBackgroundTasks(this.deps.handle() as unknown as StopTaskHandle | undefined, ids, {
+    await stopBackgroundTasks(this.deps.handle() as unknown as StopTaskHandle | undefined, [taskId], {
       info: (m) => tlog.info(`[${tag}] ${m}`),
       warn: (m) => tlog.warn(`[${tag}] ${m}`)
     })

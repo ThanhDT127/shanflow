@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { Fragment, type ReactNode } from 'react'
 import type { PluginPart, PluginView } from '@shared/protocol'
-import { useT } from '../../i18n'
-import { Trash } from '../icons'
-import { FactDot, Facts } from '../lib/FactDot'
+import { getT, useT } from '../../i18n'
+import { ExtItem } from '../settings/ext/ExtItem'
 import { ALSO, DETAIL_LABEL, bringsLine, countsOf, heldHooksNote, plural } from './plugin-copy'
 import { Button, Switch } from '../controls'
 
@@ -17,150 +17,98 @@ interface RowProps {
   p: PluginView
   opened: boolean
   onOpen(): void
-  changed: boolean
   marked: boolean
+  scopeTag: boolean
   error?: string | undefined
   acts: PluginRowActions
 }
 
 const held = (p: PluginView): boolean => p.hooks === 'untrusted' || p.hooks === 'changed'
 const named = (p: PluginView, kind: PluginPart['kind']): PluginPart[] => p.parts.filter((x) => x.kind === kind)
+const joined = (nodes: ReactNode[]): ReactNode => nodes.map((n, i) => <Fragment key={i}>{i > 0 && ', '}{n}</Fragment>)
 
-function Notes({ p, error, acts }: Pick<RowProps, 'p' | 'error' | 'acts'>) {
-  const signIns = named(p, 'apps').filter((a) => a.signInUrl)
+function Parts({ p, acts }: Pick<RowProps, 'p' | 'acts'>) {
   const t = useT()
-  return (
-    <>
-      {held(p) && acts.trust && (
-        <div className="plg-x">
-          <span>{heldHooksNote(p.hooks === 'changed')}</span>
-          <Button small onClick={acts.trust}>
-            {t('settings.plugins.trust.go')}
-          </Button>
-        </div>
-      )}
-      {signIns.map((app) => (
-        <div className="plg-x" key={app.name}>
-          <span>{t('settings.plugins.appSignIn', { name: app.name })}</span>
-          <a className="btn" href={app.signInUrl} target="_blank" rel="noreferrer" data-tip={t('settings.opensBrowser')}>
-            {t('settings.connectOut')}
-          </a>
-        </div>
-      ))}
-      {error && <div className="plg-x bad">{error}</div>}
-    </>
-  )
-}
-
-function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <>
-      <span className="k">{label}</span>
-      <span className="v">{children}</span>
-    </>
-  )
-}
-
-function Detail({ p, acts }: Pick<RowProps, 'p' | 'acts'>) {
-  const t = useT()
-  if (p.failure)
-    return (
-      <div className="plg-det">
-        <div className="plg-err">
-          {t('settings.plugins.readFailed', { name: p.name })}<code>{p.failure}</code>
-        </div>
-      </div>
-    )
   const also = countsOf(p.parts).filter((c) => ALSO.has(c.kind))
-  const list = (kind: keyof typeof DETAIL_LABEL, render: (x: PluginPart, i: number) => React.ReactNode, tail?: React.ReactNode) =>
+  const row = (kind: keyof typeof DETAIL_LABEL, render: (x: PluginPart) => ReactNode, tail?: ReactNode) =>
     named(p, kind).length > 0 && (
-      <DetailRow label={DETAIL_LABEL[kind]}>
-        {named(p, kind).map(render)}
-        {tail}
-      </DetailRow>
+      <Fragment key={kind}>
+        <dt>{DETAIL_LABEL[kind]}</dt>
+        <dd>
+          {joined(named(p, kind).map(render))}
+          {tail}
+        </dd>
+      </Fragment>
     )
   return (
-    <div className="plg-det">
-      {list('skills', (x) => <span key={x.name}>{x.name}</span>)}
-      {list('mcpServers', (x) =>
+    <dl className="sx-parts">
+      {row('skills', (x) => x.name)}
+      {row('mcpServers', (x) =>
         acts.openServer ? (
-          <button type="button" className="lnk" key={x.name} data-tip={t('settings.plugins.openInMcp')} onClick={() => acts.openServer?.(x.name)}>
+          <button type="button" className="sx-lnk" data-tip={t('settings.plugins.openInMcp')} onClick={() => acts.openServer?.(x.name)}>
             {x.name}
           </button>
         ) : (
-          <span key={x.name}>{x.name}</span>
+          x.name
         )
       )}
-      {list(
-        'hooks',
-        (x, i) => <code key={i}>{x.detail ? `${x.name} · ${x.detail}` : x.name}</code>,
-        held(p) && <span className="q">{t('settings.plugins.notRunning')}</span>
-      )}
-      {list('apps', (x) => (
-        <span key={x.name}>
-          {x.name}
-          {x.signInUrl && (
-            <span className="q">
-              <FactDot />
-              {t('settings.plugins.needsSignIn')}
-            </span>
-          )}
-        </span>
-      ))}
-      {list('agents', (x) => <span key={x.name}>{x.name}</span>)}
+      {row('hooks', (x) => (x.detail ? `${x.name} · ${x.detail}` : x.name), held(p) && <span className="q"> · {t('settings.plugins.notRunning')}</span>)}
+      {row('apps', (x) => (x.signInUrl ? `${x.name} (${t('settings.plugins.needsSignIn')})` : x.name))}
+      {row('agents', (x) => x.name)}
       {also.length > 0 && (
-        <DetailRow label={t('settings.plugins.also')}>
-          {also.map((c) => (
-            <span className="ro" key={c.kind}>
-              {plural(c.n, c.kind)}
-            </span>
-          ))}
-        </DetailRow>
+        <>
+          <dt>{t('settings.plugins.also')}</dt>
+          <dd>{also.map((c) => plural(c.n, c.kind)).join(', ')}</dd>
+        </>
       )}
-    </div>
+    </dl>
   )
 }
 
-export function PluginRow({ p, opened, onOpen, changed, marked, error, acts }: RowProps) {
-  const name = p.name
+type Line = [string, 'err' | 'ask' | undefined]
+
+function lineOf(p: PluginView, error: string | undefined, trust: boolean, signIn: PluginPart | undefined): Line {
+  const t = getT()
+  const fault = error ?? (p.failure && `${t('settings.plugins.readFailed', { name: p.name })} ${p.failure}`)
+  if (fault) return [fault, 'err']
+  if (trust) return [heldHooksNote(p.hooks === 'changed'), 'ask']
+  if (signIn) return [t('settings.plugins.appSignIn', { name: signIn.name }), 'ask']
+  return [bringsLine(p), undefined]
+}
+
+const SCOPE = { project: 'settings.plugins.scope.project', local: 'settings.plugins.scope.local' } as const
+
+export function PluginRow({ p, opened, onOpen, marked, scopeTag, error, acts }: RowProps) {
   const t = useT()
+  const signIn = named(p, 'apps').find((a) => a.signInUrl)
+  const trust = held(p) ? acts.trust : undefined
+  const [detail, tone] = lineOf(p, error, !!trust, signIn)
   return (
-    <div className={`plg${opened ? ' plg-ex' : ''}${p.enabled ? '' : ' plg-dim'}${marked ? ' plg-landed' : ''}`} data-id={p.id}>
-      <button type="button" className="plg-open" aria-expanded={opened} onClick={onOpen}>
-        <svg className="plg-cv" viewBox="0 0 10 10" aria-hidden="true">
-          <path d="M3.5 2 6.5 5l-3 3" />
-        </svg>
-        <span className="plg-l1">
-          <span className="plg-nm">{name}</span>
-          {!p.enabled && <span className="plg-st">{t('settings.off')}</span>}
-          {changed && (
-            <span className="plg-tag" data-tip={t('settings.plugins.changedTip')}>
-              {t('settings.plugins.newSessions')}
-            </span>
-          )}
-        </span>
-        <span className="plg-brings">
-          <Facts text={bringsLine(p)} />
-        </span>
-      </button>
-      <span className="plg-acts">
-        <Switch
-          on={p.enabled}
-          ariaLabel={t(p.enabled ? 'settings.plugins.switchOn' : 'settings.plugins.switchOff', { name })}
-          onChange={acts.setEnabled}
-        />
-        <button
-          type="button"
-          className="mcp-icon-btn"
-          data-tip={t('settings.plugins.uninstall.go')}
-          aria-label={t('settings.plugins.uninstallAria', { name })}
-          onClick={acts.uninstall}
-        >
-          <Trash />
-        </button>
-      </span>
-      <Notes p={p} error={error} acts={acts} />
-      {opened && <Detail p={p} acts={acts} />}
+    <div className={`sx-plg${marked ? ' landed' : ''}`} data-id={p.id}>
+      <ExtItem
+        name={p.name}
+        inline={scopeTag && p.scope ? t(SCOPE[p.scope]) : undefined}
+        detail={detail}
+        detailTone={tone}
+        state={p.enabled ? undefined : t('settings.off')}
+        find={`${p.marketplace} ${p.parts.map((x) => x.name).join(' ')}`}
+        menu={[{ label: t('settings.plugins.uninstallMenu'), run: acts.uninstall, danger: true }]}
+        open={opened}
+        onOpen={onOpen}
+      >
+        {trust && (
+          <Button small tip={t('settings.plugins.trust.tip')} onClick={trust}>
+            {t('settings.plugins.trust.go')}
+          </Button>
+        )}
+        {signIn && (
+          <a className="btn sm" href={signIn.signInUrl} target="_blank" rel="noreferrer" data-tip={t('settings.opensBrowser')}>
+            {t('settings.connectOut')}
+          </a>
+        )}
+        <Switch on={p.enabled} ariaLabel={t(p.enabled ? 'settings.plugins.switchOn' : 'settings.plugins.switchOff', { name: p.name })} onChange={acts.setEnabled} />
+      </ExtItem>
+      {opened && !p.failure && <Parts p={p} acts={acts} />}
     </div>
   )
 }

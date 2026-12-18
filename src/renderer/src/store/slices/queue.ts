@@ -1,14 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { QueueItemView } from '@shared/protocol'
-import { stripPageNotes } from '@shared/page-notes'
-import { splitTerminalOutput } from '@shared/terminal-output'
 import type { QueuedPrompt, State } from '../types'
-import { appendItem } from '../helpers'
-import { trackSteer, userBubble } from '../steer-state'
+import { userBubble } from '../steer-state'
 import { returnToComposer } from '../composer-return'
 import { trace } from '../../components/lib/trace'
 import { refreshConversations } from './messaging'
-import { requestRise, requestSnap } from './thread-snap'
+import { requestSnap } from './thread-snap'
+import { ownText, showUserRow } from './user-row'
 import { commandRun } from './turn-context'
 import type { EventHandlers, Slice, StoreGet, StoreSet } from './kit'
 
@@ -125,8 +123,7 @@ function editQueued(get: StoreGet, sessionId: string, clientMsgId: string): void
 const ownRowIds = (items: QueueItemView[]): Set<string> =>
   new Set(items.filter((it) => it.kind === 'own').map((it) => it.id))
 
-const own = (text: string) => splitTerminalOutput(stripPageNotes(text))
-const ownRow = (row: QueueItemView): QueueItemView => ({ ...row, text: own(row.text).text })
+const ownRow = (row: QueueItemView): QueueItemView => ({ ...row, text: ownText(row.text).text })
 
 export const queueEvents: EventHandlers<'queue.state' | 'queue.injected'> = {
   'queue.state': (set, _get, e) => {
@@ -155,12 +152,13 @@ export const queueEvents: EventHandlers<'queue.state' | 'queue.injected'> = {
       return set((s) => ({ ...dropQueued(s, sid, e.clientMsgId), ...commandRun(s, sid, command) }))
     }
     const cached = get().queuedPayloads[sid]?.[e.clientMsgId]
-    const { text, terminalOutput } = own(e.text)
+    const { text, terminalOutput } = ownText(e.text)
     const inFlight = !!e.steer
     const bubble = userBubble(e.clientMsgId, { ...cached, text, terminalOutput }, inFlight)
-    appendItem(set, sid, e.answer ? { ...bubble, answer: e.answer } : bubble)
-    set((s) => ({ ...requestSnap(s, sid), ...(inFlight ? {} : requestRise(s, sid, e.clientMsgId)) }))
-    if (inFlight) set((s) => trackSteer(s, sid, e.clientMsgId, { ...cached, text: e.text }))
+    showUserRow(set, get, sid, {
+      row: e.answer ? { ...bubble, answer: e.answer } : bubble,
+      steer: inFlight ? { ...cached, text: e.text } : undefined
+    })
     set((s) => {
       const { [e.clientMsgId]: _drop, ...payloads } = s.queuedPayloads[sid] ?? {}
       return { queuedPayloads: { ...s.queuedPayloads, [sid]: payloads } }

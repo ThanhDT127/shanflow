@@ -34,7 +34,7 @@ export interface AsidesSlice {
   clearAsideAttach(): void
   quoteInAside(text: string): void
   leaveNewAside(): void
-  showAsideList(): void
+  closeAsideItem(): void
   openAside(id: string): void
   setAsideDraft(text: string): void
   addAsideImages(images: PromptImage[]): void
@@ -86,9 +86,9 @@ export const createAsidesSlice: Slice<AsidesSlice> = (set, get) => {
         return { page: back ? { at: 'aside', id: back.id } : { at: 'list' }, ...NO_DRAFT }
       }),
 
-    showAsideList: () => onActive((st) => ({ page: { at: 'list', from: backOf(st.page) }, ...NO_DRAFT })),
-
     openAside: (id) => onActive(() => ({ page: { at: 'aside', id }, ...NO_DRAFT })),
+
+    closeAsideItem: () => onActive((st) => (st.page.at === 'list' ? null : { page: { at: 'list' } })),
 
     setAsideDraft: (text) => onActive(() => ({ draft: text })),
 

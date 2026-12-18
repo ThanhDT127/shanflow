@@ -8,13 +8,15 @@ import { SurfaceHead } from '../components/lib/placement/SurfaceHead'
 import type { InWindowPlacement, PlacementMode } from '../components/lib/placement/mode'
 import { isComposing, isEditableTarget } from '../components/lib/keyboard'
 import { trace } from '../components/lib/trace'
-import { useFileReader } from './useFileReader'
+import { typeToFind, useFileReader } from './useFileReader'
 import { Breadcrumb, ReaderBody, ReaderFaces } from './ReaderParts'
 import { QuickHead } from './QuickHead'
 import { DiagramDownload, ImageTools } from './ImageTools'
 import { useImageZoom } from './useImageZoom'
+import type { FileFind } from './fileFind'
 import { FILES_RUNGS } from './filesPlacement'
 import { MaximizeButton } from '../components/lib/placement/MaximizeButton'
+import { useListStop } from '../components/lib/placement/ListStop'
 import { useT } from '../i18n'
 
 const log = trace('fileviewer')
@@ -24,9 +26,9 @@ interface FrameProps {
   onOpenWindow: () => void
   placement?: InWindowPlacement | undefined
   onPlacement?: ((m: PlacementMode) => void) | undefined
-  onBack?: (() => void) | undefined
-  maximized?: boolean | undefined
-  onToggleMaximize?: (() => void) | undefined
+  lead?: ReactNode
+  slide?: ReactNode
+  heading?: ReactNode
   onClose?: (() => void) | undefined
   overlayAbove?: (() => boolean) | undefined
   onWalk?: ((dir: 1 | -1) => void) | undefined
@@ -53,9 +55,11 @@ function FileGlance({
   ...frame
 }: FrameProps & { line: number | undefined; inline: InlineDoc | undefined }): React.JSX.Element {
   const reader = useFileReader(frame.path, line, inline)
+  const wide = !!useListStop()?.wide
   const image = useImageZoom(reader.bodyRef, inline?.id ?? frame.path)
   const quick = !frame.onPlacement
   const content = reader.content
+  const text = content?.kind === 'text' && !content.truncated ? content.text : undefined
   const quickActions =
     content?.kind === 'image' ? (
       <ImageTools content={content} zoom={image} />
@@ -68,11 +72,18 @@ function FileGlance({
   return (
     <GlanceFrame
       {...frame}
-      actions={quick ? quickActions : <ReaderFaces reader={reader} rule={frame.placement === 'full'} />}
-      keys={content?.kind === 'image' ? image.key : undefined}
+      actions={quick ? quickActions : <ReaderFaces reader={reader} rule={wide} />}
+      keys={content?.kind === 'image' ? image.key : reader.canFind ? (e) => findOnType(e, reader.find) : undefined}
+      copyText={text === undefined ? undefined : () => text}
+      copyPath={inline ? undefined : frame.path}
       body={<ReaderBody reader={reader} image={image} imageTools={!quick} onOpenWindow={frame.onOpenWindow} />}
     />
   )
+}
+
+function findOnType(e: React.KeyboardEvent, find: FileFind): boolean {
+  if (!find.open && !e.defaultPrevented && !isComposing(e)) typeToFind(e, find)
+  return e.defaultPrevented
 }
 
 function DiffGlance({ diff, ...frame }: FrameProps & { diff: DiffLine[] }): React.JSX.Element {
@@ -80,6 +91,7 @@ function DiffGlance({ diff, ...frame }: FrameProps & { diff: DiffLine[] }): Reac
   return (
     <GlanceFrame
       {...frame}
+      copyPath={frame.path}
       body={
         <div className="glance-bodywrap">
           <div className="glance-body glance-diff" ref={scrollRef} tabIndex={-1}>
@@ -96,22 +108,27 @@ function GlanceFrame({
   onOpenWindow,
   placement,
   onPlacement,
-  onBack,
-  maximized,
-  onToggleMaximize,
+  lead,
+  slide,
+  heading,
   onClose,
   overlayAbove,
   onWalk,
   actions,
   keys,
+  copyText,
+  copyPath,
   body
 }: FrameProps & {
   actions?: ReactNode
+  copyText?: (() => string) | undefined
+  copyPath?: string | undefined
   keys?: ((e: React.KeyboardEvent) => boolean) | undefined
   body: ReactNode
 }): React.JSX.Element {
   const t = useT()
-  const title = <Breadcrumb path={path} />
+  const stop = useListStop()
+  const title = heading ?? <Breadcrumb path={path} />
   const promote = (): void => {
     log('glance-promote', { path })
     onOpenWindow()
@@ -134,7 +151,9 @@ function GlanceFrame({
   }
 
   if (!onPlacement) {
-    const head = <QuickHead title={title} actions={actions} onOpenWindow={promote} onClose={onClose} />
+    const head = (
+      <QuickHead title={title} actions={actions} copyText={copyText} copyPath={copyPath} onOpenWindow={promote} onClose={onClose} />
+    )
     return (
       <div className="glance-frame" ref={frameRef} onKeyDown={onFrameKey}>
         <PlacementShell
@@ -156,18 +175,20 @@ function GlanceFrame({
     )
   }
 
-  const narrow = placement !== 'full'
+  const narrow = !stop?.wide
   return (
-    <div className={`glance-reader${narrow ? ' docked' : ''}${maximized ? ' maximized' : ''}`}>
+    <div className={`glance-reader${narrow ? ' docked' : ''}`}>
       <SurfaceHead
         dock={narrow}
-        back={onBack ? { label: t('files.title'), title: t('common.back'), onClick: onBack } : undefined}
+        lead={lead}
         title={title}
         actions={
-          <>
-            {actions}
-            {onToggleMaximize && <MaximizeButton maximized={!!maximized} onToggle={onToggleMaximize} />}
-          </>
+          !heading && (
+            <>
+              {actions}
+              {stop && (stop.beside || stop.solo) && <MaximizeButton maximized={stop.solo} onToggle={() => stop.setSolo(!stop.solo)} />}
+            </>
+          )
         }
         placement={placement ?? 'dock'}
         allowedModes={FILES_RUNGS}
@@ -176,6 +197,7 @@ function GlanceFrame({
         {...(onClose ? { onClose, closeTitle: t('files.close') } : {})}
       />
       {body}
+      {slide}
     </div>
   )
 }

@@ -44,6 +44,8 @@
   --ok-soft: #17251a;
   --warn-soft: #2c1c10;
   --danger-soft: #2b1518;
+  --danger-fill: color-mix(in srgb, var(--danger) 80%, #000);
+  --on-danger-fill: #ffffff;
 
   --surface-hover: rgba(255, 255, 255, 0.04);
   --surface-selected: rgba(255, 255, 255, 0.08);
@@ -175,10 +177,12 @@
   --t-med: 180ms;
   --t-slow: 260ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
 
   --ring: 0 0 0 1px var(--bg), 0 0 0 2px var(--focus);
   --focus: #4fa0dc;
-  --ring-input: 0 0 0 1px var(--focus);
+  --focus-line: color-mix(in srgb, var(--focus) 70%, var(--field-border));
 
   --ws-slate: #5b6878;
   --ws-blue: #3b6db3;
@@ -245,6 +249,7 @@ html[data-theme='light'] {
   --msg: #4a66b0;
   --msg-soft: #e4e9f6;
   --focus: #2e6fa8;
+  --focus-line: color-mix(in srgb, var(--focus) 60%, var(--field-border));
   --agent: #7c55a8;
   --agent-soft: #ece5f5;
   --badge-explore: #3f6a7d;
@@ -253,6 +258,7 @@ html[data-theme='light'] {
   --ok-soft: #e4f0e2;
   --warn-soft: #f6e7d6;
   --danger-soft: #f6ded9;
+  --danger-fill: var(--danger);
 
   --surface-hover: rgba(0, 0, 0, 0.04);
   --surface-selected: rgba(0, 0, 0, 0.07);

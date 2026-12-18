@@ -5,6 +5,8 @@ import { AddressRow } from './AddressRow'
 import { AgentCursorOverlay } from './AgentCursorOverlay'
 import { AnnotateLayer } from './annotate/AnnotateLayer'
 import { ControlRow } from './ControlRow'
+import { SizeBar } from './size/SizeBar'
+import { SizeHandles } from './size/SizeHandles'
 import { DownloadCard } from './DownloadCard'
 import { FindBar } from './FindBar'
 import { PageStates } from './PageStates'
@@ -24,10 +26,12 @@ export function PageView({ page, sessionId }: { page: BrowserPage | null; sessio
   }, [pageId])
   return (
     <section className="bw-page" aria-label={t('files.browser.page')}>
-      {page && <AddressRow page={page} slot={slot} />}
+      {page && <AddressRow page={page} />}
+      {page && <SizeBar page={page} slot={slot} />}
       {page && <ControlRow page={page} />}
       <div className="bw-view" ref={slotRef}>
         <PageStates page={page} sessionId={sessionId} />
+        {page && <SizeHandles page={page} slot={slot} />}
         {page && <AnnotateLayer key={`an-${page.id}`} page={page} slot={slot} />}
         {page && <AgentCursorOverlay key={page.id} page={page} slot={slot} />}
         {page && <FindBar page={page} slot={slot} />}

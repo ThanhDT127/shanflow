@@ -2,8 +2,9 @@
 import type { Dirent } from 'fs'
 import { readdir, readFile } from 'fs/promises'
 import { basename, join } from 'path'
-import type { PluginPart, PluginPartKind } from '@shared/protocol'
-import { skillDescription } from '@shared/skill-frontmatter'
+import type { ConfigEntry, HooksAndCommands, PluginPart, PluginPartKind } from '@shared/protocol'
+import { hookRows } from '@shared/config-hooks'
+import { frontmatterField, skillDescription } from '@shared/skill-frontmatter'
 
 type Manifest = Record<string, unknown>
 
@@ -73,10 +74,39 @@ function hookParts(config: unknown): PluginPart[] {
   )
 }
 
+async function hookConfigs(root: string, declared: unknown): Promise<Array<{ config: unknown; file: string }>> {
+  const manifest = join(root, '.claude-plugin', 'plugin.json')
+  const files = isRecord(declared) ? [] : unique(['hooks/hooks.json', ...pathsOf(declared)]).map((f) => join(root, f))
+  const read = await Promise.all(files.map(async (file) => ({ config: await json(file), file })))
+  return [...(isRecord(declared) ? [{ config: declared, file: manifest }] : []), ...read]
+}
+
 async function hooksOf(root: string, declared: unknown): Promise<PluginPart[]> {
-  const files = isRecord(declared) ? [] : ['hooks/hooks.json', ...pathsOf(declared)]
-  const configs = [...(isRecord(declared) ? [declared] : []), ...(await Promise.all(unique(files).map((f) => json(join(root, f)))))]
-  return configs.flatMap(hookParts)
+  return (await hookConfigs(root, declared)).flatMap((c) => hookParts(c.config))
+}
+
+async function entryRows(found: Found[], plugin: string, command: boolean): Promise<ConfigEntry[]> {
+  const once = found.filter((f, i) => found.findIndex((g) => g.file === f.file) === i)
+  return Promise.all(
+    once.map(async ({ name, file }): Promise<ConfigEntry> => {
+      const text = await readFile(file, 'utf8').catch(() => '')
+      return { name: command ? `/${name}` : (frontmatterField(text, 'name') ?? name), description: skillDescription(text), origin: 'plugin', file, plugin }
+    })
+  )
+}
+
+export async function claudePluginConfig(root: string, plugin: string): Promise<HooksAndCommands> {
+  const manifest = ((await json(join(root, '.claude-plugin', 'plugin.json'))) ?? {}) as Manifest
+  const [hooks, commands, agents] = await Promise.all([
+    hookConfigs(root, manifest.hooks),
+    markdownFiles(root, ['commands', ...pathsOf(manifest.commands)]),
+    markdownFiles(root, ['agents', ...pathsOf(manifest.agents)])
+  ])
+  return {
+    hooks: hooks.flatMap((h) => hookRows(h.config, 'plugin', h.file, plugin)),
+    commands: await entryRows(commands, plugin, true),
+    agents: await entryRows(agents, plugin, false)
+  }
 }
 
 async function lspNames(root: string, declared: unknown): Promise<string[]> {

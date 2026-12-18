@@ -44,6 +44,8 @@ function useWallAction(engine: ExternalEngine): (action: EngineBanner['action'])
         return { label: BUTTON.settings, onClick: () => openSettings(engine) }
       case 'check':
         return { label: checking ? BUTTON.checking : BUTTON.check, onClick: checkAgain }
+      case 'update':
+        return { label: t(checking ? 'chrome.engine.agy.updating' : 'chrome.engine.agy.update'), onClick: checkAgain }
       case 'signIn':
         return { label: t(missing ? 'thread.wall.setUp' : 'thread.report.signIn'), onClick: () => openSignIn('thread', { engine }) }
       case 'newKey':

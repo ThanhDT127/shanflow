@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { BrowserWindow, WebContents } from 'electron'
 import type { ToolImages } from '../history/tool-images'
+import type { ExtensionBrowserNames } from '../browser/chrome/browser-names'
 import type {
   AccountFacts,
   AgentEvent,
@@ -32,6 +33,7 @@ import type {
   CodexEnginePort,
   ExternalEnginePort,
   BrowserPort,
+  ChromeExtension,
   ComputerDesktop
 } from '../ports'
 import type { TerminalManager } from '../terminal/terminal-manager'
@@ -39,6 +41,7 @@ import type { PtyCommand } from '../ports'
 import type { SmartRunManager } from '../smart-run/smart-run-manager'
 import type { AppUpdates } from '../boot/update-wiring'
 import type { AnalyticsService } from '../analytics/analytics-service'
+import type { GrowthAsks } from '../analytics/growth-asks'
 import type { ChangesWatchRegistry } from '../changes/changes-watch-registry'
 import type { TimelineConsumers } from '../platform/push-consumers'
 import type { LocalHistoryCapture } from '../history/local-history'
@@ -47,6 +50,7 @@ import type { ScheduleService } from '../schedule/schedule-service'
 import type { ToolWindowRegistry } from '../windows/tool-windows'
 import type { ProviderManager } from '../provider/manager'
 import type { LocaleService } from '../i18n/locale-service'
+import type { PhoneService } from '../phone-service'
 
 export interface ScheduleIpc
   extends Pick<ScheduleService, 'list' | 'save' | 'delete' | 'setEnabled' | 'runNow' | 'removeForProjects'> {
@@ -77,6 +81,7 @@ export interface HandlerContext {
   remoteSync: Pick<RemoteSyncRouter, 'start' | 'stop' | 'status'>
   updates: AppUpdates
   analytics: AnalyticsService
+  asks: GrowthAsks
   quit: QuitGate
   watches: ChangesWatchRegistry
   timelineConsumers: TimelineConsumers
@@ -86,15 +91,18 @@ export interface HandlerContext {
   antigravityEngine?: ExternalEnginePort | undefined
   browser: BrowserPort
   computer?: ComputerDesktop | undefined
+  chromeExtension?: ChromeExtension | undefined
   toolWindows: ToolWindowRegistry
   providers: ProviderManager
+  phone: Pick<PhoneService, 'status' | 'setEnabled' | 'startPairing' | 'cancelPairing' | 'removeDevice'>
   locales: Pick<LocaleService, 'locale' | 'languageSaved'>
   preWarmEnabled: boolean
   emit(event: AgentEvent): void
   getMainWindow(): BrowserWindow | null
   readImageData(path: string): string | null
   toolImages: ToolImages
-  readReviewFile(sessionId: string, relPath: string): FileContent
+  extBrowsers: ExtensionBrowserNames
+  readReviewFile(sessionId: string, relPath: string): Promise<FileContent>
   detectAccount(): Promise<AccountFacts>
   reconcileLocalHistory(): void
   supportedModels(): Promise<SupportedModel[]>

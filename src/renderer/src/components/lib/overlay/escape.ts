@@ -41,19 +41,32 @@ export function installEscTail(run: (e: Pick<KeyboardEvent, 'repeat'>) => boolea
 
 export const escTailTakes = (e: Pick<KeyboardEvent, 'repeat'>): boolean => !!beforeSurfaces?.(e)
 
-export function useEscape(active: boolean, run: (e: KeyboardEvent) => boolean | void): void {
+let opened = 0
+const openNow = new Set<number>()
+const openSurface = (): number => {
+  opened += 1
+  openNow.add(opened)
+  return opened
+}
+const openedAfter = (id: number): boolean => [...openNow].some((n) => n > id)
+
+export function useEscape(active: boolean, run: (e: KeyboardEvent) => boolean | void, under = false): void {
   const latest = useRef(run)
   latest.current = run
   useEffect(() => {
     if (!active) return
+    const id = openSurface()
     const onKey = (e: KeyboardEvent): void => {
-      if (!freeEsc(e) || latest.current(e) === false) return
+      if (!freeEsc(e) || (under && openedAfter(id)) || latest.current(e) === false) return
       claim(e)
     }
     const html = document.documentElement
     html.addEventListener('keydown', onKey)
     keepTailLast(html)
-    return () => html.removeEventListener('keydown', onKey)
+    return () => {
+      openNow.delete(id)
+      html.removeEventListener('keydown', onKey)
+    }
   }, [active])
 }
 

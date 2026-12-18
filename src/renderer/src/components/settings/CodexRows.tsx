@@ -10,7 +10,6 @@ import {
   CODEX_NOTE,
   canDownload,
   downloadLine,
-  newerThanTestedLine,
   reasonFor
 } from '../engines/engine-copy'
 import { planShort } from '../engines/pay-line'
@@ -206,7 +205,6 @@ export function VersionRow({ auth }: { auth: EngineAuth }) {
       label={t('settings.version.label')}
       teach={binary && t(VERSION_TEACH[binary.source] ?? 'settings.codex.version.installed', { path: binary.path })}
       lines={[
-        newerThanTestedLine(auth),
         auth.restartPending && CODEX_NOTE.restartPending,
         binary?.source === 'env' ? CODEX_NOTE.envNote : undefined
       ]}

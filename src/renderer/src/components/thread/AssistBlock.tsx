@@ -16,7 +16,7 @@ import { foldPoints } from './answer-line'
 import { useThreadSession } from './thread-engine'
 import { turnRunning } from '../../store/session-status'
 import { withFoldLines } from './turn/TurnFold'
-import { TurnImages } from './turn/TurnImages'
+import { withTurnImages } from './turn/TurnImages'
 import { TurnPicsContext, useTurnPics } from './actions/ToolPics'
 import { useMagnify } from './hooks/useMagnify'
 import { useThinkingPosture } from './prose/ThinkingEye'
@@ -111,6 +111,7 @@ export const AssistBlock = memo(function AssistBlock({
   const [shut, setShut] = useState(0)
   const report = (seg: number, on: boolean): void => setShut((m) => (on ? m | (1 << seg) : m & ~(1 << seg)))
   const settled = streaming ? null : withFoldLines(renderItems(body, { end: stretchEnd(trailing) }), points, { anchorId, fading: foot.fade, report })
+  const flow = withTurnImages(settled ?? renderItems(upToRevealing(items, reveal.ids), { streaming: true, end: 'open' }), items, !settled)
   const shutCls = [0, 1, 2, 3].filter((seg) => shut & (1 << seg)).map((seg) => ` shut-s${seg}`).join('')
 
   return (
@@ -124,8 +125,7 @@ export const AssistBlock = memo(function AssistBlock({
         <DepartureContext.Provider value={departures}>
           <CoveredContext.Provider value={covered}>
             <TurnPicsContext.Provider value={pics}>
-            {settled ?? renderItems(upToRevealing(items, reveal.ids), { streaming: true, end: 'open' })}
-            <TurnImages items={items} />
+            {flow}
             {!streaming && foot.show && hasFoot(body, review) && (
               <>
                 <CodeReviewCard reviewKey={review} hold={foot.fade} />

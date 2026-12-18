@@ -8,6 +8,7 @@ import { burnChipTitle, type lastBurnOf } from '../lib/burn'
 import { modelShortLabel } from '../lib/model-label'
 import { PROVIDERS, parseProviderModel } from '@shared/providers'
 import { CeilingControl } from './CeilingControl'
+import { compactionTitle } from './CodexContextPanel'
 import { fmtCount, type ContextReadout } from './context-readout'
 import { FactDot } from '../lib/FactDot'
 import { useT } from '../../i18n'
@@ -74,14 +75,7 @@ export function ContextPanel({
           <button
             type="button"
             className="ctxp-row ctxp-go"
-            data-tip={[
-              lastCompaction.preTokens != null && lastCompaction.postTokens != null
-                ? `${fmtCount(lastCompaction.preTokens)} → ${fmtCount(lastCompaction.postTokens)}`
-                : null,
-              lastCompaction.initiator
-            ]
-              .filter(Boolean)
-              .join(' · ') || t('chrome.ctx.compactionRecord')}
+            data-tip={compactionTitle(lastCompaction)}
             onClick={() => reach('compaction-record')}
           >
             <span className="k">{t('chrome.ctx.lastCompaction')}</span>

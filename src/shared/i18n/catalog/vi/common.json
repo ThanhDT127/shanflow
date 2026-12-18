@@ -26,5 +26,9 @@
   "send": "Gửi",
   "allow": "Cho phép",
   "deny": "Từ chối",
-  "fileCount": "{count, plural, other {# tệp}}"
+  "fileCount": "{count, plural, other {# tệp}}",
+  "extStore.chrome": "Thêm vào Chrome",
+  "extStore.edge": "Thêm vào Edge",
+  "extStore.chromeTip": "Mở Chrome Web Store",
+  "extStore.edgeTip": "Mở Microsoft Edge Add-ons"
 }

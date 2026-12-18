@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { AgentEvent, FailureKind, ReplayedWork } from '@shared/protocol'
+import type { AgentEvent, AuthReason, FailureKind, ReplayedWork } from '@shared/protocol'
 import type { TurnEnd, TurnStatusReporter } from '../ports'
 import type { AccountGate } from './account'
 import { authRejected } from './auth-facts'
 import { cardsToSettle, interruptedCards } from './card-settlement'
-import { failureNotice, turnErrorCopy } from './errors'
+import { terminalNotice } from './terminal-notice'
 import type { LiveNormalizer } from './normalize'
 import type { Turn } from './server/protocol/v2/Turn'
 
@@ -14,7 +14,6 @@ export interface OutcomeHost {
   readonly normalizer: LiveNormalizer
   readonly status: TurnStatusReporter
   readonly account: AccountGate
-  serverVersion(): string | undefined
   emit(e: AgentEvent): void
   onInterruptedPartial(itemId: string, text: string): void
 }
@@ -23,7 +22,6 @@ interface TerminalCtx {
   sessionId: string
   turnId: string
   settle: string[]
-  serverVersion: string | undefined
   anchor: string | undefined
 }
 
@@ -50,10 +48,9 @@ export class TurnOutcomes {
 
   public turnEnded(turn: Turn, work: ReplayedWork | undefined): TurnEnd {
     const { sessionId, turnId, normalizer, status } = this.host
-    if (turn.status === 'interrupted') this.recordPartial()
-    const serverVersion = this.host.serverVersion()
+    if (turn.status === 'interrupted') normalizer.keepPartial(this.host.onInterruptedPartial)
     const settle = cardsToSettle(turn.status, normalizer)
-    const outcome = terminalOutcome(turn, { sessionId, turnId, settle, serverVersion, anchor: this.anchorId })
+    const outcome = terminalOutcome(turn, { sessionId, turnId, settle, anchor: this.anchorId })
     for (const e of outcome.events) this.host.emit(e)
     const promptId = normalizer.foldedPrompt ?? this.anchorId
     if (work && promptId !== undefined) this.host.emit({ type: 'turn.work', sessionId, turnId, work, promptId })
@@ -67,50 +64,30 @@ export class TurnOutcomes {
     this.host.status.turnSettled('idle')
   }
 
-  public fail(message: string, failure: FailureKind = 'other'): TurnEnd {
+  public fail(message: string, failure: FailureKind = 'other', authReason?: AuthReason): TurnEnd {
     const { sessionId, turnId, normalizer } = this.host
     for (const e of interruptedCards(sessionId, cardsToSettle('failed', normalizer))) this.host.emit(e)
-    this.host.emit({ type: 'turn.error', sessionId, turnId, message, failure, ...anchored(this.anchorId) })
-    return { end: 'failed', message }
-  }
-
-  private recordPartial(): void {
-    const partial = this.host.normalizer.streamingPartial()
-    if (partial?.text.trim()) this.host.onInterruptedPartial(partial.itemId, partial.text)
+    this.host.emit({ type: 'turn.error', sessionId, turnId, message, failure, authReason, ...anchored(this.anchorId) })
+    return { end: 'failed', message, authReason }
   }
 }
 
 function terminalOutcome(turn: Turn, ctx: TerminalCtx): TerminalOutcome {
-  if (turn.status === 'failed') return failedOutcome(turn, ctx)
   const { sessionId, turnId } = ctx
-  const interrupted = turn.status === 'interrupted'
-  const terminal: AgentEvent = {
-    type: interrupted ? 'turn.interrupted' : 'turn.completed',
-    sessionId,
-    turnId,
-    ...anchored(ctx.anchor)
+  const row = terminalNotice(turn)
+  const base = { sessionId, turnId, ...anchored(ctx.anchor) }
+  const events = interruptedCards(sessionId, ctx.settle)
+  if (row?.notice.kind === 'failed') {
+    const { kind: _kind, ...failure } = row.notice
+    const terminal: AgentEvent = { type: 'turn.error', ...base, itemId: row.id, ...failure }
+    return {
+      events: [...events, terminal],
+      end: { end: failure.planLimit ? 'planLimit' : 'failed', message: failure.message, authReason: failure.authReason },
+      signedOut: authRejected(turn.error?.codexErrorInfo)
+    }
   }
-  const end: TurnEnd = { end: interrupted ? 'interrupted' : 'completed' }
-  return { events: [...interruptedCards(sessionId, ctx.settle), terminal], end, signedOut: false }
-}
-
-function failedOutcome({ id, error }: Turn, ctx: TerminalCtx): TerminalOutcome {
-  const info = error?.codexErrorInfo
-  const planLimit = info === 'usageLimitExceeded'
-  const { failure, message } = failureNotice(turnErrorCopy(error), ctx.serverVersion)
-  const terminal: AgentEvent = {
-    type: 'turn.error',
-    sessionId: ctx.sessionId,
-    turnId: ctx.turnId,
-    message,
-    failure,
-    itemId: `${id}:error`,
-    ...anchored(ctx.anchor),
-    ...(planLimit ? { planLimit: true as const } : {})
-  }
-  return {
-    events: [...interruptedCards(ctx.sessionId, ctx.settle), terminal],
-    end: { end: planLimit ? 'planLimit' : 'failed', message },
-    signedOut: authRejected(info)
-  }
+  const terminal: AgentEvent = row
+    ? { type: 'turn.interrupted', ...base, itemId: row.id }
+    : { type: 'turn.completed', ...base }
+  return { events: [...events, terminal], end: { end: row ? 'interrupted' : 'completed' }, signedOut: false }
 }

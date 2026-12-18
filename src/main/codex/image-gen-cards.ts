@@ -15,6 +15,7 @@ export function imageGenCard(item: ImageGenItem): ActionCard {
     kind: 'other',
     name: 'Image',
     tool: 'ImageGeneration',
+    seat: 'image',
     subtitle: prompt.length > PROMPT_CHARS ? `${prompt.slice(0, PROMPT_CHARS - 1)}…` : prompt,
     destructive: false,
     status: 'running'

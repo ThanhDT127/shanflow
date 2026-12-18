@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { Fragment, useEffect, useId, useRef, useState } from 'react'
+import { Fragment, useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import type { Session } from '@shared/protocol'
 import { useStore } from '../../store'
@@ -125,19 +125,8 @@ const useKids = (session: Session): number => useStore((s) => childrenOf(s.sessi
 
 function useTurns(sessionId: Session['id']): number {
   const thread = useStore((s) => s.threads[sessionId])
-  const [read, setRead] = useState(0)
-  useEffect(() => {
-    if (thread) return
-    let live = true
-    window.api
-      .getHistory(sessionId, { all: true })
-      .then((p) => live && setRead(p.items.filter((it) => it.kind === 'user').length))
-      .catch(() => {})
-    return () => {
-      live = false
-    }
-  }, [sessionId, thread])
-  return thread ? userTurns(thread) : read
+  const gap = useStore((s) => s.historyGap[sessionId])
+  return thread && !gap ? userTurns(thread) : 0
 }
 
 export function DeleteSessionSheet({ session, onClose }: { session: Session; onClose: () => void }) {

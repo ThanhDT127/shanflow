@@ -2,7 +2,17 @@
 export function resolveViewerPath(projectPath: string | undefined, p: string, home?: string): string {
   if (home && /^~[\\/]/.test(p)) return home + p.slice(1)
   if (isAbsolutePath(p) || !projectPath) return p
-  return `${projectPath.replace(/\/+$/, '')}/${p}`
+  const win = /^[A-Za-z]:\\|^\\\\/.test(projectPath)
+  return win ? `${projectPath.replace(/[\\/]+$/, '')}\\${p.replace(/\//g, '\\')}` : `${projectPath.replace(/\/+$/, '')}/${p}`
+}
+
+const slashed = (p: string): string => p.replace(/\\/g, '/').replace(/\/+$/, '')
+
+export function relativeTo(root: string, p: string): string | undefined {
+  const r = slashed(root)
+  const q = slashed(p)
+  if (q === r) return ''
+  return q.startsWith(`${r}/`) ? q.slice(r.length + 1) : undefined
 }
 
 export function isAbsolutePath(p: string): boolean {

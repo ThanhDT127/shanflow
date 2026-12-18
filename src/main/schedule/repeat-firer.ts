@@ -74,7 +74,7 @@ export class RepeatFirer {
         return this.ended(task, 'archived')
       case 'bypass':
         if (task.lastEditedBy === 'agent') return this.ended(task, 'bypass')
-        return this.ctx.launcher.turnRunning(sessionId) ? 'busy' : 'idle'
+        return this.ctx.launcher.sessionBusy(sessionId) ? 'busy' : 'idle'
       case 'busy':
         return 'busy'
       case 'idle':

@@ -11,7 +11,7 @@ export function useHistoryOn(): boolean {
   return useStore((s) => s.gitHistory?.shown != null && s.gitHistory.sessionId === s.activeId)
 }
 
-export function HistoryReaderPane({ maximized }: { maximized: boolean }): React.JSX.Element {
+export function HistoryReaderPane(): React.JSX.Element {
   const prefs = useReaderPrefs()
   const activeId = useStore((s) => s.activeId)
   const history = useStoreHistory(activeId)
@@ -25,7 +25,7 @@ export function HistoryReaderPane({ maximized }: { maximized: boolean }): React.
   const folds = !file?.binary && (file?.changeType === 'M' || file?.changeType === 'R')
   const text = useTextAtRef(activeId, history.state?.shown?.hash, folds ? file?.path : undefined)
   return (
-    <div className={`rev-body md-pane${maximized ? ' maximized' : ''}`}>
+    <div className="rev-body md-pane">
       <section className="review-diff tm-reader">
         <CommitReader history={history} prefs={prefs} findings={findings} fullText={folds ? (text ?? null) : undefined} />
       </section>

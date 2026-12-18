@@ -13,17 +13,18 @@ interface BubbleProps {
   terminals?: TerminalOutputPart[] | undefined
   doc?: ComposerDoc | undefined
   tokens?: UserToken[] | undefined
+  raw?: boolean | undefined
 }
 
-export function UserBubble({ text, terminals, doc, tokens }: BubbleProps) {
-  return doc ? (
+export function UserBubble({ text, terminals, doc, tokens, raw }: BubbleProps) {
+  return doc && !raw ? (
     <SentDoc doc={doc} terminals={terminals} />
   ) : (
-    <TextBubble text={text} terminals={terminals} tokens={tokens} />
+    <TextBubble text={text} terminals={terminals} tokens={tokens} raw={raw} />
   )
 }
 
-function TextBubble({ text, terminals, tokens = [] }: BubbleProps) {
+function TextBubble({ text, terminals, tokens = [], raw }: BubbleProps) {
   const resolved = useResolvedPaths(text)
   const peers = useMentionPeers()
   return (
@@ -37,6 +38,8 @@ function TextBubble({ text, terminals, tokens = [] }: BubbleProps) {
               <Fragment key={j}>
                 {typeof part === 'number' ? (
                   <FoldedToken token={tokens[part] as UserToken} />
+                ) : raw ? (
+                  part
                 ) : (
                   renderUserText(part, resolved, peers, terminals)
                 )}

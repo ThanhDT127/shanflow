@@ -145,7 +145,12 @@
   flex: 1;
   min-width: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: var(--sp-5) var(--sp-6);
+}
+.settings-modal .pane-title + .sx-g,
+.settings-modal .pane-title + .pgen > .sx-g:first-child {
+  margin-top: 0;
 }
 .settings-modal .modal-main .btn {
   margin-top: var(--sp-4);
@@ -178,6 +183,18 @@
 }
 .settings-modal.searching .set-group > .lbl {
   display: none;
+}
+.settings-modal .nav-rule {
+  flex: none;
+  height: 1px;
+  background: var(--border);
+  margin: 6px 8px;
+}
+.settings-modal.searching :is(.sx-tabs, .sx-tbar, .sx-note, .sx-from, .sx-gh) {
+  display: none;
+}
+.settings-modal.searching .sx-box {
+  border: 0;
 }
 .settings-modal.searching .modal-nav .nav-row {
   opacity: 0.45;
@@ -255,6 +272,12 @@
 .settings-modal .set-row .info span.consq {
   color: var(--text-2);
   display: block;
+  margin-top: 2px;
+}
+.settings-modal .set-row .info .ext-live {
+  display: block;
+}
+.settings-modal .set-row .info .ext-live + .ext-live {
   margin-top: 2px;
 }
 .settings-modal .set-row .info span.consq a {
@@ -402,7 +425,9 @@
   margin-top: 0;
   max-width: none;
 }
-.settings-modal .set-row .info span.fact-gap {
+.settings-modal .set-row .info span.fact-gap,
+.settings-modal .set-row .info span.fact-dot,
+.settings-modal .set-row .info span.state-dot {
   display: inline-block;
   margin-top: 0;
   max-width: none;
@@ -410,27 +435,6 @@
 .settings-modal .set-row .info span code {
   font-family: var(--font-mono);
   font-size: var(--fs-code);
-}
-
-.settings-modal .skill-row .info b {
-  font-family: var(--font-mono);
-  font-size: var(--fs-code);
-  font-weight: var(--fw-medium);
-}
-.settings-modal .skill-row .info span.sk-use.unused {
-  color: var(--warn);
-}
-.settings-modal .sk-count {
-  font-family: var(--font-ui);
-  font-size: var(--fs-micro);
-  color: var(--text-3);
-}
-.settings-modal .sk-state {
-  font-family: var(--font-ui);
-  font-size: var(--fs-label);
-  letter-spacing: normal;
-  text-transform: none;
-  color: var(--text-3);
 }
 
 .settings-modal .cascade-note {
@@ -819,10 +823,6 @@
 .settings-modal .set-group > .lbl {
   font: var(--fw-medium) var(--fs-ui) / var(--lh-ui) var(--font-ui);
   color: var(--text);
-}
-
-.settings-modal .sk-search {
-  margin-top: var(--sp-5);
 }
 
 .settings-modal .px-field {

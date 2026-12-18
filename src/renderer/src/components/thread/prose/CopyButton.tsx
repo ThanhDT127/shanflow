@@ -6,14 +6,17 @@ import { useT } from '../../../i18n'
 export function CodeCopyButton({ getText }: { getText: () => string }) {
   const t = useT()
   const { copied, copy } = useCopyFeedback(getText)
+  const label = copied ? t('common.copied') : t('thread.code.copy')
   return (
     <button
       type="button"
       className={`code-copy${copied ? ' copied' : ''}`}
-      aria-label={copied ? t('common.copied') : t('thread.code.copy')}
+      aria-label={label}
+      data-tip={label}
+      onMouseDown={(e) => e.preventDefault()}
       onClick={copy}
     >
-      {copied ? `✓ ${t('common.copied')}` : <>{<Copy />} {t('common.copy')}</>}
+      {copied ? <Check /> : <Copy />}
     </button>
   )
 }

@@ -82,7 +82,7 @@ const AssistItem = memo(function AssistItem({
     case 'planRecord':
       return <PlanDecision item={item} />
     case 'thinking':
-      return <ThinkingRow item={item} live={streaming} />
+      return <ThinkingRow item={item} />
     case 'action':
       return actionRow(item)
     case 'sent':

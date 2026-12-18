@@ -1,17 +1,21 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { app } from 'electron'
 import { homedir, userInfo } from 'os'
-import type { ClaudeAccount, ClaudeLogin } from '@shared/protocol'
+import type { AgentEvent, ClaudeAccount, ClaudeLogin } from '@shared/protocol'
 import { AnalyticsService, type AnalyticsPorts } from '../analytics/analytics-service'
 import { usagePlan } from '../analytics/usage-dims'
-import type { UsageCounter } from '../ports'
+import type { SessionStore, UsageCounter } from '../ports'
+import { wireGrowthAsks, type GrowthAskWiring } from './growth-ask-wiring'
 import type { SignedIn } from '../analytics/signed-in'
 import { isCrashReason } from '../analytics/usage-policy'
 import { appChannel } from './app-channel'
 import log from '../platform/logger'
 import { reportText } from '../analytics/error-scrub'
 
-export function wireAnalytics(ports: AnalyticsPorts): AnalyticsService {
+export function wireAnalytics(
+  ports: { analytics: AnalyticsPorts; sessionStore: Pick<SessionStore, 'listSessions'>; usage?: UsageCounter },
+  emit: (event: AgentEvent) => void
+): { analytics: AnalyticsService; growth: GrowthAskWiring } {
   const config = {
     channel: appChannel(),
     appVersion: app.getVersion(),
@@ -20,7 +24,7 @@ export function wireAnalytics(ports: AnalyticsPorts): AnalyticsService {
     arch: process.arch,
     who: { home: homedir(), user: userInfo().username }
   }
-  const service = new AnalyticsService(config, ports)
+  const service = new AnalyticsService(config, ports.analytics)
   watchCrashes(service)
   reportLogLines(service)
   app.on('browser-window-created', () => service.count('window.opened'))
@@ -28,7 +32,9 @@ export function wireAnalytics(ports: AnalyticsPorts): AnalyticsService {
     window.once('ready-to-show', () => service.sample('app.open', process.uptime() * 1000))
   )
   void app.whenReady().then(() => service.start())
-  return service
+  const growth = wireGrowthAsks(service, ports.sessionStore, emit)
+  ports.usage = growth.usage
+  return { analytics: service, growth }
 }
 
 function watchCrashes(service: AnalyticsService): void {

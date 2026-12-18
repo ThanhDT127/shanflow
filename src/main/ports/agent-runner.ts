@@ -47,7 +47,6 @@ export interface AgentDrafts {
 
 export interface McpProbes {
   testMcpServer(name: string, config: McpServerConfig, cwd: string): Promise<McpServerStatus>
-  probeMcpServers(servers: { name: string; config: McpServerConfig }[], cwd: string): Promise<McpServerStatus[]>
   openMcpRosterHandle?(params: McpRosterHandleParams): McpRosterHandle
 }
 

@@ -56,10 +56,7 @@ export function grantsNetwork(request: PermissionRequest): boolean {
   return access.network === true && !access.read?.length && !access.write?.length && !access.deny?.length
 }
 
-export function fileCount(request: PermissionRequest): number {
-  const stated = /\d+/.exec(request.summary)
-  return stated ? Number(stated[0]) : (request.files?.length ?? 0)
-}
+export const fileCount = (request: PermissionRequest): number => request.fileCount ?? request.files?.length ?? 0
 
 type Action = { key: MessageKey; params?: Record<string, string | number> }
 

@@ -884,7 +884,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.ladder-float.bt-float > .bt-frame {
+.ladder-float.bt-float > .bt-frame,
+.bt-full > .bt-frame {
   flex: 1;
 }
 .bg-open .bg-win {
@@ -895,20 +896,6 @@
 .bg-open .bg-win svg {
   width: 11px;
   height: 11px;
-}
-.bt-frame.tw-tasks {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  background: var(--surface);
-}
-.bt-frame.tw-tasks > .bt-listing {
-  flex: none;
-  width: 300px;
-  border-right: 1px solid var(--border);
-}
-.bt-frame.tw-tasks > .bt-detail {
-  flex: 1;
 }
 .bt-frame .bt-row[aria-current='true'] {
   background: var(--surface-selected);

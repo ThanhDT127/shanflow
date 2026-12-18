@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { MessageKey } from '@shared/i18n'
-import type { PermissionMode, ThemePref, ThinkingMode } from '@shared/protocol'
+import { PHONE_AVAILABLE, type PermissionMode, type ThemePref, type ThinkingMode } from '@shared/protocol'
 import { getT } from '../../i18n'
 import type { SettingsTab } from '../../store/types'
 import { opt, textRecord } from '../../i18n/lazy'
@@ -42,21 +42,29 @@ const TAB_KEY: Record<SettingsTab, MessageKey> = {
   codex: 'settings.tab.codex',
   antigravity: 'settings.tab.antigravity',
   permissions: 'settings.tab.permissions',
+  phone: 'settings.tab.phone',
   skillsapp: 'settings.tab.skills',
+  mcpapp: 'settings.tab.mcp',
+  pluginsapp: 'settings.tab.plugins',
+  hooksapp: 'settings.tab.hooks',
+  connapp: 'settings.tab.connectors',
+  browserapp: 'settings.tab.browser',
   shortcuts: 'settings.tab.shortcuts',
   privacy: 'settings.tab.privacy',
   project: 'settings.tab.general',
   projpermissions: 'settings.tab.permissions',
   projinstructions: 'settings.tab.instructions',
-  projtools: 'settings.tab.tools',
   skillsproj: 'settings.tab.skills',
+  mcpproj: 'settings.tab.mcp',
+  pluginsproj: 'settings.tab.plugins',
+  hooksproj: 'settings.tab.hooks',
   browserproj: 'settings.tab.browser',
   archivedproj: 'settings.tab.archived'
 }
 
 export const TAB_TITLE = textRecord(TAB_KEY)
 
-export const APP_TABS: SettingsTab[] = [
+export const APP_TABS: SettingsTab[] = ([
   'general',
   'privacy',
   'engines',
@@ -64,17 +72,37 @@ export const APP_TABS: SettingsTab[] = [
   'codex',
   'antigravity',
   'permissions',
+  'phone',
   'skillsapp',
+  'mcpapp',
+  'pluginsapp',
+  'hooksapp',
+  'connapp',
+  'browserapp',
   'shortcuts'
-]
+] as SettingsTab[]).filter((t) => t !== 'phone' || PHONE_AVAILABLE)
 export const PROJECT_TABS: SettingsTab[] = [
   'project',
   'projpermissions',
   'projinstructions',
-  'projtools',
   'skillsproj',
+  'mcpproj',
+  'pluginsproj',
+  'hooksproj',
   'browserproj',
   'archivedproj'
 ]
+
+export const EXT_TABS: ReadonlySet<SettingsTab> = new Set([
+  'skillsapp',
+  'mcpapp',
+  'pluginsapp',
+  'hooksapp',
+  'connapp',
+  'skillsproj',
+  'mcpproj',
+  'pluginsproj',
+  'hooksproj'
+])
 
 /** /sandbox: main won't write through a link or over a settings file that doesn't parse. */

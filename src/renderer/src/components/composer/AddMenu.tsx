@@ -98,6 +98,7 @@ const hasSkills = (skills: SessionSkills, engine: EngineSkills): boolean =>
 
 const skillsTip = (engine: EngineSkills): string | undefined => {
   if (!engine.engine) return getT()('composer.add.thisSession')
+  if (engine.engine === 'codex') return getT()('composer.add.thisProject')
   return engine.skills?.some((s) => s.readOnly) ? undefined : getT()('composer.add.allProjects')
 }
 
@@ -220,7 +221,7 @@ export function AddMenu({
               <McpFlyout mcp={mcp} roster={roster} onManage={(focus) => manage(() => mcp.openManager(focus))()} onPlugin={plugin} />
             )}
             {addChild === 'skill' && (
-              <SkillsFlyout skills={skills} engine={engineSkills} onManage={manage(() => openSettings(engineSkills.engine ? 'skillsapp' : 'skillsproj'))} onPlugin={plugin} />
+              <SkillsFlyout skills={skills} engine={engineSkills} onManage={manage(() => openSettings(engineSkills.engine === 'codex' || !engineSkills.engine ? 'skillsproj' : 'skillsapp', engineSkills.engine))} onPlugin={plugin} />
             )}
           </div>,
           document.body

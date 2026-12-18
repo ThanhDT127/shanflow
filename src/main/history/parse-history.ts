@@ -2,18 +2,8 @@
 import type { CompactFacts, HistoryItem, PlanStep, WakeTask } from '@shared/protocol'
 import { isSessionStart } from '@shared/tool-kind'
 import { AgentNames } from '../agent-names'
-import {
-  cardDetail,
-  classify,
-  extractText,
-  isToolDenial,
-  label,
-  resultLabel,
-  showsOutput,
-  summarize,
-  taskCardFields
-} from '../tool-format'
-import { isDestructive } from '../tool-danger'
+import { extractText, isToolDenial } from '../tool-format'
+import { toolCard, toolResult } from '../tool-card'
 import { sentOnTrust, sentRelation } from '../message-card'
 import {
   TaskPlanAccumulator,
@@ -25,7 +15,6 @@ import {
   TurnWorkTally,
   dedupeTranscriptFrames,
   frameAt as parseAt,
-  imageDataUrls,
   parseWorkflowMeta,
   pruneDeadBranches,
   stopPlanItem,
@@ -222,32 +211,13 @@ class ReplayState {
       if (plan.steps) this.setPlan(plan.steps, id)
       return
     }
-    const kind = classify(name)
     this.agentNames.onToolUse(name, id, block.input)
     const diff = diffFromToolUse(name, block.input, this.cwd)
-    const output =
-      kind === 'message' && typeof block.input?.message === 'string'
-        ? block.input.message
-        : kind === 'task' && typeof block.input?.prompt === 'string'
-          ? `Prompt:\n${block.input.prompt.trim()}`
-          : ''
-    const resultLabelValue = diff ? `+${diff.additions} −${diff.deletions}` : undefined
+    const { card, output } = toolCard(name, id, block.input, this.agentNames.resolve)
+    card.status = 'done'
+    if (diff) card.resultLabel = `+${diff.additions} −${diff.deletions}`
     this.items.push({
-      kind: 'action',
-      id,
-      card: {
-        id,
-        kind,
-        name: label(name),
-        tool: name,
-        subtitle: summarize(name, block.input, this.agentNames.resolve),
-        ...cardDetail(name, block.input, this.agentNames.resolve),
-        destructive: isDestructive(name, block.input ?? {}),
-        status: 'done',
-        ...(resultLabelValue !== undefined ? { resultLabel: resultLabelValue } : {}),
-        ...taskCardFields(kind, block.input)
-      },
-      output,
+      kind: 'action', id, card, output,
       ...(diff !== undefined ? { diff } : {})
     })
     this.actionIndex.set(id, this.items.length - 1)
@@ -354,7 +324,8 @@ class ReplayState {
   private pushText(id: string, obj: TranscriptFrame, text: string, at: number | undefined): void {
     if (!obj.isApiErrorMessage && obj.error === undefined) return this.pushAssistant(id, text, at)
     const wall = obj.error === 'rate_limit' && !text.startsWith('API Error') ? { planLimit: true as const } : {}
-    this.items.push({ kind: 'notice', id, notice: { kind: 'failed', failure: claudeFailure(text), message: text, ...wall } })
+    const failure = claudeFailure(text)
+    this.items.push({ kind: 'notice', id, notice: { kind: 'failed', failure, ...(failure === 'auth' && { authReason: 'signed-out' as const }), message: text, ...wall } })
     stopPlanItem(this.items[this.planIdx])
   }
 
@@ -388,24 +359,10 @@ function applyResult(
   if (idx === undefined) return
   const item = items[idx]
   if (!item || item.kind !== 'action') return
-  const text = extractText(block.content)
-  item.card.status = block.is_error ? 'error' : 'done'
-  if (block.is_error) {
-    delete item.card.resultLabel
-    if (text && !denied) item.output = text
-  } else {
-    const label = resultLabel(item.card.kind, text)
-    if (label !== undefined) item.card.resultLabel = label
-    else delete item.card.resultLabel
-    const images = imageDataUrls(block.content)
-    if (images.length) item.card.images = images
-    if (text && showsOutput(item.card.kind)) {
-      item.output =
-        item.card.kind === 'task' && item.output
-          ? `${item.output}\n\nResult:\n${text}`
-          : text
-    }
-  }
+  const { patch, output } = toolResult(item.card.kind, block, denied, !!item.output)
+  delete item.card.resultLabel
+  Object.assign(item.card, patch)
+  item.output += output
 }
 
 function replayedCompaction(meta: TranscriptFrame['compactMetadata']): CompactFacts | undefined {

@@ -28,7 +28,7 @@ export type InjectedMessage = Pick<
 >
 
 function injectPrompt(m: InjectedMessage, fromParent: boolean): string {
-  if (m.report) return buildReportPrompt(m.report)
+  if (m.report) return [buildReportPrompt(m.report), loopHint(m.hopsSinceUser)].filter((h) => !!h).join('\n\n')
   const hints = [fromParent ? FAMILY_REPLY_HINT : undefined, loopHint(m.hopsSinceUser)].filter((h) => !!h)
   return buildInjectPrompt({ ...m.from, id: m.fromId }, m.text, {
     title: m.title,
@@ -52,6 +52,7 @@ export interface DeliverOwnPromptParams {
   mention?: SendMention | undefined
   clientMsgId: string
   steer: boolean
+  now: boolean
 }
 
 export interface DeliveryHost {
@@ -116,7 +117,7 @@ export class MessageDelivery {
     })
   }
 
-  public deliverOwn(sessionId: string, own: OwnQueued): void {
+  public deliverOwn(sessionId: string, own: OwnQueued, now = false): void {
     const willSteer = !!liveSteering(this.host, sessionId)
     const command = bareCommand(own.text)
     this.emit({
@@ -133,7 +134,8 @@ export class MessageDelivery {
       attachments: { images: own.images, files: own.files, pageNotes: own.pageNotes },
       mention: own.mention,
       clientMsgId: own.clientMsgId,
-      steer: willSteer
+      steer: willSteer,
+      now
     })
   }
 

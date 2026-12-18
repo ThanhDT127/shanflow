@@ -61,6 +61,7 @@ export interface PermissionHost {
   readonly signal: AbortSignal
   mode(): PermissionMode
   requestPermission: StartTurnParams['requestPermission']
+  commandApproved(toolCallId: string): void
   known(toolCallId: string): AcpPayload | undefined
   itemIdOf(toolCallId: string): string | undefined
   denied(call: { toolCallId: string } & ToolCallFields): void
@@ -81,8 +82,10 @@ export class AcpPermissions {
     }
     const verdict = await this.verdict(p, this.ctxOf(p), stop)
     if (stop.aborted || verdict === 'cancelled') return CANCELLED
+    const outcome = outcomeFor(req.options, verdict)
     if (verdict === 'deny') this.host.denied(req.toolCall)
-    return outcomeFor(req.options, verdict)
+    else if (outcome.outcome === 'selected' && p.tool.name === 'run_command' && !p.tool.serverName) this.host.commandApproved(p.stepId)
+    return outcome
   }
 
   private paramsOf(req: PermissionRequest): ToolDecideParams {

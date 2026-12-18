@@ -9,6 +9,7 @@ import { isDev, openLinksExternally, quitOnCtrlQ, sharedWindowOptions } from './
 import { CrashLoopTracker, memoryNote, pickRendererMemory, type RendererMemory } from './web-containment'
 import { LiveTaskLedger } from './live-task-ledger'
 import { OpenGateLedger } from './open-gate-ledger'
+import { onViewerWindows } from './viewer-windows'
 import { routeAppCommands } from '../menu/app-command'
 import { mainT } from '../i18n/main-translator'
 
@@ -38,17 +39,27 @@ const openGates = new OpenGateLedger()
 
 let shapeEvent = (event: AgentEvent): AgentEvent => event
 
+let phone: { observe(event: AgentEvent): void } = { observe: () => undefined }
+
+export function observeForPhone(sink: { observe(event: AgentEvent): void }): void {
+  phone = sink
+}
+
 export function shapeEvents(shape: (event: AgentEvent) => AgentEvent): void {
-  shapeEvent = shape
+  const before = shapeEvent
+  shapeEvent = (event) => shape(before(event))
 }
 
 export function emit(raw: AgentEvent): void {
   const event = shapeEvent(raw)
   attention.observe(event)
+  phone.observe(event)
   liveTasks.observe(event)
   openGates.observe(event)
   emitGate.emit(event)
 }
+
+onViewerWindows((open) => emit({ type: 'toolWindows.viewers', open }))
 
 export function markRendererReady(): void {
   rendererDead = false
@@ -214,7 +225,7 @@ export function createWindow(): void {
   mainWindow.on('closed', () => {
     clearInterval(memoryTimer)
     mainWindow = null
-    emitGate.reset()
+    emitGate.close()
     hooks.onClosed()
   })
   let loaded = false

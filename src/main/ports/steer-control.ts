@@ -25,6 +25,7 @@ export interface PushPromptParams {
   fastMode?: boolean | undefined
   extraDirs?: string[] | undefined
   wake?: WakeTask[] | undefined
+  now?: boolean | undefined
 }
 
 export interface SteerStopVerdict {

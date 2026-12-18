@@ -1,0 +1,92 @@
+/* Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0. */
+.pgen .sx-tabs {
+  position: static;
+  margin: var(--sp-6) calc(-1 * var(--sp-6)) 0;
+}
+.pgen .sx-g + .pgen-eng {
+  margin-top: var(--sp-6);
+}
+.pgen .sx-head .btn {
+  margin-top: 0;
+}
+.pgen .sx-head .cascade-pick {
+  flex: none;
+}
+.pgen-row + .pgen-row {
+  border-top: 1px solid var(--border);
+}
+.pgen-rm {
+  margin-top: var(--sp-8);
+}
+
+.pgen-folder {
+  padding: 10px 12px;
+}
+.pgen-name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+}
+.pgen-name b {
+  font-size: var(--fs-ui);
+  font-weight: var(--fw-medium);
+}
+.pgen-count {
+  font-size: var(--fs-label);
+  color: var(--text-3);
+}
+.pgen-line {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--fs-label);
+  color: var(--text-2);
+}
+.pgen-path {
+  min-width: 0;
+  margin-right: 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  direction: rtl;
+  font-family: var(--font-mono);
+  font-size: var(--fs-code-meta);
+}
+.pgen-origin {
+  min-width: 0;
+  margin-right: var(--sp-3);
+  overflow-wrap: anywhere;
+}
+.pgen-seg {
+  white-space: nowrap;
+}
+.pgen-origin a {
+  color: var(--text-2);
+  text-decoration: none;
+}
+.pgen-origin a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+.pgen-git .btn {
+  flex: none;
+}
+.pgen-br {
+  min-width: 0;
+  margin-right: 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-3);
+}
+
+.set-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  margin-left: 7px;
+  vertical-align: 2px;
+}

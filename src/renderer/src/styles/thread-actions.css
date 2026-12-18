@@ -282,6 +282,10 @@ html[data-theme='light'] .tool-ic.web {
   border-left: 2px solid var(--msg);
   padding: 2px 0 2px 10px;
 }
+.act-doc {
+  border-left: 2px solid var(--border);
+  padding: 2px 0 2px 10px;
+}
 .act-target {
   flex: 1;
   min-width: 0;
@@ -1069,4 +1073,10 @@ html[data-theme='light'] :is(.term-box, .term, .perm-cmd, .code-block) {
 }
 .act-h > .tool-pics {
   margin-right: auto;
+}
+.compose-banner.star-ask svg {
+  color: var(--accent);
+}
+.compose-banner.star-ask .btn {
+  flex: none;
 }

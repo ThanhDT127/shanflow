@@ -6,6 +6,7 @@ import { agyAgentSessionId, agyWireModel } from '@shared/antigravity'
 import type { AgentEngine, UsageCaps, UsageSnapshot } from '@shared/protocol'
 import { logger } from '../platform/logger'
 import type { TokenTurnRecord, UsageTurnSource } from '../ports'
+import { isAgyVerifyReply } from './errors'
 import type { AgyTurnRecord } from './turn-record'
 import type { Usage } from './step-types'
 
@@ -24,7 +25,10 @@ function parse(text: string): AgyTurnRecord[] {
   return text.split('\n').flatMap((line) => {
     if (!line.trim()) return []
     try {
-      return [JSON.parse(line) as AgyTurnRecord]
+      const record = JSON.parse(line) as AgyTurnRecord
+      const { failure } = record
+      if (failure?.failure === 'auth' && !failure.authReason && isAgyVerifyReply(failure.message)) failure.authReason = 'verify'
+      return [record]
     } catch {
       return []
     }
@@ -79,6 +83,7 @@ export class TurnRecords implements UsageTurnSource {
           sessionId: r.sessionId,
           agentSessionId: agyAgentSessionId(cid),
           ...r.spend,
+          input: r.spend.input + r.spend.cachedInput,
           model: agyWireModel(r.model) ?? UNKNOWN_MODEL,
           serviceTier: r.serviceTier,
           ...(r.contextTokens !== undefined ? { contextTokens: r.contextTokens } : {})

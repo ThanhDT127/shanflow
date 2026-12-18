@@ -105,6 +105,7 @@ export function RemoteSwitch({ sessionId }: { sessionId: string }): React.JSX.El
       <div className={`dtl-row rc${on ? ' on' : ''}`}>
         <PhoneGlyph className="g" />
         <span className="t">{t('chrome.remote.title')}</span>
+        {machine && <span className="via">{t('chrome.remote.viaCodex')}</span>}
         <span className="end">
           <Switch
             ref={ref}

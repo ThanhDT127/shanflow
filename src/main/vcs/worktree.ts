@@ -5,9 +5,10 @@ import { promisify } from 'util'
 import { homedir } from 'os'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'fs'
 import { rm } from 'fs/promises'
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'path'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'path'
 import type { WorktreeFacts } from '@shared/protocol'
 import { logger } from '../platform/logger'
+import { writerPath } from '../allowed-root'
 import { assertGit } from './git-available'
 import { appendExcludeLine } from './git-exclude'
 
@@ -18,6 +19,18 @@ async function git(cwd: string, args: string[]): Promise<string> {
   assertGit()
   const { stdout } = await exec('git', args, { cwd, maxBuffer: 64 * 1024 * 1024 })
   return stdout
+}
+
+export async function agentRepo(cwd: string, destination?: string): Promise<{ head: string; roots: string[] } | undefined> {
+  if (destination && !writerPath(cwd, destination)) throw new Error('The worktree would be outside this folder.')
+  const out = await git(cwd, ['rev-parse', '--git-common-dir', '--git-dir', 'HEAD']).catch(() => '')
+  const [common, local, head] = out.trim().split('\n')
+  if (!common || !local || !head) return undefined
+  const root = realpathSync(resolve(cwd, common))
+  const dir = realpathSync(resolve(cwd, local))
+  const roots = basename(root) === '.git' ? [root] : []
+  if (roots.length && dirname(dir) === join(root, 'worktrees')) roots.push(dir)
+  return { head, roots }
 }
 
 export interface GitWorktree {

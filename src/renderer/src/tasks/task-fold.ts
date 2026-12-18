@@ -31,6 +31,7 @@ function started(e: Extract<TaskFoldEvent, { type: 'task.started' }>, turnOrdina
     taskType: e.taskType,
     command: e.command,
     commandGloss: e.commandGloss,
+    ...(e.stopsTurn && { stopsTurn: true }),
     parentToolUseId: e.parentToolUseId,
     ownedBySubagent: e.ownedBySubagent,
     workflowName: e.workflowName,
@@ -100,6 +101,7 @@ export function foldWorkflowPlan(
   const plan: WorkflowPlan = {
     toolUseId: e.toolUseId,
     phases: e.phases,
+    ...(e.phaseDetails !== undefined ? { phaseDetails: e.phaseDetails } : {}),
     declared: e.declared,
     ...(e.name !== undefined ? { name: e.name } : {}),
     ...(e.description !== undefined ? { description: e.description } : {}),

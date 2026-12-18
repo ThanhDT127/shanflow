@@ -1,16 +1,21 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { EngineLimits, EngineLimitWindow } from '@shared/protocol'
 import { AccountGate } from './account'
 import { CodexAccountSignIn } from './account-sign-in'
 import { CodexAuthCheck } from './auth-check'
 import { CodexAvailability, type DownloadOffer } from './availability'
 import { DeniedActions } from './denied-actions'
-import { CodexLimitHistory, type LimitHistoryStore } from './limit-history'
+import { WeeklyLimitHistory, type LimitHistoryStore } from '../stats/weekly-limit-history'
 import type { AuthCheckDeps, AuthMonitor, EngineFeed, McpRosterFeed, ServerAccess } from './m3-seams'
 import { CodexApps } from './mcp/apps'
 import { CodexMcpConfig } from './mcp/config-write'
 import { CodexMcpRoster } from './mcp/roster'
 import { CodexRateLimits } from './rate-limits'
+import { CODEX_LIMIT_ID } from './rate-limit-windows'
 import type { ServerNotification } from './server/protocol/ServerNotification'
+
+const PLAN_WEEK_ID = `codex:${CODEX_LIMIT_ID}:10080`
+export const codexPlanWeek = (limits: EngineLimits): EngineLimitWindow | undefined => limits.windows.find((w) => w.id === PLAN_WEEK_ID)
 
 export type EngineFeedDeps = Omit<AuthCheckDeps, 'readAccount'> & {
   limitHistory?: LimitHistoryStore | undefined
@@ -31,7 +36,7 @@ export class EngineFeeds implements EngineFeed {
     const auth = new CodexAuthCheck({ ...deps, readAccount: (handle) => this.account.read(handle.rpc, handle.generation) }, new CodexAvailability(Date.now, deps.download))
     this.auth = auth
     this.account = new AccountGate(auth)
-    this.limits = new CodexRateLimits(access, Date.now, deps.limitHistory && new CodexLimitHistory(deps.limitHistory))
+    this.limits = new CodexRateLimits(access, Date.now, deps.limitHistory && new WeeklyLimitHistory('codex', deps.limitHistory, codexPlanWeek))
     this.denials = new DeniedActions(access)
     const apps = new CodexApps({ ensure: access.ensure, account: (handle) => this.account.read(handle.rpc, handle.generation) })
     this.mcp = new CodexMcpRoster({ access, apps, config: new CodexMcpConfig(access) })

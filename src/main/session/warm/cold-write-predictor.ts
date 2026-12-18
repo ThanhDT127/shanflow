@@ -9,7 +9,7 @@ import type {
 } from '@shared/protocol'
 import { coldWriteFloor } from '@shared/protocol'
 import { isClaudeSession } from '@shared/engines'
-import { turnConfigFingerprint } from '../../stats/turn-fingerprint'
+import { cachePrefixChanged, turnConfigFingerprint } from '../../stats/turn-fingerprint'
 import type { Ports } from '../../ports'
 import type { TurnConfigResolver } from '../turn/turn-config'
 import { requireSession } from '../session-lookup'
@@ -42,13 +42,12 @@ export class ColdWritePredictor {
       return risk('reopened')
     }
     if (Date.now() - warm.at > PARK_TTL_MS) return risk('idle-expired')
-    if (warm.fingerprint !== nextFp) return risk('config-changed')
+    if (cachePrefixChanged(warm.fingerprint, nextFp)) return risk('config-changed')
     if (warm.model !== config.model) return risk('model-changed')
     return risk()
   }
 
-  public compactionBurnReason(sessionId: string, perCall: OptionOverrides = {}): ColdWriteReason | undefined {
-    const risk = this.coldWriteRisk(sessionId, perCall)
+  public compactionBurnReason(sessionId: string, perCall: OptionOverrides = {}, risk = this.coldWriteRisk(sessionId, perCall)): ColdWriteReason | undefined {
     if (!risk.atRisk || (risk.estTokens ?? 0) < this.floorOf(requireSession(this.ports, sessionId), perCall)) return undefined
     return risk.reason
   }
@@ -64,7 +63,7 @@ export class ColdWritePredictor {
   public atRiskRoster(): AtRiskEntry[] {
     const now = Date.now()
     const roster: AtRiskEntry[] = []
-    for (const session of this.ports.sessionStore.listSessions()) {
+    for (const session of this.ports.sessionStore.listAllSessions()) {
       if (session.archived) continue
       const entry = this.classifyAtRisk(session, now)
       if (entry) roster.push(entry)
@@ -75,17 +74,15 @@ export class ColdWritePredictor {
   private classifyAtRisk(session: Session, now: number): AtRiskEntry | null {
     if (!isClaudeSession(session)) return null
     const tokens = session.lastContextTokens
-    if (tokens == null || tokens < this.floorOf(session)) return null
+    if (tokens == null) return null
     const warmAt = this.warmOf(session.id)?.at ?? session.lastWarm?.at
     if (warmAt == null) return null
     const expiresAt = warmAt + PARK_TTL_MS
     const remaining = expiresAt - now
-    if (remaining <= 0) {
-      if (now - session.lastActiveAt > EXPIRED_ROSTER_MAX_IDLE_MS) return null
-      return { sessionId: session.id, tokens, band: 'expired' }
-    }
-    if (remaining <= WARM_NOTICE_MS)
-      return { sessionId: session.id, tokens, band: 'expiring', warmExpiresAt: expiresAt }
-    return null
+    if (remaining <= 0 ? now - session.lastActiveAt > EXPIRED_ROSTER_MAX_IDLE_MS : remaining > WARM_NOTICE_MS) return null
+    if (tokens < this.floorOf(session)) return null
+    return remaining <= 0
+      ? { sessionId: session.id, tokens, band: 'expired' }
+      : { sessionId: session.id, tokens, band: 'expiring', warmExpiresAt: expiresAt }
   }
 }

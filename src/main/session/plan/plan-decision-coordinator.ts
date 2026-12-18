@@ -19,12 +19,10 @@ export class PlanDecisionCoordinator {
   public constructor(private readonly host: PlanDecisionHost) {}
 
   public answerPlanDecision(requestId: string, decision: PlanDecision): void {
-    if (decision.kind === 'keep-planning') {
-      this.host.resolvePlanGate(requestId, false)
-      return
-    }
-    const res = this.host.resolvePlanGate(requestId, true)
+    const res = this.host.resolvePlanGate(requestId, decision.kind !== 'keep-planning')
     if (!res) return
+    this.host.emit({ type: 'gate.answered', sessionId: res.sessionId, requestId, answer: { kind: 'plan', decision } })
+    if (decision.kind === 'keep-planning') return
     this.host.applyLiveMode(res.sessionId, decision.mode)
     this.host.persistMode(res.sessionId, decision.mode)
     this.record({ sessionId: res.sessionId, toolUseId: res.toolUseId, plan: res.plan, mode: decision.mode, resolution: 'approved' })

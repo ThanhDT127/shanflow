@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { SmartRunPatch, SmartRunWorktree } from '@shared/protocol'
+import type { SmartRunPatch, SmartRunTyped, SmartRunWorktree } from '@shared/protocol'
+import { projectFolders } from '../../smart-run/project-folders'
 import type { HandlerContext, HandlersFor } from '../handler-context'
 
 export function smartRunHandlers(
@@ -7,6 +8,8 @@ export function smartRunHandlers(
 ): HandlersFor<
   | 'listSmartRuns'
   | 'createSmartRun'
+  | 'typeSmartRun'
+  | 'smartRunFolders'
   | 'updateSmartRun'
   | 'deleteSmartRun'
   | 'reanalyzeSmartRun'
@@ -23,12 +26,18 @@ export function smartRunHandlers(
       ctx.analytics.count('smartRun.created')
       return made
     },
+    typeSmartRun: (projectId: string, typed: SmartRunTyped) => {
+      const made = ctx.smartRuns.createTyped(projectId, typed)
+      if (made.created) ctx.analytics.count('smartRun.created')
+      return { runId: made.runId }
+    },
+    smartRunFolders: (root: string) => projectFolders(root),
     updateSmartRun: (runId: string, patch: SmartRunPatch) => ctx.smartRuns.update(runId, patch),
     deleteSmartRun: (runId: string) => ctx.smartRuns.delete(runId),
     reanalyzeSmartRun: (runId: string) => ctx.smartRuns.reanalyze(runId),
-    runSmartRun: (runId: string) => {
+    runSmartRun: (runId: string, confirmed?: boolean) => {
       ctx.analytics.count('smartRun.ran')
-      return ctx.smartRuns.run(runId)
+      return ctx.smartRuns.run(runId, confirmed === true)
     },
     stopSmartRun: (runId: string) => ctx.smartRuns.stop(runId),
     restartSmartRun: (runId: string) => {

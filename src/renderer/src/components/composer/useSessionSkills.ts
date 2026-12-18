@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { useStore } from '../../store'
 import type { SkillInfo } from '../../store/types'
 import { sessionEngine } from '@shared/codex'
-import { effectiveSkills, pluginSkills, skillsOf, skillsPatch } from '../../store/skills'
+import { effectiveOff, isSkillOn, pluginSkills, skillsOffPatch, switchSkills, tierOff } from '../../store/skills'
 import { rosterOf } from '../../store/slices/plugins'
 import { usePluginRead } from '../plugins/usePluginRoster'
 
@@ -25,7 +25,7 @@ export function useSessionSkills(
   const activeId = useStore((s) => s.activeId)
   const projectId = useStore((s) => newProjectId ?? s.sessions.find((x) => x.id === s.activeId)?.projectId)
   const options = useStore((s) => s.sessions.find((x) => x.id === s.activeId)?.options)
-  const newSkills = useStore((s) => (s.newCaps?.projectId === newProjectId ? s.newCaps?.skills : undefined))
+  const newOff = useStore((s) => (s.newCaps?.projectId === newProjectId ? s.newCaps?.skillsOff : undefined))
   const settings = useStore((s) => s.projects.find((p) => p.id === projectId)?.settings)
   const onDisk = useStore((s) => (projectId ? s.skills[projectId] : undefined))
   const claude = useStore((s) => {
@@ -42,23 +42,20 @@ export function useSessionSkills(
     if (projectId && !onDisk) loadSkills(projectId)
   }, [projectId, onDisk, loadSkills])
 
-  const own = newProjectId ? (newSkills ? { skills: newSkills } : undefined) : options
+  const own = newProjectId ? (newOff ? { skillsOff: newOff } : undefined) : options
   const all = (skills ?? []).map((s) => s.name)
-  const sessValue = skillsOf(own)
-  const eff = effectiveSkills(own, settings, all)
+  const off = effectiveOff(own, settings, all)
+  const eff = new Set(all.filter((n) => isSkillOn(n, off)))
   const total = all.length
   const active = eff.size
   const narrowed = active < total
-  const hasOverride = sessValue !== undefined
+  const hasOverride = tierOff(own, all) !== undefined
 
   const write = (next: string[] | null): void => {
-    if (newProjectId) setNewCaps(newProjectId, { skills: next ?? undefined })
-    else if (activeId) setSessionOption(activeId, skillsPatch(next))
+    if (newProjectId) setNewCaps(newProjectId, { skillsOff: next ?? undefined })
+    else if (activeId) setSessionOption(activeId, skillsOffPatch(next))
   }
-  const toggle = (name: string): void => {
-    const base = sessValue ?? [...eff]
-    write(base.includes(name) ? base.filter((n) => n !== name) : [...base, name])
-  }
+  const toggle = (name: string): void => write(switchSkills(off, [name], !isSkillOn(name, off)))
 
   return { activeId, atStart: !!newProjectId, skills, eff, active, total, narrowed, hasOverride, toggle, reset: () => write(null) }
 }

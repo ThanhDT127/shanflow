@@ -149,7 +149,8 @@
 }
 .push-failure .pushf-field input:focus-visible {
   outline: none;
-  box-shadow: var(--ring-input);
+  border-color: var(--focus-line);
+  box-shadow: none;
 }
 .push-failure .pushf-check {
   display: flex;

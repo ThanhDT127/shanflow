@@ -15,6 +15,7 @@ export interface WorkflowPlan {
   name?: string | undefined
   description?: string | undefined
   phases: string[]
+  phaseDetails?: string[] | undefined
   declared: boolean
   script?: string | undefined
 }
@@ -26,6 +27,7 @@ export interface TaskOrigin {
   parentToolUseId?: string | undefined
   ownedBySubagent?: boolean | undefined
   commandGloss?: string | undefined
+  stopsTurn?: boolean | undefined
   workflowName?: string | undefined
   prompt?: string | undefined
   skipTranscript?: boolean | undefined

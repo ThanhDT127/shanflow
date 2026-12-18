@@ -26,5 +26,9 @@
   "send": "Send",
   "allow": "Allow",
   "deny": "Deny",
-  "fileCount": "{count, plural, one {# file} other {# files}}"
+  "fileCount": "{count, plural, one {# file} other {# files}}",
+  "extStore.chrome": "Add to Chrome",
+  "extStore.edge": "Add to Edge",
+  "extStore.chromeTip": "Open the Chrome Web Store",
+  "extStore.edgeTip": "Open Microsoft Edge Add-ons"
 }

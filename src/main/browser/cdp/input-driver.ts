@@ -20,6 +20,7 @@ const TYPE_PACE_MS = 15
 const PACED_CHARS = 100
 const DRAG_STEPS = 8
 const WHEEL_STEP = 100
+const KEYDOWN_WAIT_MS = 1000
 const BUTTON_BITS: Record<MouseButton, number> = { left: 1, right: 2 }
 
 const LISTEN = `(() => {
@@ -29,14 +30,16 @@ const LISTEN = `(() => {
     doc = el.contentDocument
   }
   const chord = { doc, event: undefined }
-  doc.defaultView.addEventListener('keydown', (e) => { chord.event = e }, { capture: true, once: true })
+  chord.landed = new Promise((landed) => doc.defaultView.addEventListener('keydown', (e) => { chord.event = e; landed() }, { capture: true, once: true }))
   globalThis.__chord = chord
   return true
 })()`
-const RUN = `((command) => {
+const RUN = `(async (command) => {
   const chord = globalThis.__chord
   globalThis.__chord = undefined
-  if (!chord || !chord.event || chord.event.defaultPrevented) return false
+  if (!chord) return false
+  await Promise.race([chord.landed, new Promise((late) => setTimeout(late, ${KEYDOWN_WAIT_MS}))])
+  if (!chord.event || chord.event.defaultPrevented) return false
   return command === 'paste' || chord.doc.execCommand(command)
 })`
 
@@ -118,7 +121,7 @@ export class InputDriver {
 
   private async inWorld(expression: string): Promise<boolean> {
     const contextId = await this.t.world()
-    const out = await this.t.cdp.send<{ result: { value?: unknown } }>('Runtime.evaluate', { expression, contextId, userGesture: true, returnByValue: true })
+    const out = await this.t.cdp.send<{ result: { value?: unknown } }>('Runtime.evaluate', { expression, contextId, userGesture: true, returnByValue: true, awaitPromise: true })
     return out.result.value === true
   }
 

@@ -54,6 +54,7 @@ export interface RichInputProps {
   onPaste(e: ClipboardEvent<HTMLDivElement>): void
   onRefClick(id: string): void
   onTermClick(tag: TerminalTag): void
+  onCaretClick(): void
   onBlur(): void
   onCompositionStart(): void
   onCompositionEnd(): void
@@ -264,6 +265,7 @@ export const RichInput = forwardRef<RichInputHandle, RichInputProps>(function Ri
         props.onInput()
       }}
       onMouseDown={(e) => {
+        props.onCaretClick()
         if ((e.target as Element).closest?.(':is(.iref, .tref) .x')) e.preventDefault()
       }}
       onClick={(e) => {

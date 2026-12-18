@@ -6,7 +6,12 @@ import type { CrossAgentOutcome, CrossAgentRunner, CrossAgentSink, CrossAgentSpe
 import { ChildItems } from './child-items'
 import { KEY_SEGMENT } from './mcp/config-write'
 import { serverTables } from './mcp/status-map'
-import { threadConfig, wireEffort } from './options'
+import type { CodexServerHandle } from './server/supervisor'
+import type { CommandLedger } from './command-ledger'
+import type { CommandReaper } from './command-reaper'
+import { Deferred } from './waiters'
+import { TERMINAL_WAIT_MS } from './run-hosts'
+import { canonicalPaths, modeTuple, threadConfig, wireEffort } from './options'
 import { historyFromTurns } from './replay'
 import { failClosedReply } from './server-requests'
 import type { ServerNotification } from './server/protocol/ServerNotification'
@@ -19,7 +24,9 @@ import type { ThreadListener, ThreadRouter } from './thread-router'
 const log = logger('codex/cross-agent')
 
 export interface CrossAgentDeps {
-  rpc(): Promise<RpcConnection>
+  server(): Promise<CodexServerHandle>
+  ledger: CommandLedger
+  reaper: CommandReaper
   router: Pick<ThreadRouter, 'attach' | 'forget'>
 }
 
@@ -31,29 +38,32 @@ export class CodexCrossAgents implements CrossAgentRunner {
   public async runCrossAgent(spec: CrossAgentSpec, sink: CrossAgentSink): Promise<CrossAgentOutcome> {
     const run = new CrossThread(spec, sink)
     let threadId: string | undefined
-    let turnId: string | undefined
-    let rpc: RpcConnection | undefined
+    let server: CodexServerHandle | undefined
     const stop = (): void => run.settle('stopped')
     spec.signal.addEventListener('abort', stop, { once: true })
     let detach = (): void => undefined
     try {
-      rpc = await this.deps.rpc()
+      spec.signal.throwIfAborted()
+      server = await this.deps.server()
+      const { rpc } = server
+      const { cwd, additionalDirectories } = canonicalPaths({ cwd: spec.cwd, additionalDirectories: spec.writes ? spec.gitRoots ?? [] : [] })
       const model = codexWireModel(spec.model)
-      const mcpOff = await userMcpOff(rpc, spec.cwd)
+      const mcpOff = await userMcpOff(rpc, cwd)
+      spec.signal.throwIfAborted()
+      const write = spec.writes && modeTuple('acceptEdits', [cwd, ...additionalDirectories], spec.network)
       const { thread } = await rpc.request('thread/start', {
-        cwd: spec.cwd,
+        cwd,
         ephemeral: true,
         approvalPolicy: 'never',
-        sandbox: 'read-only',
+        sandbox: write ? write.sandbox : 'read-only',
         ...(model ? { model } : {}),
-        config: { ...threadConfig(spec.cwd, []), ...mcpOff }
+        config: { ...threadConfig(cwd, additionalDirectories), ...mcpOff }
       })
       threadId = thread.id
       detach = this.deps.router.attach(thread.id, run)
       if (spec.signal.aborted) return run.outcome()
       const input = [{ type: 'text' as const, text: spec.prompt, text_elements: [] }]
-      turnId = (await rpc.request('turn/start', { threadId: thread.id, input, effort: wireEffort(spec.effort), summary: 'auto' })).turn.id
-      run.turnId = turnId
+      run.turnId = (await rpc.request('turn/start', { threadId: thread.id, input, ...(write && { approvalPolicy: 'never', sandboxPolicy: write.sandboxPolicy }), effort: wireEffort(spec.effort), summary: 'auto' })).turn.id
       await run.done
       return run.outcome()
     } catch (err) {
@@ -62,15 +72,35 @@ export class CodexCrossAgents implements CrossAgentRunner {
       return run.outcome()
     } finally {
       spec.signal.removeEventListener('abort', stop)
-      if (rpc && threadId) void close(rpc, threadId, run.ended ? undefined : turnId).finally(() => {
-        detach()
-        this.deps.router.forget(threadId!)
-      })
+      if (server && threadId) await this.close(server, threadId, run, detach)
     }
+  }
+
+  private async close(server: CodexServerHandle, threadId: string, run: CrossThread, detach: () => void): Promise<void> {
+    try {
+      if (run.turnId && !run.ended) {
+        await server.rpc.request('turn/interrupt', { threadId, turnId: run.turnId }).catch(() => undefined)
+        await run.terminal.within(TERMINAL_WAIT_MS, undefined)
+      }
+      await this.reap(server, threadId)
+    } finally {
+      await closeEphemeral(server.rpc, threadId, undefined)
+      detach()
+      this.deps.router.forget(threadId)
+    }
+  }
+
+  private async reap({ rpc, pid }: CodexServerHandle, threadId: string): Promise<void> {
+    const { ledger, reaper } = this.deps
+    const targets = ledger.openIn([threadId])
+    if (!targets.length) return
+    const result = pid === undefined ? undefined : await reaper.reap(pid, targets, ledger.openOutside([threadId]))
+    if (result?.unmatched.length === 0 || !ledger.openIn([threadId]).length) return
+    await rpc.request('thread/archive', { threadId }).then(() => rpc.request('thread/unarchive', { threadId })).catch((err: unknown) => log.warn(errorText(err)))
   }
 }
 
-async function close(rpc: RpcConnection, threadId: string, running: string | undefined): Promise<void> {
+export async function closeEphemeral(rpc: RpcConnection, threadId: string, running: string | undefined): Promise<void> {
   if (running !== undefined) await rpc.request('turn/interrupt', { threadId, turnId: running }).catch(() => undefined)
   await rpc.request('thread/unsubscribe', { threadId }).catch(() => undefined)
 }
@@ -84,6 +114,7 @@ export async function userMcpOff(rpc: RpcConnection, cwd: string): Promise<Recor
 class CrossThread implements ThreadListener {
   public turnId = ''
   public ended = false
+  public readonly terminal = new Deferred<void>()
   private readonly items: ThreadItem[] = []
   private readonly steps: ChildItems
   private readonly startedAt = Date.now()
@@ -110,6 +141,7 @@ class CrossThread implements ThreadListener {
       this.progress()
     } else if (n.method === 'turn/completed') {
       this.ended = true
+      this.terminal.resolve()
       const { status, error } = n.params.turn
       this.settle(status === 'completed' ? 'completed' : status === 'interrupted' ? 'stopped' : 'failed', error?.message)
     }
@@ -120,6 +152,7 @@ class CrossThread implements ThreadListener {
   }
 
   public onServerLost(err: Error): void {
+    this.terminal.resolve()
     this.settle('failed', err.message)
   }
 

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect } from 'react'
 import type { ToolScope } from '@shared/protocol'
 import { ToolWindowFrame } from '../ToolWindowFrame'
 import { useToolPush } from '../toolPush'
@@ -7,9 +7,8 @@ import { pressed } from '../toolKeys'
 import { applyTerminalPush, useTerminalWindow } from './terminalWindowState'
 import { TerminalWindowList } from './TerminalWindowList'
 import { TerminalWindowDetail } from './TerminalWindowDetail'
-import { DragEdge } from '../../components/lib/placement/DragEdge'
-import { TERM_COL_MAX, TERM_COL_MIN, TERM_COL_OPEN } from '../../components/dock/terminal/termCol'
-import { docZoom } from '../../fontScale'
+import { SplitLayout, useLocalListSplit } from '../../components/lib/placement/ListLayout'
+import { useListToggle } from '../../components/lib/placement/ListToggle'
 import './terminal-window.css'
 import { useT } from '../../i18n'
 
@@ -17,8 +16,20 @@ export function TerminalWindowApp({ scope }: { scope: ToolScope | null }): React
   const t = useT()
   useToolPush(applyTerminalPush)
   const projectName = useTerminalWindow((s) => s.projectName)
-  const [colW, setColW] = useState(TERM_COL_OPEN)
-  const split = useRef<HTMLDivElement>(null)
+  const sel = useTerminalWindow((s) => s.sel)
+  const { stop, probe } = useLocalListSplit('terminal', true)
+  const lt = useListToggle({
+    itemKey: sel?.id,
+    beside: stop.beside,
+    onColumn: stop.wide ? stop.toggle : undefined,
+    list: {
+      items: '.term-row, .srun-row',
+      current: '[aria-current]',
+      width: stop.list,
+      body: () => <TerminalWindowList />,
+      afterPick: () => (document.querySelector<HTMLElement>('.lt-main .xterm-helper-textarea') ?? document.querySelector<HTMLElement>('[data-list-toggle]'))?.focus()
+    },
+  })
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -35,6 +46,7 @@ export function TerminalWindowApp({ scope }: { scope: ToolScope | null }): React
       tool="terminal"
       scope={scope}
       offered={['float', 'dock', 'full']}
+      lead={sel ? lt.toggle : null}
       title={
         <>
           {t('files.terminal.title')}
@@ -42,18 +54,10 @@ export function TerminalWindowApp({ scope }: { scope: ToolScope | null }): React
         </>
       }
     >
-      <div ref={split} className="tw-split" style={{ '--term-col-w': `${colW}px` } as React.CSSProperties}>
-        <TerminalWindowList />
-        <TerminalWindowDetail />
-        <DragEdge
-          side="right"
-          className="tw-col-edge"
-          label={t('files.resizeList')}
-          min={() => TERM_COL_MIN}
-          max={() => TERM_COL_MAX}
-          width={() => (split.current?.querySelector('.tw-list')?.getBoundingClientRect().width ?? colW * docZoom()) / docZoom()}
-          set={(px) => setColW(px ?? TERM_COL_OPEN)}
-        />
+      <div className="tw-term">
+        <SplitLayout stop={stop} list={<TerminalWindowList />} item={sel ? <TerminalWindowDetail /> : null} />
+        {lt.slide}
+        {probe}
       </div>
     </ToolWindowFrame>
   )

@@ -33,59 +33,32 @@ function Vitals({
   const supportedModels = useStore((s) => s.supportedModels)
   const now = useNow(live)
   const elapsed = task ? formatStopwatch(taskElapsedMs(task, now)) : undefined
-  const tokens = tokensShort(task?.usage?.totalTokens)
+  const tokens = task?.usage?.totalTokens ? tokensShort(task.usage.totalTokens) : undefined
   const model = workflowModelReading(task, supportedModels)
   const { st, word } = runReading(task, now, waiting, launchFailed)
   const wordClass = st === 'fail' || st === 'wait' ? `lw ${st}` : 'lw'
   return (
-    <>
-      <section className="strip">
-        <div className="liveblk">
-          <RunMark st={st} />
-          <span className={wordClass}>{word}</span>
-          {elapsed && (
-            <span className="el">
-              <Dot />
-              <FactGap />
-              {elapsed}
-            </span>
-          )}
-        </div>
-        {model && (
-          <div className="metric">
-            <span className="cap">{t('schedules.form.model')}</span>
-            <span className="v">
-              <Facts text={model} />
-            </span>
-          </div>
+    <section className="strip-dock">
+      <div className="sd-r1">
+        <RunMark st={st} />
+        <span className={wordClass}>{word}</span>
+        {elapsed && (
+          <span className="el">
+            <Dot />
+            <FactGap />
+            {elapsed}
+          </span>
         )}
-        <div className="metric">
-          <span className="cap">{t('schedules.insights.tokens')}</span>
-          <span className="v">{tokens}</span>
-        </div>
-      </section>
-      <section className="strip-dock">
-        <div className="sd-r1">
-          <RunMark st={st} />
-          <span className={wordClass}>{word}</span>
-          {elapsed && (
-            <span className="el">
-              <Dot />
-              <FactGap />
-              {elapsed}
-            </span>
-          )}
-        </div>
-        <div className="sd-r2">
-          {model && (
-            <span className="sd-v">
-              <Facts text={model} />
-            </span>
-          )}
-          <span className="sd-v">{withNodes(t('schedules.bg.tokens', { n: NODE[0] }), <b>{tokens}</b>)}</span>
-        </div>
-      </section>
-    </>
+      </div>
+      <div className="sd-r2">
+        {model && (
+          <span className="sd-v">
+            <Facts text={model} />
+          </span>
+        )}
+        {tokens && <span className="sd-v">{withNodes(t('schedules.bg.tokens', { n: NODE[0] }), <b>{tokens}</b>)}</span>}
+      </div>
+    </section>
   )
 }
 
@@ -104,13 +77,13 @@ function NeedsYouBanner({ gate, onReview }: { gate: OpenGate; onReview: () => vo
   )
 }
 
-function PlanProgress({ task, phases }: { task: SessionTask | undefined; phases: readonly string[] }) {
+function PlanProgress({ task, phases, onOpen }: { task: SessionTask | undefined; phases: readonly string[]; onOpen: () => void }) {
   const t = useT()
   const reading = phaseReading(task, phases)
   if (!reading) return null
   const fills = phaseSpineFills(task, phases)
   return (
-    <div className="plan">
+    <button type="button" className="plan" aria-label={t('schedules.wf.planOpen', { phase: reading })} onClick={onOpen}>
       <span className="pl">
         <span className="cap">{t('schedules.wf.plan')}</span> <b>{reading}</b>
       </span>
@@ -121,13 +94,13 @@ function PlanProgress({ task, phases }: { task: SessionTask | undefined; phases:
           ))}
         </span>
       )}
-    </div>
+    </button>
   )
 }
 
 const stopYield = (): boolean => overlayAbove(useStore.getState(), 'agent')
 
-function StopFoot({ name, onStop }: { name: string; onStop: () => void }) {
+function StopFoot({ name, stopsTurn, onStop }: { name: string; stopsTurn: boolean; onStop: () => void }) {
   const t = useT()
   const [confirming, setConfirming] = useState(false)
   const footRef = useRef<HTMLDivElement>(null)
@@ -138,19 +111,20 @@ function StopFoot({ name, onStop }: { name: string; onStop: () => void }) {
   }
   useDismiss(confirming, footRef, back, { yieldWhen: stopYield })
   useConfirmKeys(footRef, false)
-  const question = t('schedules.wf.stopQuestion', { name })
+  const verb = t(stopsTurn ? 'schedules.bg.stopTurn' : 'common.stop')
+  const question = stopsTurn ? t('schedules.bg.stopTurnQuestion') : t('schedules.wf.stopQuestion', { name })
   return (
     <div className={confirming ? 'foot confirming' : 'foot'} ref={footRef}>
       <button
         ref={stopRef}
         className="btn-stop"
-        aria-label={t('schedules.wf.stopLabel')}
+        aria-label={stopsTurn ? verb : t('schedules.wf.stopLabel')}
         aria-haspopup="dialog"
         aria-expanded={confirming}
         onClick={() => setConfirming((v) => !v)}
       >
         <span className="sq" aria-hidden="true" />
-        {t('common.stop')}
+        {verb}
       </button>
       {confirming && (
         <div className="stop-pop confirm" role="alertdialog" aria-label={question}>
@@ -164,13 +138,13 @@ function StopFoot({ name, onStop }: { name: string; onStop: () => void }) {
             <Button
               variant="danger"
               className="sc-go"
-              data-tip={t('schedules.wf.stopTip')}
+              data-tip={t(stopsTurn ? 'schedules.bg.stopTurnTip' : 'schedules.wf.stopTip')}
               onClick={() => {
                 setConfirming(false)
                 onStop()
               }}
             >
-              {t('common.stop')}
+              {verb}
             </Button>
           </div>
         </div>
@@ -185,7 +159,8 @@ export function WorkflowRunView({
   name,
   launchError,
   onClose,
-  onOpenAgent
+  onOpenAgent,
+  onOpenPlan
 }: {
   task: SessionTask | undefined
   plan: WorkflowPlan | undefined
@@ -193,6 +168,7 @@ export function WorkflowRunView({
   launchError?: string | undefined
   onClose: () => void
   onOpenAgent: (index: number) => void
+  onOpenPlan: () => void
 }) {
   const t = useT()
   const activeId = useStore((s) => s.activeId)
@@ -225,7 +201,7 @@ export function WorkflowRunView({
         </div>
       )}
 
-      <PlanProgress task={task} phases={phases} />
+      <PlanProgress task={task} phases={phases} onOpen={onOpenPlan} />
 
       {brief && (
         <div className="task">
@@ -248,7 +224,7 @@ export function WorkflowRunView({
         </div>
       )}
 
-      {live && <StopFoot name={name} onStop={stopRun} />}
+      {live && <StopFoot name={name} stopsTurn={!!task?.stopsTurn} onStop={stopRun} />}
     </>
   )
 }

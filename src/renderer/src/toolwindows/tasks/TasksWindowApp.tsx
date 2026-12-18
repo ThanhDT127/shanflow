@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useEffect, useRef, type Dispatch } from 'react'
+import { useListToggle } from '../../components/lib/placement/ListToggle'
+import { SplitLayout, useLocalListSplit, type ListStop } from '../../components/lib/placement/ListLayout'
+import { useEffect, useRef, type Dispatch, type ReactNode } from 'react'
 import type { ToolScope } from '@shared/protocol'
 import { ToolWindowFrame } from '../ToolWindowFrame'
 import { useEffortLevel } from '../../components/agents/useEffortLevel'
@@ -53,7 +55,19 @@ function useBringBackKey(state: TasksWindowState): void {
   }, [])
 }
 
-function TasksPanes({ state, dispatch }: { state: TasksWindowState; dispatch: Dispatch<TasksWindowAction> }) {
+function WindowRoster({ state, dispatch }: { state: TasksWindowState; dispatch: Dispatch<TasksWindowAction> }) {
+  const sessionId = state.sessionId!
+  return (
+    <TasksRoster
+      data={{ items: rosterItems(state.items), runs: state.runs, tasks: state.tasks, plans: state.plans, localRunning: state.localRunning }}
+      onOpen={(taskId) => dispatch({ kind: 'open', sessionId, taskId })}
+      onStopAll={() => void window.api.toMainWindow({ kind: 'stop-turn', sessionId })}
+      currentId={openStack(state)[0]}
+    />
+  )
+}
+
+function TasksPanes({ state, dispatch, stop, slide }: { state: TasksWindowState; dispatch: Dispatch<TasksWindowAction>; stop: ListStop; slide: ReactNode }) {
   const sessionId = state.sessionId!
   const data: TaskSessionData = { thread: state.items, runs: state.runs, meta: state.meta, tasks: state.tasks }
   const stack = openStack(state)
@@ -61,25 +75,26 @@ function TasksPanes({ state, dispatch }: { state: TasksWindowState; dispatch: Di
   const effort = useEffortLevel((sid, id) => window.api.getSubAgentEffort(sid, id), sessionId, target.id, target.version)
   const acts = windowActs(sessionId, stack, dispatch)
   return (
-    <div className="bt-frame tw-tasks">
-      <TasksRoster
-        data={{ items: rosterItems(state.items), runs: state.runs, tasks: state.tasks, plans: state.plans, localRunning: state.localRunning }}
-        onOpen={(taskId) => dispatch({ kind: 'open', sessionId, taskId })}
-        onStopAll={acts.onStopAll}
-        currentId={stack[0]}
+    <div className="bt-frame facet">
+      <SplitLayout
+        stop={stop}
+        list={<WindowRoster state={state} dispatch={dispatch} />}
+        item={
+          stack.length > 0 ? (
+            <TaskDetailView
+              key={stack.join('/')}
+              data={data}
+              stack={stack}
+              supportedModels={state.models}
+              localRunning={state.localRunning}
+              effort={effort}
+              renderTranscript={(items) => <WindowTranscript items={items} />}
+              acts={acts}
+            />
+          ) : null
+        }
       />
-      {stack.length > 0 && (
-        <TaskDetailView
-          key={stack.join('/')}
-          data={data}
-          stack={stack}
-          supportedModels={state.models}
-          localRunning={state.localRunning}
-          effort={effort}
-          renderTranscript={(items) => <WindowTranscript items={items} />}
-          acts={acts}
-        />
-      )}
+      {slide}
     </div>
   )
 }
@@ -88,6 +103,14 @@ export function TasksWindowApp({ scope }: { scope: ToolScope | null }): React.JS
   const t = useT()
   const [state, dispatch] = useTasksWindow()
   useBringBackKey(state)
+  const open = openStack(state)[0]
+  const { stop, probe } = useLocalListSplit('tasks', open != null)
+  const lt = useListToggle({
+    itemKey: open,
+    beside: stop.beside,
+    onColumn: stop.wide ? stop.toggle : undefined,
+    list: { items: '.bt-row', current: '.bt-row[aria-current]', width: stop.list, body: () => <WindowRoster state={state} dispatch={dispatch} /> },
+  })
   const title = (
     <>
       {t('files.tasks.title')}
@@ -95,8 +118,16 @@ export function TasksWindowApp({ scope }: { scope: ToolScope | null }): React.JS
     </>
   )
   return (
-    <ToolWindowFrame tool="tasks" scope={scope} title={title} offered={['float', 'dock']} beforeBack={() => carryStack(state)}>
-      {state.sessionId && <TasksPanes state={state} dispatch={dispatch} />}
+    <ToolWindowFrame
+      tool="tasks"
+      scope={scope}
+      title={title}
+      {...(open != null ? { lead: lt.toggle } : {})}
+      offered={['float', 'dock', 'full']}
+      beforeBack={() => carryStack(state)}
+    >
+      {state.sessionId && <TasksPanes state={state} dispatch={dispatch} stop={stop} slide={lt.slide} />}
+      {probe}
     </ToolWindowFrame>
   )
 }

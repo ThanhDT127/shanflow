@@ -9,10 +9,11 @@ import { signInNeed } from '../sign-in-state'
 const api = window.api
 const log = trace('store')
 
+type SignOutFlags = { signOut?: true | undefined; switching?: true | undefined }
 export type SignInTarget =
-  | { engine: 'claude'; signOut?: true | undefined }
-  | { engine: 'codex'; tab?: 'chatgpt' | 'apiKey' | undefined; signOut?: true | undefined }
-  | { engine: 'antigravity'; verify?: true | undefined; signOut?: true | undefined }
+  | ({ engine: 'claude' } & SignOutFlags)
+  | ({ engine: 'codex'; tab?: 'chatgpt' | 'apiKey' | undefined } & SignOutFlags)
+  | ({ engine: 'antigravity'; verify?: true | undefined } & SignOutFlags)
 
 export interface SignInSlice {
   claudeSignedIn: boolean | null
@@ -31,7 +32,7 @@ export interface SignInSlice {
 const signedIn = (set: StoreSet, get: StoreGet, email?: string, fresh = false): void => {
   const { claudeSignedIn: was, authError } = get()
   const shown = get().account.claude?.email
-  set((s) => ({ claudeSignedIn: true, authError: null, signIn: s.signIn?.engine === 'claude' ? null : s.signIn }))
+  set((s) => ({ claudeSignedIn: true, authError: null, signIn: s.signIn?.engine === 'claude' && !s.signIn.signOut ? null : s.signIn }))
   if (!fresh && was !== false && !authError && !(email && shown && email !== shown)) return
   void get().refreshAccount()
   api
@@ -104,7 +105,8 @@ export function watchSignIn(get: StoreGet): void {
   void get().checkClaudeSignIn('read')
   void get().loadEngineAuth('read')
   const onFocus = (): void => {
-    if (get().signIn?.engine === 'claude') void get().checkClaudeSignIn()
+    const open = get().signIn
+    if (open?.engine === 'claude' && !open.signOut) void get().checkClaudeSignIn()
     if (EXTERNAL_ENGINES.some((e) => REREAD.has(get().engineAuth[e]?.state))) void get().loadEngineAuth('read')
     else if (get().engineAuth.codex?.state === 'ready') void get().loadEngineAuth('read', 'codex')
   }

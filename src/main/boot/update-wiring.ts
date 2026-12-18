@@ -22,6 +22,7 @@ export interface AppUpdates {
   restart(): void;
   quitDismissed(): void;
   installOnQuit(): boolean;
+  restarting(): boolean;
   checkNow(): Promise<void>;
 }
 
@@ -90,5 +91,6 @@ export function wireUpdates(
     restart: () => selfUpdate.restart(() => app.quit()),
     quitDismissed: () => selfUpdate.quitDismissed(),
     installOnQuit: () => selfUpdate.installOnQuit(),
+    restarting: () => selfUpdate.restarting,
   };
 }

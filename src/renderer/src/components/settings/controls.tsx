@@ -22,7 +22,7 @@ export function SettingRow({
 }: {
   label: ReactNode
   teach?: string
-  consq?: string
+  consq?: ReactNode
   over?: boolean
   ctlClass?: string | undefined
   children?: ReactNode
@@ -36,7 +36,7 @@ export function SettingRow({
         </span>
         {consq && (
           <span className="consq">
-            <Facts text={consq} />
+            {typeof consq === 'string' ? <Facts text={consq} /> : consq}
           </span>
         )}
       </div>

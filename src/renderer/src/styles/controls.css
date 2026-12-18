@@ -153,8 +153,8 @@
 }
 .field:focus {
   outline: none;
-  box-shadow: var(--ring-input);
-  border-radius: var(--r-ctl);
+  border-color: var(--focus-line);
+  box-shadow: none;
 }
 
 .seg {

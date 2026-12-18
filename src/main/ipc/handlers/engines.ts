@@ -15,7 +15,7 @@ import { limitFeed, requireExternalEngine } from '../../ports'
 import { fetchClaudeChangelog } from '../../engine/claude-changelog'
 import { logger } from '../../platform/logger'
 import type { HandlerContext, HandlersFor } from '../handler-context'
-import { pluginHandlers, type PluginCommand } from './plugins'
+import { engineMcpHandlers, pluginHandlers, type EngineMcpCommand, type PluginCommand } from './plugins'
 import { mainT } from '../../i18n/main-translator'
 
 type EngineCommand =
@@ -83,9 +83,10 @@ function agySignInTerminal(ctx: HandlerContext, grid: { cols: number; rows: numb
   return res
 }
 
-export function engineHandlers(ctx: HandlerContext): HandlersFor<EngineCommand | PluginCommand> {
+export function engineHandlers(ctx: HandlerContext): HandlersFor<EngineCommand | PluginCommand | EngineMcpCommand> {
   return {
     ...pluginHandlers(ctx),
+    ...engineMcpHandlers(ctx),
     getEngineAuth: (engine, recheck) => requireExternalEngine(ctx, engine).auth(recheck),
     getClaudeAuth: () => ctx.claudeAuth(),
     getClaudeSignIn: (recheck) => ctx.claudeSignIn.status(recheck),
@@ -129,7 +130,7 @@ export function engineHandlers(ctx: HandlerContext): HandlersFor<EngineCommand |
     cancelEngineDownload: async (engine) => requireExternalEngine(ctx, engine).cancelInstall?.(),
     startAgySignInTerminal: async (grid, run, projectId) => agySignInTerminal(ctx, grid, run, projectId),
     getEngineLimits: async (engine) => (await limitFeed(ctx, engine)?.limits()) ?? null,
-    getEngineLimitHistory: (engine) => (engine === 'codex' ? ctx.codexEngine.limitHistory() : []),
+    getEngineLimitHistory: (engine) => limitFeed(ctx, engine)?.weeklyHistory() ?? [],
     approveAutoDenial: async (sessionId, denialId) => {
       const threadId = rootThreadId(ctx, sessionId)
       return threadId === undefined ? 'unavailable' : ctx.codexEngine.approveDeniedAction(denialId, threadId)

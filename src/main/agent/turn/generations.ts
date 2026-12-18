@@ -215,7 +215,7 @@ export class GenerationTracker {
     this.steers.dropTid(tid)
   }
 
-  public complete(end: GenerationEnd = 'normal', message = '', work?: FinishedWork): void {
+  public complete(end: GenerationEnd = 'normal', message = '', work?: FinishedWork, signedOut = false): void {
     const gen = this.pending.shift()
     if (gen) this.steers.dropTid(gen.tid)
     const tid = gen?.tid ?? this.seedTurnId
@@ -227,6 +227,7 @@ export class GenerationTracker {
     this.deps.onTurnComplete?.({
       turnId: tid,
       ...turnEnd(end, message),
+      ...(signedOut ? { authReason: 'signed-out' as const } : {}),
       needsContinue: false,
       compacted: false,
       ...(unsend ? { unsend } : {}),

@@ -14,7 +14,7 @@ import type { ThreadConfigLayers } from './mcp/thread-config-layers'
 import { classifyRpcError, ImplicitSteerError, type RpcErrorKind } from './errors'
 import type { LoadedThreads } from './loaded-threads'
 import type { CodexModelCatalog } from './models'
-import { compactConfig, compactLimitOf, threadConfig, turnStartParams, turnTuple, type WireChoice } from './options'
+import { compactConfig, compactLimitOf, skillsConfig, threadConfig, turnStartParams, turnTuple, type WireChoice } from './options'
 import { skillInputs } from './palette/skill-input'
 import type { RunResult } from './run-hosts'
 import type { RpcConnection } from './server/rpc'
@@ -52,7 +52,6 @@ const log = logger('codex/open')
 
 export class ThreadOpener {
   private sent: string | undefined
-  private version: string | undefined
   private fold: FoldWatch | undefined
   private adopted: FoldWatch | undefined
   private fellBack = false
@@ -64,10 +63,6 @@ export class ThreadOpener {
 
   public sentModel(): string | undefined {
     return this.sent
-  }
-
-  public serverVersion(): string | undefined {
-    return this.version
   }
 
   public turnEnded(): void {
@@ -105,7 +100,6 @@ export class ThreadOpener {
 
   private async readyOn(host: StartHost, opening: (handle: CodexServerHandle) => Promise<ThreadRef>): Promise<ReadyThread | undefined> {
     const handle = await preflight(this.deps)
-    this.version = handle.version
     if (host.stopped()) return undefined
     const opened = await opening(handle)
     return this.adopt(host, handle, opened) ? { handle, threadId: opened.threadId } : undefined
@@ -141,7 +135,7 @@ export class ThreadOpener {
     const threadId = resumeThreadOf(this.params)
     if (threadId === undefined) return this.open(handle, threadId)
     const { loaded } = this.deps
-    const settled = loaded.has(threadId, handle.generation) && loaded.limitOf(threadId) === this.limit(handle)
+    const settled = loaded.has(threadId, handle.generation) && loaded.shapeOf(threadId) === this.shape(handle)
     if (settled) return { threadId, fresh: false }
     if (loaded.has(threadId, handle.generation) || loaded.bare(threadId, handle.generation)) await this.unload(handle, threadId)
     return this.open(handle, threadId)
@@ -157,10 +151,10 @@ export class ThreadOpener {
   }
 
   private async open(handle: CodexServerHandle, resumeThreadId: string | undefined, sessionStartSource?: 'clear'): Promise<OpenedThread> {
-    const { cwd, additionalDirectories, sessionId, nextStepsOff } = this.params
-    const bus = await this.deps.appTools.open(sessionId, nextStepsOff)
-    const config = { ...threadConfig(cwd, additionalDirectories ?? []), ...bus.config, ...compactConfig(this.limit(handle)) }
-    const { text: developerInstructions, layers } = await this.deps.instructions.forThread(handle.rpc, cwd, nextStepsOff)
+    const { cwd, additionalDirectories, sessionId, nextStepsOff, chromeExtension } = this.params
+    const bus = await this.deps.appTools.open(sessionId, nextStepsOff, chromeExtension === true)
+    const config = { ...threadConfig(cwd, additionalDirectories ?? []), ...skillsConfig(this.params.codexSkillsOff), ...bus.config, ...compactConfig(this.limit(handle)) }
+    const { text: developerInstructions, layers } = await this.deps.instructions.forThread(handle.rpc, cwd, nextStepsOff, chromeExtension === true)
     const request = { resumeThreadId, cwd, model: this.wire(handle).model, tuple: turnTuple(this.params), config, developerInstructions, sessionStartSource }
     const opened = await openThread(handle.rpc, request).catch((err: unknown) => {
       bus.discard()
@@ -169,7 +163,7 @@ export class ThreadOpener {
     bus.bound(opened.threadId)
     this.deps.configLayers.keep(opened.threadId, layers)
     this.sent = opened.resolvedModel
-    if (opened.adopted) await this.deps.adopted.guide(handle.rpc, opened.threadId, nextStepsOff)
+    if (opened.adopted) await this.deps.adopted.guide(handle.rpc, opened.threadId, nextStepsOff, chromeExtension === true)
     pluginsOn(handle.rpc, cwd).then(
       (on) => this.params.emit({ type: 'session.plugins', sessionId, on }),
       () => undefined
@@ -186,6 +180,10 @@ export class ThreadOpener {
     const skills = await skillInputs(handle.rpc, this.params.cwd, this.params.prompt)
     const params = { ...base, input: [...base.input, ...skills], ...(clientId === undefined ? {} : { clientUserMessageId: clientId }) }
     return (await handle.rpc.request('turn/start', params)).turn.id
+  }
+
+  public shape(handle: CodexServerHandle): string {
+    return JSON.stringify([this.limit(handle) ?? null, this.params.chromeExtension === true, this.params.nextStepsOff === true])
   }
 
   public limit(handle: CodexServerHandle): number | undefined {

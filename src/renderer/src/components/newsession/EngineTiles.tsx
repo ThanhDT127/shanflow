@@ -4,7 +4,7 @@ import { useShallow } from 'zustand/react/shallow'
 import type { AgentEngine, ClaudeAccount, EngineAuth, ExternalEngine } from '@shared/protocol'
 import { ENGINE_NAME, isExternalEngine } from '@shared/engines'
 import { useStore } from '../../store'
-import { missingEngines, tileEngines } from '../../store/engine-ready'
+import { tileEngines, untiledEngines } from '../../store/engine-ready'
 import { AddEngine } from './AddEngine'
 import { Check, ENGINE_MARK } from '../icons'
 import { newViewEngine } from '../composer/engine-models'
@@ -36,7 +36,8 @@ const tileTitle = (engine: AgentEngine, auths: Auths): string => {
 
 export function EngineTiles() {
   const shown = useStore(useShallow(tileEngines))
-  const missing = useStore(useShallow(missingEngines))
+  const untiled = useStore(useShallow(untiledEngines))
+  const addable = Object.keys(untiled).length > 0
   const engine = useStore(newViewEngine)
   const tr = useT()
   const auths = useStore((s) => s.engineAuth)
@@ -74,7 +75,7 @@ export function EngineTiles() {
     openSignIn('new-session', { engine: next })
   }
 
-  if (shown.length < 2 && !missing.length) return null
+  if (shown.length < 2 && !addable) return null
   return (
     <div className="eng-strip">
       <div className="eng-tiles" role="radiogroup" aria-label={tr('chrome.tiles.label')} onKeyDown={onKey}>
@@ -103,7 +104,7 @@ export function EngineTiles() {
           )
         })}
       </div>
-      {missing.length > 0 && <AddEngine missing={missing} onAdd={onAdd} />}
+      {addable && <AddEngine needs={untiled} onAdd={onAdd} />}
     </div>
   )
 }

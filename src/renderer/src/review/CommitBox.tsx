@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import type { UnpushedCommit } from '@shared/protocol'
-import { commitActionReasons, type CommitReceipt } from '../components/review/reviewLogic'
+import { commitActionReasons, prHost, type CommitReceipt } from '../components/review/reviewLogic'
 import { PushControl } from './PushControl'
 import type { PushFlow } from '../components/changes/push/usePushFlow'
 import { isCmdOrCtrl, isComposing } from '../components/lib/keyboard'
@@ -34,6 +34,7 @@ export function CommitBox({
   includedCount,
   hasRemote,
   gh,
+  gitlab,
   branch,
   unpushed,
   unpushedCount,
@@ -43,6 +44,7 @@ export function CommitBox({
   onDraft,
   onCommit,
   onOpenPr,
+  onClose,
   draftBusy,
   commitBusy,
   prBusy,
@@ -56,6 +58,7 @@ export function CommitBox({
   includedCount: number
   hasRemote: boolean
   gh: boolean
+  gitlab?: boolean | undefined
   branch: string | null
   unpushed: UnpushedCommit[]
   unpushedCount: number
@@ -65,6 +68,7 @@ export function CommitBox({
   onDraft: () => void
   onCommit: (thenPush: boolean) => void
   onOpenPr: () => void
+  onClose: () => void
   draftBusy: boolean
   commitBusy: boolean
   prBusy: boolean
@@ -80,6 +84,7 @@ export function CommitBox({
     emptyMessage: message.trim().length === 0,
     hasRemote,
     gh,
+    gitlab,
     branch,
     unpushedCount
   }, t)
@@ -116,7 +121,9 @@ export function CommitBox({
         push={push}
         prReason={reasons.pr}
         prBusy={prBusy}
+        gitlab={gitlab}
         onOpenPr={onOpenPr}
+        onClose={onClose}
       />
     )
   if (pushOpen || push.failure)
@@ -165,19 +172,24 @@ export function CommitBox({
           </button>
         </div>
         <div className="commit-actions">
-          <button
-            className="cmt-btn primary"
-            disabled={commitDisabled}
-            aria-disabled={commitDisabled}
-            data-tip={reasons.commit ?? t('review.commit.button.tip')}
-            {...(reasons.commit ? {} : keyTip('commit'))}
-            onClick={() => {
-              log('commit', { files: includedCount })
-              onCommit(false)
-            }}
-          >
-            {t('review.commit.button', { count: includedCount })}
-          </button>
+          <div className="commit-btns">
+            <button className="cmt-btn" onClick={onClose}>
+              {t('common.cancel')}
+            </button>
+            <button
+              className="cmt-btn primary"
+              disabled={commitDisabled}
+              aria-disabled={commitDisabled}
+              data-tip={reasons.commit ?? t('review.commit.button.tip')}
+              {...(reasons.commit ? {} : keyTip('commit'))}
+              onClick={() => {
+                log('commit', { files: includedCount })
+                onCommit(false)
+              }}
+            >
+              {t('review.commit.button', { count: includedCount })}
+            </button>
+          </div>
           {buildNote && (
             <div className="build-note" role="status">
               <Caution />
@@ -204,7 +216,9 @@ function ShipStep({
   push,
   prReason,
   prBusy,
-  onOpenPr
+  gitlab,
+  onOpenPr,
+  onClose
 }: {
   receipt: CommitReceipt
   unpushed: UnpushedCommit[]
@@ -217,7 +231,9 @@ function ShipStep({
   push: PushFlow
   prReason: string | null
   prBusy: boolean
+  gitlab?: boolean | undefined
   onOpenPr: () => void
+  onClose: () => void
 }): React.JSX.Element {
   const t = useT()
   const prDisabled = prReason != null || prBusy
@@ -240,7 +256,10 @@ function ShipStep({
             })}
           </span>
         </div>
-        <div className="commit-actions">
+        <div className="commit-btns">
+          <button className="cmt-btn" onClick={onClose}>
+            {t('common.done')}
+          </button>
           <PushControl
             unpushed={unpushed}
             unpushedCount={unpushedCount}
@@ -259,7 +278,7 @@ function ShipStep({
               data-tip={prReason ?? undefined}
               onClick={onOpenPr}
             >
-              {prBusy ? t('review.pr.opening') : t('review.pr.open')}
+              {t(prBusy ? 'review.pr.opening' : 'review.pr.open', prHost(gitlab))}
             </button>
           </div>
         </div>

@@ -6,6 +6,7 @@ import {
   DEFAULT_WORKSPACE_ID,
   LARGE_CONTEXT_WINDOW,
   SCHEMA_VERSION,
+  SETTINGS_SCHEMA_VERSION,
   WORKSPACE_COLORS,
   type AppSettings,
   type Session,
@@ -187,7 +188,18 @@ export function migrateStore(data: StoreShape): boolean {
   }
   if (dropRetiredLensState(data)) changed = true
   if (dropRetiredQueueAutomation(data)) changed = true
+  if (migrateNewSessionDefaults(data)) changed = true
   return changed
+}
+
+function migrateNewSessionDefaults(data: StoreShape): boolean {
+  const s = data.settings as Partial<AppSettings>
+  if (s.schemaVersion === undefined || s.schemaVersion >= SETTINGS_SCHEMA_VERSION) return false
+  if (s.schemaVersion < 2 && s.thinking === 'high') s.thinking = 'medium'
+  if (s.schemaVersion < 3 && s.autoCompactIdle === false) s.autoCompactIdle = true
+  if (s.model === 'default') s.model = 'opus'
+  s.schemaVersion = SETTINGS_SCHEMA_VERSION
+  return true
 }
 
 function dropRetiredQueueAutomation(data: StoreShape): boolean {

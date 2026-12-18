@@ -1,13 +1,17 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { shell } from 'electron'
 import type {
   BrowserAnnotateApi,
   BrowserFindStep,
   BrowserMenuApi,
   BrowserNavTarget,
-  BrowserViewportPreset,
+  BrowserSizeChoice,
   BrowserWheel,
   BrowserWindowTarget,
-  BrowserZoomStep
+  BrowserZoomStep,
+  ChromeExtensionStatus,
+  ExtensionAskPress,
+  ExtensionStore
 } from '@shared/protocol'
 import type { BrowserAnnotator } from '../../ports'
 import type { HandlerContext, HandlersFor } from '../handler-context'
@@ -29,6 +33,7 @@ type BrowserCommand =
   | 'browserSavedSites'
   | 'browserForgetSite'
   | 'browserSetKeepCookies'
+  | 'browserSetAppKeepCookies'
   | 'browserSetChrome'
   | 'browserClearData'
   | 'browserFind'
@@ -44,11 +49,16 @@ type BrowserCommand =
   | 'browserAnnotateBoxes'
   | 'browserPageScroll'
   | 'browserWatchScroll'
+  | 'chromeExtensionStatus'
+  | 'chromeExtensionShowFolder'
+  | 'chromeExtensionOpenStore'
+  | 'chromeExtensionAnswerAsk'
 
 export function browserHandlers(ctx: HandlerContext): HandlersFor<BrowserCommand> {
   return {
     ...menuHandlers(ctx),
     ...annotateHandlers(ctx),
+    ...chromeExtensionHandlers(ctx),
     browserList: () => {
       ctx.browser.annotate.reset()
       return ctx.browser.list()
@@ -67,13 +77,14 @@ export function browserHandlers(ctx: HandlerContext): HandlersFor<BrowserCommand
     browserGuestAttached: (pageId: string, webContentsId: number) => ctx.browser.guestAttached(pageId, webContentsId),
     browserCursorArrived: (seq: number) => ctx.browser.cursorArrived(seq),
     browserTakeOver: (pageId: string) => ctx.browser.takeOver(pageId),
-    browserSetViewport: (pageId: string, preset: BrowserViewportPreset | null) => ctx.browser.setViewport(pageId, preset),
+    browserSetViewport: (pageId: string, size: BrowserSizeChoice) => ctx.browser.setViewport(pageId, size),
     browserZoom: (pageId: string, step: BrowserZoomStep) => ctx.browser.zoom(pageId, step),
     browserSnapshot: (pageId: string) => ctx.browser.snapshot(pageId),
     browserSavedSites: (projectId: string) => ctx.manager.projectAdmin.browserSavedSites(projectId),
     browserForgetSite: (projectId: string, host: string) => ctx.manager.projectAdmin.browserForgetSite(projectId, host),
-    browserSetKeepCookies: (projectId: string, on: boolean) => ctx.manager.projectAdmin.browserSetKeepCookies(projectId, on),
-    browserSetChrome: (projectId: string, on: boolean) => ctx.manager.projectAdmin.browserSetChrome(projectId, on),
+    browserSetKeepCookies: (projectId: string, on: boolean | null) => ctx.manager.projectAdmin.browserSetKeepCookies(projectId, on),
+    browserSetAppKeepCookies: (on: boolean) => ctx.manager.projectAdmin.browserSetAppKeepCookies(on),
+    browserSetChrome: (projectId: string, on: boolean | null) => ctx.manager.projectAdmin.browserSetChrome(projectId, on),
     browserClearData: (projectId: string) => ctx.manager.projectAdmin.browserClearData(projectId)
   }
 }
@@ -87,6 +98,23 @@ function menuHandlers(ctx: HandlerContext): HandlersFor<Extract<BrowserCommand, 
     browserForgetHistory: (pageId: string, url: string) => ctx.browser.menu.forgetHistory(pageId, url),
     browserCancelDownload: (id: string) => ctx.browser.menu.cancelDownload(id),
     browserShowDownload: (id: string) => ctx.browser.menu.showDownload(id)
+  }
+}
+
+const NO_EXTENSION: ChromeExtensionStatus = { connected: false, folder: '' }
+
+function chromeExtensionHandlers(ctx: HandlerContext): HandlersFor<Extract<BrowserCommand, `chromeExtension${string}`>> {
+  return {
+    chromeExtensionStatus: () => ctx.chromeExtension?.status() ?? NO_EXTENSION,
+    chromeExtensionShowFolder: async () => {
+      const folder = ctx.chromeExtension?.status().folder
+      if (folder) await shell.openPath(folder)
+    },
+    chromeExtensionOpenStore: async (store: ExtensionStore) => {
+      const page = ctx.chromeExtension?.storePage(store)
+      if (page) await shell.openExternal(page)
+    },
+    chromeExtensionAnswerAsk: (requestId: string, press: ExtensionAskPress) => ctx.manager.gates.extensionAsks.press(requestId, press)
   }
 }
 

@@ -4,6 +4,7 @@ import { isolatedIn, sessionRoot, type Session } from '@shared/protocol'
 import { isClaudeSession } from '@shared/engines'
 import { parseProviderModel } from '@shared/providers'
 import { useStore } from '../../store'
+import { vcsOf } from '../../store/slices/review-vcs'
 import { asideTokens } from '../../store/aside-selectors'
 import { sessionEngineOf } from '../../store/context-window'
 import { remoteOffered } from '../../store/remote-status'
@@ -18,10 +19,11 @@ import { Beside } from './Beside'
 import { AddedFolderRows } from './AddedFolderRows'
 import { FoldersPanel } from '../composer/FoldersPanel'
 import { useFolders } from '../composer/folders'
-import { CardPop, ConnectorsSection, McpPop, SchedulePop, SchedulesSection, type OpenCtl } from './DetailsLists'
+import { CardPop, McpSection, McpPop, SchedulePop, SchedulesSection, type OpenCtl } from './DetailsLists'
 import { keyTip } from '../lib/chords'
 import { useT } from '../../i18n'
 import { Button } from '../controls'
+import { prHost } from '../review/reviewLogic'
 
 const G = ({ children }: { children: React.ReactNode }) => (
   <svg className="g" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
@@ -139,7 +141,7 @@ function CostPop({ sessionId, close }: { sessionId: string; close: () => void })
 function ChangesSection({ session }: { session: Session }) {
   const sid = session.id
   const ch = useStore((s) => s.changes[sid])
-  const vcs = useStore((s) => s.reviewVcs.vcs)
+  const vcs = useStore((s) => vcsOf(s, sid))
   const watch = useStore((s) => s.watchSessionChanges)
   const unwatch = useStore((s) => s.unwatchSessionChanges)
   const probe = useStore((s) => s.probeReviewVcs)
@@ -154,7 +156,7 @@ function ChangesSection({ session }: { session: Session }) {
   if (!ch?.isGit) return null
   const own = !!isolatedIn(session)
   const files = ch.files.length
-  const why = !vcs ? null : !vcs.remote ? t('chrome.details.noRemote') : !vcs.gh ? t('chrome.details.needsGh') : null
+  const why = !vcs ? null : !vcs.remote ? t('chrome.details.noRemote') : !vcs.gh ? t('chrome.details.needsGh', prHost(vcs.gitlab)) : null
   return (
     <section className="dtl-sec">
       <div className="dtl-sh" data-tip={own ? undefined : t('chrome.details.othersEdits')}>
@@ -183,10 +185,10 @@ function ChangesSection({ session }: { session: Session }) {
             aria-disabled={!!why}
             data-tip={why ?? undefined}
             onClick={() => {
-              if (!why) void openReview('commit')
+              if (!why) void openReview('pr')
             }}
           >
-            {t('chrome.details.draftPr')}
+            {t('chrome.details.draftPr', prHost(vcs?.gitlab))}
           </Button>
         )}
       </div>
@@ -222,7 +224,7 @@ export function DetailsPanel({ sessionId }: { sessionId: string }) {
     <div className="dtl-body">
       <WhereRows session={session} ctl={ctl} />
       {claude && <CostRow sessionId={sessionId} ctl={ctl} />}
-      {claude && <ConnectorsSection mcp={mcp} ctl={ctl} />}
+      {claude && <McpSection mcp={mcp} ctl={ctl} />}
       <SchedulesSection session={session} ctl={ctl} />
       <ChangesSection session={session} />
       {open && (

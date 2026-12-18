@@ -661,7 +661,7 @@
   cursor: text;
 }
 .sheet.tf .field.w-time[aria-expanded='true'] {
-  box-shadow: var(--ring-input);
+  border-color: var(--focus-line);
 }
 .sheet.tf .days {
   display: inline-flex;

@@ -1,4 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { ENGINE_NAME } from '@shared/engines'
+import { sessionEngineOf } from '../../store/context-window'
 import type { AsideLookup, AsideLookupAnswer } from '@shared/protocol'
 import { useStore } from '../../store'
 import type { AsideEntry } from '../../store/types'
@@ -60,6 +62,7 @@ export function AsideTrail({ lookups }: { lookups: AsideLookup[] }) {
 
 export function AsideWebCard({ sessionId, lookup }: { sessionId: string; lookup: AsideLookup }) {
   const t = useT()
+  const engine = useStore((s) => ENGINE_NAME[sessionEngineOf(s, sessionId)])
   const answer = useStore((s) => s.answerAsideLookup)
   const pick = (a: AsideLookupAnswer) => () => answer(sessionId, lookup.id, a)
   if (lookup.kind === 'search')
@@ -96,7 +99,7 @@ export function AsideWebCard({ sessionId, lookup }: { sessionId: string; lookup:
   }
   return (
     <DecisionCard className="aside-card">
-      <DcHead kind="shield">{t('thread.approval.title.useWebsite', { engine: 'Claude' })}</DcHead>
+      <DcHead kind="shield">{t('thread.approval.title.useWebsite', { engine })}</DcHead>
       <SiteWell url={lookup.target} />
       <div className="dc-acts">
         <AllowSplit primary={primary} items={items} primaryAttrs={ownKeyTip(ENTER)} />

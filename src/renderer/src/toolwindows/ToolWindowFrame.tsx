@@ -71,13 +71,13 @@ export function ToolWindowFrame({
   )
   return (
     <div className={aside ? 'tw-frame has-aside' : 'tw-frame'} data-tool={tool}>
-      {aside ? (
+      {aside === undefined ? (
+        main
+      ) : (
         <>
-          <div className="tw-aside">{aside}</div>
+          {aside && <div className="tw-aside">{aside}</div>}
           <div className="tw-main">{main}</div>
         </>
-      ) : (
-        main
       )}
     </div>
   )

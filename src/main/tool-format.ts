@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ActionKind, CodeReviewCall, NextStep } from '@shared/protocol'
-import { CROSS_AGENT_TOOL, READ_REPLY_TOOL, REPORT_CODE_REVIEW_TOOL, WRAP_UP_TOOL, classify, engineAgentType } from '@shared/tool-kind'
+import { CROSS_AGENT_TOOL, READ_REPLY_TOOL, REPORT_CODE_REVIEW_TOOL, START_WORKFLOW_TOOL, STOP_SESSION_TOOL, WRAP_UP_TOOL, classify, engineAgentType } from '@shared/tool-kind'
 import { bashTitle } from './bash-title'
 import { messageParts, sendOutcome } from './message-card'
-import { browserSubtitle, isBrowserTool, isChromeTool } from './browser/tool-rows'
+import { browserSubtitle, isBrowserTool, isChromeExtTool, isChromeTool } from './browser/tool-rows'
 import { isTerminalTool, terminalDetail, terminalSubtitle } from './terminal/tool-rows'
 import { computerLabel, computerSubtitle } from './computer/tool-rows'
 import { parseWorkflowMeta } from './transcript/workflow-meta'
@@ -48,13 +48,16 @@ const LABEL_BY_TOOL: Record<string, string> = {
   EnterPlanMode: 'Plan mode',
   [WRAP_UP_TOOL]: 'Next step',
   [READ_REPLY_TOOL]: 'Session reply',
+  [STOP_SESSION_TOOL]: 'Stop session',
   [REPORT_CODE_REVIEW_TOOL]: 'Code review',
-  [CROSS_AGENT_TOOL]: 'Agent'
+  [CROSS_AGENT_TOOL]: 'Agent',
+  [START_WORKFLOW_TOOL]: 'Workflow'
 }
 
 export function label(toolName: string): string {
   if (toolName.includes('send_message_to_session')) return 'Message'
   if (isBrowserTool(toolName)) return 'Browser'
+  if (isChromeExtTool(toolName)) return 'Your browser'
   if (isChromeTool(toolName)) return 'Chrome'
   if (isTerminalTool(toolName)) return 'Terminal'
   return LABEL_BY_TOOL[toolName] ?? computerLabel(toolName) ?? toolName
@@ -88,6 +91,8 @@ function runCommandTitle(toolName: string, i: Record<string, unknown>): string {
   return nonBlank(i.description) ?? bashTitle(i.command) ?? 'Run command'
 }
 
+const CLAUDE_SHAPE: Record<string, string> = { [CROSS_AGENT_TOOL]: 'Agent', [START_WORKFLOW_TOOL]: 'Workflow' }
+
 export function summarize(
   toolName: string,
   input: Record<string, unknown> | undefined,
@@ -95,7 +100,7 @@ export function summarize(
 ): string {
   const i = input ?? {}
   if (toolName.includes('send_message_to_session')) return nonBlank(i.title) ?? `→ ${i.target ?? ''}`
-  switch (toolName === CROSS_AGENT_TOOL ? 'Agent' : toolName) {
+  switch (CLAUDE_SHAPE[toolName] ?? toolName) {
     case 'SendMessage':
       return nonBlank(i.summary) ?? `→ ${resolveAgent(String(i.to ?? ''))}`
     case 'Monitor':

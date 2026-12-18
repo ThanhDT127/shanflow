@@ -33,6 +33,7 @@ export class ProjectsStore {
     this.data.sessions = this.data.sessions.filter((s) => s.projectId !== id)
     this.data.groups = this.data.groups.filter((g) => g.projectId !== id)
     this.data.projectLinks = this.data.projectLinks.filter((l) => l.a !== id && l.b !== id)
+    this.data.worktrees = this.data.worktrees.filter((w) => w.projectId !== id)
     this.persist.flush()
   }
 }

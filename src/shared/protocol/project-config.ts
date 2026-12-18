@@ -9,25 +9,35 @@ export interface PermissionRuleInfo {
   savedAt?: number
 }
 
-export interface ProjectHookInfo {
+export type ConfigOrigin = 'project' | 'local' | 'user' | 'plugin' | 'managed'
+
+export type ConfigScope = 'app' | 'project'
+
+export type ScaffoldKind = 'command' | 'agent' | 'hook'
+
+export interface ConfigHook {
   event: string
   matcher: string
   command: string
-  source: string
+  origin: ConfigOrigin
+  file: string
+  plugin?: string
+  off?: true
+  untrusted?: true
 }
 
-export interface ProjectConfigEntry {
-  kind: 'command' | 'agent'
+export interface ConfigEntry {
   name: string
   description: string
-  path: string
-  relPath: string
+  origin: ConfigOrigin
+  file: string
+  plugin?: string
 }
 
-export interface ProjectAutomation {
-  hooks: ProjectHookInfo[]
-  commands: ProjectConfigEntry[]
-  agents: ProjectConfigEntry[]
+export interface HooksAndCommands {
+  hooks: ConfigHook[]
+  commands: ConfigEntry[]
+  agents: ConfigEntry[]
 }
 
 export interface MemoryFileInfo {
@@ -85,8 +95,9 @@ export interface ProjectConfigApi {
   getMemoryInfo(projectId: string): Promise<MemoryInfo>
   listPermissionRules(projectId: string): Promise<PermissionRuleInfo[]>
   removePermissionRule(projectId: string, toolName: string): Promise<PermissionRuleInfo[]>
-  getProjectAutomation(projectId: string): Promise<ProjectAutomation>
-  scaffoldConfigEntry(projectId: string, kind: 'command' | 'agent'): Promise<string>
+  hooksAndCommands(projectId: string, engine: 'claude' | 'codex', scope: ConfigScope): Promise<HooksAndCommands>
+  scaffoldConfigEntry(projectId: string, kind: ScaffoldKind, scope: ConfigScope): Promise<string>
+  removeConfigEntry(projectId: string, path: string): Promise<void>
   openConfigFile(projectId: string, path: string): Promise<void>
   createInstructionFile(projectId: string, file: InstructionFileKey): Promise<string>
   openCodexConfig(): Promise<void>

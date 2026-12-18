@@ -12,6 +12,44 @@ export function skillsPatch(v: string[] | null): OptionPatch {
   return { skills: v }
 }
 
+export function skillsOffOf(overrides: OptionOverrides | undefined): string[] | undefined {
+  return overrides?.skillsOff
+}
+
+export function skillsOffPatch(off: string[] | null): OptionPatch {
+  return { skillsOff: off, skills: null }
+}
+
+export function isSkillOn(name: string, off: readonly string[]): boolean {
+  return !off.includes(name)
+}
+
+export function migrateOff(picked: readonly string[], found: readonly string[]): string[] {
+  return found.filter((n) => !picked.includes(n))
+}
+
+export function migrationPatch(overrides: OptionOverrides | undefined, found: readonly string[]): OptionPatch | null {
+  const picked = overrides?.skills
+  return picked !== undefined && overrides?.skillsOff === undefined ? skillsOffPatch(migrateOff(picked, found)) : null
+}
+
+export function tierOff(overrides: OptionOverrides | undefined, found: readonly string[]): string[] | undefined {
+  return overrides?.skillsOff ?? (overrides?.skills && migrateOff(overrides.skills, found))
+}
+
+export function effectiveOff(
+  sessionOverrides: OptionOverrides | undefined,
+  projectOverrides: OptionOverrides | undefined,
+  found: readonly string[]
+): string[] {
+  return tierOff(sessionOverrides, found) ?? tierOff(projectOverrides, found) ?? []
+}
+
+export function switchSkills(off: readonly string[], names: readonly string[], on: boolean): string[] {
+  const rest = off.filter((n) => !names.includes(n))
+  return on ? rest : [...rest, ...names]
+}
+
 export type SkillTierState = 'inherit' | 'none' | 'pick'
 export function tierState(v: string[] | undefined): SkillTierState {
   return v === undefined ? 'inherit' : v.length === 0 ? 'none' : 'pick'

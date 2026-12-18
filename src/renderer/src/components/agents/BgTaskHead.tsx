@@ -6,8 +6,10 @@ export function BgTaskHead({
   name,
   parentName,
   onBack,
+  lead,
   controls
 }: {
+  lead?: ReactNode
   name: string
   parentName: string | undefined
   onBack?: (() => void) | undefined
@@ -17,6 +19,7 @@ export function BgTaskHead({
   const backTo = parentName ?? t('schedules.bg.title')
   return (
     <div className="bt-head">
+      {lead}
       {onBack && (
         <button className="back-btn" data-tip={t('schedules.bg.backTo', { name: backTo })} aria-label={t('schedules.bg.backTo', { name: backTo })} onClick={onBack}>
           <svg viewBox="0 0 12 12">

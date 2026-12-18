@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { PANEL_FLOOR_PX, THREAD_MIN_PX } from './mode'
+import { LIST_RANGE, type ListTool, type ListWidth } from './listRange'
 
 export type WidthSlot = 'dock' | 'float' | 'list'
 
@@ -25,19 +26,6 @@ const FLOAT_ROOM = '100% - var(--main-left, 0px) - var(--dock-track, 0px)'
 export const floatWidth = (tool: string, opening: string): string =>
   `max(${PANEL_FLOOR_PX}px, min(${toolWidth(tool, 'float', `min(${opening}, calc(${FLOAT_ROOM} - ${THREAD_MIN_PX}px))`)}, calc(${FLOAT_ROOM})))`
 
-export interface ListRange {
-  min: number
-  max: number
-  opening: number
-}
-
-export const listWidth = (tool: string, r: ListRange): string =>
-  `clamp(${r.min}px, ${toolWidth(tool, 'list', `${r.opening}px`)}, ${r.max}px)`
-
-export function storedWidth(tool: string, slot: WidthSlot): number | null {
-  return read()[`${tool}.${slot}`] ?? null
-}
-
 export function setToolWidth(tool: string, slot: WidthSlot, px: number | null): void {
   const all = read()
   const key = `${tool}.${slot}`
@@ -57,4 +45,35 @@ export function restoreToolWidths(): void {
     const [tool, slot] = key.split('.') as [string, WidthSlot]
     document.documentElement.style.setProperty(widthVar(tool, slot), `${px}px`)
   }
+}
+
+const listWidths = new Map<ListTool, ListWidth>()
+
+export function toolListWidth(tool: ListTool): ListWidth {
+  let w = listWidths.get(tool)
+  if (!w) {
+    const range = LIST_RANGE[tool]
+    w = {
+      tool,
+      range,
+      css: `clamp(${range.min}px, ${toolWidth(tool, 'list', `${range.opening}px`)}, ${range.max}px)`,
+      set: (px) => setToolWidth(tool, 'list', px)
+    }
+    listWidths.set(tool, w)
+  }
+  return w
+}
+
+const LIST_OFF_KEY = 'listOff'
+
+export function readListOff(): Record<string, boolean> {
+  try {
+    return JSON.parse(localStorage.getItem(LIST_OFF_KEY) ?? '{}') as Record<string, boolean>
+  } catch {
+    return {}
+  }
+}
+
+export function saveListOff(off: Record<string, boolean>): void {
+  localStorage.setItem(LIST_OFF_KEY, JSON.stringify(off))
 }

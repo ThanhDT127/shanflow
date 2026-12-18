@@ -35,6 +35,21 @@ export function agyConversationId(agentSessionId: string): string {
   return conversationId
 }
 
+export const AGY_MIN_VERSION = '1.5.30'
+
+const releaseOf = (version: string | undefined): number[] | undefined => {
+  const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(version?.trim() ?? '')
+  return m ? m.slice(1).map(Number) : undefined
+}
+
+export function agyTooOld(version: string | undefined): boolean {
+  const found = releaseOf(version)
+  const min = releaseOf(AGY_MIN_VERSION)!
+  if (!found) return false
+  const at = found.findIndex((n, i) => n !== min[i])
+  return at >= 0 && found[at]! < min[at]!
+}
+
 export const AGY_INSTALL_CMD = {
   posix: 'curl -fsSL https://antigravity.google/cli/install.sh | bash',
   windows: 'irm https://antigravity.google/cli/install.ps1 | iex'
@@ -43,6 +58,4 @@ export const AGY_INSTALL_CMD = {
 export const AGY_LOGOUT_CMD = '/logout'
 
 export const AGY_SIGNED_OUT_MESSAGE = 'Antigravity is signed out. Sign in with Google in Settings → Antigravity.'
-
-export const isAgyVerifyReply = (text: string): boolean => /^\W*verification required\W*$/i.test(text.trim())
 
