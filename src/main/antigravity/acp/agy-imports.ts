@@ -31,6 +31,9 @@ function agyIdOf(cid: string): string | undefined {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
+/** The id agy itself uses for a conversation: ShanFlow's acp_<hex> ids are its uuid without dashes. */
+export const agyNativeId = (cid: string): string => agyIdOf(cid) ?? cid
+
 export const importedEntries = (steps: readonly AcpStep[]): LedgerEntry[] =>
   steps.filter(isUserStep).map((s) => ({ anchor: s.id, kind: 'prompt', turnId: AGY_IMPORTED_TURN }))
 

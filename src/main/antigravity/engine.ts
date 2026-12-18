@@ -2,7 +2,7 @@
 import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { agyConversationId, agyThoughtLevel, agyWireModel } from '@shared/antigravity'
+import { AGY_PREFIX, agyConversationId, agyThoughtLevel, agyWireModel } from '@shared/antigravity'
 import type { AgyTerminalRun, AsideQuestion, EngineAuth, EngineRecheck, SupportedModel } from '@shared/protocol'
 import { logger } from '../platform/logger'
 import { psProcessTable } from '../platform/process-table'
@@ -27,9 +27,10 @@ import { AcpPalette } from './acp/palette'
 import { AgyPlugins } from './acp/plugins'
 import { acpEnv, spawnAgy, type SpawnAgy } from './acp/process'
 import { AcpRecordStore } from './acp/record'
-import { AgyImports } from './acp/agy-imports'
+import { AgyImports, agyNativeId } from './acp/agy-imports'
 import { AgyOwnSessions } from './acp/own-sessions'
-import { agyAccountEmail, agyDataDir, agyHistoryDirs } from './local/agy-data'
+import { agyAccountEmail, agyDataDir, agyHistoryDirs, findConversationFile } from './local/agy-data'
+import type { NativeHome } from '../session/native-home'
 import { AgySummaries } from './local/summaries'
 import { AcpRemote } from './acp/remote'
 import { AcpRun, type AcpRunDeps } from './acp/run'
@@ -199,6 +200,15 @@ export class AntigravityEngine implements ExternalEnginePort, CrossAgentRunner {
     this.spentBySession.delete(sessionId)
     this.appTools.dropSession(sessionId)
     void this.sessions.drop(sessionId)
+  }
+
+  public nativeHome(agentSessionId: string): NativeHome {
+    if (!agentSessionId.startsWith(AGY_PREFIX)) return {}
+    const cid = agyNativeId(agyConversationId(agentSessionId))
+    const file = findConversationFile(agyHistoryDirs(this.deps.env.HOME ?? homedir(), this.deps.env, this.devOverrides), cid)
+    const located = this.locate()
+    const resume = located.kind === 'found' ? { bin: located.path, args: ['--resume', cid] } : undefined
+    return { ...(file ? { file } : {}), ...(resume ? { resume } : {}) }
   }
 
   public dispose(): Promise<void> | undefined {
