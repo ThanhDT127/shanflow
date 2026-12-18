@@ -1,4 +1,4 @@
-// Launches a packaged app with a DevTools port and fails unless its window renders: the title is ShanFlow, the
+// Launches a packaged app with a DevTools port and fails unless its window renders: the title is ShanFlow (or "ShanFlow — <pane>"), the
 // page has buttons, and no uncaught error was thrown.
 // Usage: node render-check.mjs <app executable>
 import { spawn, execFileSync } from 'node:child_process'
@@ -91,5 +91,6 @@ page.close()
 quit()
 const result = { ...seen, errors: page.errors }
 console.log(JSON.stringify(result))
-if (seen.title !== TITLE || seen.buttons === 0 || page.errors.length) fail('the app did not render as expected')
+const titled = seen.title === TITLE || seen.title.startsWith(`${TITLE} — `)
+if (!titled || seen.buttons === 0 || page.errors.length) fail('the app did not render as expected')
 process.exit(0)

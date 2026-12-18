@@ -746,7 +746,7 @@
   "aside.all": "Mọi chat phụ",
   "approval.access.label": "{label}:",
   "extAsk.title": "Trình duyệt của bạn chưa được kết nối",
-  "extAsk.note": "Hãy thêm tiện ích ShanFlow, hoặc tiếp tục với trình duyệt trong ứng dụng, nơi không có các phiên đăng nhập của bạn.",
+  "extAsk.note": "Hãy thêm tiện ích ShanFlow, hoặc tiếp tục với trình duyệt trong ứng dụng.",
   "extAsk.waiting": "Đang chờ tiện ích kết nối…",
   "extAsk.inApp": "Dùng trình duyệt trong ứng dụng",
   "extAsk.inAppTip": "Dùng trình duyệt trong ứng dụng cho phần còn lại của phiên này",

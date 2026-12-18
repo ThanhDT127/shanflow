@@ -746,7 +746,7 @@
   "aside.all": "All side chats",
   "approval.access.label": "{label}:",
   "extAsk.title": "Your browser isn't connected",
-  "extAsk.note": "Add the ShanFlow extension, or carry on in the in-app browser, which doesn't have your sign-ins.",
+  "extAsk.note": "Add the ShanFlow extension, or carry on in the in-app browser.",
   "extAsk.waiting": "Waiting for the extension to connect…",
   "extAsk.inApp": "Use the in-app browser",
   "extAsk.inAppTip": "Use the in-app browser for the rest of this session",
