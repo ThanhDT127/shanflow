@@ -37,7 +37,7 @@ import {
   proposeStdinAnswers,
   steerSmartRun
 } from './agent-adapter'
-import { defaultPorts, toolWindowPorts, wirePhone } from './wiring'
+import { defaultPorts, toolWindowPorts, wirePhone, withPhase3 } from './wiring'
 import { getContextStats } from './stats/context-stats'
 import { getUsageStats } from './stats/usage-stats'
 import { UsageStatsCache } from './stats/usage-stats-cache'
@@ -188,7 +188,7 @@ const forgetClaude = (): void => {
 }
 const ctx: HandlerContext = {
   manager,
-  phone: wirePhone({ handlers: () => handlers, emit, observe: observeForPhone }),
+  phone: wirePhone({ handlers: withPhase3(() => handlers, () => ctx, emit), emit, observe: observeForPhone, modeOf: (s) => manager.permissionModeOf(s), statusOf: (id) => manager.liveStatus(id), projectOf: (id) => ports.sessionStore.getSession(id)?.projectId, projectOfAgent: (aid) => ports.sessionStore.listSessions().find((s) => s.agentSessionId === aid)?.projectId }),
   sessionStore: ports.sessionStore,
   projectStore: ports.projectStore,
   projectLinkStore: ports.projectLinks!,

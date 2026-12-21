@@ -1,13 +1,16 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { isAbsolute } from 'node:path'
 import {
+  CHECK_IN_AFTER,
   DEFAULT_SETTINGS,
   FONT_SIZE_KEYS,
   FONT_SIZE_RANGE,
+  isRunOnlyEffort,
   type AppSettings,
   type ModelId,
   type OptionPatch,
   type Project,
+  type RunOnlyEffort,
   type Session
 } from '@shared/protocol'
 import { ENGINE_IDS } from '@shared/engines'
@@ -92,7 +95,6 @@ function validateFontSizes(merged: AppSettings): void {
 }
 
 const SAVED_EFFORTS: readonly string[] = ['low', 'medium', 'high', 'extra']
-const isWorkflowTier = (t: string | undefined): boolean => t === 'max' || t === 'ultra'
 
 function validateEngineKeys(merged: AppSettings): void {
   if (merged.codexThinking !== undefined && !SAVED_EFFORTS.includes(merged.codexThinking)) delete merged.codexThinking
@@ -100,16 +102,24 @@ function validateEngineKeys(merged: AppSettings): void {
   if (merged.newSessionEngine !== undefined && !ENGINE_IDS.includes(merged.newSessionEngine)) delete merged.newSessionEngine
   if (merged.outputStyle !== undefined && typeof merged.outputStyle !== 'string') delete merged.outputStyle
   if (merged.computerUse !== undefined && merged.computerUse !== 'on' && merged.computerUse !== 'off') delete merged.computerUse
+  validateCheckIn(merged)
   if (merged.language !== undefined && !isLanguagePref(merged.language)) delete merged.language
+}
+
+function validateCheckIn(merged: AppSettings): void {
+  const v: unknown = merged.checkInAfter
+  if (v === undefined) return
+  if (typeof v !== 'number' || !Number.isFinite(v)) delete merged.checkInAfter
+  else merged.checkInAfter = Math.min(CHECK_IN_AFTER.max, Math.max(CHECK_IN_AFTER.min, Math.round(v)))
 }
 
 function withoutWorkflowTiers(partial: Partial<AppSettings>): Partial<AppSettings> {
   const { thinking, codexThinking, antigravityThinking, ...rest } = partial
   return {
     ...rest,
-    ...(thinking !== undefined && !isWorkflowTier(thinking) ? { thinking } : {}),
-    ...(codexThinking !== undefined && !isWorkflowTier(codexThinking) ? { codexThinking } : {}),
-    ...(antigravityThinking !== undefined && !isWorkflowTier(antigravityThinking) ? { antigravityThinking } : {})
+    ...(thinking !== undefined && !isRunOnlyEffort(thinking) ? { thinking } : {}),
+    ...(codexThinking !== undefined && !isRunOnlyEffort(codexThinking) ? { codexThinking } : {}),
+    ...(antigravityThinking !== undefined && !isRunOnlyEffort(antigravityThinking) ? { antigravityThinking } : {})
   }
 }
 
@@ -119,7 +129,7 @@ function validatePaths(merged: AppSettings): void {
 }
 
 export class SettingsStore {
-  private ephemeralEffort = new Map<string, 'max' | 'ultra'>()
+  private ephemeralEffort = new Map<string, RunOnlyEffort>()
   private readonly saved: Array<() => void> = []
 
   public constructor(private readonly persist: Persistence) {}
@@ -163,7 +173,7 @@ export class SettingsStore {
     const session = this.data.sessions.find((s) => s.id === sessionId)
     if (!session) return undefined
     let toPersist = patch
-    if (patch.thinking === 'max' || patch.thinking === 'ultra') {
+    if (isRunOnlyEffort(patch.thinking)) {
       this.ephemeralEffort.set(sessionId, patch.thinking)
       const { thinking: _ephemeral, ...rest } = patch
       toPersist = rest
@@ -175,7 +185,7 @@ export class SettingsStore {
     return session
   }
 
-  public getEphemeralEffort(sessionId: string): 'max' | 'ultra' | undefined {
+  public getEphemeralEffort(sessionId: string): RunOnlyEffort | undefined {
     return this.ephemeralEffort.get(sessionId)
   }
 

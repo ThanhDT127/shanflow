@@ -116,7 +116,7 @@ export function AsideStatus({ entry }: { entry: AsideEntry }) {
   const card = entry.lookups.find((l) => l.state === 'asking')
   const now = useNow(!card)
   const secs = fmtDuration(Math.max(0, Math.floor((now - entry.askedAt!) / 1000)))
-  const meta = entry.spent ? `${t('thread.thinking.tokens', { tokens: fmtAsideCost(entry.spent) })} · ${secs}` : secs
+  const meta = entry.spent ? `${t('thread.thinking.tokens', { count: entry.spent, tokens: fmtAsideCost(entry.spent) })} · ${secs}` : secs
   if (card) {
     const why = t('thread.band.why.permissionFor', { command: card.kind === 'search' ? t('thread.aside.webSearch') : card.label })
     return <Band state="awaiting" word={null} meta={meta} held={{ what: t('thread.band.waitingOnYou'), why }} />

@@ -167,6 +167,7 @@ export const messagingEvents: EventHandlers<
       from: e.from,
       ...(e.title ? { title: e.title } : {}),
       ...(e.needsResponse !== undefined ? { needsResponse: e.needsResponse } : {}),
+      ...(e.delivery ? { delivery: e.delivery } : {}),
       ...(e.nest ? { nest: e.nest } : {})
     })
     if (!e.nest || e.nest.kind === 'brief') set((s) => requestSnap(s, sid))
@@ -179,7 +180,7 @@ export const messagingEvents: EventHandlers<
     const send = {
       sendId: e.sendId,
       targetTitle: e.targetTitle,
-      queued: e.queued,
+      outcome: e.outcome,
       at: Date.now(),
       trusted: e.trusted,
       relation: e.relation
@@ -250,6 +251,7 @@ export const messagingEvents: EventHandlers<
       needsResponse: e.needsResponse,
       checkIn: e.checkIn,
       mentioned: e.mentioned,
+      delivery: e.delivery,
       status: 'pending'
     })
   },

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { ScheduleView, Session } from '@shared/protocol'
 import { useStore } from '../../store'
 import { repeatsOf, taskOfRun } from '../../store/schedule-selectors'
@@ -7,10 +7,13 @@ import { ScheduleClock } from '../icons'
 import { CapCard } from '../composer/CapList'
 import { HEALTH_LINE, McpPanel, detailOf, shortName } from '../composer/McpPanel'
 import type { McpHealth, SessionMcp } from '../composer/useSessionMcp'
+import { STATE_TEXT } from '../mcp/mcp-list-copy'
+import type { RowSignIns } from '../mcp/useRowSignIns'
+import { withSignIn } from './mcp-sign-in-row'
 import { nextInLine } from '../sidebar/schedule-words'
 import { whenPhrase } from '../schedules/when-phrase'
 import { RepeatSection, TaskSection } from '../titlebar/ScheduleChip'
-import { useT } from '../../i18n'
+import { getT, useT } from '../../i18n'
 
 export interface OpenCtl {
   isOpen(key: string): boolean
@@ -19,23 +22,46 @@ export interface OpenCtl {
 
 const SHOWN = 4
 
-const rank = (h: McpHealth | undefined): number => (h === 'fail' || h === 'auth' ? 0 : h === 'ok' ? 1 : 2)
+export type RowHealth = McpHealth | 'unknown'
 
-function Health({ h }: { h: McpHealth }) {
+export interface McpRow {
+  name: string
+  label: string
+  health: RowHealth
+  tip: string
+  end?: ReactNode
+  line2?: ReactNode
+}
+
+const rank = (h: RowHealth): number => (h === 'fail' || h === 'auth' ? 0 : h === 'ok' ? 1 : 2)
+
+function Health({ h }: { h: RowHealth }) {
   const t = useT()
+  if (h === 'unknown') return <span className="q">{t('chrome.details.unknown')}</span>
   if (h === 'fail' || h === 'auth')
     return (
       <>
-        <span className="bad">{t(h === 'fail' ? 'chrome.details.failed' : 'chrome.details.needsAuth')}</span>
+        <span className="bad">{h === 'fail' ? t('chrome.details.failed') : STATE_TEXT['needs-auth']}</span>
         <span className="dot fail" />
       </>
     )
   return <span className={h === 'ok' ? 'dot ok' : 'dot'} />
 }
 
-export function McpSection({ mcp, ctl }: { mcp: SessionMcp; ctl: OpenCtl }) {
+export function claudeRows(mcp: SessionMcp, signIns: RowSignIns): McpRow[] {
+  const t = getT()
+  return mcp.servers.flatMap((s) => {
+    const h = mcp.health(s)
+    if (!h) return []
+    const why = h === 'fail' ? mcp.reason(s) : undefined
+    const row = { name: s.name, label: shortName(s), health: h, tip: why ? t('chrome.details.failedWhy', { why }) : HEALTH_LINE[h] }
+    return [withSignIn(row, s, signIns, 'claude.ai')]
+  })
+}
+
+export function McpSection({ rows, ctl, onEdit }: { rows: McpRow[]; ctl: OpenCtl; onEdit?: () => void }) {
   const [more, setMore] = useState(false)
-  const on = mcp.servers.filter((s) => mcp.health(s)).sort((a, b) => rank(mcp.health(a)) - rank(mcp.health(b)))
+  const on = [...rows].sort((a, b) => rank(a.health) - rank(b.health))
   const folds = on.length > SHOWN + 1
   const t = useT()
   return (
@@ -48,32 +74,28 @@ export function McpSection({ mcp, ctl }: { mcp: SessionMcp; ctl: OpenCtl }) {
           aria-haspopup="dialog"
           aria-expanded={ctl.isOpen('mcp')}
           data-tip={t('chrome.details.editMcp')}
-          onClick={(e) => ctl.toggle('mcp', e.currentTarget)}
+          onClick={(e) => (onEdit ? onEdit() : ctl.toggle('mcp', e.currentTarget))}
         >
           {t('common.edit')}
         </button>
       </div>
-      {(folds && !more ? on.slice(0, SHOWN) : on).map((s) => {
-        const h = mcp.health(s)!
-        const why = h === 'fail' ? mcp.reason(s) : undefined
-        return (
+      {(folds && !more ? on.slice(0, SHOWN) : on).map((s) => (
+        <div key={s.name} className="dtl-cnw">
           <button
-            key={s.name}
             type="button"
             className="dtl-row dtl-cn"
             aria-haspopup="dialog"
             aria-expanded={ctl.isOpen(`card:${s.name}`)}
-            data-tip={why ? t('chrome.details.failedWhy', { why }) : HEALTH_LINE[h]}
+            data-tip={s.tip}
             onClick={(e) => ctl.toggle(`card:${s.name}`, e.currentTarget)}
           >
-            <span className="tile">{shortName(s)[0]!.toUpperCase()}</span>
-            <span className="t">{shortName(s)}</span>
-            <span className="end">
-              <Health h={h} />
-            </span>
+            <span className="tile">{s.label[0]!.toUpperCase()}</span>
+            <span className="t">{s.label}</span>
+            <span className="end">{s.end ?? <Health h={s.health} />}</span>
           </button>
-        )
-      })}
+          {s.line2 && <div className="dtl-l2">{s.line2}</div>}
+        </div>
+      ))}
       {on.length === 0 && <div className="dtl-none">{t('chrome.details.noneOn')}</div>}
       {folds && (
         <button type="button" className="dtl-more" onClick={() => setMore(!more)}>

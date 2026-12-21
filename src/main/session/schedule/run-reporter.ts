@@ -65,7 +65,7 @@ function runOutcome(outcome: ChildOutcome, engine: AgentEngine, error: string | 
     case 'limit':
       return { outcome: 'failed', why: { kind: 'usage-limit', engine, resetsAt: outcome.resetsAt } }
     case 'signed-out':
-      return { outcome: 'failed', why: { kind: 'signed-out', engine } }
+      return { outcome: 'failed', why: { kind: 'signed-out', engine, ...(outcome.reason && { reason: outcome.reason }) } }
     case 'failed':
       return { outcome: 'failed', why: { kind: 'error', message: capGist(error ?? '') } }
   }

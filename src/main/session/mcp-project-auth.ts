@@ -51,7 +51,7 @@ export class McpProjectAuth {
         if (start.kind === 'unavailable' || start.kind === 'browser') return inTerminal('login', name, projectPath)
         if (start.kind === 'callback') {
           await opener.open(start.url)
-          if (!(await this.connected(first, name))) return { kind: 'failed', error: 'Sign-in did not finish in the browser' }
+          if (!(await this.connected(first, name))) return { kind: 'failed' }
         }
         await reconnectAll(this.othersThan(first), name)
         return { kind: 'signed-in' }
@@ -85,7 +85,7 @@ export class McpProjectAuth {
   private async connected(h: McpRuntime, name: string): Promise<boolean> {
     const deadline = Date.now() + this.wait.totalMs
     while (Date.now() < deadline) {
-      if ((await statusOf(h, name))?.status === 'connected') return true
+      if ((await statusOf(h, name).catch(() => undefined))?.status === 'connected') return true
       await delay(this.wait.pollMs)
     }
     return false

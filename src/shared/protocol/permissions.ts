@@ -84,7 +84,11 @@ export interface PermissionRequest extends ApprovalFacts {
   escalationReason?: string
   escalationType?: string
   approvalKind?: ApprovalKind
+  toolUseId?: string
 }
+
+export const permissionRowId = (request: Pick<PermissionRequest, 'id' | 'toolUseId'>): string =>
+  request.toolUseId ? request.toolUseId + ':permission' : request.id
 
 export type PermissionDecision = 'allow-once' | 'allow-turn' | 'allow-session' | 'allow-all-commands' | 'deny' | 'turn-off'
 

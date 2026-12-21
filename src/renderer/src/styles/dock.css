@@ -248,6 +248,27 @@
 .rail-guide .rg-ok:hover {
   background: var(--surface-hover);
 }
+.rail-guide.placement-guide {
+  transform: translateY(-6px);
+}
+.rail-guide.placement-guide.in {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail-guide.placement-guide {
+    transform: none;
+  }
+}
+.rail-guide.placement-guide::after {
+  top: -5px;
+  right: var(--caret, 16px);
+  bottom: auto;
+  border-width: 1px 0 0 1px;
+}
+.vm.place-dd.guided .vm-btn {
+  background: var(--card-2);
+  color: var(--text);
+}
 .prail-opts {
   position: relative;
   width: 100%;

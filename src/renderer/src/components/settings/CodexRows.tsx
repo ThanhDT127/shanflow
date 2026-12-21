@@ -50,7 +50,7 @@ export function Row({ label, teach, ctl, lines = [], lineTip }: RowProps) {
 }
 
 export function CheckAgain({ engine = 'codex' }: { engine?: ExternalEngine }) {
-  const checking = useStore((s) => s.engineChecking)
+  const checking = useStore((s) => !!s.engineChecking[engine])
   const checkAgain = useCheckAgain(engine)
   return (
     <Button small disabled={checking} onClick={checkAgain}>

@@ -89,6 +89,7 @@ export interface AppSettings extends EngineSettings, DisplaySettings {
   notifyOnNeedsYou: boolean
   notifyOnTurnEnd: boolean
   computerUse?: 'on' | 'off'
+  checkInAfter?: number
   browserKeepCookies?: boolean
   browserChrome?: boolean
   sessionSort: SessionSort
@@ -138,6 +139,8 @@ export const FONT_SIZE_RANGE: Record<FontSizeKey, { min: number; max: number }> 
   contentFontSize: { min: 12, max: 24 },
   codeFontSize: { min: 10, max: 20 }
 }
+
+export const CHECK_IN_AFTER = { min: 5, max: 50, default: 10 } as const
 
 export const SETTINGS_SCHEMA_VERSION = 4
 

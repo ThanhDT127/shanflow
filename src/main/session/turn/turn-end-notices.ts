@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { sessionEngine } from '@shared/engines'
 import type { AgentEvent, Session } from '@shared/protocol'
-import { AGY_SIGN_IN_TITLE, AGY_VERIFY_TITLE, CLAUDE_SIGNED_OUT_TITLE, CODEX_SIGN_IN_TITLE, codexSignInKind } from '@shared/sign-in-title'
+import { AGY_SIGN_IN_TITLE, AGY_VERIFY_TITLE, CODEX_SIGN_IN_TITLE, claudeAuthTitle, codexSignInKind } from '@shared/sign-in-title'
 import type { Ports, SessionStore, TurnNotices } from '../../ports'
 import type { GateRegistry } from '../gates/gate-registry'
 import type { SessionReads } from '../session-reads'
@@ -25,7 +25,7 @@ const NOTICE_MAX_CHARS = 140
 async function failureLine(session: Session, { error = '', authReason }: TurnFacts, deps: TurnEndNoticeDeps): Promise<string> {
   if (!authReason) return error
   switch (sessionEngine(session)) {
-    case 'claude': return CLAUDE_SIGNED_OUT_TITLE
+    case 'claude': return claudeAuthTitle(authReason)
     case 'antigravity': return authReason === 'verify' ? AGY_VERIFY_TITLE : AGY_SIGN_IN_TITLE
     case 'codex': {
       const kind = codexSignInKind(authReason, authReason === 'rejected' && await deps.codexApiKeyLogin())

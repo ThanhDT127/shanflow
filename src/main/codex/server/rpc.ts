@@ -5,6 +5,7 @@ import type { M1Method, ParamsOf, ResponseMap } from './methods'
 import type { ServerNotification } from './protocol/ServerNotification'
 import type { ServerRequest } from './protocol/ServerRequest'
 import { REDACTED, REMOTE_REDACTED, type RemoteMethod, type RemoteWire } from './remote-wire'
+import { describeUnreadableLine, replyIdsIn } from './unreadable-line'
 
 export interface LineTransport {
   send(line: string): void
@@ -190,7 +191,8 @@ export class RpcConnection {
   private receive(line: string): void {
     const frame = parseFrame(line)
     if (!frame) {
-      log.warn(`dropped an unparseable line (${line.length} chars)`)
+      log.warn(`dropped an unparseable line (${describeUnreadableLine(line, (id) => this.pending.get(id)?.method)})`)
+      for (const id of replyIdsIn(line)) this.failUnreadable(id)
       return
     }
     this.tap('in', this.redactedReply(frame) ?? frame)
@@ -200,6 +202,14 @@ export class RpcConnection {
       else dropUnknown('notification', frame.method)
     } else if (typeof frame.id === 'number') this.settle(frame.id, frame)
     else log.warn('dropped a frame with neither method nor numeric id')
+  }
+
+  private failUnreadable(id: number): void {
+    const p = this.pending.get(id)
+    if (!p) return
+    this.pending.delete(id)
+    clearTimeout(p.timer)
+    p.reject(new RpcError(REQUEST_TIMEOUT, `${p.method}: Codex sent an unreadable reply`))
   }
 
   private settle(id: number, frame: Frame): void {

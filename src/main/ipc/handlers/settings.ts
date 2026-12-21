@@ -24,6 +24,8 @@ function withoutIllegalStop<T extends StopPatch>(patch: T, scope: string): T {
   return Object.fromEntries(Object.entries(patch).filter(([k]) => !bad.includes(k as StopKey))) as T
 }
 
+const LISTED = ['permissionMode', 'model', 'thinking'] as const
+
 const legal = <T extends StopPatch & { autoCompactCeiling?: number | null }>(patch: T, scope: string): T =>
   withoutIllegalStop(withoutIllegalCeiling(patch, scope), scope)
 
@@ -56,6 +58,7 @@ export function settingsHandlers(
       ctx.settingsStore.saveSessionOptions(sessionId, patch)
       if ('autoCompactCeiling' in patch) ctx.manager.engine.autoCompactCeilingChanged({ sessionId })
       if ('autoCompactIdle' in patch) ctx.manager.engine.reArmAutoCompact(sessionId)
+      if (LISTED.some((k) => k in patch)) ctx.emit({ type: 'sessions.refreshed' })
     },
     saveSessionOrder: (projectId: string, orderedIds: string[]) => {
       ctx.sessionStore.saveSessionOrder(projectId, orderedIds)

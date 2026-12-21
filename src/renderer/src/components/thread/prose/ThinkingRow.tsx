@@ -13,7 +13,7 @@ type ThinkingItem = Extract<ThreadItem, { role: 'thinking' }>
 function ribbonLabel(item: ThinkingItem): { verb: string; dur?: string; meta?: string } {
   const t = getT()
   const parts: string[] = []
-  if (item.tokens) parts.push(t('thread.thinking.tokens', { tokens: fmtTokens(item.tokens) }))
+  if (item.tokens) parts.push(t('thread.thinking.tokens', { count: item.tokens, tokens: fmtTokens(item.tokens) }))
   if (!item.streaming) {
     if (item.durationMs)
       return { verb: t('thread.thinking.thoughtFor'), dur: fmtDuration(Math.max(1, Math.round(item.durationMs / 1000))) }

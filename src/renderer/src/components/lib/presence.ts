@@ -37,8 +37,9 @@ export function dotClass(status: SessionStatus): string {
       return 'run'
     case 'awaiting-permission':
     case 'awaiting-input':
-    case 'stopped':
       return 'wait'
+    case 'stopped':
+      return 'halt'
     case 'error':
       return 'error'
     default:
@@ -126,6 +127,9 @@ export function statusVerb(status: SessionStatus, unseen: boolean, offline = fal
       return status === 'idle' && unseen ? t('chrome.presence.finishedUnseen') : null
   }
 }
+
+export const waitsOnYou = (status: SessionStatus | undefined): boolean =>
+  status === 'awaiting-permission' || status === 'awaiting-input'
 
 export function needLabel(status: SessionStatus | undefined, ask?: string): string | null {
   switch (status) {

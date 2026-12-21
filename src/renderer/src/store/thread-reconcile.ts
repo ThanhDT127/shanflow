@@ -30,6 +30,7 @@ export interface HistoryRead {
   items: ThreadItem[]
   work: Record<string, ReplayedWork>
   gap: HistoryGap | null
+  missing: boolean
 }
 
 export function historyRead(page: HistoryPage): HistoryRead {
@@ -37,7 +38,7 @@ export function historyRead(page: HistoryPage): HistoryRead {
     page.truncatedBytes || page.droppedItems ? { bytes: page.truncatedBytes ?? 0, items: page.droppedItems ?? 0 } : null
   const work: Record<string, ReplayedWork> = {}
   for (const h of page.items) if ((h.kind === 'user' || h.kind === 'wake') && h.id && h.work) work[h.id] = h.work
-  return { items: historyToThreadItems(page.items, nextId), work, gap }
+  return { items: historyToThreadItems(page.items, nextId), work, gap, missing: !!page.missing }
 }
 
 export function stampReplayWork(work: Record<string, ReplayedWork>, items: ThreadItem[]): Record<string, ReplayedWork> {

@@ -11,6 +11,7 @@ import type {
   ThinkingMode,
   WorktreeSetupInfo
 } from '@shared/protocol'
+import { isRunOnlyEffort } from '@shared/protocol'
 import { engineModelId, enginesWith, modelEngine, planAllowed, sessionEngine } from '@shared/engines'
 import { startTitle } from '@shared/nesting'
 import { freeName, slugFromTask, stripWtPrefix } from '@shared/worktree-names'
@@ -115,7 +116,7 @@ export class StartPlanner {
 }
 
 function clampEffort(thinking: ThinkingMode): ThinkingMode {
-  return thinking === 'max' || thinking === 'ultra' ? 'high' : thinking
+  return isRunOnlyEffort(thinking) ? 'high' : thinking
 }
 
 export function freeWorktreeBranch(setup: WorktreeSetupInfo, title: string, given = new Set<string>()): string {

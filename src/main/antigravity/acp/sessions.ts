@@ -45,7 +45,7 @@ export class AcpSessions {
       req.mark?.('pre-warm joined')
     }
     this.remember(sessionId, cid, req)
-    const fingerprint = fingerprintOf(req)
+    const fingerprint = fingerprintOf(req, this.deps.mcpConfigStamp?.())
     const current = this.live.get(sessionId)
     if (current?.cid === cid && current.fingerprint === fingerprint && current.process.alive) {
       await applySettings(current.conn, current.acpSessionId, current.modes, req)
@@ -67,7 +67,7 @@ export class AcpSessions {
     const opened = request().then(async (req) => {
       this.quit.signal.throwIfAborted()
       this.remember(sessionId, cid, req)
-      return this.reopen(sessionId, cid, { ...req, mark: (p) => clock.mark(p) }, fingerprintOf(req))
+      return this.reopen(sessionId, cid, { ...req, mark: (p) => clock.mark(p) }, fingerprintOf(req, this.deps.mcpConfigStamp?.()))
     })
     void this.track(
       sessionId,
@@ -193,7 +193,7 @@ export class AcpSessions {
   public reopenHeld(sessionId: string, cid: string, req: OpenRequest): Promise<AcpSession> {
     return this.track(
       sessionId,
-      this.reopen(sessionId, cid, req, fingerprintOf(req)).then((s) => {
+      this.reopen(sessionId, cid, req, fingerprintOf(req, this.deps.mcpConfigStamp?.())).then((s) => {
         s.holds++
         s.running = false
         s.usedAt = Date.now()

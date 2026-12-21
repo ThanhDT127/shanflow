@@ -1,13 +1,14 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type {
-  AgentEngine, AgentEvent, MoveToWorktreeResult, OptionOverrides, QuitFacts, RewindFilesPreview, RewindResult,
-  Session, SessionOptions, SessionSetup, IsolationSetup, WorktreeCloseAction
+  AgentEngine, AgentEvent, MoveToWorktreeResult, OptionOverrides, PermissionMode, QuitFacts, RewindFilesPreview, RewindResult,
+  Session, SessionOptions, SessionSetup, SessionStatus, IsolationSetup, WorktreeCloseAction
 } from '@shared/protocol'
 import { GateRegistry } from './gates/gate-registry'
 import { PlanDecisionCoordinator } from './plan/plan-decision-coordinator'
 import { MessageHub } from './messaging/messaging-delivery'
 import { McpCoordinator } from './mcp-coordinator'
 import { TurnConfigResolver } from './turn/turn-config'
+import { applySessionMode } from './session-mode'
 import { AsideCoordinator } from './aside-coordinator'
 import { TimelineCoordinator, type TimelinePushBody } from './timeline-coordinator'
 import { RewindFilesCoordinator } from './rewind-files-coordinator'
@@ -180,6 +181,7 @@ export class SessionManager {
   }
 
   public listSessions(): Session[] { return this.lifecycle.listSessions() }
+  public liveStatus(sessionId: string): SessionStatus | undefined { return this.statusAuthority.current(sessionId) }
   public createSession(projectId: string, title?: string, isolation?: IsolationSetup, setup?: SessionSetup): Promise<Session> { return this.lifecycle.createSession(projectId, title, isolation, setup) }
   public resumeSession(sessionId: string): Session { return this.lifecycle.resumeSession(sessionId) }
   public forkSession(sessionId: string, promptCheckpointUuid?: string, engine?: AgentEngine): Promise<Session> { return this.lifecycle.forkSession(sessionId, promptCheckpointUuid, engine) }
@@ -204,6 +206,13 @@ export class SessionManager {
   }
   public moveSession(sessionId: string, targetProjectId: string): void { this.lifecycle.moveSession(sessionId, targetProjectId) }
   public detachSession(childId: string): void { this.lifecycle.detachSession(childId) }
+  public permissionModeOf(session: Session): PermissionMode { return this.config.effectiveOptions(session).permissionMode }
+  public optionsOf(session: Session): SessionOptions { return this.config.effectiveOptions(session) }
+  public setSessionMode(id: string, mode: PermissionMode): { appliesNextTurn: boolean } {
+    const run = this.engine.liveRun(id)
+    applySessionMode(this.ports, (s) => this.engine.liveRun(s), id, mode)
+    return { appliesNextTurn: !!run && !run.applyLiveMode }
+  }
   public hasActiveTurn(sessionId: string): boolean { return this.engine.isRunning(sessionId) }
 
   public warmSession(sessionId: string): void {

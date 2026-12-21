@@ -22,6 +22,7 @@ import { FactDot, Facts } from '../../lib/FactDot'
 import { docZoom, layoutRect } from '../../../fontScale'
 import { RewindConfirm, type PopAt } from './RewindConfirm'
 import { PromptTime } from './PromptTime'
+import { PhoneVia } from '../PhoneVia'
 import { useThreadSession } from '../thread-engine'
 import type { NextReply } from './next-step'
 import { parseFixMessage } from '@shared/code-review'
@@ -48,6 +49,12 @@ function FromTag({ item }: { item: UserItem }) {
       <Mail />{' '}
       <span>
         {t('thread.user.messageFrom', { name: item.from.title })}
+        {item.delivery && (
+          <>
+            <FactDot />
+            <span className="how">{t(item.delivery === 'steered' ? 'thread.user.steeredIn' : 'thread.user.queued')}</span>
+          </>
+        )}
         {item.from.project && (
           <>
             <FactDot />
@@ -127,6 +134,7 @@ function TurnActions({ item, view }: { item: UserItem; view: ViewState | undefin
   return (
     <div className="prompt-acts">
       {item.at && <PromptTime at={item.at} />}
+      <PhoneVia id={item.id} className="ut-sent ut-via" />
       <span className={`ta-group${rwAt ? ' show' : ''}`}>
         <IconCopyButton
           className="ta-btn"

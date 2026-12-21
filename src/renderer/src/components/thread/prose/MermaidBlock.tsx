@@ -44,7 +44,7 @@ export function MermaidBlock({ chart, source }: { chart: string; source: React.R
   if (svg == null) return <>{source}</>
   const open = expand && openDrawn(chart, expand)
   return (
-    <div className="md-mermaid mmd-frame">
+    <div className="md-mermaid mmd-frame" data-src={chart} data-lang="mermaid">
       <div
         className={expand ? 'md-mermaid-svg zoom' : 'md-mermaid-svg'}
         {...(open ? openTargetProps(t('thread.mermaid.noun'), open) : {})}

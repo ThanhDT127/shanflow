@@ -56,7 +56,7 @@ function Vitals({
             <Facts text={model} />
           </span>
         )}
-        {tokens && <span className="sd-v">{withNodes(t('schedules.bg.tokens', { n: NODE[0] }), <b>{tokens}</b>)}</span>}
+        {tokens && <span className="sd-v">{withNodes(t('schedules.bg.tokens', { count: task?.usage?.totalTokens ?? 0, n: NODE[0] }), <b>{tokens}</b>)}</span>}
       </div>
     </section>
   )

@@ -3,8 +3,8 @@ import type { AgentEvent } from '@shared/protocol'
 import { PhoneChannel } from './channel'
 import type { DeviceRecord, DeviceStore } from './devices'
 import type { PhoneIdentity } from './identity'
-import type { PairingWindow } from './pairing'
-import { CallError, PhoneRouter, type PhoneCallHost } from './rpc-router'
+import type { PairClaim, PairingWindow } from './pairing'
+import { CallError, PhoneRouter, UNBUILT, type PhoneCallHost } from './rpc-router'
 import type { SessionLedger } from './session-ledger'
 import {
   CALLS,
@@ -30,10 +30,12 @@ export interface HubDeps {
   send(kind: FrameKind, connId: string, payload?: Uint8Array): void
   buffered(): number
   hello: { app: string; hostName: string }
+  lang(): string
   coalesceMs: number
   now(): number
   log(line: string): void
   changed(): void
+  via(sessionId: string, id: string, phone: string): void
 }
 
 const BYE_AFTER = new Set(['code-used', 'pair-closed'])
@@ -60,6 +62,7 @@ export class PhoneHub {
       const { message2, session } = respond(this.d.identity.x, payload)
       this.d.send(FrameKind.DATA, connId, message2)
       ch.phoneKey = session.remoteStatic
+      ch.verify = session.verify
       ch.link = new SecureLink(
         session,
         (b) => this.d.send(FrameKind.DATA, connId, b),
@@ -81,7 +84,9 @@ export class PhoneHub {
     ch.close()
     this.channels.delete(connId)
     if (tellRelay) this.d.send(FrameKind.CLOSE, connId)
-    if (ch.device) this.d.changed()
+    if (this.d.pairing.pendingClaim()?.connId === connId) this.d.pairing.cancel()
+    else if (!ch.device) return
+    this.d.changed()
   }
 
   public dropAll(tellRelay: boolean): void {
@@ -92,8 +97,41 @@ export class PhoneHub {
     for (const ch of [...this.channels.values()]) if (match(ch.device)) this.bye(ch, reason)
   }
 
+  public byeConn(connId: string, reason: ByeReason): void {
+    const ch = this.channels.get(connId)
+    if (ch) this.bye(ch, reason)
+  }
+
+  public admit(claim: PairClaim): boolean {
+    const ch = this.channels.get(claim.connId)
+    if (!ch?.phoneKey) return false
+    const device = this.d.devices.add(claim.name, ch.phoneKey)
+    ch.device = device
+    ch.send({ t: 'paired', deviceId: device.id })
+    this.d.log(`phone paired ${device.id}`)
+    this.seen(device, ch.lang)
+    return true
+  }
+
   public fanOut(e: AgentEvent): void {
     for (const ch of this.channels.values()) if (ch.wants(e)) ch.deliver(e)
+  }
+
+  public closeWhere(hidden: (sessionId: string) => boolean): void {
+    for (const ch of this.channels.values()) {
+      if (!ch.ready) continue
+      for (const sid of [...ch.subs].filter(hidden)) {
+        ch.subs.delete(sid)
+        ch.send({ t: 'closed', sessionId: sid, reason: 'not-shared' })
+      }
+    }
+    this.d.changed()
+  }
+
+  public openSessions(deviceId: string): string[] {
+    const open = new Set<string>()
+    for (const c of this.channels.values()) if (c.ready && c.device!.id === deviceId) for (const sid of c.subs) open.add(sid)
+    return [...open]
   }
 
   public connectedIds(): Set<string> {
@@ -110,30 +148,34 @@ export class PhoneHub {
   }
 
   private onMessage(ch: PhoneChannel, m: Message): void {
-    if (m.t === 'hello') return this.hello(ch)
+    if (m.t === 'hello') return void this.hello(ch, m.lang)
     if (m.t === 'req') void this.request(ch, m)
   }
 
-  private hello(ch: PhoneChannel): void {
+  private async hello(ch: PhoneChannel, lang: string | undefined): Promise<void> {
     if (ch.helloed) return
+    ch.lang = lang
     ch.device = this.d.devices.byKey(ch.phoneKey!) ?? null
     if (!ch.device && !this.d.pairing.accepting()) return this.bye(ch, 'pair-closed')
     ch.helloed = true
-    if (!ch.device) setTimeout(() => this.channels.get(ch.connId) === ch && !ch.device && this.bye(ch, 'pair-closed'), UNPAIRED_MS)
+    if (!ch.device) setTimeout(() => this.channels.get(ch.connId) === ch && !ch.device && !this.claimant(ch) && this.bye(ch, 'pair-closed'), UNPAIRED_MS)
+    const workspaces = ch.device ? await this.d.router.workspaces().catch(() => undefined) : undefined
     const hello: Hello = {
       t: 'hello',
       proto: PROTO,
       app: this.d.hello.app,
-      caps: [...CALLS],
+      caps: CALLS.filter((c) => !UNBUILT.has(c)),
       host: { name: this.d.hello.hostName },
-      vapid: this.d.identity.vapid.publicKey
+      vapid: this.d.identity.vapid.publicKey,
+      lang: this.d.lang(),
+      ...(workspaces ? { workspaces } : {})
     }
     ch.send(hello)
-    if (ch.device) this.seen(ch.device)
+    if (ch.device) this.seen(ch.device, lang)
   }
 
-  private seen(device: DeviceRecord): void {
-    this.d.devices.update(device.id, { lastSeenAt: this.d.now() })
+  private seen(device: DeviceRecord, lang: string | undefined): void {
+    this.d.devices.update(device.id, { lastSeenAt: this.d.now(), ...(lang ? { lang } : {}) })
     this.d.changed()
   }
 
@@ -159,27 +201,39 @@ export class PhoneHub {
       return this.pair(ch, m.args)
     }
     this.d.log(`phone ${ch.device.id} ${m.call} ${typeof m.args[0] === 'string' && m.call !== 'pair' ? m.args[0] : ''}`)
-    if (m.call === 'pair') return { deviceId: ch.device.id }
+    if (m.call === 'pair') {
+      ch.send({ t: 'paired', deviceId: ch.device.id })
+      return { verify: ch.verify }
+    }
     return this.d.router.call(m.call, m.args, this.callHost(ch, ch.device))
   }
 
-  private pair(ch: PhoneChannel, args: unknown[]): { deviceId: string } {
+  private pair(ch: PhoneChannel, args: unknown[]): { verify: string } {
     const [code, name] = args
     const check = this.d.pairing.check(code)
     if (!check.ok) throw new CallError(check.code, 'pairing refused')
     if (typeof name !== 'string' || !name.trim() || name.length > 64) throw new CallError('bad-args', 'device name')
-    const device = this.d.devices.add(name.trim(), ch.phoneKey!)
-    this.d.pairing.paired(device.name)
-    ch.device = device
-    this.d.log(`phone paired ${device.id}`)
+    this.d.pairing.claim({ connId: ch.connId, name: name.trim(), verify: ch.verify })
+    this.d.log('phone waiting for approval')
     this.d.changed()
-    return { deviceId: device.id }
+    return { verify: ch.verify }
+  }
+
+  private claimant(ch: PhoneChannel): boolean {
+    return this.d.pairing.pendingClaim()?.connId === ch.connId
   }
 
   private callHost(ch: PhoneChannel, device: DeviceRecord): PhoneCallHost {
     return {
-      subscribe: (sid) => void ch.subs.add(sid),
-      unsubscribe: (sid) => void ch.subs.delete(sid),
+      phone: device.name,
+      subscribe: (sid) => {
+        ch.subs.add(sid)
+        this.d.changed()
+      },
+      unsubscribe: (sid) => {
+        ch.subs.delete(sid)
+        this.d.changed()
+      },
       forget: () => {
         this.d.devices.remove(device.id)
         ch.device = null
@@ -188,7 +242,8 @@ export class PhoneHub {
         setTimeout(() => this.drop(ch.connId, true), FORGET_CLOSE_MS)
       },
       setPush: (sub: PushSubscriptionData | null) => this.d.devices.update(device.id, { push: sub }),
-      setAlerts: (mode) => this.d.devices.update(device.id, { alerts: mode })
+      setAlerts: () => undefined,
+      via: (sid, id) => this.d.via(sid, id, device.name)
     }
   }
 }

@@ -317,6 +317,41 @@
   font: var(--fw-medium) var(--fs-micro) / 1 var(--font-ui);
 }
 
+.info-tip {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 15px;
+  height: 15px;
+  margin-left: 6px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: none;
+  color: var(--text-3);
+  font: italic var(--fw-semibold) 10px / 1 Georgia, serif;
+  vertical-align: -2px;
+  cursor: help;
+}
+.info-tip.sm {
+  width: 13px;
+  height: 13px;
+  font-size: 9px;
+}
+.info-tip:hover,
+.info-tip.open {
+  border-color: var(--text-3);
+  color: var(--text);
+}
+.info-tip-ex.tip {
+  display: block;
+  max-width: min(300px, calc(100vw - 16px));
+  padding: 8px 10px;
+  font-size: var(--fs-ui);
+  line-height: 1.4;
+}
+
 .sheet.quit-ask {
   width: 420px;
 }

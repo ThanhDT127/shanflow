@@ -23,7 +23,7 @@ export function fanOutSessionEvents(taps: SessionEventTaps): (e: AgentEvent) => 
   return (e) => {
     if (e.type === 'sessions.refreshed') taps.watchRegistry.repoint()
     if (e.type === 'turn.error') turnFailed(e)
-    taps.emit(e)
+    if (e.type !== 'rate.limit') taps.emit(e)
     taps.nearLimit.tap(e)
     pushToTasksWindow(taps.toolWindows, e)
     taps.usage?.tap(e)

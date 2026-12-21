@@ -1,7 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 export type FailureKind = 'auth' | 'billing' | 'overload' | 'context' | 'refusal' | 'model' | 'engine' | 'other'
 
-export type AuthReason = 'signed-out' | 'expired' | 'rejected' | 'verify'
+export type ClaudeRefusal = 'terms' | 'org-ended'
+
+export type AuthReason = 'signed-out' | 'expired' | 'rejected' | 'verify' | ClaudeRefusal
 
 export interface TurnFailure {
   authReason?: AuthReason | undefined

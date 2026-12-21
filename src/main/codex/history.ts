@@ -88,7 +88,8 @@ export class CodexTranscripts {
     } catch (err) {
       if (!readsAsEmpty(err)) throw err
       log.warn(`history of ${threadId} reads as empty: ${errorText(err)}`)
-      return { items: [] }
+      this.remember(agentSessionId, { cwd: '', turns: [] })
+      return { items: [], missing: true }
     }
   }
 

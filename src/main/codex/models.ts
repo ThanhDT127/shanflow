@@ -8,7 +8,7 @@ import type { RpcConnection } from './server/rpc'
 export const FAST_TIER = 'priority'
 const MODELS_PAGE = 100
 const MAX_PAGES = 10
-const EFFORT_LEVELS: ReadonlySet<string> = new Set<EffortLevel>(['low', 'medium', 'high', 'xhigh', 'max', 'ultra'])
+const EFFORT_LEVELS: ReadonlySet<string> = new Set<EffortLevel>(['low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent'])
 const RETIRES_ON = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 
 interface CatalogFetch {

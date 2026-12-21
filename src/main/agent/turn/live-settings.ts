@@ -12,7 +12,8 @@ const LIVE_EFFORT: Record<ThinkingMode, 'low' | 'medium' | 'high' | 'xhigh'> = {
   high: 'high',
   extra: 'xhigh',
   max: 'high',
-  ultra: 'xhigh'
+  ultra: 'xhigh',
+  persistent: 'xhigh'
 }
 
 export const DEFAULT_STYLE = 'default'
@@ -23,8 +24,16 @@ type FlagParams = Pick<PushPromptParams, 'outputStyle' | 'fastMode' | 'extraDirs
 
 export type SpawnSettings = Pick<
   StartTurnParams,
-  'sessionId' | 'model' | 'permissionMode' | 'outputStyle' | 'fastMode' | 'extraDirs'
+  'sessionId' | 'model' | 'permissionMode' | 'outputStyle' | 'fastMode' | 'extraDirs' | 'onModeInEffect'
 >
+
+const FROM_SDK_MODE: Partial<Record<SdkPermissionMode, PermissionMode>> = {
+  default: 'default',
+  acceptEdits: 'acceptEdits',
+  plan: 'plan',
+  auto: 'auto',
+  bypassPermissions: 'bypass'
+}
 
 const key = (dirs: string[]): string => JSON.stringify(dirs)
 
@@ -91,31 +100,46 @@ export class LiveSettings {
   }
 
   public async applyLive(p: PushPromptParams): Promise<void> {
+    const before = this.mode
     if (p.permissionMode) this.mode = p.permissionMode
     if (p.model) this.requested = p.model
-    for (const r of await Promise.allSettled(this.liveCalls(p))) {
+    for (const r of await Promise.allSettled(this.liveCalls(p, before))) {
       if (r.status === 'rejected') this.warnLive(r.reason)
     }
   }
 
-  private liveCalls(p: PushPromptParams): Promise<void>[] {
+  private liveCalls(p: PushPromptParams, before: PermissionMode): Promise<unknown>[] {
     const handle = this.handle()
     if (!handle) return []
-    const calls: Promise<void>[] = []
+    const calls: Promise<unknown>[] = []
     if (p.model) {
       tlog.info(`[${this.tag}] pushPrompt setModel ${p.model} (was sdkModel=${this.spawn.model})`)
       calls.push(handle.setModel(p.model))
     }
-    if (p.permissionMode) {
-      const mode = p.permissionMode === 'bypass' ? 'bypassPermissions' : p.permissionMode
-      calls.push(handle.setPermissionMode(mode as SdkPermissionMode))
-    }
+    if (p.permissionMode) calls.push(this.setMode(handle, p.permissionMode, before))
     const flags: FlagPatch = {
       ...(p.thinking ? { effortLevel: LIVE_EFFORT[p.thinking] } : {}),
       ...(p.autoCompactWindow ? { autoCompactWindow: p.autoCompactWindow } : {})
     }
     if (Object.keys(flags).length) calls.push(handle.applyFlagSettings(flags))
     return calls
+  }
+
+  private setMode(handle: Query, asked: PermissionMode, before: PermissionMode): Promise<void> {
+    const sdkMode = (asked === 'bypass' ? 'bypassPermissions' : asked) as SdkPermissionMode
+    return handle.setPermissionMode(sdkMode).then(
+      (answer) => this.modeSettled(asked, (answer?.mode && FROM_SDK_MODE[answer.mode]) ?? asked, false),
+      (e: unknown) => {
+        this.modeSettled(asked, before, true)
+        throw e
+      }
+    )
+  }
+
+  private modeSettled(asked: PermissionMode, mode: PermissionMode, refused: boolean): void {
+    if (mode === asked && !refused) return
+    if (this.mode === asked) this.mode = mode
+    this.spawn.onModeInEffect?.({ mode, asked, refused })
   }
 
   private warnLive(e: unknown): void {

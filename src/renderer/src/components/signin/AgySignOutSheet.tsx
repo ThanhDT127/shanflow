@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useState } from 'react'
 import type { EngineAuth } from '@shared/protocol'
-import { AGY_LOGOUT_CMD } from '@shared/antigravity'
+import { AGY_LOGOUT_CMD, AGY_SIGN_OUT_CHECKS_MS } from '@shared/antigravity'
 import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import { SheetTermViewport, TermGridProbe } from '../dock/terminal/TermViewport'
@@ -11,7 +11,7 @@ import { SheetFrame } from './SheetFrame'
 import { useAgyTerminalRun } from './useAgyTerminalRun'
 import { Button } from '../controls'
 
-export const SIGN_OUT_LATE_MS = 60_000
+const SIGN_OUT_LATE_MS = 3000 + AGY_SIGN_OUT_CHECKS_MS.reduce((sum, ms) => sum + ms, 0)
 
 export function AgySignOutSheet({ auth, switching }: { auth: EngineAuth; switching: boolean }) {
   const close = useStore((s) => s.closeSignIn)

@@ -30,5 +30,6 @@
   "extStore.chrome": "Thêm vào Chrome",
   "extStore.edge": "Thêm vào Edge",
   "extStore.chromeTip": "Mở Chrome Web Store",
-  "extStore.edgeTip": "Mở Microsoft Edge Add-ons"
+  "extStore.edgeTip": "Mở Microsoft Edge Add-ons",
+  "aboutTitle": "Thông tin về {title}"
 }

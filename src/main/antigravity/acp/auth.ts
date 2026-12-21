@@ -48,6 +48,7 @@ export class AcpAuth {
   private running: AcpProcess | undefined
   private readonly quit = new AbortController()
   private version: string | undefined
+  private signOuts = 0
   private catalog: AcpModel[]
   private readonly listeners = new Set<(auth: EngineAuth) => void>()
 
@@ -81,6 +82,7 @@ export class AcpAuth {
   }
 
   public signedOut(): void {
+    this.signOuts++
     this.probedAt = this.now()
     this.publish({ ...(this.snapshot ?? this.located()), state: 'signed-out', plan: undefined, email: undefined })
   }
@@ -104,7 +106,9 @@ export class AcpAuth {
   private async probe(): Promise<EngineAuth> {
     const located = this.deps.locate()
     if (located.kind === 'missing') return this.publish(this.authOf(located, { state: 'missing', detail: located.reason }))
+    const signOuts = this.signOuts
     let probed = await this.ask(located.path)
+    if (probed.state === 'ready' && this.signOuts !== signOuts && this.snapshot) return this.snapshot
     if (probed.state === 'unsupported' && agyTooOld(this.version) && (await this.deps.update?.()) === 'updated') probed = await this.ask(located.path)
     if (probed.state === 'ready') {
       this.catalog = probed.models ?? []

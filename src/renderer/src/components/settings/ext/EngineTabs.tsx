@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { ReactNode } from 'react'
 import type { AgentEngine } from '@shared/protocol'
 import { ENGINE_NAME } from '@shared/codex'
 import { useT } from '../../../i18n'
@@ -11,7 +12,7 @@ export interface EngineTab {
   engine: AgentEngine
   count: EngineCount
   why?: string
-  whyMore?: string
+  whyMore?: ReactNode
   dot?: string
 }
 

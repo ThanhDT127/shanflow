@@ -15,7 +15,7 @@ export interface AgentAsk {
   effort?: ThinkingMode | undefined
 }
 
-export const EFFORT_LEVEL: Record<ThinkingMode, string> = { low: 'low', medium: 'medium', high: 'high', extra: 'xhigh', max: 'high', ultra: 'xhigh' }
+export const EFFORT_LEVEL: Record<ThinkingMode, string> = { low: 'low', medium: 'medium', high: 'high', extra: 'xhigh', max: 'high', ultra: 'xhigh', persistent: 'xhigh' }
 
 function modelFor(engine: AgentEngine, raw: string | undefined): ModelId | undefined {
   const id = raw?.trim()

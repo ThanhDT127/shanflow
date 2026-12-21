@@ -94,7 +94,7 @@ export interface HandlerContext {
   chromeExtension?: ChromeExtension | undefined
   toolWindows: ToolWindowRegistry
   providers: ProviderManager
-  phone: Pick<PhoneService, 'status' | 'setEnabled' | 'startPairing' | 'cancelPairing' | 'removeDevice'>
+  phone: Pick<PhoneService, 'status' | 'setEnabled' | 'startPairing' | 'cancelPairing' | 'approvePairing' | 'denyPairing' | 'removeDevice' | 'setDeviceAlerts' | 'setSharing'>
   locales: Pick<LocaleService, 'locale' | 'languageSaved'>
   preWarmEnabled: boolean
   emit(event: AgentEvent): void

@@ -89,7 +89,7 @@ function AgentVitals({
         <DockFact v={effort && t('schedules.bg.effort', { effort })} />
         {spend && (
           <>
-            <span className="sd-v">{withNodes(t('schedules.bg.tokens', { n: NODE[0] }), <b>{tokens ?? '—'}</b>)}</span>
+            <span className="sd-v">{withNodes(t('schedules.bg.tokens', { count: agent.tokens ?? 0, n: NODE[0] }), <b>{tokens ?? '—'}</b>)}</span>
             <span className="sd-v">{withNodes(t('schedules.wf.toolsSlot', { count: tools ?? 0, n: NODE[0] }), <b>{tools ?? '—'}</b>)}</span>
           </>
         )}

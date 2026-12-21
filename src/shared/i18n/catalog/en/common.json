@@ -30,5 +30,6 @@
   "extStore.chrome": "Add to Chrome",
   "extStore.edge": "Add to Edge",
   "extStore.chromeTip": "Open the Chrome Web Store",
-  "extStore.edgeTip": "Open Microsoft Edge Add-ons"
+  "extStore.edgeTip": "Open Microsoft Edge Add-ons",
+  "aboutTitle": "About {title}"
 }

@@ -5,11 +5,11 @@ import type { FileChange } from './changes'
 import type { CompactFacts } from './compaction'
 import type { AgentEngine, BaseEvent } from './domain'
 import type { ModelReroute } from './engines'
-import type { AgentQuestion, MessageProvenance, QuestionAnswer } from './messaging'
+import type { AgentQuestion, InboundDelivery, MessageProvenance, QuestionAnswer, SendOutcome } from './messaging'
 import type { ModelId } from './models'
 import type { FamilyRelation, StoredNestRecord, UserNest } from './nesting'
 import type { FailureKind, TurnNotice } from './notice'
-import type { PlanRecord, PlanStep } from './permissions'
+import type { PermissionRequest, PlanRecord, PlanStep } from './permissions'
 import type { TerminalOutputPart } from './terminal'
 import type { TimelineGloss } from './time-machine'
 
@@ -17,6 +17,7 @@ export interface HistoryPage {
   items: HistoryItem[]
   truncatedBytes?: number
   droppedItems?: number
+  missing?: true
 }
 
 export type HistoryItem =
@@ -35,6 +36,7 @@ export type HistoryItem =
       from?: MessageProvenance
       title?: string
       needsResponse?: boolean
+      delivery?: InboundDelivery
       work?: ReplayedWork
       nest?: UserNest
       answer?: QuestionAnswer
@@ -56,6 +58,7 @@ export type HistoryItem =
       at?: number
     }
   | { kind: 'carried'; id?: string; from: AgentEngine; entries: CarriedEntry[] }
+  | { kind: 'denied'; id: string; request: PermissionRequest }
 
 export type CarriedEntry =
   | { kind: 'prompt' | 'answer' | 'summary'; text: string }
@@ -73,6 +76,7 @@ export interface SentMark {
   at?: number
   trusted?: true
   relation?: FamilyRelation
+  outcome?: SendOutcome
 }
 
 export interface SubAgentMeta {

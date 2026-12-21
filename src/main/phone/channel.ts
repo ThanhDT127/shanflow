@@ -3,7 +3,7 @@ import type { AgentEvent } from '@shared/protocol'
 import type { DeviceRecord } from './devices'
 import { ChunkError, type Message, type SecureLink } from './wire'
 
-const LIST_EVENTS = new Set<AgentEvent['type']>(['status', 'presence', 'sessions.refreshed', 'project.scanned'])
+export const LIST_EVENTS: ReadonlySet<AgentEvent['type']> = new Set<AgentEvent['type']>(['status', 'presence', 'sessions.refreshed', 'project.scanned'])
 const STREAM_EVENTS = new Set<AgentEvent['type']>(['assistant.delta', 'thinking.delta', 'output.delta', 'tokens', 'thinking.tokens'])
 export const BACKPRESSURE_BYTES = 1024 * 1024
 const DRAIN_CHECK_MS = 200
@@ -16,6 +16,8 @@ export interface ChannelOut {
 export class PhoneChannel {
   public link: SecureLink | null = null
   public phoneKey: Uint8Array | null = null
+  public lang: string | undefined
+  public verify = ''
   public device: DeviceRecord | null = null
   public helloed = false
   private closed = false
@@ -34,7 +36,7 @@ export class PhoneChannel {
   }
 
   public wants(e: AgentEvent): boolean {
-    if (!this.ready) return false
+    if (!this.ready || e.type === 'phone.via') return false
     if (LIST_EVENTS.has(e.type)) return true
     const sid = (e as { sessionId?: unknown }).sessionId
     return typeof sid === 'string' && this.subs.has(sid)

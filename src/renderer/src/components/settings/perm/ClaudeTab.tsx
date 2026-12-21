@@ -4,7 +4,7 @@ import type { ClaudeRule, PermissionRuleInfo, Project, RuleFile } from '@shared/
 import { useT } from '../../../i18n'
 import { useStore } from '../../../store'
 import { Button } from '../../controls'
-import { ExtEmpty, ExtGroup, ExtNote, ExtToolbar } from '../ext/ExtParts'
+import { ExtEmpty, ExtGroup, ExtToolbar } from '../ext/ExtParts'
 import { LinkButton } from '../ext/skill-groups'
 import { SandboxRows } from '../SandboxRows'
 import { AddRule } from './AddRule'
@@ -14,12 +14,14 @@ import type { ClaudeRules } from './useClaudeRules'
 const api = window.api
 
 const USER_FILE = '~/.claude/settings.json'
+const SHARED_FILE = '.claude/settings.json'
+const LOCAL_FILE = '.claude/settings.local.json'
 
 const ruleKey = (r: ClaudeRule): string => `${r.file}:${r.verdict}:${r.rule}`
 
 function FileGroup({ heading, right, rules, filter, row }: {
-  heading: string
-  right: ReactNode
+  heading: ReactNode
+  right?: ReactNode
   rules: readonly ClaudeRule[]
   filter: string
   row: (r: ClaudeRule) => ReactNode
@@ -27,7 +29,7 @@ function FileGroup({ heading, right, rules, filter, row }: {
   const shown = rules.filter((r) => ruleMatches(filter, r.verdict, r.rule))
   if (shown.length === 0) return null
   return (
-    <ExtGroup heading={<b>{heading}</b>} count={rules.length} right={right}>
+    <ExtGroup heading={heading} count={rules.length} right={right}>
       {shown.map(row)}
     </ExtGroup>
   )
@@ -52,15 +54,14 @@ export function AppClaude({ state }: { state: ClaudeRules }) {
   return (
     <>
       <ExtToolbar filter={filter} onFilter={setFilter} placeholder={t('settings.perm.filter')}>
-        <Button small onClick={() => void api.openClaudeSettings()}>
+        <Button small tip={t('settings.perm.newSessions')} onClick={() => void api.openClaudeSettings()}>
           {t('settings.perm.openSettings')}
         </Button>
       </ExtToolbar>
-      <ExtNote>{t('settings.perm.appNote')}</ExtNote>
-      <FileGroup heading={USER_FILE} right={t('settings.perm.file.user')} rules={user} filter={filter} row={(r) => (
+      <FileGroup heading={<code>{USER_FILE}</code>} rules={user} filter={filter} row={(r) => (
         <RuleRow key={ruleKey(r)} verdict={r.verdict} rule={r.rule} removeLabel={t('settings.ext.menu.remove')} onRemove={() => setAsk(r)} />
       )} />
-      <FileGroup heading={t('settings.ext.group.managed')} right={t('settings.perm.file.managed')} rules={managed} filter={filter} row={(r) => (
+      <FileGroup heading={<b>{t('settings.ext.group.managed')}</b>} rules={managed} filter={filter} row={(r) => (
         <RuleRow key={ruleKey(r)} verdict={r.verdict} rule={r.rule} locked />
       )} />
       {state.rules && <NoRules any={any} filter={filter} />}
@@ -94,21 +95,20 @@ export function ProjectClaude({ project, state, old, onRemoveOld }: {
     <>
       {api.platform !== 'win32' && <SandboxRows projectId={project.id} />}
       <ExtToolbar filter={filter} onFilter={setFilter} placeholder={t('settings.perm.filter')}>
-        <Button small onClick={() => setAdding(true)}>
+        <Button small tip={t('settings.perm.newSessions')} onClick={() => setAdding(true)}>
           {t('settings.perm.addRule')}
         </Button>
       </ExtToolbar>
-      <ExtNote>{t('settings.perm.projectNote')}</ExtNote>
       {adding && <AddRule onAdd={state.add} onClose={() => setAdding(false)} />}
-      <FileGroup heading=".claude/settings.json" right={t('settings.perm.file.project')} rules={shared} filter={filter} row={remove} />
-      <FileGroup heading=".claude/settings.local.json" right={t('settings.perm.file.local')} rules={local} filter={filter} row={remove} />
+      <FileGroup heading={<code>{SHARED_FILE}</code>} right={t('settings.perm.file.project')} rules={shared} filter={filter} row={remove} />
+      <FileGroup heading={<code>{LOCAL_FILE}</code>} right={t('settings.perm.file.local')} rules={local} filter={filter} row={remove} />
       {!filter.trim() && user.length > 0 && (
-        <ExtGroup heading={<b>{USER_FILE}</b>} count={user.length} right={<>{t('settings.perm.file.user')} · {appLink}</>}>
+        <ExtGroup heading={<code>{USER_FILE}</code>} count={user.length} right={<>{t('settings.perm.file.user')} · {appLink}</>}>
           <QuietRow>{t('settings.perm.file.userCount', { count: user.length })}</QuietRow>
         </ExtGroup>
       )}
       {oldShown.length > 0 && (
-        <ExtGroup heading={<b>{t('settings.perm.old.label')}</b>} count={old.length} right={t('settings.perm.old.right')}>
+        <ExtGroup heading={<b>{t('settings.perm.old.label')}</b>} count={old.length}>
           {oldShown.map((r) => (
             <RuleRow key={`${r.decision}:${r.toolName}`} verdict={r.decision} rule={r.toolName} onRemove={() => onRemoveOld(r.toolName)} />
           ))}

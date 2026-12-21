@@ -7,6 +7,7 @@ import { dayLabel, timeLabel } from '../browser/menu/when'
 import { keyText } from '../lib/chords'
 import { StatusGlyph } from '../lib/StatusGlyph'
 import { AsideName } from './AsideName'
+import { asideName } from './asideFormat'
 import { useT } from '../../i18n'
 
 function byDay(ordered: Aside[], now: number): { label: string; asides: Aside[] }[] {
@@ -33,7 +34,12 @@ function RowState({ aside }: { aside: Aside }) {
         <StatusGlyph glyph="run" />
       </span>
     )
-  return <span className="when">{timeLabel(aside.lastAskedAt)}</span>
+  return null
+}
+
+function rowTip(aside: Aside): string {
+  const { lead, text } = asideName(aside)
+  return `${lead ? `${lead} ` : ''}${text} · ${timeLabel(aside.lastAskedAt)}`
 }
 
 function focusNeighbour(row: HTMLElement): void {
@@ -57,26 +63,26 @@ function AsideRow({ sessionId, aside, current }: { sessionId: string; aside: Asi
     }
   }
   return (
-    <div className={current ? 'a-row cur' : 'a-row'} role="button" tabIndex={0} onClick={() => openAside(aside.id)} onKeyDown={onKeyDown}>
+    <div className={current ? 'a-row cur' : 'a-row'} role="button" tabIndex={0} onClick={() => openAside(aside.id)} onKeyDown={onKeyDown} data-tip={rowTip(aside)}>
       <span className="t">
         <AsideName aside={aside} />
       </span>
       <span className="r">
         <RowState aside={aside} />
-        <button
-          type="button"
-          className="del"
-          aria-label={t('thread.aside.delete')}
-          data-tip={t('thread.aside.delete')}
-          data-key={keyText({ key: 'Backspace', shift: true })}
-          onClick={(e) => {
-            e.stopPropagation()
-            deleteAside(sessionId, aside.id)
-          }}
-        >
-          ✕
-        </button>
       </span>
+      <button
+        type="button"
+        className="del"
+        aria-label={t('thread.aside.delete')}
+        data-tip={t('thread.aside.delete')}
+        data-key={keyText({ key: 'Backspace', shift: true })}
+        onClick={(e) => {
+          e.stopPropagation()
+          deleteAside(sessionId, aside.id)
+        }}
+      >
+        ✕
+      </button>
     </div>
   )
 }

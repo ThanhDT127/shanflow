@@ -18,21 +18,22 @@ export interface SignInWait {
 
 const WAIT: SignInWait = { windowMs: SIGN_IN_TIMEOUT_SECS * 1000, pollMs: 5_000 }
 export const SIGN_IN_WINDOW_MS = SIGN_IN_TIMEOUT_SECS * 1000 + 15_000
-const NOT_FINISHED = 'Sign-in did not finish in the browser'
+const NOT_FINISHED: McpAuthOutcome = { kind: 'failed' }
 
 const delay = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
 export function signInFailure(name: string, error: string): McpAuthOutcome {
-  if (/Address already in use|os error 10048/.test(error)) return { kind: 'failed', error: `A sign-in to ${name} is already waiting in your browser` }
-  if (error.startsWith('timed out waiting for OAuth callback')) return { kind: 'failed', error: NOT_FINISHED }
-  if (error.startsWith('OAuth provider returned')) return { kind: 'failed', error: `The provider declined the sign-in (${error})` }
+  if (/Address already in use|os error 10048/.test(error)) return { kind: 'failed', error: `A sign-in to ${name} is already waiting in your browser.` }
+  if (error.startsWith('timed out waiting for OAuth callback')) return NOT_FINISHED
+  const provider = /^OAuth provider returned `([^`]+)`/.exec(error)
+  if (provider) return { kind: 'failed', error: `The provider said: ${provider[1]}.` }
   return { kind: 'failed', error }
 }
 
 function outcomeOf(name: string, result: McpSignInResult): McpAuthOutcome {
   if (result === 'ok') return { kind: 'signed-in' }
-  return result === 'cancelled' ? { kind: 'failed', error: NOT_FINISHED } : signInFailure(name, result.error)
+  return result === 'cancelled' ? NOT_FINISHED : signInFailure(name, result.error)
 }
 
 export class CodexMcpSignIn {
@@ -58,7 +59,7 @@ export class CodexMcpSignIn {
         const apps = await this.deps.refreshApps()
         if (apps?.state === 'ready' && apps.apps.some((a) => a.id === app.id && a.accessible)) return { kind: 'signed-in' }
       }
-      return { kind: 'failed', error: NOT_FINISHED }
+      return NOT_FINISHED
     } catch (err) {
       return { kind: 'failed', error: message(err) }
     }

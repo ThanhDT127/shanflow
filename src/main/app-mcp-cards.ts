@@ -16,7 +16,7 @@ import {
   isWrapUp
 } from '@shared/tool-kind'
 import { BROWSER_SERVER, CHROME_EXT_SERVER, CODEX_BUS_SERVER, COMPUTER_SERVER, OWN_BUS_SERVER, TERMINAL_SERVER } from './app-mcp-names'
-import { sentOnTrust, sentRelation } from './message-card'
+import { sentMark } from './message-card'
 import { cardDetail, classify, label, resultLabel, summarize, taskCardFields } from './tool-format'
 
 export interface AppMcpCall {
@@ -89,11 +89,6 @@ export function busCompletion(call: AppMcpCall, text: string): AppMcpCompletion 
   if (call.status !== 'completed') return { ...base, status: 'error', resultLabel: 'not sent' }
   const outcome = resultLabel('message', text)
   return { ...base, status: 'done', resultLabel: outcome, ...(outcome === 'not sent' ? {} : { sent: sentMark(text) }) }
-}
-
-function sentMark(text: string): SentMark {
-  const relation = sentRelation(text)
-  return relation ? { relation } : sentOnTrust(text) ? { trusted: true } : {}
 }
 
 export const isBrowserCall = (call: Pick<AppMcpCall, 'server'>): boolean => BROWSER_SERVERS.has(call.server)

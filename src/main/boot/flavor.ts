@@ -21,6 +21,10 @@ export function productNameFor(flavor: Flavor): string {
   return PRODUCT_NAME[flavor]
 }
 
+export function usesMockKeychain(flavor: Flavor): boolean {
+  return flavor === 'dev'
+}
+
 export function sharedUserDataDir(): string {
   return SHARED_USER_DATA_DIR
 }

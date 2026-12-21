@@ -12,6 +12,7 @@ import { focusedProject } from './store/slices/project-focus'
 import { focusRegion } from './shortcuts/regions'
 import { openSessionAnywhere } from './place-nav'
 import { getT } from './i18n'
+import { usage } from './usage'
 
 type AppState = ReturnType<typeof useStore.getState>
 
@@ -30,6 +31,7 @@ export function stepWorkspace(s: AppState, dir: 1 | -1): void {
   const to = workspaceAt(s, dir)
   if (!to) return
   log('workspace.step', { dir, to: to.id })
+  usage.count('workspace.switched', { input: 'key' })
   s.switchWorkspace(to.id)
   s.flashHint(getT()('chrome.workspace.switchTip', { name: to.name }), 2000)
 }

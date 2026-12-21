@@ -55,7 +55,7 @@ function withGap(
   return rest
 }
 
-export type HistoryState = 'loaded' | 'owed' | 'error'
+export type HistoryState = 'loaded' | 'owed' | 'error' | 'missing'
 
 function enterSession(set: StoreSet, get: StoreGet, id: string): void {
   log('openSession', { sid: id })
@@ -116,7 +116,7 @@ function appliedRead(s: State, id: string, read: HistoryRead, thread: ThreadItem
   const plan = running ? undefined : latestPlan(read.items)
   return {
     threads: { ...s.threads, [id]: endPlans(thread, running || planWaitsOnTask(thread, s, id)) },
-    historyState: { ...s.historyState, [id]: running ? 'owed' : 'loaded' },
+    historyState: { ...s.historyState, [id]: running ? 'owed' : read.missing ? 'missing' : 'loaded' },
     historyGap: withGap(s.historyGap, id, read.gap),
     plans: plan ? { ...s.plans, [id]: plan } : s.plans,
     turnWork: { ...stampReplayWork(read.work, thread), ...s.turnWork }

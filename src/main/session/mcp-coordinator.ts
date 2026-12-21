@@ -80,7 +80,7 @@ export class McpCoordinator {
   public roster(projectId: string, scope?: EngineScope, read?: McpRosterRead): Promise<McpRoster> {
     const own = this.ownRoster(scope)
     if (own) return own.port ? own.port.roster(own.cwd, own.thread, read) : Promise.resolve(noRoster(own.engine))
-    return this.rosterReader.roster(projectId, typeof scope === 'string' ? scope : undefined)
+    return this.rosterReader.roster(projectId, typeof scope === 'string' ? scope : undefined, read)
   }
 
   public codexRoster(projectId: string): Promise<McpRoster | null> {
@@ -167,6 +167,7 @@ export class McpCoordinator {
     if (!same && servers.some((s) => s.scope === scope && s.name === name))
       throw new Error(`A ${scope} server named “${name}” already exists.`)
     await this.ports.projectConfig.saveMcpServer(path, scope, name, config)
+    this.rosterReader.forget(before ? [name, before.name] : [name])
     if (!before && !servers.some((s) => s.scope === scope && s.name === name)) this.ports.usage?.count('extension.added', { extension: 'mcp' })
     if (scope === 'project') await this.approvals.decide(path, name, 'approve')
     if (before && !same) {
@@ -180,6 +181,7 @@ export class McpCoordinator {
   public async removeMcpServer(projectId: string, scope: McpConfigScope, name: string): Promise<void> {
     const path = this.host.projectPath(projectId)
     await this.ports.projectConfig.removeMcpServer(path, scope, name)
+    this.rosterReader.forget([name])
     if (scope === 'project') await this.approvals.decide(path, name, 'forget')
     this.discardStaleWarm(projectId, scope)
   }

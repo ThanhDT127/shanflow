@@ -36,6 +36,7 @@
   --run: var(--accent);
   --msg: #7fa3e0;
   --msg-soft: #1b2635;
+  --need: var(--msg);
   --agent: #ac8fd6;
   --agent-soft: #251f33;
   --badge-explore: #4b7b8f;

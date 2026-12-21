@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentEngine, ThinkingMode } from '@shared/protocol'
 import { ENGINE_IDS, capsOf } from '@shared/engines'
-import type { MessageKey } from '@shared/i18n'
+import { effortLevel, effortLineKey, effortWord, rungOnLadder } from '@shared/session-words'
 import { getT } from '../../i18n'
 import { withText } from '../../i18n/lazy'
 
@@ -14,21 +14,14 @@ interface Rung {
   education: string
 }
 
-const makeRung = (value: EffortRung, level: string, education: MessageKey = `composer.effort.${value}.teach`): Rung =>
-  withText({ value, level }, { label: `composer.effort.${value}.label`, education })
+const makeRung = (value: EffortRung, engine: AgentEngine = 'claude'): Rung =>
+  withText({ value, level: effortLevel(value, engine) }, { label: `composer.effort.${value}.label`, education: effortLineKey(value, engine) })
 
-export const RUNGS: Rung[] = [
-  makeRung('low', 'low'),
-  makeRung('medium', 'medium'),
-  makeRung('high', 'high'),
-  makeRung('extra', 'xhigh'),
-  makeRung('max', 'high'),
-  makeRung('ultra', 'xhigh')
-]
+export const RUNGS: Rung[] = (['low', 'medium', 'high', 'extra', 'max', 'ultra'] as const).map((v) => makeRung(v))
 
 const OWN_RUNGS: Record<AgentEngine, Partial<Record<EffortRung, Rung>>> = {
   claude: {},
-  codex: { ultra: makeRung('ultra', 'ultra', 'composer.effort.ultra.codexTeach') },
+  codex: { ultra: makeRung('ultra', 'codex'), persistent: makeRung('persistent', 'codex') },
   antigravity: {}
 }
 
@@ -60,19 +53,13 @@ export function tierCopy(engine: AgentEngine): TierCopy {
 }
 
 export function isWorkflowTier(t: ThinkingMode): boolean {
-  return t === 'max' || t === 'ultra'
+  return t === 'max' || t === 'ultra' || t === 'persistent'
 }
 
-function onLadder(rung: EffortRung, engine: AgentEngine): EffortRung {
-  const ladder = rungsFor(engine)
-  if (ladder.some((r) => r.value === rung)) return rung
-  const level = RUNGS.find((r) => r.value === rung)?.level
-  return ladder.find((r) => r.level === level)?.value ?? rung
-}
+const onLadder = rungOnLadder
 
 export function effortPillLabel(t: ThinkingMode, engine: AgentEngine = 'claude'): string {
-  const shown = onLadder(t, engine)
-  return rungsFor(engine).find((r) => r.value === shown)?.label ?? t
+  return effortWord(getT(), t, engine)
 }
 
 export function rungGated(rung: EffortRung, levels?: string[], engine: AgentEngine = 'claude'): boolean {

@@ -38,7 +38,7 @@ export function McpEditor({
   view: Exclude<McpView, { mode: 'list' }>
   installed: Set<string>
   onView: (view: McpView) => void
-  onChanged: () => void
+  onChanged: (name?: string) => void
 }) {
   const t = useT()
   const [flash, setFlash] = useState<string | null>(null)
@@ -60,7 +60,7 @@ export function McpEditor({
     log('save', { name, editing: before?.name ?? null, scope, engine, transport: config.type, via: view.ret === 'catalog' ? 'catalog' : 'form' })
     if (engine === 'claude') await api.saveMcpServer(projectId, { scope, name, config, ...(before ? { before } : {}) })
     else await api.saveEngineMcpServer(engine, name, config, before?.name)
-    onChanged()
+    onChanged(name)
     if (view.ret === 'catalog') installedMsg(view.label)
     back()
   }
@@ -100,8 +100,8 @@ export function McpEditor({
           search={search}
           onSearch={setSearch}
           onKeyedInstall={(e) => onView({ mode: 'form', seed: seedFromEntry(e, scope), ret: 'catalog', label: e.name })}
-          onInstalled={(label) => {
-            onChanged()
+          onInstalled={(label, id) => {
+            onChanged(id)
             installedMsg(label)
           }}
           onInstallFailed={(label) => setFlash(t('chrome.mcp.installFailed', { label }))}

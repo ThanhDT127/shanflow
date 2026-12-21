@@ -29,7 +29,7 @@ import { assertGit } from '../vcs/git-available'
 const exec = promisify(execFile)
 const pclog = logger('project-config')
 
-const USER_CONFIG_FILE = join(homedir(), '.claude.json')
+const userConfigFile = (): string => join(process.env.CLAUDE_CONFIG_DIR ?? homedir(), '.claude.json')
 
 export function getClaudeMd(projectPath: string): { path: string; content: string; exists: boolean } {
   const path = join(projectPath, 'CLAUDE.md')
@@ -143,7 +143,7 @@ function toConfig(cfg: RawMcpEntry): McpServerConfig {
   }
 }
 
-export function readSkillUsage(file: string = USER_CONFIG_FILE): Record<string, SkillUse> {
+export function readSkillUsage(file: string = userConfigFile()): Record<string, SkillUse> {
   return readJson<{ skillUsage?: Record<string, SkillUse> }>(file)?.skillUsage ?? {}
 }
 
@@ -159,11 +159,11 @@ export function readMcpOverrides(projectPath: string): string[] {
   }
 }
 
-export function readEngineDisabledMcp(projectPath: string, file: string = USER_CONFIG_FILE): string[] {
+export function readEngineDisabledMcp(projectPath: string, file: string = userConfigFile()): string[] {
   return [...scopedServers(projectPath, file).off]
 }
 
-export function listMcpServers(projectPath: string, userFile: string = USER_CONFIG_FILE): McpServerInfo[] {
+export function listMcpServers(projectPath: string, userFile: string = userConfigFile()): McpServerInfo[] {
   const { all, off } = scopedServers(projectPath, userFile)
   return all.flatMap(({ scope, servers }) =>
     Object.entries(servers).map(([name, cfg]) => ({
@@ -176,7 +176,7 @@ export function listMcpServers(projectPath: string, userFile: string = USER_CONF
   )
 }
 
-export function listMcpServerConfigs(projectPath: string, userFile: string = USER_CONFIG_FILE): McpServerFull[] {
+export function listMcpServerConfigs(projectPath: string, userFile: string = userConfigFile()): McpServerFull[] {
   const { all, off } = scopedServers(projectPath, userFile)
   return all.flatMap(({ scope, servers, declaredIn }) =>
     Object.entries(servers).map(([name, cfg]) => ({
@@ -189,7 +189,7 @@ export function listMcpServerConfigs(projectPath: string, userFile: string = USE
   )
 }
 
-export function userMcpServers(file: string = USER_CONFIG_FILE): Record<string, McpServerConfig> {
+export function userMcpServers(file: string = userConfigFile()): Record<string, McpServerConfig> {
   const out: Record<string, McpServerConfig> = {}
   for (const [name, cfg] of Object.entries(readJson<ClaudeJson>(file)?.mcpServers ?? {})) {
     const config = toConfig(cfg)
@@ -203,7 +203,7 @@ export function storedMcpEntry(
   projectPath: string,
   scope: Exclude<McpConfigScope, 'project'>,
   name: string,
-  userFile: string = USER_CONFIG_FILE
+  userFile: string = userConfigFile()
 ): unknown {
   const claude = readJson<ClaudeJson>(userFile)
   return (scope === 'user' ? claude?.mcpServers : claude?.projects?.[claudeProjectKey(projectPath)]?.mcpServers)?.[name]

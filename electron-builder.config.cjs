@@ -45,6 +45,7 @@ module.exports = {
     enableNodeCliInspectArguments: false,
     enableEmbeddedAsarIntegrityValidation: true,
     onlyLoadAppFromAsar: true,
+    enableCookieEncryption: true,
     resetAdHocDarwinSignature: true
   },
   mac: {

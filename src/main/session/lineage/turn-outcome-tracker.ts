@@ -28,8 +28,10 @@ export class TurnOutcomeTracker {
       const resetsAt = external ? await this.engineResetAt(external) : this.claudeResetAt
       return resetsAt === undefined || resetsAt <= this.now() ? { kind: 'limit' } : { kind: 'limit', resetsAt }
     }
-    if (facts.error !== undefined) return (await this.signedOut(external, facts)) ? { kind: 'signed-out' } : { kind: 'failed' }
-    return facts.interrupted || facts.stopped ? { kind: 'stopped' } : { kind: 'finished' }
+    if (facts.error === undefined) return facts.interrupted || facts.stopped ? { kind: 'stopped' } : { kind: 'finished' }
+    if (!(await this.signedOut(external, facts))) return { kind: 'failed' }
+    const reason = facts.authReason === 'terms' || facts.authReason === 'org-ended' ? { reason: facts.authReason } : {}
+    return { kind: 'signed-out', ...reason }
   }
 
   private async signedOut(external: ExternalEngine | undefined, facts: TurnFacts): Promise<boolean> {

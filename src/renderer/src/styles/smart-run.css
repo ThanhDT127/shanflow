@@ -126,7 +126,7 @@
   fill: var(--ok);
 }
 .srun-headglyph.stdin {
-  fill: var(--accent);
+  fill: var(--need);
   animation: pulse 1.8s ease-in-out infinite;
 }
 .sr-state {

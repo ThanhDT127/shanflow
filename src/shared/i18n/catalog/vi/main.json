@@ -127,5 +127,8 @@
   "schedule.why.folderMissing": "Không tìm thấy thư mục dự án.",
   "schedule.why.bypassNotAllowed": "Phiên đang ở chế độ Bypass.",
   "schedule.why.appQuit": "ShanFlow đã thoát giữa lúc chạy.",
-  "schedule.why.error": "Phiên đã kết thúc do lỗi."
+  "schedule.why.error": "Phiên đã kết thúc do lỗi.",
+  "alert.plain": "ShanFlow đang chờ bạn",
+  "alert.waiting": "Đang chờ bạn · {desktop}",
+  "alert.done": "Xong · {desktop}"
 }

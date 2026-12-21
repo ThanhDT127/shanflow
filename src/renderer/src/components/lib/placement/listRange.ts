@@ -7,13 +7,15 @@ export interface ListRange {
   opening: number
 }
 
+const EVERY_LIST: ListRange = { min: 200, max: 440, opening: 300 }
+
 export const LIST_RANGE: Record<ListTool, ListRange> = {
-  changes: { min: 200, max: 400, opening: 280 },
-  files: { min: 200, max: 400, opening: 300 },
-  tasks: { min: 200, max: 400, opening: 240 },
-  asides: { min: 200, max: 400, opening: 260 },
-  browser: { min: 200, max: 400, opening: 236 },
-  terminal: { min: 200, max: 400, opening: 240 }
+  changes: EVERY_LIST,
+  files: EVERY_LIST,
+  tasks: EVERY_LIST,
+  asides: EVERY_LIST,
+  browser: EVERY_LIST,
+  terminal: EVERY_LIST
 }
 
 export interface ListWidth {

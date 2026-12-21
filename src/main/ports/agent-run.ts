@@ -16,6 +16,7 @@ import type {
   PermissionMode,
   PlanUsage,
   PromptImage,
+  SendDelivery,
   SlashCommand,
   TaskEndStatus,
   TaskOutputTail,
@@ -117,7 +118,14 @@ export interface TurnStatusReporter {
 export interface PeerSendOptions {
   title?: string | undefined
   needsResponse?: boolean | undefined
+  delivery?: SendDelivery | undefined
   signal?: AbortSignal | undefined
+}
+
+export interface ModeInEffect {
+  mode: PermissionMode
+  asked: PermissionMode
+  refused: boolean
 }
 
 export interface RunCallbacks {
@@ -148,6 +156,7 @@ export interface RunCallbacks {
   onAutoCompactAt?: ((threshold: number) => void) | undefined
   onChangePoint?: ((point: TurnChangePoint) => void) | undefined
   onExitPlanModeResolved?: ((toolUseId: string, plan: string) => void) | undefined
+  onModeInEffect?: ((report: ModeInEffect) => void) | undefined
   onWorktreeMove?: ((to: EnteredWorktree | null) => void) | undefined
   listSkillNames?: ((projectPath: string) => Set<string>) | undefined
   onInitSkills?: ((cwd: string, names: string[]) => void) | undefined

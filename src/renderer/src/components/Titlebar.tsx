@@ -12,6 +12,7 @@ import { ContextMeter } from './titlebar/ContextMeter'
 import { ParentCrumb } from './titlebar/ParentCrumb'
 import { ScheduledCrumb } from './titlebar/ScheduledCrumb'
 import { RemoteControl } from './titlebar/RemoteControl'
+import { ShanFlowMobileMark } from './titlebar/ShanFlowMobileMark'
 import { RepeatChip, RunChip } from './titlebar/ScheduleChip'
 import { UpdateLink } from './titlebar/UpdateLink'
 import { SessionTitle } from './titlebar/SessionTitle'
@@ -95,6 +96,7 @@ export function Titlebar() {
       </div>
       <div className="tb-title">
         {offersPhone(view, session) && <RemoteControl />}
+        {view === 'session' && session && <ShanFlowMobileMark sessionId={session.id} />}
         <ParentCrumb />
         <RunChip />
         <PlaceTitle view={view} session={session} />

@@ -12,6 +12,7 @@ import type { SessionTask, ThreadItem } from '../../../store'
 import type { State } from '../../../store/types'
 import type { BandState } from './Band'
 import { getT } from '../../../i18n'
+import { weekdayClock } from '../../schedules/when-words'
 
 export function selectLiveBackground(
   tasks: Record<string, SessionTask> | undefined,
@@ -89,7 +90,7 @@ export interface BandInputs {
   handedOff: boolean
   hidden: boolean
   compacting: boolean
-  retrying: { attempt: number; max: number } | undefined
+  retrying: { attempt: number; max: number; resetsAt?: number } | undefined
   apiWait: { since: number } | undefined
   status: State['statuses'][string] | undefined
   openingBeat: boolean
@@ -148,6 +149,7 @@ export const bandTicks = (i: BandInputs): boolean => (i.startedAt !== undefined 
 function liveWord(i: BandInputs, stalledFor: string | undefined, bgWait: boolean): string | null {
   if (isAwaiting(i)) return null
   const t = getT()
+  if (i.retrying?.resetsAt !== undefined) return t('thread.band.limitWait', { when: weekdayClock(i.retrying.resetsAt) })
   if (i.retrying) return t('thread.band.retrying', { attempt: String(i.retrying.attempt), max: String(i.retrying.max) })
   if (stalledFor) return t('thread.band.apiStall', { dur: stalledFor })
   if (!bgWait) return null
@@ -181,13 +183,14 @@ function liveBand(i: BandInputs, startedAt: number, now: number): BandView {
     meta:
       i.compacting || bgWait || i.tokens <= 0
         ? elapsed
-        : `${getT()('thread.thinking.tokens', { tokens: fmtTokens(i.tokens) })} · ${elapsed}`,
+        : `${getT()('thread.thinking.tokens', { count: i.tokens, tokens: fmtTokens(i.tokens) })} · ${elapsed}`,
     live: true,
     bg: i.liveCount > 0 || i.tasksHeld ? { count: i.liveCount, dot: true } : undefined
   }
 }
 
 function idleBand(i: BandInputs, now: number): BandView | null {
+  if (isAwaiting(i)) return { state: 'awaiting', word: null, held: liveHeld(i), live: false }
   if (i.liveCount > 0) {
     const startedAt = i.anchor === Infinity ? now : i.anchor
     const meta = fmtDuration(Math.max(0, Math.floor((now - startedAt) / 1000)))

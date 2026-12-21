@@ -54,7 +54,7 @@ function act(kind: StartFixKind, s: State): void {
   if (fix === 'sign-in') return s.openSignIn('new-session', { engine })
   if (fix === 'key') return s.openSignIn('new-session', { engine: 'codex', tab: 'apiKey' })
   if (fix === 'settings') return s.openSettings(engine)
-  if (!s.engineChecking) void s.checkEngineAgain(checkKindFor(s.engineAuth[engine]?.state, engine), engine)
+  if (!s.engineChecking[engine]) void s.checkEngineAgain(checkKindFor(s.engineAuth[engine]?.state, engine), engine)
 }
 
 export function runStartFix(kind: StartFixKind): void {
@@ -64,7 +64,7 @@ export function runStartFix(kind: StartFixKind): void {
 
 export function StartFixSeat({ kind }: { kind: StartFixKind }) {
   const tip = useStore((s) => tipFor(kind, s))
-  const checking = useStore((s) => (kind.endsWith('-check') || kind.endsWith('-update')) && s.engineChecking)
+  const checking = useStore((s) => (kind.endsWith('-check') || kind.endsWith('-update')) && !!s.engineChecking[parse(kind)[0]])
   return (
     <button
       type="button"

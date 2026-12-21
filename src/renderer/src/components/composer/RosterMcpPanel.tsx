@@ -54,7 +54,7 @@ function statusOf(row: McpServerView, mcp: RosterMcp): { line: string; fail: boo
   return { line, fail: state === 'failed' || state === 'needs-auth' }
 }
 
-function detailOf(row: McpServerView, roster: McpRoster, mcp: RosterMcp): CapDetail {
+export function rosterDetailOf(row: McpServerView, roster: McpRoster, mcp: RosterMcp): CapDetail {
   const app = row.source === 'connector'
   return {
     name: row.name,
@@ -150,7 +150,7 @@ export function RosterMcpPanel({ mcp, onManage, onPlugin }: { mcp: RosterMcp; on
       {peek && peeked && roster && (
         <CapCard
           detail={{
-            ...detailOf(peeked, roster, mcp),
+            ...rosterDetailOf(peeked, roster, mcp),
             ...(peeked.plugin ? { src: <PluginSource engine={roster.engine} focus={peeked.plugin} onOpen={onPlugin} /> } : {})
           }}
           top={peek.top}

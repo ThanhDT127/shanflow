@@ -138,7 +138,7 @@ function ModelPill({
           <div className="switch-offer" role="note">
             <span className="msg">
               {richFormat((mk) => t('composer.model.switchOffer', { model: title, ...mk }), {
-                burn: <b>{t('composer.burn.tokens', { tokens: fmtBurn(contextTokens) })}</b>
+                burn: <b>{t('composer.burn.tokens', { count: contextTokens, tokens: fmtBurn(contextTokens) })}</b>
               })}
             </span>
             <div className="offer-acts">

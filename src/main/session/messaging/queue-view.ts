@@ -19,6 +19,7 @@ export interface QueuedMessage {
   needsResponse?: boolean
   hopsSinceUser: number
   seq: number
+  held?: true
   report?: ChildReportRow[]
 }
 

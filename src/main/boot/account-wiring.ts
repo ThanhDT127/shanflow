@@ -11,8 +11,8 @@ const SIGNED_IN: ReadonlySet<EngineAuth['state']> = new Set(['ready', 'rejected'
 export function identityOf(auth: EngineAuth): AccountIdentity | undefined {
   if (auth.state === 'signed-out') return { signedIn: false }
   if (!SIGNED_IN.has(auth.state) || auth.account === undefined) return undefined
-  const who = auth.email ?? (auth.account === 'google' ? undefined : auth.plan)
-  return { signedIn: true, id: `${auth.account}:${who ?? ''}` }
+  if (auth.account === 'google') return auth.email ? { signedIn: true, id: `google:${auth.email}` } : { signedIn: true }
+  return { signedIn: true, id: `${auth.account}:${auth.email ?? auth.plan ?? ''}` }
 }
 
 const externalAccount = (ports: EngineHandles, e: ExternalEnginePort): EngineAccount => ({

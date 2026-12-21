@@ -80,6 +80,7 @@ export function requestOf(id: string, args: PermissionRequestArgs): PermissionRe
     input: args.input,
     ...(args.agentId !== undefined ? { agentId: args.agentId } : {}),
     ...(args.escalationReason !== undefined ? { escalationReason: args.escalationReason } : {}),
+    ...(args.toolUseId !== undefined ? { toolUseId: args.toolUseId } : {}),
     ...approvalFacts(args.approval, args.toolName, args.input)
   }
 }

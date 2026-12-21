@@ -38,12 +38,31 @@ export function vapidAuthorization(endpoint: string, key: VapidKey, nowS = Math.
   return `vapid t=${unsigned}.${toBase64Url(sig)}, k=${key.publicKey}`
 }
 
-export type PushFetch = (url: string, init: { method: 'POST'; headers: Record<string, string>; body: Uint8Array<ArrayBuffer> }) => Promise<{ status: number }>
+export type PushFetch = (
+  url: string,
+  init: { method: 'POST'; redirect: 'error'; headers: Record<string, string>; body: Uint8Array<ArrayBuffer> }
+) => Promise<{ status: number }>
+
+const PUSH_HOSTS = ['fcm.googleapis.com', 'updates.push.services.mozilla.com']
+const PUSH_HOST_SUFFIXES = ['.push.apple.com', '.notify.windows.com']
+
+export function isPushEndpoint(endpoint: string): boolean {
+  let u: URL
+  try {
+    u = new URL(endpoint)
+  } catch {
+    return false
+  }
+  if (u.protocol !== 'https:' || u.username || u.password || u.port) return false
+  return PUSH_HOSTS.includes(u.hostname) || PUSH_HOST_SUFFIXES.some((s) => u.hostname.endsWith(s))
+}
 
 export async function sendPush(sub: PushSubscriptionData, payload: object, key: VapidKey, post: PushFetch): Promise<PushOutcome> {
   try {
+    if (!isPushEndpoint(sub.endpoint)) return 'failed'
     const res = await post(sub.endpoint, {
       method: 'POST',
+      redirect: 'error',
       headers: {
         Authorization: vapidAuthorization(sub.endpoint, key),
         'Content-Encoding': 'aes128gcm',

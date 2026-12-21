@@ -80,7 +80,8 @@ function noteKey(status: RemoteSyncStatus, agy: boolean): MessageKey | null {
 export function RemoteSwitch({ sessionId }: { sessionId: string }): React.JSX.Element {
   const status = useStore((s) => remoteStatusOf(s, sessionId))
   const machine = status.scope === 'machine'
-  const agy = useStore((s) => capsOf(sessionEngineOf(s, sessionId)).remote === 'session-command')
+  const engine = useStore((s) => sessionEngineOf(s, sessionId))
+  const agy = capsOf(engine).remote === 'session-command'
   const noChatGpt = useStore((s) => {
     const account = s.engineAuth.codex?.account
     return machine && account !== undefined && account !== 'chatgpt'
@@ -102,10 +103,10 @@ export function RemoteSwitch({ sessionId }: { sessionId: string }): React.JSX.El
   const line = noteKey(status, agy)
   return (
     <>
-      <div className={`dtl-row rc${on ? ' on' : ''}`}>
+      <div className={`dtl-row rc${on ? ' on' : ''}`} data-tip={!machine && engine === 'claude' ? t('chrome.remote.claudeReach') : undefined}>
         <PhoneGlyph className="g" />
         <span className="t">{t('chrome.remote.title')}</span>
-        {machine && <span className="via">{t('chrome.remote.viaCodex')}</span>}
+        <Via machine={machine} engine={engine} />
         <span className="end">
           <Switch
             ref={ref}
@@ -122,6 +123,12 @@ export function RemoteSwitch({ sessionId }: { sessionId: string }): React.JSX.El
       {on && !machine && status.url && <LinkRow url={status.url} qr={agy} />}
     </>
   )
+}
+
+function Via({ machine, engine }: { machine: boolean; engine: string | undefined }): React.JSX.Element | null {
+  const t = useT()
+  if (machine) return <span className="via">{t('chrome.remote.viaCodex')}</span>
+  return engine === 'claude' ? <span className="via">{t('chrome.remote.viaClaude')}</span> : null
 }
 
 function LinkRow({ url, qr }: { url: string; qr: boolean }): React.JSX.Element {

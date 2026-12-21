@@ -118,7 +118,7 @@ function TerminalBody({ signIn, missing }: { signIn: AgySignIn; missing: boolean
 }
 
 function GoogleActions({ auth, signIn, close }: { auth: EngineAuth; signIn: AgySignIn; close: () => void }) {
-  const checking = useStore((s) => s.engineChecking)
+  const checking = useStore((s) => !!s.engineChecking.antigravity)
   const checkAgain = useCheckAgain('antigravity')
   const { step } = signIn
   const t = useT()

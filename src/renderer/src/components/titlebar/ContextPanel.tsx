@@ -9,7 +9,7 @@ import { modelShortLabel } from '../lib/model-label'
 import { PROVIDERS, parseProviderModel } from '@shared/providers'
 import { CeilingControl } from './CeilingControl'
 import { compactionTitle } from './CodexContextPanel'
-import { fmtCount, type ContextReadout } from './context-readout'
+import { fmtCount, tokensLabel, type ContextReadout } from './context-readout'
 import { FactDot } from '../lib/FactDot'
 import { useT } from '../../i18n'
 import { NODE, withNodes } from '../../i18n/rich'
@@ -104,7 +104,7 @@ export function ContextPanel({
               className="v num"
               data-tip={asideSpent > 0 ? t('chrome.ctx.estimateAside', { n: fmtCount(asideSpent) }) : t('chrome.ctx.estimate')}
             >
-              {t('chrome.ctx.tokens', { n: fmtCount(totalTokens) })}
+              {tokensLabel(t, totalTokens)}
               <FactDot />
               {providerOf ? t('chrome.ctx.billedVia', { provider: PROVIDERS[providerOf].label }) : `$${usage.costUsd.toFixed(2)}`}
             </span>

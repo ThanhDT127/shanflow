@@ -163,7 +163,7 @@ html[data-theme='light'] .workband {
   height: 14px;
   margin: 4px;
   flex: none;
-  color: var(--accent);
+  color: var(--need);
 }
 .wb-held {
   display: flex;

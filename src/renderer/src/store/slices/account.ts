@@ -45,11 +45,7 @@ export const createAccountSlice: Slice<AccountSlice> = (set) => ({
     })
 })
 
-export const accountEvents: EventHandlers<'rate.limit' | 'plan.usage' | 'auth.status' | 'app.notice'> = {
-  'rate.limit': (_set, _get, e) => {
-    evlog('rate.limit', { status: e.status, limitType: e.limitType })
-  },
-
+export const accountEvents: EventHandlers<'plan.usage' | 'auth.status' | 'app.notice'> = {
   'plan.usage': (set, _get, e) => set({ planUsage: e.usage }),
 
   'auth.status': (set, _get, e) => {

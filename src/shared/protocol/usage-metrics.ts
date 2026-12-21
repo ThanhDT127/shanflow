@@ -6,7 +6,7 @@ export const USAGE_SCHEMA_VERSION = 2
 export const USAGE_DIMENSIONS = {
   engine: ['claude', 'codex', 'antigravity'],
   family: ['opus', 'sonnet', 'haiku', 'fable', 'gpt', 'gemini', 'other'],
-  effort: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'none'],
+  effort: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent', 'none'],
   mode: ['default', 'acceptEdits', 'plan', 'auto', 'bypass'],
   failure: ['engine', 'plan-limit', 'network', 'other', 'auth', 'billing', 'overload', 'context', 'refusal', 'model'],
   trigger: ['auto', 'manual'],
@@ -43,7 +43,8 @@ export const USAGE_DIMENSIONS = {
   show: ['hover', 'always'],
   labels: ['names', 'icons'],
   button: ['star', 'not-now', 'skip', 'send'],
-  answer: ['chrome', 'edge', 'in_app']
+  answer: ['chrome', 'edge', 'in_app'],
+  input: ['click', 'key']
 } as const
 
 export type UsageDimension = keyof typeof USAGE_DIMENSIONS
@@ -99,6 +100,7 @@ export const USAGE_COUNTERS = {
   'group.created': [],
   'worktree.created': [],
   'workspace.created': [],
+  'workspace.switched': ['input'],
   'command.ran': ['pick'],
   'recent.opened': [],
   'gitHistory.opened': [],

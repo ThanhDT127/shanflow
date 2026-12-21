@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { query, type HookCallback, type SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import { query, type HookCallback, type Query, type SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { CrossAgentOutcome, CrossAgentRunner, CrossAgentSink, CrossAgentSpec } from '../ports/cross-agent'
 import { writerPath } from '../allowed-root'
 import { parseSubAgentRuns } from '../history/subagent-transcripts'
@@ -104,17 +104,25 @@ class ClaudeCrossRun {
   }
 }
 
+const STOP_GRACE_MS = 3_000
+
+async function interruptThenAbort(handle: Query | undefined, abort: AbortController): Promise<void> {
+  await Promise.race([handle?.interrupt().catch(() => undefined), new Promise((r) => setTimeout(r, STOP_GRACE_MS))])
+  abort.abort()
+}
+
 export async function runClaudeCrossAgent(spec: CrossAgentSpec, sink: CrossAgentSink): Promise<CrossAgentOutcome> {
   const run = new ClaudeCrossRun(spec, sink)
   if (spec.signal.aborted) return run.outcome(true)
   const abort = new AbortController()
-  const stop = (): void => abort.abort()
+  let handle: Query | undefined
+  const stop = (): void => void interruptThenAbort(handle, abort)
   spec.signal.addEventListener('abort', stop, { once: true })
   let stderr = ''
   try {
     await loginShellEnvReady()
     if (spec.signal.aborted) return run.outcome(true)
-    const handle = query({
+    handle = query({
       prompt: spec.prompt,
       options: {
         cwd: spec.cwd,
@@ -129,6 +137,7 @@ export async function runClaudeCrossAgent(spec: CrossAgentSpec, sink: CrossAgent
         canUseTool: async () => ({ behavior: 'deny', message: spec.writes ? 'Background agents cannot ask for approval.' : READ_ONLY_REFUSAL }),
         hooks: { PreToolUse: [{ hooks: [spec.writes ? insideFolder(spec.cwd) : onlyReads] }] },
         ...(spec.writes && { sandbox: { enabled: true, excludedCommands: [], failIfUnavailable: true, allowUnsandboxedCommands: false, autoAllowBashIfSandboxed: true, filesystem: { allowWrite: spec.gitRoots ?? [] } } }),
+        settingsDelivery: 'argv',
         thinking: { type: 'adaptive', display: 'summarized' },
         effort: SDK_EFFORT[spec.effort],
         abortController: abort,

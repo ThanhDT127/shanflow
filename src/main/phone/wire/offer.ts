@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { fromBase64Url, fromUtf8, toBase64Url, utf8 } from './bytes'
+import { isLang } from './messages'
 
 export interface PairingOffer {
   relay: string
@@ -8,6 +9,7 @@ export interface PairingOffer {
   name: string
   code: string
   exp: number
+  lang?: string
 }
 
 export type OfferResult =
@@ -44,7 +46,7 @@ export function parseOffer(fragment: string, nowS = Math.floor(Date.now() / 1000
     return { ok: false, reason: 'bad' }
   }
   if (!v || typeof v !== 'object') return { ok: false, reason: 'bad' }
-  const { relay, room, dk, name, code, exp } = v
+  const { relay, room, dk, name, code, exp, lang } = v
   if (
     typeof relay !== 'string' ||
     !isRelay(relay) ||
@@ -61,7 +63,7 @@ export function parseOffer(fragment: string, nowS = Math.floor(Date.now() / 1000
     !Number.isInteger(exp)
   )
     return { ok: false, reason: 'bad' }
-  const offer: PairingOffer = { relay, room, dk, name: name.trim(), code, exp }
+  const offer: PairingOffer = { relay, room, dk, name: name.trim(), code, exp, ...(isLang(lang) ? { lang } : {}) }
   return exp <= nowS ? { ok: false, reason: 'expired', offer } : { ok: true, offer }
 }
 

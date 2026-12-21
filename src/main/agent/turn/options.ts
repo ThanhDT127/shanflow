@@ -32,7 +32,7 @@ import { cachePrefixOptions } from './cache-prefix'
 import { diagramRepairHook } from './diagram-repair'
 import { DEFAULT_STYLE } from './live-settings'
 
-export const SDK_EFFORT = { low: 'low', medium: 'medium', high: 'high', extra: 'xhigh', max: 'high', ultra: 'xhigh' } as const
+export const SDK_EFFORT = { low: 'low', medium: 'medium', high: 'high', extra: 'xhigh', max: 'high', ultra: 'xhigh', persistent: 'xhigh' } as const
 
 export interface TurnOptionDeps {
   bypass: boolean
@@ -148,6 +148,7 @@ export function buildTurnOptions(params: StartTurnParams, deps: TurnOptionDeps):
     thinking: { type: 'adaptive', display: 'summarized' },
     effort: SDK_EFFORT[params.thinking],
     settings: flagSettings(params),
+    settingsDelivery: 'argv',
     ...(params.enableFileCheckpointing !== false ? { enableFileCheckpointing: true } : {}),
     ...extraArgs(params),
     hooks: {

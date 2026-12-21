@@ -33,7 +33,7 @@ export function EngineWall({ sessionId, engine }: { sessionId: string; engine: E
 
 function useWallAction(engine: ExternalEngine): (action: EngineBanner['action']) => BannerAction {
   const t = useT()
-  const checking = useStore((s) => s.engineChecking)
+  const checking = useStore((s) => !!s.engineChecking[engine])
   const openSettings = useStore((s) => s.openSettings)
   const openSignIn = useStore((s) => s.openSignIn)
   const missing = useStore((s) => s.engineAuth[engine]?.state === 'missing')

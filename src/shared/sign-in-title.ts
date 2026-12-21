@@ -2,6 +2,11 @@
 import type { AuthReason } from './protocol'
 
 export const CLAUDE_SIGNED_OUT_TITLE = 'Claude is signed out'
+export const CLAUDE_TERMS_TITLE = 'Claude’s terms have changed'
+export const CLAUDE_ORG_ENDED_TITLE = 'Your organization’s Claude sign-in ended'
+
+export const claudeAuthTitle = (reason: AuthReason | undefined): string =>
+  reason === 'terms' ? CLAUDE_TERMS_TITLE : reason === 'org-ended' ? CLAUDE_ORG_ENDED_TITLE : CLAUDE_SIGNED_OUT_TITLE
 export const NO_CREDITS_TITLE = 'Your API account is out of credits'
 export const PAST_DUE_TITLE = 'Claude can’t use your subscription'
 

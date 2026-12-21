@@ -39,6 +39,12 @@ export interface SendCheckIn {
   count: number
 }
 
+export type SendDelivery = 'steer' | 'queue'
+
+export type SendOutcome = 'steered' | 'queued' | 'started' | 'held' | 'cantSteer'
+
+export type InboundDelivery = 'steered' | 'queued'
+
 export interface ChatMessage {
   fromTitle: string
   at: string
@@ -94,12 +100,13 @@ export type MessagingEvent =
       needsResponse?: boolean
       steer?: boolean
       clientMsgId?: string
+      delivery?: InboundDelivery
       nest?: UserNest
     })
   | (BaseEvent & {
       type: 'message.sent'
       targetTitle: string
-      queued: boolean
+      outcome: SendOutcome
       sendId: string
       title?: string
       trusted?: boolean
@@ -139,6 +146,7 @@ export type MessagingEvent =
       needsResponse?: boolean
       checkIn?: SendCheckIn
       mentioned?: string
+      delivery: SendDelivery
     })
   | (BaseEvent & { type: 'sendTrust.changed'; all: boolean; targets: string[] })
   | (BaseEvent & {

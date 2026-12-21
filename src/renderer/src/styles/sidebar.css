@@ -151,6 +151,9 @@
   width: 12px;
   height: 12px;
 }
+.from-tag .how {
+  font-weight: var(--fw-regular);
+}
 html[data-theme='light'] .from-msg .user-bubble,
 .from-msg .user-bubble {
   background: var(--msg-soft);
@@ -363,7 +366,7 @@ html[data-theme='light'] .from-msg .user-bubble,
 }
 .s-dot.wait {
   background: transparent;
-  border: 2px solid var(--accent);
+  border: 2px solid var(--need);
   width: 9px;
   height: 9px;
 }
@@ -381,7 +384,7 @@ html[data-theme='light'] .from-msg .user-bubble,
   display: block;
   width: 100%;
   height: 100%;
-  stroke: var(--accent);
+  stroke: var(--need);
   fill: none;
   stroke-width: 1.3;
   stroke-linejoin: round;
@@ -439,6 +442,16 @@ html[data-theme='light'] .from-msg .user-bubble,
 .proj-h:hover .pfolder {
   color: var(--text);
 }
+.add-proj {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+}
+.add-proj:hover .pname {
+  color: var(--text);
+}
 .proj-h .pname {
   font-size: var(--fs-ui);
   font-weight: var(--fw-regular);
@@ -453,13 +466,15 @@ html[data-theme='light'] .from-msg .user-bubble,
   align-items: center;
   gap: 4px;
   flex: none;
-  color: var(--accent-ink);
+  color: var(--need);
 }
 .proj-h .proj-badge .attn-dot {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
   border-radius: 50%;
-  background: var(--accent);
+  background: transparent;
+  border: 1.5px solid var(--need);
   flex: none;
 }
 .proj-h .proj-badge .pc-num {

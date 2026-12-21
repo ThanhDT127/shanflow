@@ -704,7 +704,7 @@
 }
 .task-row .pl-sess .s-dot svg {
   margin: 0;
-  stroke: var(--accent);
+  stroke: var(--need);
 }
 .plan-step .pl-ct {
   margin-left: 2px;

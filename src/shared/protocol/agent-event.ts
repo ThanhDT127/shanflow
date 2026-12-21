@@ -51,7 +51,7 @@ export type SessionEvent =
   | (BaseEvent & { type: 'tokens'; turnId: string; tokens: number })
   | (BaseEvent & { type: 'thinking.tokens'; turnId: string; tokens: number; itemId?: string })
   | (BaseEvent & { type: 'thinking.delta'; turnId: string; text: string; itemId?: string })
-  | (BaseEvent & { type: 'api.retry'; attempt: number; maxRetries: number; delayMs: number })
+  | (BaseEvent & { type: 'api.retry'; attempt: number; maxRetries: number; delayMs: number; resetsAt?: number })
   | (BaseEvent & { type: 'api.requesting' })
   | (BaseEvent & { type: 'turn.interrupted'; turnId: string; itemId?: string; checkpointUuid?: string })
   | (BaseEvent & { type: 'turn.unsend'; turnId: string; unsent: boolean })
@@ -75,6 +75,7 @@ export type SessionEvent =
       type: 'status'
       status: SessionStatus
       ask?: string | undefined
+      atRest?: true | undefined
     })
   | (BaseEvent & { type: 'attention.open' })
   | (BaseEvent & { type: 'turn.notice'; failed: boolean; text: string })

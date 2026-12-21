@@ -22,12 +22,12 @@ export function signInNeed(
 export const codexKeyTurnedDown = (s: Pick<State, 'codexKeyRejected' | 'engineAuth'>): boolean =>
   s.engineAuth.codex?.account === 'apiKey' && (s.codexKeyRejected || s.engineAuth.codex.state === 'rejected')
 
-export type SignInCardKind = 'claude' | CodexSignInKind | 'agy-google' | 'agy-verify'
+export type SignInCardKind = 'claude' | 'claude-terms' | 'claude-org' | CodexSignInKind | 'agy-google' | 'agy-verify'
 
 type CardKindOf = (reason: AuthReason | undefined, s: Pick<State, 'engineAuth'>) => SignInCardKind | null
 
 const CARD_KIND: Record<AgentEngine, CardKindOf> = {
-  claude: () => 'claude',
+  claude: (reason) => (reason === 'terms' ? 'claude-terms' : reason === 'org-ended' ? 'claude-org' : 'claude'),
   codex: (reason, s) => codexSignInKind(reason, s.engineAuth.codex?.account === 'apiKey'),
   antigravity: (reason) => (reason === 'verify' ? 'agy-verify' : 'agy-google')
 }
@@ -52,12 +52,17 @@ export function liveSignInCard(
 
 export function signInWorked(s: State, sid: string): Partial<State> {
   if (s.codexKeyRejected && sessionEngineOf(s, sid) === 'codex') return { codexKeyRejected: false }
-  return s.authError && sessionEngineOf(s, sid) === 'claude' ? { authError: null } : {}
+  if (sessionEngineOf(s, sid) !== 'claude') return {}
+  return {
+    ...(s.authError ? { authError: null } : {}),
+    ...(s.claudeRefused ? { claudeRefused: null } : {})
+  }
 }
 
 export function signInFailed(s: State, e: Extract<AgentEvent, { type: 'turn.error' }>): Partial<State> {
   const engine = sessionEngineOf(s, e.sessionId)
-  if (engine === 'claude') return { claudeSignedIn: false }
+  if (engine === 'claude' && e.authReason === 'terms') return { claudeRefused: 'terms' }
+  if (engine === 'claude') return { claudeSignedIn: false, claudeRefused: e.authReason === 'org-ended' ? 'org-ended' : null }
   if (engine !== 'codex') return {}
   const apiKey = s.engineAuth.codex?.account === 'apiKey'
   return { codexFreshLogin: false, codexKeyRejected: apiKey && e.authReason === 'rejected' }

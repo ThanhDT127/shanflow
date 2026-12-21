@@ -33,7 +33,7 @@ import { acpEnv, spawnAgy, type SpawnAgy } from './acp/process'
 import { AcpRecordStore } from './acp/record'
 import { AgyImports } from './acp/agy-imports'
 import { AgyOwnSessions } from './acp/own-sessions'
-import { agyAccountEmail, agyDataDir, agyGlobalSkills, agyMarketplaces } from './local/agy-data'
+import { agyAccountEmail, agyDataDir, agyGlobalSkills, agyMarketplaces, agyMcpConfigStamp } from './local/agy-data'
 import { AgySummaries } from './local/summaries'
 import { AgyWorkflowAgents } from './local/workflow-agents'
 import { AcpRemote } from './acp/remote'
@@ -41,6 +41,7 @@ import { AcpRun, type AcpRunDeps } from './acp/run'
 import { openRequestOf } from './acp/run-open'
 import { AcpSessions } from './acp/sessions'
 import { typeSignOut } from './acp/sign-out'
+import { typeMcp } from './acp/mcp-sign-in'
 import { AcpTranscripts } from './acp/transcripts'
 import { agentsSkills } from './acp/workspace-skills'
 import type { SessionUpdate } from './acp/wire/types'
@@ -120,7 +121,7 @@ export class AntigravityEngine implements ExternalEnginePort, CrossAgentRunner {
       this.palette.observe(id, u)
     }
     const closed = (id: string): void => this.sessionRemote.closed(id)
-    this.sessions = new AcpSessions({ spawn: (argv, env, cwd) => this.spawn(argv, env, cwd), env: deps.env, table, clientInfo, profile, record, cache, observe, closed, adopt: (cid) => imports.adopt(cid), tier: (plan) => this.signIn.planSeen(plan), ...over.sessions })
+    this.sessions = new AcpSessions({ spawn: (argv, env, cwd) => this.spawn(argv, env, cwd), env: deps.env, table, clientInfo, profile, record, cache, observe, closed, adopt: (cid) => imports.adopt(cid), tier: (plan) => this.signIn.planSeen(plan), mcpConfigStamp: () => agyMcpConfigStamp(dataDir()), ...over.sessions })
     this.runDeps = {
       sessions: this.sessions,
       ledgers: this.ledgers,
@@ -195,6 +196,7 @@ export class AntigravityEngine implements ExternalEnginePort, CrossAgentRunner {
   }
 
   public driveSignInTerminal(run: AgyTerminalRun, term: SignInTerminal): void {
+    if (run === 'mcp') return void typeMcp(term).then((outcome) => log.info(`mcp sign-in: ${outcome}`))
     if (run !== 'logout') return
     void typeSignOut(term, async () => (await this.signIn.check('restart')).state).then((outcome) => log.info(`sign out: typed /logout, ${outcome}`))
   }

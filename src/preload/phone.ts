@@ -7,5 +7,9 @@ export const phoneCommands: { [K in keyof PhoneApi]: BridgeFn<K> } = {
   phoneSetEnabled: command('phoneSetEnabled'),
   phoneStartPairing: command('phoneStartPairing'),
   phoneCancelPairing: command('phoneCancelPairing'),
-  phoneRemoveDevice: command('phoneRemoveDevice')
+  phoneApprovePairing: command('phoneApprovePairing'),
+  phoneDenyPairing: command('phoneDenyPairing'),
+  phoneSetDeviceAlerts: command('phoneSetDeviceAlerts'),
+  phoneRemoveDevice: command('phoneRemoveDevice'),
+  phoneSetSharing: command('phoneSetSharing')
 }

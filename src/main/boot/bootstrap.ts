@@ -8,6 +8,7 @@ import {
   sharedUserDataDir,
   devUserDataDir,
   seedDevStore,
+  usesMockKeychain,
   LEGACY_SHARED_DIRS,
   LEGACY_DEV_DIRS
 } from './flavor'
@@ -26,6 +27,7 @@ process.on('unhandledRejection', (reason) => plog.error('unhandledRejection', re
 const flavor = resolveFlavor(app.isPackaged, __APP_FLAVOR__)
 
 app.setName(productNameFor(flavor))
+if (usesMockKeychain(flavor)) app.commandLine.appendSwitch('use-mock-keychain')
 
 if (!app.commandLine.hasSwitch('user-data-dir')) {
   const appData = app.getPath('appData')

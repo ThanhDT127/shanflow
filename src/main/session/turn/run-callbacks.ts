@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { randomUUID } from 'crypto'
 import { asAgentSessionId, sessionRoot, type AgentEngine, type AgentEvent } from '@shared/protocol'
 import { sessionEngine } from '@shared/engines'
-import type { AppToolServer, Ports, RunCallbacks, TurnCompleteInfo } from '../../ports'
+import type { AppToolServer, ModeInEffect, Ports, RunCallbacks, TurnCompleteInfo } from '../../ports'
 import type { CompactionWindowResolver } from '../compact/compaction-window'
 import type { RunRegistry } from '../run-registry'
 import type { EngineWorkflows } from '../workflows/engine-workflows'
@@ -93,11 +94,18 @@ export class RunCallbackFactory {
       onAutoCompactAt: (threshold) => compaction.observe(threshold, sessionId),
       onChangePoint: (point) => events.publish('changePoint', sessionId, point),
       onExitPlanModeResolved: (toolUseId, plan) => events.publish('exitPlanResolved', sessionId, toolUseId, plan),
+      onModeInEffect: (report) => this.modeInEffect(sessionId, report),
       onWorktreeMove: (to) => events.publish('worktreeMoved', sessionId, to),
       listSkillNames: (path) => this.ports.files.skillNames(path),
       onInitSkills: (cwd, names) => this.ports.claudeSkills?.noteInit(cwd, names),
       onRawSdkMessage: (raw) => this.ports.remoteBridge?.tee(sessionId, raw)
     }
+  }
+
+  private modeInEffect(sessionId: string, { mode, asked, refused }: ModeInEffect): void {
+    this.ports.settings.saveSessionOptions(sessionId, { permissionMode: mode })
+    this.emit({ type: 'sessions.refreshed' })
+    this.emit({ type: 'note.added', sessionId, note: { id: 'mode-in-effect:' + randomUUID(), kind: 'mode', mode, asked, refused } })
   }
 
   private engineOf(sessionId: string): AgentEngine {

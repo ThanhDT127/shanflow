@@ -53,7 +53,7 @@ export function TurnStat({ anchorId }: { anchorId: string }) {
       )}
       {t('thread.stat.worked', { dur })}
       <FactDot />
-      {t('thread.thinking.tokens', { tokens: tok })}
+      {t('thread.thinking.tokens', { count: work.tokens, tokens: tok })}
     </span>
   )
 }

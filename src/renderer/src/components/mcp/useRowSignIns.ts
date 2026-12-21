@@ -1,0 +1,98 @@
+// Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { useState } from 'react'
+import type { EngineScope, McpAuthOutcome, McpServerState, McpServerView } from '@shared/protocol'
+import { useStore } from '../../store'
+import { getT } from '../../i18n'
+import { trace } from '../lib/trace'
+import { openTerminalTyped } from './mcp-terminal'
+import { signInInAgy } from '../signin/agy-mcp-sign-in'
+
+const log = trace('mcp')
+
+export type SignInLocal = 'waiting' | 'done' | 'new-sessions' | { failed: string } | { terminal: string }
+
+export type SignInShow =
+  | { kind: 'needs'; retry: boolean; tip?: string }
+  | { kind: 'waiting' }
+  | { kind: 'new-sessions' }
+  | { kind: 'done' }
+
+const failedTip = (reason: string): string => {
+  const t = getT()
+  return reason ? `${t('settings.mcp.signin.didntFinish')} ${reason}` : t('settings.mcp.signin.didntFinish')
+}
+
+export function signInShow(state: McpServerState, local: SignInLocal | undefined): SignInShow | null {
+  if (local === 'waiting') return { kind: 'waiting' }
+  if (local === 'done') return { kind: 'done' }
+  if (local === 'new-sessions' && state !== 'connected') return { kind: 'new-sessions' }
+  if (state !== 'needs-auth') return null
+  return typeof local === 'object' && 'failed' in local ? { kind: 'needs', retry: true, tip: failedTip(local.failed) } : { kind: 'needs', retry: false }
+}
+
+const afterOutcome = (out: McpAuthOutcome): SignInLocal | null =>
+  out.kind === 'signed-in' ? (out.newSessionsOnly ? 'new-sessions' : 'done') : out.kind === 'failed' ? { failed: out.error ?? '' } : null
+
+function terminalSession(projectId: string, sessionId: string | undefined): string | undefined {
+  const s = useStore.getState()
+  const id = sessionId ?? s.activeId
+  return s.sessions.find((x) => x.id === id)?.projectId === projectId ? (id ?? undefined) : undefined
+}
+
+const keyOf = (owner: string, name: string): string => `${owner}\n${name}`
+
+export function useRowSignIns(projectId: string | undefined, scope: EngineScope | undefined, sessionId?: string, onDone?: (name: string) => void) {
+  const [local, setLocal] = useState<Record<string, SignInLocal>>({})
+  const [viaTerminal, setViaTerminal] = useState<ReadonlySet<string>>(new Set())
+  const owner = sessionId ?? ''
+  const mine = (key: string): boolean => key.startsWith(`${owner}\n`)
+  const put = (key: string, next: SignInLocal | null): void =>
+    setLocal((prev) => {
+      const rest = { ...prev }
+      if (next) rest[key] = next
+      else delete rest[key]
+      return rest
+    })
+
+  const inTerminal = (key: string, command: string): void => {
+    const session = projectId ? terminalSession(projectId, sessionId) : undefined
+    setViaTerminal((prev) => new Set(prev).add(key))
+    if (!session) return put(key, { terminal: command })
+    useStore.getState().closeSettings()
+    void openTerminalTyped(session, command).then((typed) => typed || put(key, { terminal: command }))
+  }
+
+  const start = (row: McpServerView): void => {
+    if (!projectId) return
+    log('sign-in', { name: row.name })
+    const key = keyOf(owner, row.name)
+    put(key, 'waiting')
+    window.api.signInMcpServer(projectId, row.name, scope).then(
+      (out) => {
+        if (out.kind === 'signed-in') onDone?.(row.name)
+        if (out.kind === 'use-terminal') inTerminal(key, out.command)
+        else put(key, afterOutcome(out))
+      },
+      (err: unknown) => put(key, { failed: err instanceof Error ? err.message : String(err) })
+    )
+  }
+
+  return {
+    of: (name: string): SignInLocal | undefined => local[keyOf(owner, name)],
+    show: (row: McpServerView): SignInShow | null => signInShow(row.state, local[keyOf(owner, row.name)]),
+    viaTerminal: (name: string): boolean => viaTerminal.has(keyOf(owner, name)),
+    start,
+    inAgy: (): void => {
+      const at = (projectId && terminalSession(projectId, sessionId)) ?? scope
+      if (at !== undefined) void signInInAgy(at)
+    },
+    afterRead: (): void => setLocal((prev) => Object.fromEntries(Object.entries(prev).filter(([key, l]) => !mine(key) || l === 'new-sessions'))),
+    reported: (rows: readonly McpServerView[]): void =>
+      setLocal((prev) => {
+        const ended = rows.filter((r) => r.state !== 'needs-auth' && prev[keyOf(owner, r.name)] === 'waiting').map((r) => keyOf(owner, r.name))
+        return ended.length ? Object.fromEntries(Object.entries(prev).filter(([key]) => !ended.includes(key))) : prev
+      })
+  }
+}
+
+export type RowSignIns = ReturnType<typeof useRowSignIns>

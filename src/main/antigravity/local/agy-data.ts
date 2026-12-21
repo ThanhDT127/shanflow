@@ -34,6 +34,8 @@ export interface AgyMcpServer {
 
 export const agyMcpConfigFile = (dataDir: string): string => join(dirname(dataDir), 'config', 'mcp_config.json')
 
+export const agyMcpConfigStamp = (dataDir: string): string => changeStamp(agyMcpConfigFile(dataDir))
+
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 function address(raw: unknown): string | undefined {

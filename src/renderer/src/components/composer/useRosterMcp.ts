@@ -74,7 +74,7 @@ export function useRosterMcp(open: boolean, newView?: NewView) {
     log('mcp-connect', { name: row.name, key })
     setConnect((prev) => ({ ...prev, [row.name]: 'connecting' }))
     window.api.signInMcpServer(projectId, row.name, scope).then((out) =>
-      setConnect((prev) => ({ ...prev, [row.name]: out.kind === 'signed-in' ? 'connected' : { error: out.kind === 'failed' ? out.error : '' } }))
+      setConnect((prev) => ({ ...prev, [row.name]: out.kind === 'signed-in' ? 'connected' : { error: (out.kind === 'failed' && out.error) || '' } }))
     )
   }
 

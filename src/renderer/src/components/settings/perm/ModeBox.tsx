@@ -6,7 +6,8 @@ import { trace } from '../../lib/trace'
 import { Segmented } from '../../controls'
 import { CascadeSelect } from '../controls'
 import { ComputerUseRow } from '../ComputerUseRow'
-import { MODE_MEANS, MODE_SEG, PermBox, PermRow, modeShort } from './PermParts'
+import { CheckInRow } from '../CheckInRow'
+import { MODE_SEG, MODE_TIP, PermBox, PermRow, modeShort } from './PermParts'
 
 const log = trace('settings')
 
@@ -14,21 +15,24 @@ export function AppModeBox() {
   const mode = useStore((s) => s.permissionMode)
   const setMode = useStore((s) => s.setPermissionMode)
   const t = useT()
+  const options = MODE_SEG.map((o) => ({ value: o.value, label: o.label, tip: t(MODE_TIP[o.value]) }))
   return (
     <PermBox>
-      <PermRow title={t('settings.perm.mode.app')} sub={MODE_MEANS[mode]} warn={mode === 'bypass'} tip={t('settings.perm.mode.tip')} col>
+      <PermRow title={t('settings.perm.mode.app')} sub={t('settings.forNewSessions')} col>
         <Segmented
           className="prm-modes"
           ariaLabel={t('settings.perm.mode.app')}
-          options={MODE_SEG}
+          options={options}
           value={mode}
           onChange={(v) => {
             log('write', { scope: 'app', key: 'permissionMode', value: v })
             setMode(v)
           }}
         />
+        {mode === 'bypass' && <span className="prm-warn">{t('settings.perm.bypassWarn')}</span>}
       </PermRow>
       <ComputerUseRow />
+      <CheckInRow />
     </PermBox>
   )
 }
@@ -41,7 +45,12 @@ export function ProjectModeBox({ project }: { project: Project }) {
   const t = useT()
   return (
     <PermBox>
-      <PermRow title={t('settings.perm.mode.project')} sub={MODE_MEANS[mode]} warn={mode === 'bypass'} dot={!!override}>
+      <PermRow
+        title={t('settings.perm.mode.project')}
+        sub={t(mode === 'bypass' ? 'settings.perm.bypassWarn' : 'settings.forNewSessions')}
+        warn={mode === 'bypass'}
+        dot={!!override}
+      >
         <CascadeSelect
           ariaLabel={t('settings.perm.mode.project')}
           value={override ?? ''}

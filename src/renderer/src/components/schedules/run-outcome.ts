@@ -33,6 +33,9 @@ export function notStarted(why: RunWhy | undefined): NotStarted {
   const t = getT()
   switch (why?.kind) {
     case 'signed-out':
+      if (why.reason === 'terms') return { short: t('schedules.run.termsChanged'), text: t('schedules.run.termsChangedText'), glyph: 'x' }
+      if (why.reason === 'org-ended')
+        return { short: t('schedules.run.orgSignInEnded'), text: t('schedules.run.orgSignInEndedText'), glyph: 'x', fix: 'sign-in' }
       return { short: t('schedules.run.signedOut'), text: t('schedules.run.signedOutText'), glyph: 'x', fix: 'sign-in', title: t('schedules.run.engineSignedOut', { engine: ENGINE_NAME[why.engine] }) }
     case 'usage-limit':
       return { short: t('schedules.run.usageLimit'), text: usageLimitText(why.resetsAt), glyph: 'clock', title: t('schedules.run.engineAtLimit', { engine: ENGINE_NAME[why.engine] }) }

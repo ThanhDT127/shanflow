@@ -71,6 +71,12 @@
     color var(--t-fast) var(--ease),
     background var(--t-fast) var(--ease);
 }
+.tb-phone-wrap + .tb-phone-wrap {
+  margin-left: -6px;
+}
+.tb-phone.sfm:hover {
+  color: var(--text-2);
+}
 .tb-phone svg {
   width: 16px;
   height: 16px;
@@ -83,15 +89,6 @@
 }
 .tb-phone.on {
   color: var(--ok);
-}
-.tb-phone.on::after {
-  content: '';
-  position: absolute;
-  inset: 1px;
-  border-radius: var(--r-1);
-  box-shadow: 0 0 5px 1px var(--ok);
-  opacity: 0.45;
-  pointer-events: none;
 }
 .tb-title-text {
   min-width: 0;
@@ -514,8 +511,10 @@
   right: -2px;
   width: 8px;
   height: 8px;
+  box-sizing: border-box;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--sidebar);
+  border: 2px solid var(--need);
   box-shadow: 0 0 0 2px var(--sidebar);
 }
 .rail-menu.ws-menu {
@@ -556,10 +555,12 @@
 }
 .ws-item .attn-dot {
   flex: none;
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
   border-radius: 50%;
-  background: var(--accent);
+  background: transparent;
+  border: 1.5px solid var(--need);
 }
 .rail-menu .ws-more {
   position: absolute;
@@ -1174,6 +1175,13 @@
   height: 14px;
   flex: none;
   color: var(--text-3);
+}
+.sel-menu button.sel-as {
+  padding: 0 7px;
+}
+.sel-menu button.sel-as svg {
+  width: 9px;
+  height: 9px;
 }
 .sel-menu button:hover {
   background: var(--surface-hover);

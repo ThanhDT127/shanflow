@@ -1,6 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { Api, PlanDecision } from '@shared/protocol'
-import { CALLS, fromBase64Url, PHONE_DECISIONS, type CallName, type ErrCode, type HistoryReply, type PushSubscriptionData } from './wire'
+import type { AgentEngine, Api, ApprovalKind, PermissionMode, PermissionRequest, PlanDecision, Session, Workspace } from '@shared/protocol'
+import { isLoopCommand } from '@shared/slash-commands'
+import { CALLS, fromBase64Url, PHONE_DECISIONS, type CallName, type ChangedFile, type FileDiff, type HistoryReply, type NewSessionSetup, type PhoneSession, type PhoneWorkspace, type PushSubscriptionData, type SessionChoice, type SessionChoices, type SessionFile, type SessionLabels } from './wire'
+import { CallError, desktopOnly, id, MAX_ID, MAX_TEXT } from './call-error'
+import { isPhase3, Phase3Route } from './phase3-route'
+import { isPhase4, Phase4Route, type Picks } from './phase4-route'
+import { isPushEndpoint } from './push/web-push'
 import type { SessionLedger } from './session-ledger'
 
 export type PhoneCommand =
@@ -17,7 +22,23 @@ export type PhoneCommand =
 
 export type PhoneHandlers = {
   [K in PhoneCommand]: (...args: Parameters<Api[K]>) => Awaited<ReturnType<Api[K]>> | Promise<Awaited<ReturnType<Api[K]>>>
+} & PhoneOnlyHandlers
+
+type Reply<T> = T | Promise<T>
+
+export interface PhoneOnlyHandlers {
+  getSessionChanges(sessionId: string): Reply<ChangedFile[]>
+  getSessionFileDiff(sessionId: string, path: string): Reply<FileDiff | null>
+  readSessionFile(sessionId: string, path: string): Reply<SessionFile>
+  getNewSessionSetup(projectId: string): Reply<NewSessionSetup>
+  startSession(projectId: string, engine: AgentEngine, prompt: string, params: { clientMsgId: string } & Picks): Reply<{ sessionId: string }>
+  getSessionChoices(sessionId: string): Reply<SessionChoices>
+  setSessionChoice(sessionId: string, choice: SessionChoice, phone: string): Reply<{ appliesNextTurn?: boolean }>
+  getSessionLabels(sessions: Session[]): Reply<Record<string, SessionLabels>>
+  getWorkspaces(): Reply<Pick<Workspace, 'id' | 'name'>[]>
 }
+
+export const UNBUILT: ReadonlySet<string> = new Set<CallName>([])
 
 export interface PhoneCallHost {
   subscribe(sessionId: string): void
@@ -25,27 +46,36 @@ export interface PhoneCallHost {
   forget(): void
   setPush(sub: PushSubscriptionData | null): void
   setAlerts(mode: 'full' | 'plain'): void
+  via(sessionId: string, id: string): void
+  readonly phone?: string
 }
 
-export class CallError extends Error {
-  public constructor(
-    public readonly code: ErrCode,
-    message: string
-  ) {
-    super(message)
-  }
-}
+export { CallError }
 
-const MAX_ID = 200
-const MAX_TEXT = 100_000
 const MAX_PAGE = 500
 const DEFAULT_PAGE = 200
+const COMPUTER_ONLY_KINDS = new Set<ApprovalKind | undefined>(['permissions', 'computerEnable', 'computerApps', 'computerAccess'])
+
+const answerOnComputer = (r: PermissionRequest | undefined): boolean =>
+  (!!r?.danger && r.danger !== 'egress') || COMPUTER_ONLY_KINDS.has(r?.approvalKind)
 
 export class PhoneRouter {
+  private readonly phase3: Phase3Route
+  private readonly phase4: Phase4Route
+
   public constructor(
     private readonly handlers: () => PhoneHandlers,
-    private readonly ledger: SessionLedger
-  ) {}
+    private readonly ledger: SessionLedger,
+    private readonly modeOf: (s: Session) => PermissionMode,
+    private readonly shared: (projectId: string) => boolean = () => true
+  ) {
+    this.phase3 = new Phase3Route(handlers, (args, i) => this.session(args, i), shared)
+    this.phase4 = new Phase4Route({ handlers, rows: (s) => this.rows(s), session: (args, i) => this.session(args, i), shared })
+  }
+
+  public workspaces(): Promise<PhoneWorkspace[]> {
+    return this.phase4.workspaces()
+  }
 
   public static known(call: string): call is CallName {
     return (CALLS as readonly string[]).includes(call)
@@ -55,68 +85,120 @@ export class PhoneRouter {
     const h = this.handlers()
     switch (call) {
       case 'listProjects':
-        return h.listProjects()
+        return (await h.listProjects()).filter((p) => this.shared(p.id))
       case 'listSessions':
-        return (await h.listSessions()).map((s) => this.ledger.withFacts(s))
+        return this.rows(await this.visible())
       case 'listRunning':
-        return h.listRunning()
+        return this.running()
       case 'history':
-        return this.history(id(args, 0), args[1])
+        return this.history((await this.session(args, 0)).id, args[1])
       case 'sendPrompt':
-        return this.send(args)
+        return this.send(args, host)
       case 'interrupt':
-        return h.interrupt(id(args, 0))
+        return h.interrupt((await this.session(args, 0)).id)
       case 'answerPermission':
-        return this.answerPermission(id(args, 0), args[1])
+        return this.answerPermission(id(args, 0), args[1], host)
       case 'answerPlanDecision':
         return this.answerPlan(id(args, 0), args[1])
       case 'answerQuestion':
-        return h.answerQuestion(id(args, 0), answers(args[1]), id(args, 2))
+        return this.answerQuestion(args)
       case 'setQueuePaused':
-        return h.setQueuePaused(id(args, 0), args[1] === true)
+        return this.setQueuePaused(args)
+      case 'subscribe':
+        return host.subscribe((await this.session(args, 0)).id)
       default:
-        return phoneOnly(call, args, host)
+        if (isPhase4(call)) return this.phase4.call(call, args, host)
+        return isPhase3(call) ? this.phase3.call(call, args, host) : phoneOnly(call, args, host)
     }
+  }
+
+  private async rows(sessions: Session[]): Promise<PhoneSession[]> {
+    const labels = await Promise.resolve()
+      .then(() => this.handlers().getSessionLabels(sessions))
+      .catch((): Record<string, SessionLabels> => ({}))
+    return sessions.map((s) => ({ ...this.ledger.withFacts(s), mode: this.modeOf(s), ...(labels[s.id] ? { labels: labels[s.id] } : {}) }))
   }
 
   private async history(sessionId: string, opts: unknown): Promise<HistoryReply> {
     const o = (opts ?? {}) as { before?: unknown; limit?: unknown }
     const limit = typeof o.limit === 'number' && Number.isInteger(o.limit) ? Math.min(Math.max(1, o.limit), MAX_PAGE) : DEFAULT_PAGE
-    if (!(await this.handlers().listSessions()).some((s) => s.id === sessionId && !s.archived))
-      throw new CallError('not-found', 'no such session')
     const all = (await this.handlers().getHistory(sessionId)).items
     const end = typeof o.before === 'string' ? Math.max(0, all.findIndex((it) => it.id === o.before)) : all.length
     const start = Math.max(0, end - limit)
     return { items: all.slice(start, end), more: start > 0, ...this.ledger.historyExtras(sessionId) }
   }
 
-  private send(args: unknown[]): unknown {
+  private async session(args: unknown[], i: number): Promise<Session> {
+    const sid = id(args, i)
+    const s = (await this.handlers().listSessions()).find((x) => x.id === sid && !x.archived)
+    if (!s) throw new CallError('not-found', 'no such session')
+    if (!this.shared(s.projectId)) throw new CallError('not-shared', 'project not shared')
+    return s
+  }
+
+  private async visible(): Promise<Session[]> {
+    return (await this.handlers().listSessions()).filter((s) => this.shared(s.projectId))
+  }
+
+  private async running(): Promise<string[]> {
+    const shown = new Set<string | undefined>((await this.visible()).map((s) => s.agentSessionId))
+    return (await this.handlers().listRunning()).filter((sid) => shown.has(sid))
+  }
+
+  private async answerQuestion(args: unknown[]): Promise<unknown> {
+    const requestId = id(args, 0)
+    const reply = answers(args[1])
+    const s = await this.session(args, 2)
+    const card = this.ledger.openCard(requestId)
+    if (card) await this.session([card.sessionId], 0)
+    return this.handlers().answerQuestion(requestId, reply, s.id)
+  }
+
+  private async send(args: unknown[], host: PhoneCallHost): Promise<unknown> {
     const [, text, params] = args
     if (typeof text !== 'string' || !text.trim() || text.length > MAX_TEXT) throw new CallError('bad-args', 'text')
     const p = params as { clientMsgId?: unknown; steer?: unknown } | undefined
     if (typeof p?.clientMsgId !== 'string' || !p.clientMsgId || p.clientMsgId.length > MAX_ID) throw new CallError('bad-args', 'clientMsgId')
-    return this.handlers().sendPrompt(id(args, 0), text, { clientMsgId: p.clientMsgId, steer: p.steer === true })
+    const s = await this.session(args, 0)
+    if (isLoopCommand(text)) throw desktopOnly('schedules are made on the computer')
+    if (this.modeOf(s) === 'bypass') throw desktopOnly('bypass session')
+    const receipt = await this.handlers().sendPrompt(s.id, text, { clientMsgId: p.clientMsgId, steer: p.steer === true })
+    host.via(s.id, p.clientMsgId)
+    return receipt
   }
 
-  private answerPermission(requestId: string, decision: unknown): unknown {
+  private async setQueuePaused(args: unknown[]): Promise<unknown> {
+    if (typeof args[1] !== 'boolean') throw new CallError('bad-args', 'paused')
+    const s = await this.session(args, 0)
+    if (!args[1] && this.modeOf(s) === 'bypass') throw desktopOnly('bypass session')
+    return this.handlers().setQueuePaused(s.id, args[1])
+  }
+
+  private async answerPermission(requestId: string, decision: unknown, host: PhoneCallHost): Promise<unknown> {
     const card = this.ledger.openCard(requestId)
     if (!card || card.kind !== 'permission') throw new CallError('not-found', 'already answered')
+    await this.session([card.sessionId], 0)
     if (!(PHONE_DECISIONS as readonly unknown[]).includes(decision)) throw new CallError('bad-args', 'decision')
     if ((decision === 'allow-session' && card.request?.canSession === false) || (decision === 'allow-turn' && card.request?.canTurn === false))
       throw new CallError('bad-args', 'decision')
-    return this.handlers().answerPermission(requestId, decision as (typeof PHONE_DECISIONS)[number])
+    if (decision !== 'deny' && answerOnComputer(card.request)) throw desktopOnly('answer on the computer')
+    const done = await this.handlers().answerPermission(requestId, decision as (typeof PHONE_DECISIONS)[number])
+    host.via(card.sessionId, requestId)
+    return done
   }
 
-  private answerPlan(requestId: string, decision: unknown): unknown {
-    if (this.ledger.openCard(requestId)?.kind !== 'plan') throw new CallError('not-found', 'already answered')
-    return this.handlers().answerPlanDecision(requestId, planDecision(decision))
+  private async answerPlan(requestId: string, decision: unknown): Promise<unknown> {
+    const card = this.ledger.openCard(requestId)
+    if (card?.kind !== 'plan') throw new CallError('not-found', 'already answered')
+    await this.session([card.sessionId], 0)
+    const d = planDecision(decision)
+    if (d.kind === 'approve' && d.mode !== 'default') throw desktopOnly('a phone never widens the mode')
+    return this.handlers().answerPlanDecision(requestId, d)
   }
 }
 
 function phoneOnly(call: CallName, args: unknown[], host: PhoneCallHost): void {
   switch (call) {
-    case 'subscribe':
-      return host.subscribe(id(args, 0))
     case 'unsubscribe':
       return host.unsubscribe(id(args, 0))
     case 'forget':
@@ -129,12 +211,6 @@ function phoneOnly(call: CallName, args: unknown[], host: PhoneCallHost): void {
     default:
       throw new CallError('unsupported', call)
   }
-}
-
-function id(args: unknown[], i: number): string {
-  const v = args[i]
-  if (typeof v !== 'string' || !v || v.length > MAX_ID) throw new CallError('bad-args', `argument ${i}`)
-  return v
 }
 
 function answers(v: unknown): string[][] | null {
@@ -157,8 +233,8 @@ function pushSubscription(v: unknown): PushSubscriptionData | null {
   const p256dh = keyBytes(s?.keys?.p256dh)
   const ok =
     typeof s?.endpoint === 'string' &&
-    s.endpoint.startsWith('https://') &&
     s.endpoint.length < 2000 &&
+    isPushEndpoint(s.endpoint) &&
     p256dh?.length === 65 &&
     p256dh[0] === 4 &&
     keyBytes(s.keys?.auth)?.length === 16

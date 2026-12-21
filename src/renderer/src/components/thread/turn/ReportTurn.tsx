@@ -11,6 +11,7 @@ import { weekdayClock } from '../../schedules/when-words'
 import { trace } from '../../lib/trace'
 import { FactDot } from '../../lib/FactDot'
 import { FindingRow } from '../review/FindingRow'
+import { acceptTermsInClaudeCode } from '../SignInCard'
 import { getT, useT } from '../../../i18n'
 import { richT } from '../../../i18n/rich'
 
@@ -72,7 +73,7 @@ function ReportLine({ row, at }: { row: ChildReportRow; at: number | undefined }
           {row.sent?.subject && <span className="rp-subj">{row.sent.subject}</span>}
         </span>
         <span className="act-status">
-          <Outcome outcome={row.outcome} engine={row.engine} />
+          <Outcome outcome={row.outcome} engine={row.engine} childId={row.childId} />
           {row.sent?.needsResponse && <span className="act-stat">{t('thread.report.asksReply')}</span>}
           <OpenFindings n={row.findings?.length ?? 0} />
           {at !== undefined && (
@@ -124,7 +125,7 @@ function ReportBody({ row, onRest }: { row: ChildReportRow; onRest: () => void }
   )
 }
 
-function Outcome({ outcome, engine }: { outcome: ChildOutcome; engine: AgentEngine }) {
+function Outcome({ outcome, engine, childId }: { outcome: ChildOutcome; engine: AgentEngine; childId: string }) {
   const t = useT()
   const openSignIn = useStore((s) => s.openSignIn)
   const name = ENGINE_NAME[engine]
@@ -150,18 +151,22 @@ function Outcome({ outcome, engine }: { outcome: ChildOutcome; engine: AgentEngi
         </OutcomeWord>
       )
     }
-    case 'signed-out':
+    case 'signed-out': {
+      const terms = outcome.reason === 'terms'
+      const said = outcome.reason === 'org-ended' ? t('thread.report.orgSignInEnded') : terms ? t('thread.report.termsChanged') : t('thread.report.signedOut', { name })
+      const fix = terms ? () => acceptTermsInClaudeCode(useStore.getState(), childId) : () => openSignIn('thread', { engine })
       return (
         <span className="rp-out">
           <span>
-            {t('thread.report.signedOut', { name })}
+            {said}
             <FactDot />
-            <button type="button" className="fix" onClick={(e) => { e.stopPropagation(); openSignIn('thread', { engine }) }}>
-              {t('thread.report.signIn')}
+            <button type="button" className="fix" onClick={(e) => { e.stopPropagation(); fix() }}>
+              {terms ? t('thread.signIn.acceptTerms') : t('thread.report.signIn')}
             </button>
           </span>
         </span>
       )
+    }
   }
 }
 

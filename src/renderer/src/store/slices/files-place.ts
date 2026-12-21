@@ -40,6 +40,7 @@ function takeSlot(set: StoreSet, get: StoreGet, at: InAppPlacement): void {
   if (at === 'float') {
     if (panelOpen(s)) s.toggleDockCollapsed()
   } else {
+    if (at === 'dock') set({ filesAt: null })
     s.setPanelFacet('files')
     if (at === 'dock' && get().dockCollapsed) get().toggleDockCollapsed()
   }

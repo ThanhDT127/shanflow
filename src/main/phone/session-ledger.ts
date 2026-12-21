@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentEvent, GateAnswer, PermissionRequest, Session, SessionStatus } from '@shared/protocol'
-import type { DecidedCard, PhoneSession } from './wire'
+import type { DecidedCard, PhoneSession, SessionNeed } from './wire'
 
 export type CardKind = 'permission' | 'plan' | 'question'
 
@@ -28,12 +28,16 @@ const MAX_DECIDED = 50
 const MAX_SENT = 50
 const SENT_TTL_MS = 30 * 60_000
 const SETTLED = new Set<SessionStatus>(['idle', 'stopped', 'error'])
+const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 
 export class SessionLedger {
   private readonly sessions = new Map<string, Facts>()
   private readonly cards = new Map<string, Card>()
 
-  public constructor(private readonly now: () => number = Date.now) {}
+  public constructor(
+    private readonly now: () => number = Date.now,
+    private readonly liveStatus: (sessionId: string) => SessionStatus | undefined = () => undefined
+  ) {}
 
   public observe(e: AgentEvent): void {
     const card = cardOf(e)
@@ -80,9 +84,20 @@ export class SessionLedger {
     const f = this.sessions.get(s.id)
     return {
       ...s,
+      status: this.liveStatus(s.id) ?? s.status,
       ...(f?.statusAt !== undefined ? { statusAt: f.statusAt } : {}),
-      ...(f?.turnStartedAt !== undefined ? { turnStartedAt: f.turnStartedAt } : {})
+      ...(f?.turnStartedAt !== undefined ? { turnStartedAt: f.turnStartedAt } : {}),
+      ...this.need(s.id)
     }
+  }
+
+  private need(sessionId: string): { need?: SessionNeed } {
+    const card = [...this.cards.values()].reverse().find((c) => c.open && c.sessionId === sessionId)
+    if (!card) return {}
+    if (card.kind !== 'permission') return { need: card.kind }
+    const r = (card.event as Extract<AgentEvent, { type: 'permission.request' }>).request
+    if (r.approvalKind === 'command' || r.approvalKind === 'terminal' || r.toolName === 'Bash') return { need: 'command' }
+    return r.approvalKind === 'fileChange' || EDIT_TOOLS.has(r.toolName) ? { need: 'edit' } : {}
   }
 
   public historyExtras(sessionId: string): { decided: DecidedCard[]; sent: string[] } {

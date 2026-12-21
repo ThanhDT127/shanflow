@@ -56,6 +56,8 @@ export const AGY_INSTALL_CMD = {
 } as const
 
 export const AGY_LOGOUT_CMD = '/logout'
+export const AGY_MCP_CMD = '/mcp'
+export const AGY_SIGN_OUT_CHECKS_MS: readonly number[] = [3000, 6000, 12_000]
 
 export const AGY_SIGNED_OUT_MESSAGE = 'Antigravity is signed out. Sign in with Google in Settings → Antigravity.'
 

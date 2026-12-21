@@ -110,6 +110,8 @@ export interface EngineBanner {
 }
 
 export const SIGNED_OUT_BANNER = textRecord({ word: 'chrome.engine.banner.signedOut', message: 'chrome.engine.banner.signInToContinue' })
+export const TERMS_BANNER = textRecord({ word: 'chrome.engine.banner.termsChanged', message: 'chrome.engine.banner.acceptTermsToContinue' })
+export const ORG_ENDED_BANNER = textRecord({ word: 'chrome.engine.banner.signInEnded', message: 'chrome.engine.banner.signInToContinue' })
 
 export const KEY_REJECTED_BANNER: EngineBanner = Object.assign(
   textRecord({ word: 'chrome.engine.banner.keyRejected', message: 'chrome.engine.banner.keyRejectedMessage' }),

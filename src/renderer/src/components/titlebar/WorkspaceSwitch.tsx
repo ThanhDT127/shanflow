@@ -4,7 +4,7 @@ import { useStore } from '../../store'
 import { shownStatuses } from '../../store/session-status'
 import type { Workspace, WorkspaceId } from '@shared/protocol'
 import { Plus } from '../icons'
-import { needLabel } from '../lib/presence'
+import { waitsOnYou } from '../lib/presence'
 import { RailMenu, type MenuPos } from '../sidebar/RailMenu'
 import { RenameInput } from '../sidebar/RenameInput'
 import { trace } from '../lib/trace'
@@ -12,6 +12,7 @@ import { chordAria, chordLabel } from '../lib/chords'
 import { RemoveWorkspaceSheet, WorkspaceActions } from './WorkspaceActions'
 import { WsMark, WsTile, wsColor } from './ws-tile'
 import { useT } from '../../i18n'
+import { usage } from '../../usage'
 
 const log = trace('app')
 
@@ -32,7 +33,7 @@ function useWorkspaceMarks(): Map<string, WsMarks> {
       const wsId = projWs.get(sess.projectId)
       if (sess.archived || !wsId) continue
       const cur = acc.get(wsId) ?? { waiting: false, unread: 0 }
-      if (needLabel(statuses[sess.id] ?? sess.status)) cur.waiting = true
+      if (waitsOnYou(statuses[sess.id] ?? sess.status)) cur.waiting = true
       cur.unread += inbox[sess.id] ?? 0
       acc.set(wsId, cur)
     }
@@ -185,6 +186,7 @@ export function WorkspaceSwitch() {
                 onPick={() => {
                   closeList()
                   log('workspace-switch', { workspaceId: ws.id })
+                  if (ws.id !== active.id) usage.count('workspace.switched', { input: 'click' })
                   switchWorkspace(ws.id)
                 }}
                 onActions={(pos, beside) => setActions({ id: ws.id, pos, beside })}

@@ -37,6 +37,7 @@ export function TurnFoot({
         label={t('thread.question.copyAnswer')}
         tip={t('thread.question.copyAnswer')}
         getText={() => assistantText(items)}
+        markdown
       />
       {forkBefore !== undefined && <ForkButton before={forkBefore} anchorId={anchorId} />}
       {onExplainSimply && (

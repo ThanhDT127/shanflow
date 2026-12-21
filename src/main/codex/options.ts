@@ -39,10 +39,11 @@ const WIRE_EFFORT: Record<ThinkingMode, string> = {
   high: 'high',
   extra: 'xhigh',
   max: 'high',
-  ultra: 'ultra'
+  ultra: 'ultra',
+  persistent: 'persistent'
 }
 
-const CLAMP_LADDER = ['minimal', 'low', 'medium', 'high', 'xhigh', 'ultra']
+const CLAMP_LADDER = ['minimal', 'low', 'medium', 'high', 'xhigh', 'ultra', 'persistent']
 
 const READ_ONLY: CodexTurnTuple = {
   approvalPolicy: 'on-request',

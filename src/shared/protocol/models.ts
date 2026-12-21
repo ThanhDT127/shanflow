@@ -41,7 +41,7 @@ export type ModelId = string
 
 export const DEFAULT_MODEL: ModelId = 'default'
 
-export type EffortLevel = 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra'
+export type EffortLevel = 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | 'persistent'
 
 export interface SupportedModel {
   value: ModelId
@@ -114,4 +114,6 @@ export function modelLabelFromRaw(raw: string): string {
   return label ? label + suffix : raw
 }
 
-export type ThinkingMode = 'low' | 'medium' | 'high' | 'extra' | 'max' | 'ultra'
+export type ThinkingMode = 'low' | 'medium' | 'high' | 'extra' | 'max' | 'ultra' | 'persistent'
+export type RunOnlyEffort = Extract<ThinkingMode, 'max' | 'ultra' | 'persistent'>
+export const isRunOnlyEffort = (t: string | null | undefined): t is RunOnlyEffort => t === 'max' || t === 'ultra' || t === 'persistent'

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { FamilyRelation } from '@shared/protocol'
+import type { FamilyRelation, SendOutcome, SentMark } from '@shared/protocol'
 import type { AgentResolver } from './tool-format'
 import { messageTitle } from './transcript/inject-frame'
 
@@ -10,7 +10,19 @@ const nonBlank = (v: unknown): string | undefined => (typeof v === 'string' && v
 export const TRUSTED_NOTE = ' (Sent on trust — no confirm.)'
 
 export function sendOutcome(text: string): string {
-  return text.startsWith('Queued') ? 'queued' : UNSENT.test(text) ? 'not sent' : 'sent'
+  return /^(Queued|Held)\b/.test(text) ? 'queued' : UNSENT.test(text) ? 'not sent' : 'sent'
+}
+
+function deliveredAs(text: string): SendOutcome {
+  if (text.startsWith('Steered into')) return 'steered'
+  if (text.startsWith('Held for')) return 'held'
+  if (text.startsWith('Queued')) return text.includes("its engine can't take a message mid-turn") ? 'cantSteer' : 'queued'
+  return 'started'
+}
+
+export function sentMark(text: string): SentMark {
+  const relation = sentRelation(text)
+  return { outcome: deliveredAs(text), ...(relation ? { relation } : sentOnTrust(text) ? { trusted: true as const } : {}) }
 }
 
 export const sentOnTrust = (text: string): boolean => text.endsWith(TRUSTED_NOTE)

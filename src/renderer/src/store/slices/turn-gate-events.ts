@@ -8,6 +8,7 @@ import { pendingPermission, pendingQuestion, settledPermission, settledQuestion 
 import { trace } from '../../components/lib/trace'
 import { isClaudeEdit } from '../../components/thread/gates/approval-copy'
 import { mergeOverrides } from '@shared/options'
+import { permissionRowId } from '@shared/protocol'
 
 const evlog = trace('event')
 
@@ -24,7 +25,7 @@ export const gateEvents: EventHandlers<
     const sid = e.sessionId
     evlog('permission.request', { sid, requestId: e.request.id })
     appendItem(set, sid, {
-      id: e.request.id,
+      id: permissionRowId(e.request),
       role: 'permission',
       request: e.request,
       status: 'pending'

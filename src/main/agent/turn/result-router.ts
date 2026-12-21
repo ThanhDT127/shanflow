@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { resolveModelAlias } from '../models'
 import { resultErrorText, resultIndicatesApiFailure, type SdkMessage, type SdkResultFrame } from '../messages'
-import type { ModelId } from '@shared/protocol'
+import type { AuthReason, ClaudeRefusal, FailureKind, ModelId } from '@shared/protocol'
 import type { StartTurnParams } from '../types'
 import { claudeFailure, totalTokensFromModelUsage, type ModelUsageEntry } from '../../transcript'
 import type { TurnUsage } from './usage'
@@ -14,6 +14,27 @@ const WORKTREE_REFUSALS: Record<string, string> = {
   worktree_unverified: 'Couldn’t check this session’s worktree this time, so the turn didn’t start. Send again to retry.'
 }
 
+const ACCOUNT_REFUSALS: Record<string, ClaudeRefusal> = {
+  consumer_terms_review_in_terminal: 'terms',
+  consumer_terms_accept_on_web: 'terms',
+  org_signin_ended: 'org-ended'
+}
+
+const accountRefusal = (msg: SdkMessage): ClaudeRefusal | undefined =>
+  ACCOUNT_REFUSALS[(msg as { startup_failure_reason?: string }).startup_failure_reason ?? '']
+
+function classifyFailure(
+  msg: SdkMessage,
+  error: string | undefined,
+  refused: boolean
+): { failure?: FailureKind | undefined; authReason?: AuthReason | undefined } {
+  if (error === undefined) return {}
+  const account = accountRefusal(msg)
+  if (account) return { failure: 'auth', authReason: account }
+  const failure = refused ? 'refusal' : claudeFailure(error)
+  return failure === 'auth' ? { failure, authReason: 'signed-out' } : { failure }
+}
+
 export type ResultEnd = Exclude<GenerationEnd, 'undelivered'>
 
 export function resultEnd(msg: SdkMessage, stopped: boolean, walled: boolean): { end: ResultEnd; error?: string } {
@@ -24,6 +45,7 @@ export function resultEnd(msg: SdkMessage, stopped: boolean, walled: boolean): {
 }
 
 function failureText(msg: SdkMessage): string | undefined {
+  if (accountRefusal(msg)) return resultErrorText(msg) ?? 'Claude Code didn’t start.'
   const refusal = worktreeRefusal(msg)
   if (!refusal && !resultIndicatesApiFailure(msg)) return undefined
   const status = (msg as SdkResultFrame).api_error_status
@@ -94,7 +116,7 @@ export class ResultRouter {
     const { end, error } = resultEnd(msg, g.headStopRequested(), this.wallRejected())
     const refused = this.refused
     this.refused = false
-    const failure = error === undefined ? undefined : refused ? 'refusal' : claudeFailure(error)
+    const { failure, authReason } = classifyFailure(msg, error, refused)
     if (error !== undefined && failure) {
       const wall = end === 'planLimit' ? { planLimit: true as const } : {}
       const prompt = this.work.openingPrompt()
@@ -105,13 +127,13 @@ export class ResultRouter {
         turnId: g.currentTurnId(),
         message: error,
         failure,
-        ...(failure === 'auth' && { authReason: 'signed-out' as const }),
+        ...(authReason && { authReason }),
         ...anchor,
         ...wall
       })
     }
     const work = this.work.take()
-    g.complete(end, error, work && { ...work, ...(fallback && { fallback: true as const }) }, failure === 'auth')
+    g.complete(end, error, work && { ...work, ...(fallback && { fallback: true as const }) }, authReason)
     this.deps.meter.newGeneration()
     this.deps.usage.newGeneration()
     if (end === 'normal' && !g.hasPendingTurns() && !g.pendingContinue) this.deps.status.turnSettled('idle')

@@ -7,6 +7,7 @@ import { RailFoot } from './RailFoot'
 import { RailMore } from './RailMore'
 import { useRailReveal } from './useRailReveal'
 import { RailGuide, useRailGuide } from './RailGuide'
+import { PlacementGuide, usePlacementGuide } from '../lib/placement/PlacementGuide'
 import { useRailToolbar, type RailToolbar } from './useRailToolbar'
 import { useShellsRunning } from './terminal/termLive'
 import { inFolder, runWorktreeOf } from '../smartrun/runFolder'
@@ -148,6 +149,7 @@ export function ToolRail({ reviewDocked, changesOut, filesOut }: { reviewDocked:
   const termOut = useStore((s) => s.termAt != null || s.termBottom)
   const peek = useStillHold(view === 'session' ? accelHoldKey() : null, PEEK)
   const guide = useRailGuide()
+  const placeGuide = usePlacementGuide(guide.up)
   const reveal = useRailReveal(useStore(railAway), peek, guide.up)
   const items = useRailItems()
   const inWindow = useStore(useShallow((s) => RAIL_ORDER.filter((t) => t !== 'details' && railHeld(s, t))))
@@ -190,6 +192,7 @@ export function ToolRail({ reviewDocked, changesOut, filesOut }: { reviewDocked:
       <RailMore railRef={reveal.railRef} onClosed={reveal.release} />
       <RailFoot railRef={reveal.railRef} onClosed={reveal.release} />
       {guide.up && <RailGuide railRef={reveal.railRef} onClose={guide.close} />}
+      {placeGuide.up && <PlacementGuide onClose={placeGuide.close} />}
     </nav>
   )
 }

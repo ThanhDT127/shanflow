@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ProjectId, SessionId } from './brand'
 import type { AgentEngine, BaseEvent } from './domain'
+import type { ClaudeRefusal } from './notice'
 import type { PermissionMode, ThinkingMode } from './models'
 
 export type ScheduleId = string
@@ -22,7 +23,7 @@ export type RunOutcome = 'running' | 'done' | 'failed' | 'stopped' | 'skipped' |
 
 export type RunWhy =
   | { kind: 'previous-still-running' }
-  | { kind: 'signed-out'; engine: AgentEngine }
+  | { kind: 'signed-out'; engine: AgentEngine; reason?: ClaudeRefusal | undefined }
   | { kind: 'usage-limit'; engine: AgentEngine; resetsAt?: number | undefined }
   | { kind: 'engine-unavailable'; engine: AgentEngine }
   | { kind: 'model-unavailable'; model: string }

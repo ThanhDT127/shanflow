@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ExternalEngine, OptionOverrides, Session, SessionOptions } from '@shared/protocol'
 import { ownRoot, sessionRoot } from '@shared/protocol'
-import { resolveSessionOptions } from '@shared/options'
+import { appOptionLayer, resolveSessionOptions } from '@shared/options'
 import { sessionEngine } from '@shared/engines'
 import { parseProviderModel } from '@shared/providers'
 import { usesChrome } from '@shared/browser-levels'
@@ -31,23 +31,9 @@ export class TurnConfigResolver {
   ) {}
 
   public effectiveOptions(session: Session, perCall: OptionOverrides = {}): SessionOptions {
-    const app = this.ports.settings.getSettings()
     const project = this.ports.projectStore.getProject(session.projectId)?.settings
     const resolved = resolveSessionOptions(sessionEngine(session), {
-      app: {
-        model: app.model,
-        permissionMode: app.permissionMode,
-        thinking: app.thinking,
-        autoCompactIdle: app.autoCompactIdle,
-        autoCompactCeiling: app.autoCompactCeiling,
-        codexModel: app.codexModel,
-        codexThinking: app.codexThinking,
-        antigravityModel: app.antigravityModel,
-        antigravityThinking: app.antigravityThinking,
-        codexCompactAt: app.codexCompactAt,
-        antigravityCompactAt: app.antigravityCompactAt,
-        outputStyle: app.outputStyle || undefined
-      },
+      app: appOptionLayer(this.ports.settings.getSettings()),
       project,
       session: session.options,
       perCall

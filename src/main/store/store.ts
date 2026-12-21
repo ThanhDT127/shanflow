@@ -194,9 +194,11 @@ export interface Stores {
 export function createStores(): Stores {
   const persist = new JsonFileStore()
   const settings = new SettingsStore(persist)
+  const sessions = new SessionsStore(persist, (id) => settings.dropEphemeralEffort(id), () => settings.getSettings())
+  sessions.stampUnstamped()
   return {
     settings,
-    sessions: new SessionsStore(persist, (id) => settings.dropEphemeralEffort(id)),
+    sessions,
     projects: new ProjectsStore(persist),
     projectLinks: new ProjectLinksStore(persist),
     workspaces: new WorkspacesStore(persist),

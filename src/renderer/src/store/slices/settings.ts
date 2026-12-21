@@ -12,13 +12,14 @@ import type {
   ProviderId,
   ProviderSettings,
   ProviderStatus,
+  RunOnlyEffort,
   SessionOptions,
   SessionSort,
   SupportedModel,
   ThemePref,
   ThinkingMode
 } from '@shared/protocol'
-import { DEFAULT_SETTINGS } from '@shared/protocol'
+import { DEFAULT_SETTINGS, isRunOnlyEffort } from '@shared/protocol'
 import { mergeOverrides } from '@shared/options'
 import { CODEX_DEFAULT_MODEL, CODEX_DEFAULT_THINKING } from '@shared/codex'
 import { ENGINES, EXTERNAL_ENGINES, modelEngine } from '@shared/engines'
@@ -65,18 +66,16 @@ function dropReadBackFirePoint(set: StoreSet, get: StoreGet, sessionId: string):
 }
 
 function nextEphemeralEffort(
-  prev: Record<string, 'max' | 'ultra'>,
+  prev: Record<string, RunOnlyEffort>,
   sid: string,
   thinking: ThinkingMode | null | undefined
-): Record<string, 'max' | 'ultra'> {
-  if (thinking === 'max' || thinking === 'ultra') return { ...prev, [sid]: thinking }
+): Record<string, RunOnlyEffort> {
+  if (isRunOnlyEffort(thinking)) return { ...prev, [sid]: thinking }
   if (!(sid in prev)) return prev
   const next = { ...prev }
   delete next[sid]
   return next
 }
-
-const isWorkflowTier = (t: ThinkingMode): boolean => t === 'max' || t === 'ultra'
 
 export interface SettingsSlice {
   account: AccountFacts
@@ -111,7 +110,7 @@ export interface SettingsSlice {
   sessionSort: SessionSort
   supportedModels: SupportedModel[]
   providers: ProviderStatus[]
-  ephemeralEffort: Record<string, 'max' | 'ultra'>
+  ephemeralEffort: Record<string, RunOnlyEffort>
 
   setNewSessionEngine(engine: AgentEngine): void
   setCodexModel(model: ModelId): void
@@ -202,7 +201,7 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
     bestEffort(api.saveSettings({ codexModel }), 'saveSettings')
   },
   setCodexThinking: (codexThinking) => {
-    if (isWorkflowTier(codexThinking)) return
+    if (isRunOnlyEffort(codexThinking)) return
     set({ codexThinking })
     bestEffort(api.saveSettings({ codexThinking }), 'saveSettings')
   },
@@ -211,7 +210,7 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
     bestEffort(api.saveSettings({ antigravityModel }), 'saveSettings')
   },
   setAntigravityThinking: (antigravityThinking) => {
-    if (isWorkflowTier(antigravityThinking)) return
+    if (isRunOnlyEffort(antigravityThinking)) return
     set({ antigravityThinking })
     bestEffort(api.saveSettings({ antigravityThinking }), 'saveSettings')
   },
@@ -360,7 +359,7 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
   },
 
   setThinking: (thinking) => {
-    if (isWorkflowTier(thinking)) return
+    if (isRunOnlyEffort(thinking)) return
     log('setThinking', { thinking })
     set({ thinking })
     bestEffort(api.saveSettings({ thinking }), 'saveSettings')

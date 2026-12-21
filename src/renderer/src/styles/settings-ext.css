@@ -248,6 +248,22 @@
 .sx-m.bad {
   color: var(--danger);
 }
+.sx-m .w {
+  color: var(--text-2);
+}
+.btn.mcp-agy-signin {
+  color: var(--text-2);
+}
+.btn.mcp-agy-signin:hover {
+  color: var(--text);
+}
+.sx-i .btn.mcp-agy-signin {
+  opacity: 0;
+}
+.sx-i:hover .mcp-agy-signin,
+.sx-i .mcp-agy-signin:focus-visible {
+  opacity: 1;
+}
 .sx-k {
   display: flex;
   align-items: center;

@@ -26,6 +26,10 @@
   opacity: 0;
   transition: opacity 0.12s ease;
 }
+.ut-sent.ut-via {
+  margin-left: -6px;
+  cursor: default;
+}
 .user-turn:hover .ut-sent,
 .answer-turn:hover .ut-sent,
 .prompt-acts:focus-within .ut-sent {

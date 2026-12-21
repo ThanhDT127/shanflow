@@ -201,7 +201,7 @@ export function ChangesPanel(): React.JSX.Element {
     revScope,
     branchChanges: dock.branchChanges,
     worktree
-  })
+  }, t)
 
   const pushAsk = (
     <Fragment key="push-ask">

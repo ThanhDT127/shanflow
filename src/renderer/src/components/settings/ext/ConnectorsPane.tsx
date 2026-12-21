@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import type { AgentEngine, McpRoster, McpServerView } from '@shared/protocol'
 import { useT } from '../../../i18n'
+import { useStore } from '../../../store'
 import { Button, Switch } from '../../controls'
 import { trace } from '../../lib/trace'
 import { McpItem, type McpItemMode } from '../../mcp/McpItem'
@@ -73,7 +74,16 @@ export function ConnectorsPane({ project, active }: ExtPaneProps) {
       tabs={[
         { engine: 'claude', count: count(claude, 'claude') },
         { engine: 'codex', count: count(codex, 'codex') },
-        { engine: 'antigravity', count: 'none', why: t('settings.ext.none.agyConnectors') }
+        {
+          engine: 'antigravity',
+          count: 'none',
+          why: t('settings.ext.none.agyConnectors'),
+          whyMore: (
+            <button type="button" className="sx-lnk" onClick={() => useStore.getState().openSettings('mcpapp', 'antigravity')}>
+              {t('settings.ext.none.agyConnectorsLink')}
+            </button>
+          )
+        }
       ]}
     >
       {(engine) =>
@@ -93,7 +103,7 @@ export function ConnectorsPane({ project, active }: ExtPaneProps) {
                     roster={claude}
                     filter={filter}
                     heading={t('settings.ext.conn.fromAccount')}
-                    mode={{ health: true, switches: false, own: false, pluginLine: false, authLine: t('settings.ext.conn.needsSignIn') }}
+                    mode={{ health: true, switches: false, own: false, pluginLine: false }}
                   />
                 )}
               </RosterBody>

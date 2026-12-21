@@ -19,12 +19,13 @@ export const runEvents: EventHandlers<
     const sid = e.sessionId
     evlog('status', { sid, status: e.status })
     const before = get()
+    const ended = e.status === 'idle' || (!!e.atRest && !!before.runMeta[sid])
     set((s) => ({
       ...statusPatch(s, sid, e.status),
-      ...(e.status === 'idle' ? settleIdlePatch(s, sid) : {}),
+      ...(ended ? settleIdlePatch(s, sid) : {}),
       ...(e.status === 'idle' || e.status === 'running' ? {} : patchPhase(s, sid, { clearingContext: undefined }))
     }))
-    if (e.status === 'idle') afterIdle(get, sid, before)
+    if (ended) afterIdle(get, sid, before)
   },
 
   'turn.started': (set, get, e) => {
@@ -65,7 +66,8 @@ export const runEvents: EventHandlers<
 
   'api.retry': (set, _get, e) => {
     const sid = e.sessionId
-    set((s) => patchPhase(s, sid, { retrying: { attempt: e.attempt, max: e.maxRetries } }))
+    const resetsAt = e.resetsAt === undefined ? {} : { resetsAt: e.resetsAt }
+    set((s) => patchPhase(s, sid, { retrying: { attempt: e.attempt, max: e.maxRetries, ...resetsAt } }))
   },
 
   'api.requesting': (set, _get, e) => {

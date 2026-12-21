@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useId, useRef, type HTMLAttribute
 import { settleAct } from './card-keys'
 
 export type DcKind =
-  'shield' | 'denied' | 'stop' | 'question' | 'plan' | 'plug' | 'send' | 'closed' | 'nest' | 'clock' | 'search' | 'globe' | 'lock'
+  'shield' | 'denied' | 'stop' | 'question' | 'plan' | 'plug' | 'send' | 'closed' | 'nest' | 'clock' | 'search' | 'globe' | 'lock' | 'doc'
 
 const PATHS: Record<DcKind, ReactNode> = {
   shield: <path d="M8 1.5l5 2v4c0 3-2.2 5.5-5 7-2.8-1.5-5-4-5-7v-4l5-2z" />,
@@ -27,6 +27,7 @@ const PATHS: Record<DcKind, ReactNode> = {
     </>
   ),
   plug: <path d="M6 1.8v3M10 1.8v3M4.6 4.8h6.8v2.6a3.4 3.4 0 01-6.8 0V4.8zM8 10.8v3.4" />,
+  doc: <path d="M4 1.8h5.5L12.5 5v9.2H4zM9.5 1.8V5h3M6 8h4.5M6 10.5h4.5" />,
   send: <path d="M2 8l12-5-3.5 11L7.5 10 2 8zM7.5 10L14 3" />,
   nest: <path d="M4 2.5v5.5a2 2 0 0 0 2 2h7.5M10.5 7l3 3-3 3" />,
   clock: (

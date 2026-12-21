@@ -125,7 +125,8 @@ function appPrompt(text: string): ClassifiedUserFrame | null {
     text: frame.text,
     from: { title: frame.name, project: frame.project ?? '' },
     ...(frame.title ? { title: frame.title } : {}),
-    ...(frame.needsResponse !== undefined ? { needsResponse: frame.needsResponse } : {})
+    ...(frame.needsResponse !== undefined ? { needsResponse: frame.needsResponse } : {}),
+    ...(frame.delivery ? { delivery: frame.delivery } : {})
   })
 }
 

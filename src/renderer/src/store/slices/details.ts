@@ -13,6 +13,9 @@ export interface DetailsSlice {
   remoteFocus: boolean
   openRemoteControl(): void
   remoteFocused(): void
+  mobileFocus: boolean
+  openMobileRow(): void
+  mobileFocused(): void
 }
 
 export const createDetailsSlice: Slice<DetailsSlice> = (set, get) => ({
@@ -40,5 +43,11 @@ export const createDetailsSlice: Slice<DetailsSlice> = (set, get) => ({
     if (!get().detailsAt) get().revealFacet('details')
     set({ remoteFocus: true })
   },
-  remoteFocused: () => set({ remoteFocus: false })
+  remoteFocused: () => set({ remoteFocus: false }),
+  mobileFocus: false,
+  openMobileRow: () => {
+    if (!get().detailsAt) get().revealFacet('details')
+    set({ mobileFocus: true })
+  },
+  mobileFocused: () => set({ mobileFocus: false })
 })

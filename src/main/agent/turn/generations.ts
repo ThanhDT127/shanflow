@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomUUID } from 'crypto'
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
-import type { WakeTask } from '@shared/protocol'
+import type { AuthReason, WakeTask } from '@shared/protocol'
 import type { PushPromptParams, StartTurnParams, TurnEnd, UnsendCandidate } from '../types'
 import { SteerRegistry, type CancelSteer, type FoldedSteer, type LiveSteer } from './steer-registry'
 import type { FinishedWork } from './turn-work-meter'
@@ -215,7 +215,7 @@ export class GenerationTracker {
     this.steers.dropTid(tid)
   }
 
-  public complete(end: GenerationEnd = 'normal', message = '', work?: FinishedWork, signedOut = false): void {
+  public complete(end: GenerationEnd = 'normal', message = '', work?: FinishedWork, authReason?: AuthReason): void {
     const gen = this.pending.shift()
     if (gen) this.steers.dropTid(gen.tid)
     const tid = gen?.tid ?? this.seedTurnId
@@ -227,7 +227,7 @@ export class GenerationTracker {
     this.deps.onTurnComplete?.({
       turnId: tid,
       ...turnEnd(end, message),
-      ...(signedOut ? { authReason: 'signed-out' as const } : {}),
+      ...(authReason ? { authReason } : {}),
       needsContinue: false,
       compacted: false,
       ...(unsend ? { unsend } : {}),

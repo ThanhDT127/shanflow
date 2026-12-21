@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentEngine } from '@shared/protocol'
 import { compactAtFor, compactFirePoint, DEFAULT_CONTEXT_WINDOW, engineFirePoint } from '@shared/protocol'
+import type { Translator } from '@shared/i18n'
 import type { SessionUsage } from '../../store/usage-types'
 
 export function fmtCount(n: number): string {
@@ -9,6 +10,9 @@ export function fmtCount(n: number): string {
   if (n >= 1000) return k + 'k'
   return String(n)
 }
+
+export const tokensLabel = (t: Translator['t'], n: number, fmt: (n: number) => string = fmtCount): string =>
+  t('chrome.ctx.tokens', { count: n, n: fmt(n) })
 
 export interface ContextReadout {
   window: number

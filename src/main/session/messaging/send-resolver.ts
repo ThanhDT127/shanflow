@@ -7,6 +7,8 @@ import {
   type FamilyRelation,
   type MsgCandidate,
   type SendCheckIn,
+  type SendDelivery,
+  type SendOutcome,
   type Session
 } from '@shared/protocol'
 import { familyRelation, startTitle } from '@shared/nesting'
@@ -17,7 +19,8 @@ import type { AgentSessionRow } from './cross-session-tools'
 import type { TurnHost } from './messaging-delivery'
 import { UnifiedQueue, type QueuedMessage } from './message-queue'
 import type { PeerLoopGuard } from './peer-loop-guard'
-import type { InjectedMessage } from './message-delivery'
+import type { CarryResult, InjectedMessage } from './message-delivery'
+import { outcomeSaid } from './send-outcome'
 import { offeredFor, pickTarget } from './target-match'
 import { liveSteering } from '../turn/live-steering'
 import { messageTitle } from '../../transcript'
@@ -37,6 +40,7 @@ interface ConfirmedSend {
   body: string
   title: string | undefined
   needsResponse: boolean | undefined
+  delivery: SendDelivery
 }
 
 const skipMark = (auto: boolean, relation: FamilyRelation | undefined): { relation?: FamilyRelation; trusted?: true } =>
@@ -57,7 +61,7 @@ export interface SendResolverDeps {
   bumpInbox: (targetId: string, fromId: string) => void
   inject: (targetId: string, message: InjectedMessage) => void
   reportSend: (parentId: string, row: ChildReportRow, inTurn: boolean) => { queued: boolean }
-  steerIn: (targetId: string, message: Omit<QueuedMessage, 'seq'>) => Promise<boolean>
+  steerIn: (targetId: string, message: Omit<QueuedMessage, 'seq'>) => Promise<CarryResult>
 }
 
 export class SendResolver {
@@ -140,8 +144,9 @@ export class SendResolver {
     }
 
     const mentioned = pinned && pinned.id !== targetId ? pinned.title : undefined
-    const verdict = await this.confirmSend(from, targetSession, { body, title, needsResponse, mentioned }, signal)
-    const send = { from, target: targetSession, body, title, needsResponse }
+    const delivery = options.delivery ?? (familyRelation(from, targetSession) === 'child' ? 'steer' : 'queue')
+    const verdict = await this.confirmSend(from, targetSession, { body, title, needsResponse, mentioned, delivery }, signal)
+    const send = { from, target: targetSession, body, title, needsResponse, delivery }
     if (verdict.held) {
       void verdict.held.then(async (later) => {
         if (later.ok) await this.complete(send, later.editedBody, false)
@@ -173,18 +178,18 @@ export class SendResolver {
       hopsSinceUser: this.deps.loop.outboundHops(from.id)
     }
     this.deps.bumpInbox(target.id, from.id)
-    const { queued, said } = await this.deliver(target, msg, relation === 'child')
+    const outcome = await this.deliver(target, msg, send.delivery)
     this.deps.ports.usage?.count('message.sent')
     this.deps.emit({
       type: 'message.sent',
       sessionId: from.id,
       targetTitle: target.title,
-      queued,
+      outcome,
       sendId: msg.sendId,
       ...titled,
       ...skipMark(auto, relation)
     })
-    return said + skipNote(auto, relation)
+    return outcomeSaid(outcome, target.title, this.deps.queue.isPaused(target.id)) + skipNote(auto, relation)
   }
 
   private reportToParent(send: ConfirmedSend, body: string, auto: boolean): string {
@@ -198,37 +203,36 @@ export class SendResolver {
       sent: { ...(title && { subject: title }), ...(needsResponse && { needsResponse: true as const }) }
     }
     const { queued } = this.deps.reportSend(target.id, row, this.deps.host.isMidTurn(from.id))
+    const outcome = queued ? this.waiting(target.id, 'queue') : 'started'
     this.deps.ports.usage?.count('message.sent')
-    this.deps.emit({ type: 'message.sent', sessionId: from.id, targetTitle: target.title, queued, sendId: randomUUID(), ...(title && { title }), ...skipMark(auto, 'parent') })
-    const said = queued ? this.queuedSaid(target) : `Delivered to "${target.title}".`
+    this.deps.emit({ type: 'message.sent', sessionId: from.id, targetTitle: target.title, outcome, sendId: randomUUID(), ...(title && { title }), ...skipMark(auto, 'parent') })
+    const said = queued ? outcomeSaid(outcome, target.title, this.deps.queue.isPaused(target.id)) : `Delivered to "${target.title}".`
     return said + skipNote(auto, 'parent')
   }
 
-  private async deliver(
-    target: Session,
-    msg: Omit<QueuedMessage, 'seq'>,
-    toChild: boolean
-  ): Promise<{ queued: boolean; said: string }> {
+  private async deliver(target: Session, msg: Omit<QueuedMessage, 'seq'>, delivery: SendDelivery): Promise<SendOutcome> {
     const tag = `[${target.id.slice(0, 8)}] inbound message`
-    const steered = toChild && this.steerable(target.id) ? await this.deps.steerIn(target.id, msg) : undefined
-    if (steered) {
-      dlog.debug(`${tag} STEERED into the running turn`)
-      return { queued: false, said: `Delivered to "${target.title}" — it's working, so this joins its current turn.` }
+    if (delivery === 'steer' && this.steerable(target.id)) {
+      const carried = await this.deps.steerIn(target.id, msg)
+      dlog.debug(`${tag} steer → ${carried}`)
+      return carried === 'queued' ? this.waiting(target.id, delivery) : carried
     }
-    if (steered === undefined && !this.busy(target.id)) {
+    if (!this.busy(target.id)) {
       dlog.debug(`${tag} delivered now`)
       this.deps.inject(target.id, msg)
-      return { queued: false, said: `Delivered to "${target.title}".` }
+      return 'started'
     }
-    if (steered === undefined) this.deps.queue.enqueueInbound(target.id, msg)
-    dlog.debug(`${tag} QUEUED (busy/paused)`)
-    return { queued: true, said: this.queuedSaid(target) }
+    this.deps.queue.enqueueInbound(target.id, this.deps.host.isStopped(target.id) ? { ...msg, held: true } : msg)
+    const outcome = this.waiting(target.id, delivery)
+    dlog.debug(`${tag} ${outcome}`)
+    return outcome
   }
 
-  private queuedSaid(target: Session): string {
-    if (this.deps.queue.isPaused(target.id)) return `Queued for "${target.title}" — its queue is paused; will deliver when resumed.`
-    if (this.deps.host.isStopped(target.id)) return `Queued for "${target.title}" — the user stopped it; will deliver when it resumes.`
-    return `Queued for "${target.title}" — it's busy; will deliver when its current turn finishes.`
+  private waiting(targetId: string, delivery: SendDelivery): SendOutcome {
+    const { host, queue } = this.deps
+    if (queue.isPaused(targetId)) return 'queued'
+    if (host.isStopped(targetId)) return 'held'
+    return delivery === 'steer' && host.isMidTurn(targetId) && !liveSteering(host, targetId) ? 'cantSteer' : 'queued'
   }
 
   private busy(targetId: string): boolean {
@@ -248,7 +252,7 @@ export class SendResolver {
   private async confirmSend(
     from: Session,
     target: Session,
-    draft: Pick<SendDraft, 'body' | 'title' | 'needsResponse' | 'mentioned'>,
+    draft: Pick<SendDraft, 'body' | 'title' | 'needsResponse' | 'mentioned' | 'delivery'>,
     signal: AbortSignal | undefined
   ): Promise<ConfirmVerdict & { auto: boolean }> {
     const family = !!familyRelation(from, target)

@@ -10,10 +10,13 @@ export {
   resumeLeafAfterRewind,
   resumeLeafFromFrames,
   rewoundBranchRoots,
+  bufferFrames,
   readTrailing,
+  readTrailingBytes,
   readTranscript,
   readTranscriptAsync,
-  transcriptFrames
+  transcriptFrames,
+  type TrailingBytes
 } from './read'
 export {
   COMPACT_CONTINUATION_PREFIX,

@@ -3,7 +3,7 @@ import type { MessageKey } from '@shared/i18n'
 import type { ReactNode } from 'react'
 import type { PermissionMode } from '@shared/protocol'
 import { useT } from '../../../i18n'
-import { opt, textRecord } from '../../../i18n/lazy'
+import { opt } from '../../../i18n/lazy'
 import { cx } from '../../controls'
 
 export const MODE_SEG: { value: PermissionMode; label: string }[] = [
@@ -14,13 +14,13 @@ export const MODE_SEG: { value: PermissionMode; label: string }[] = [
   opt('bypass', 'settings.modeShort.bypass')
 ]
 
-export const MODE_MEANS = textRecord({
-  default: 'settings.perm.means.default',
-  acceptEdits: 'settings.perm.means.acceptEdits',
-  plan: 'settings.perm.means.plan',
-  auto: 'settings.perm.means.auto',
-  bypass: 'settings.perm.means.bypass'
-} as const satisfies Record<PermissionMode, MessageKey>)
+export const MODE_TIP: Record<PermissionMode, MessageKey> = {
+  default: 'settings.perm.modeTip.default',
+  acceptEdits: 'settings.perm.modeTip.acceptEdits',
+  plan: 'settings.perm.modeTip.plan',
+  auto: 'settings.perm.modeTip.auto',
+  bypass: 'settings.perm.modeTip.bypass'
+}
 
 export const modeShort = (m: PermissionMode): string => MODE_SEG.find((o) => o.value === m)?.label ?? m
 
@@ -39,7 +39,6 @@ export function PermRow({
   dot,
   sep,
   col,
-  tip,
   children
 }: {
   title: string
@@ -48,12 +47,11 @@ export function PermRow({
   dot?: boolean | undefined
   sep?: boolean | undefined
   col?: boolean | undefined
-  tip?: string | undefined
   children?: ReactNode
 }) {
   const t = useT()
   return (
-    <div className={cx('sx-head', sep && 'prm-sep', col && 'prm-col')} data-tip={tip}>
+    <div className={cx('sx-head', sep && 'prm-sep', col && 'prm-col')}>
       <div className="sx-head-t">
         <b>
           {title}

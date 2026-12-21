@@ -1,16 +1,25 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { InboundDelivery } from '@shared/protocol'
+
 export interface PeerFrame {
   name: string
   project?: string
   title?: string
   needsResponse?: boolean
+  delivery?: InboundDelivery
   text: string
 }
 
 export interface InjectExtras {
   title?: string | undefined
   needsResponse?: boolean | undefined
+  delivery?: InboundDelivery | undefined
   hint?: string | undefined
+}
+
+const DELIVERY_NOTE: Record<InboundDelivery, string> = {
+  steered: '(It came in while you were working, so it joins this turn.)',
+  queued: '(It waited in your queue until your last turn ended.)'
 }
 
 const HEAD = '📨 New message from another session:'
@@ -46,7 +55,8 @@ export function buildInjectPrompt(
 ): string {
   const t = messageTitle(extras.title)
   const sender = `From "${from.title}"${from.project ? ` (${from.project})` : ''}${from.id ? `, session id ${from.id}` : ''}:`
-  const notes = [replyNote(extras.needsResponse), extras.hint].filter((n) => !!n)
+  const delivery = extras.delivery ? DELIVERY_NOTE[extras.delivery] : undefined
+  const notes = [replyNote(extras.needsResponse), delivery, extras.hint].filter((n) => !!n)
   const tail = from.id ? TAIL : NAME_TAIL
   return `${HEAD}\n\n${t ? `${TITLE}${t}\n` : ''}${sender}\n${text.trim()}\n\n${[tail, ...notes].join('\n\n')}`
 }
@@ -82,9 +92,12 @@ export function parseInjectPrompt(prompt: string): PeerFrame | null {
   if (!from) return null
   let body = rest.slice(nl + 1)
   let needsResponse: boolean | undefined
+  let delivery: InboundDelivery | undefined
   const tail = lastTail(body)
   if (tail) {
-    needsResponse = parseReplyNote(body.slice(tail.end))
+    const notes = body.slice(tail.end)
+    needsResponse = parseReplyNote(notes)
+    delivery = (['steered', 'queued'] as const).find((d) => notes.includes(`\n\n${DELIVERY_NOTE[d]}`))
     body = body.slice(0, tail.at)
   }
   return {
@@ -92,6 +105,7 @@ export function parseInjectPrompt(prompt: string): PeerFrame | null {
     ...(from[2] ? { project: from[2] } : {}),
     ...(title ? { title } : {}),
     ...(needsResponse !== undefined ? { needsResponse } : {}),
+    ...(delivery ? { delivery } : {}),
     text: body.trim()
   }
 }

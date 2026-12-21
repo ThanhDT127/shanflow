@@ -10,7 +10,7 @@ import { CheckAgain, Row } from './CodexRows'
 import { Button } from '../controls'
 
 function UpdateAgy() {
-  const checking = useStore((s) => s.engineChecking)
+  const checking = useStore((s) => !!s.engineChecking.antigravity)
   const update = useCheckAgain('antigravity')
   const t = useT()
   return (

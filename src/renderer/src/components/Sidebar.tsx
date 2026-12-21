@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useMemo } from 'react'
 import { useStore, projectsForWorkspace } from '../store'
-import { Plus, Search, BarChart } from './icons'
+import { Plus, Search, BarChart, FolderPlus } from './icons'
 import { AccountFoot } from './sidebar/AccountFoot'
 import { SelectionLayer } from './sidebar/SelectionBar'
 import { EngineUsageBox } from './sidebar/EngineUsageBox'
@@ -32,7 +32,6 @@ export function Sidebar() {
   const openDashboard = useStore((s) => s.openDashboard)
   const sessionSort = useStore((s) => s.sessionSort)
   const engAlways = useStore((s) => s.sessionEngineIcons === 'always')
-  const firstRun = useStore((s) => s.firstRun)
   const focus = useStore(focusedProject)
   const tree = useSessionTree()
   const find = useSideFind(tree.focus)
@@ -101,12 +100,20 @@ export function Sidebar() {
           <ScheduledNavRow />
         </nav>
 
-        {!firstRun && <ListLabel find={find} />}
+        <ListLabel find={find} empty={projects.length === 0} />
+        {projects.length === 0 && (
+          <div className="projects">
+            <button className="proj-h add-proj" data-tip={t('chrome.sidebar.addProjectTip')} onClick={addProject}>
+              <FolderPlus className="pfolder" />
+              <span className="pname">{t('chrome.palette.addProject')}</span>
+            </button>
+          </div>
+        )}
 
         {}
         <div
           ref={tree.ref}
-          hidden={firstRun}
+          hidden={projects.length === 0}
           className={`projects${sessionSort === 'none' ? ' manual' : ''}`}
           role="tree"
           aria-label={t('chrome.palette.scope.sessions')}
@@ -114,7 +121,6 @@ export function Sidebar() {
           onFocus={tree.onFocus}
           onBlur={tree.onBlur}
         >
-          {projects.length === 0 && <p className="side-none">{t('chrome.sidebar.noProjects')}</p>}
           {q && visibleProjects.length === 0 && <p className="side-none">{t('chrome.recent.noMatch')}</p>}
           {visibleProjects.map((p) => (
             <ProjectRow key={p.id} project={p} filter={q} />

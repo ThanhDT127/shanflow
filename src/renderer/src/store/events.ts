@@ -84,7 +84,7 @@ export const eventMaps = [
 
 type AllOf<U> = (U extends unknown ? (u: U) => void : never) extends (u: infer I) => void ? I : never
 
-const handlers: EventHandlers<AgentEvent['type']> = Object.assign({}, ...eventMaps) as AllOf<(typeof eventMaps)[number]>
+const handlers: EventHandlers<Exclude<AgentEvent['type'], 'rate.limit'>> & Partial<EventHandlers<'rate.limit'>> =Object.assign({}, ...eventMaps) as AllOf<(typeof eventMaps)[number]>
 
 export function createHandleEvent(set: StoreSet, get: StoreGet) {
   return function handleEvent(e: AgentEvent): void {

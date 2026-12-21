@@ -28,10 +28,11 @@ export interface AcpSessionsDeps {
   kill?: KillPid | undefined
   adopt?: ((cid: string) => void) | undefined
   tier?: ((plan: string) => void) | undefined
+  mcpConfigStamp?: (() => string) | undefined
 }
 
-export const fingerprintOf = (req: Pick<OpenRequest, 'cwd' | 'dirs' | 'specs' | 'compactAt' | 'compactDefault' | 'guidance'>): string =>
-  createHash('sha256').update(JSON.stringify([req.cwd, req.dirs, req.specs, req.compactDefault ? 0 : (req.compactAt ?? 0), req.guidance ?? ''])).digest('hex')
+export const fingerprintOf = (req: Pick<OpenRequest, 'cwd' | 'dirs' | 'specs' | 'compactAt' | 'compactDefault' | 'guidance'>, mcpConfig = ''): string =>
+  createHash('sha256').update(JSON.stringify([req.cwd, req.dirs, req.specs, req.compactDefault ? 0 : (req.compactAt ?? 0), req.guidance ?? '', mcpConfig])).digest('hex')
 
 export function sessionEnv(base: NodeJS.ProcessEnv, req: Pick<OpenRequest, 'compactAt'>): NodeJS.ProcessEnv {
   const env = acpEnv(base)

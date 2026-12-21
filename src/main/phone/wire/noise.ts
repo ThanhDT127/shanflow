@@ -24,6 +24,7 @@ export class HandshakeError extends Error {}
 export class SecureSession {
   private readonly tx: Cipher
   private readonly rx: Cipher
+  readonly verify: string
 
   constructor(
     noise: Noise,
@@ -31,6 +32,7 @@ export class SecureSession {
   ) {
     this.tx = new Cipher(noise.tx)
     this.rx = new Cipher(noise.rx)
+    this.verify = verifyCode(u8(noise.hash))
   }
 
   encrypt(plaintext: Uint8Array): Uint8Array {
@@ -91,3 +93,8 @@ function equalPayload(p: Uint8Array): boolean {
 }
 
 export const sameKey = equalBytes
+
+export function verifyCode(handshakeHash: Uint8Array): string {
+  const n = new DataView(handshakeHash.buffer, handshakeHash.byteOffset, 4).getUint32(0)
+  return String(n % 1_000_000).padStart(6, '0')
+}

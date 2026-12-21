@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { EngineState, UsageDimValue } from '@shared/protocol'
+import type { ClaudeRefusal, EngineState, UsageDimValue } from '@shared/protocol'
 import { EXTERNAL_ENGINES } from '@shared/engines'
 import type { Slice, StoreGet, StoreSet } from './kit'
 import { trace } from '../../components/lib/trace'
@@ -20,6 +20,7 @@ export interface SignInSlice {
   claudeCodeInstalled: boolean
   codexFreshLogin: boolean
   codexKeyRejected: boolean
+  claudeRefused: ClaudeRefusal | null
   signIn: SignInTarget | null
   checkClaudeSignIn(recheck?: 'read'): Promise<boolean | null>
   markClaudeSignedIn(): void
@@ -32,7 +33,12 @@ export interface SignInSlice {
 const signedIn = (set: StoreSet, get: StoreGet, email?: string, fresh = false): void => {
   const { claudeSignedIn: was, authError } = get()
   const shown = get().account.claude?.email
-  set((s) => ({ claudeSignedIn: true, authError: null, signIn: s.signIn?.engine === 'claude' && !s.signIn.signOut ? null : s.signIn }))
+  set((s) => ({
+    claudeSignedIn: true,
+    authError: null,
+    claudeRefused: s.claudeRefused === 'org-ended' ? null : s.claudeRefused,
+    signIn: s.signIn?.engine === 'claude' && !s.signIn.signOut ? null : s.signIn
+  }))
   if (!fresh && was !== false && !authError && !(email && shown && email !== shown)) return
   void get().refreshAccount()
   api
@@ -51,6 +57,7 @@ export const createSignInSlice: Slice<SignInSlice> = (set, get) => ({
   claudeCodeInstalled: false,
   codexFreshLogin: false,
   codexKeyRejected: false,
+  claudeRefused: null,
   signIn: null,
 
   checkClaudeSignIn: (recheck) => {

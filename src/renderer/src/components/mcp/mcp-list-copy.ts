@@ -67,12 +67,6 @@ export const MARK: Record<McpServerState, McpMark> = {
   rejected: 'rej'
 }
 
-export const SIGNING_IN_WHY: Record<AgentEngine, string> = textRecord({
-  claude: 'settings.mcp.signingIn.claude',
-  codex: 'settings.mcp.signingIn.codex',
-  antigravity: 'settings.mcp.signingIn.agy'
-})
-
 export const SIGN_IN: Record<AgentEngine, string> = textRecord({ claude: 'settings.mcp.signIn', codex: 'settings.connectOut', antigravity: 'settings.mcp.signIn' })
 
 export const READ_ONLY: Partial<Record<McpSource, string>> = textRecord({ managed: 'settings.mcp.readOnlyManaged' })

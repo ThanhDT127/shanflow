@@ -4,6 +4,7 @@ import type { FireReason, ScheduleId, ScheduleNote } from './schedule'
 import type { SessionId } from './brand'
 import type { AgentEngine, BaseEvent } from './domain'
 import type { ModelId, PermissionMode, ThinkingMode } from './models'
+import type { ClaudeRefusal } from './notice'
 
 export type NestKind = 'task' | 'review'
 
@@ -59,7 +60,7 @@ export type ChildOutcome =
   | { kind: 'stopped' }
   | { kind: 'failed' }
   | { kind: 'limit'; resetsAt?: number | undefined }
-  | { kind: 'signed-out' }
+  | { kind: 'signed-out'; reason?: ClaudeRefusal | undefined }
 
 export interface ChildReportRow {
   childId: SessionId

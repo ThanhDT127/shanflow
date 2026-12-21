@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomUUID } from 'crypto'
-import type { AgentEvent, MsgCandidate, ProjectId, SendCheckIn } from '@shared/protocol'
+import type { AgentEvent, MsgCandidate, ProjectId, SendCheckIn, SendDelivery } from '@shared/protocol'
 import { SEND_ASK } from '@shared/nesting'
 import type { StatusFacts } from '../status/status-authority'
 import { logger } from '../../platform/logger'
@@ -40,6 +40,7 @@ export interface SendDraft {
   needsResponse?: boolean | undefined
   checkIn?: SendCheckIn | undefined
   mentioned?: string | undefined
+  delivery: SendDelivery
 }
 
 export class MessagingBroker {
@@ -94,7 +95,7 @@ export class MessagingBroker {
   public askConfirm(sessionId: string, targetId: string, draft: SendDraft, signal?: AbortSignal): Promise<ConfirmVerdict> {
     if (signal?.aborted) return Promise.resolve({ ok: false })
     const requestId = randomUUID()
-    const { targetTitle, projectId, projectName, body, title, needsResponse, checkIn, mentioned } = draft
+    const { targetTitle, projectId, projectName, body, title, needsResponse, checkIn, mentioned, delivery } = draft
     mlog.info(`[${sessionId.slice(0, 8)}] send-confirm →`, targetTitle, projectName)
     return new Promise((resolve) => {
       if (!this.confirm.register(requestId, { resolve, sessionId, meta: { targetId, targetTitle } })) return
@@ -109,7 +110,8 @@ export class MessagingBroker {
         ...(title ? { title } : {}),
         ...(needsResponse !== undefined ? { needsResponse } : {}),
         ...(checkIn ? { checkIn } : {}),
-        ...(mentioned ? { mentioned } : {})
+        ...(mentioned ? { mentioned } : {}),
+        delivery
       })
       this.status.gateOpened(sessionId, requestId, 'msg-confirm', SEND_ASK)
       this.dismissOnAbort(this.confirm, signal, requestId, { ok: false })

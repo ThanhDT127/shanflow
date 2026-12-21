@@ -738,14 +738,14 @@
   padding: 2px 6px;
 }
 .bt-stall.parked {
-  border-left-color: var(--accent);
+  border-left-color: var(--need);
 }
 .bt-stall.parked .bt-stall-head .glyph {
-  border-color: var(--accent);
+  border-color: var(--need);
 }
 .bt-stall .blocks-note {
   font-size: var(--fs-label);
-  color: var(--accent-ink);
+  color: var(--need);
 }
 
 .bt-response {

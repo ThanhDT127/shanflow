@@ -50,7 +50,7 @@ export interface TurnStarter {
   mirrorPrompt(sessionId: string, text: string, ids: string[]): void
 }
 
-type MessageHubPorts = Pick<Ports, 'sessionStore' | 'chatStore' | 'projectStore' | 'remoteBridge'>
+type MessageHubPorts = Pick<Ports, 'sessionStore' | 'chatStore' | 'projectStore' | 'remoteBridge' | 'settings'>
 
 export class MessageHub {
   private readonly queue: UnifiedQueue
@@ -58,7 +58,7 @@ export class MessageHub {
   private readonly inbox: InboxTracker
   private readonly conversations: ConversationReader
   private readonly sends: SendResolver
-  private readonly loop = new PeerLoopGuard()
+  private readonly loop = new PeerLoopGuard(() => this.ports.settings.getSettings().checkInAfter)
   private readonly prompted = new Set<string>()
   private readonly reports: ReportDelivery
   private starter?: TurnStarter

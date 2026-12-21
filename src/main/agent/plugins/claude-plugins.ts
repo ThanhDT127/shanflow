@@ -22,6 +22,8 @@ interface ClaudeAvailable {
   marketplaceName: string
 }
 
+const notBuiltin = (p: { id: string }): boolean => !p.id.endsWith('@builtin')
+
 const nameOf = (id: string): { name: string; marketplace: string } => {
   const at = id.lastIndexOf('@')
   return at > 0 ? { name: id.slice(0, at), marketplace: id.slice(at + 1) } : { name: id, marketplace: '' }
@@ -49,7 +51,7 @@ export class ClaudePlugins implements EnginePlugins {
     const listed = JSON.parse(await this.cli(cwd, ['list', '--available', '--json'])) as { installed?: ClaudeInstalled[]; available?: ClaudeAvailable[] }
     const offers: PluginOffer[] = [
       ...(listed.available ?? []).map((p) => ({ id: p.pluginId, name: p.name, marketplace: p.marketplaceName, ...(p.description ? { description: p.description } : {}), installed: false })),
-      ...(listed.installed ?? []).map((p) => ({ id: p.id, ...nameOf(p.id), installed: true }))
+      ...(listed.installed ?? []).filter(notBuiltin).map((p) => ({ id: p.id, ...nameOf(p.id), installed: true }))
     ]
     return { engine: 'claude', marketplaces: grouped(offers) }
   }
@@ -84,7 +86,7 @@ export class ClaudePlugins implements EnginePlugins {
 
   private async installed(cwd: string): Promise<ClaudeInstalled[]> {
     const byId = new Map<string, ClaudeInstalled>()
-    for (const p of JSON.parse(await this.cli(cwd, ['list', '--json'])) as ClaudeInstalled[]) {
+    for (const p of (JSON.parse(await this.cli(cwd, ['list', '--json'])) as ClaudeInstalled[]).filter(notBuiltin)) {
       if (!byId.has(p.id) || p.scope === 'user') byId.set(p.id, p)
     }
     return [...byId.values()]

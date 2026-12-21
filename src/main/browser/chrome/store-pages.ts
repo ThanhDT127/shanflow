@@ -3,7 +3,10 @@ import type { ExtensionStore } from '@shared/protocol'
 
 export type StorePages = Partial<Record<ExtensionStore, string>>
 
-const LISTED: StorePages = { chrome: 'https://chromewebstore.google.com/detail/kfglanondcemeaploakegialaafjnkjk' }
+const LISTED: StorePages = {
+  chrome: 'https://chromewebstore.google.com/detail/kfglanondcemeaploakegialaafjnkjk',
+  edge: 'https://microsoftedge.microsoft.com/addons/detail/hnaamillifjbaadjjfimhkbgpmefcnpk'
+}
 
 const STORE_HOMES: StorePages = {
   chrome: 'https://chromewebstore.google.com/',

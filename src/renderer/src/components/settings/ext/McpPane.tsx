@@ -210,7 +210,7 @@ export function McpPane({ scope, project, active }: ExtPaneProps) {
               view={view}
               installed={new Set(roster.roster?.servers.map((s) => s.name))}
               onView={setView}
-              onChanged={() => void roster.read()}
+              onChanged={(name) => void (name ? roster.saved(name) : roster.read())}
             />
           )
         if (engine !== 'claude') return <EngineTab engine={engine} scope={scope} roster={roster} filter={filter} onFilter={setFilter} onView={setView} />

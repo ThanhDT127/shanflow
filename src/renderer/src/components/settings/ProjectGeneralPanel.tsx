@@ -64,6 +64,7 @@ export function ProjectGeneralPanel({ project }: { project: Project }) {
         <div className="sx-box">
           {engine === 'claude' ? <ClaudeStartRows project={project} /> : <EngineStartRows project={project} engine={engine} />}
         </div>
+        <p className="sx-note">{t('settings.forNewSessions')}</p>
       </div>
       <RemoveBox project={project} />
     </div>

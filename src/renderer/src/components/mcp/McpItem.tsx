@@ -6,8 +6,11 @@ import { richT } from '../../i18n/rich'
 import { Button, Switch } from '../controls'
 import { Lock } from '../icons'
 import { ExtItem, ExtRemote, type ExtMenuEntry, type ExtStatus } from '../settings/ext/ExtItem'
-import { MARK, PROJECT_FILE_BLOCKED, READ_ONLY, SIGNING_IN_WHY, SIGN_IN, STATE_TEXT, type McpMark } from './mcp-list-copy'
-import { isOn, isRemote, pluginOf, rowPlugin, runsText, signsInHere, undecidedRow } from './McpServerState'
+import { MARK, PROJECT_FILE_BLOCKED, READ_ONLY, STATE_TEXT, type McpMark } from './mcp-list-copy'
+import { isOn, isRemote, pluginOf, rowPlugin, runsText, undecidedRow } from './McpServerState'
+import { SignInButton } from './SignInButton'
+import { AgySignInButton, signsInThroughAgy } from './AgySignInButton'
+import type { SignInShow } from './useRowSignIns'
 import { McpRemoveSheet } from './McpRemoveSheet'
 import type { McpRosterState, RowLocal } from './useMcpRoster'
 
@@ -36,20 +39,22 @@ interface Ctx {
   read: McpRoster
   roster: McpRosterState
   mode: McpItemMode
+  signIn: SignInShow | null
 }
 
-function localDetail({ t, l, read }: Ctx): Detail | null {
+function localDetail({ t, row, l, roster }: Ctx): Detail | null {
   if (l.failed) return { detail: t('settings.mcp.saveFailed'), tone: 'err' }
   if (l.removed) return { detail: t('settings.mcp.removed') }
-  if (l.signing) return { detail: SIGNING_IN_WHY[read.engine], tone: 'ask' }
-  if (l.terminal) return { detail: <code data-tip={t('settings.ext.mcp.inTerminal')}>{l.terminal}</code>, tone: 'ask' }
+  const signIn = roster.signIns.of(row.name)
+  const terminal = typeof signIn === 'object' && 'terminal' in signIn ? signIn.terminal : l.terminal
+  if (terminal) return { detail: <code data-tip={t('settings.ext.mcp.inTerminal')}>{terminal}</code>, tone: 'ask' }
   return null
 }
 
-function stateDetail({ t, row, l, mode }: Ctx): Detail {
+function stateDetail({ t, row, l, read, mode }: Ctx): Detail {
   const state = l.state ?? row.state
   const error = l.error !== undefined ? l.error : row.error
-  if (state === 'needs-auth') return { detail: error ? t('settings.mcp.signInFailed', { error }) : (mode.authLine ?? t('settings.mcp.state.needsAuth')), tone: 'ask' }
+  if (state === 'needs-auth' && mode.authLine) return { detail: mode.authLine, tone: 'ask' }
   if (state === 'failed' && error) return { detail: error, tone: 'err' }
   if (state === 'pending-approval')
     return { detail: richT(t, isRemote(row) ? 'settings.ext.mcp.wantsUrl' : 'settings.ext.mcp.wants', { what: <Runs row={row} /> }), tone: 'ask' }
@@ -59,9 +64,18 @@ function stateDetail({ t, row, l, mode }: Ctx): Detail {
   return { detail: <Runs row={row} /> }
 }
 
-function stateOf({ t, row, l }: Ctx): { text?: string; bad?: boolean } {
+const tipped = (text: string, tip: string | undefined): ReactNode => (tip ? <span data-tip={tip}>{text}</span> : text)
+
+function signInState({ t, row, signIn }: Ctx): { text?: ReactNode; bad?: boolean } | null {
+  if (!signIn || signIn.kind === 'done') return null
+  if (signIn.kind === 'needs') return { text: tipped(STATE_TEXT['needs-auth'], signIn.tip ?? row.error), bad: true }
+  if (signIn.kind === 'waiting') return { text: <span className="w" data-tip={t('settings.mcp.signin.waitingTip')}>{t('settings.mcp.signin.waiting')}</span> }
+  return { text: <span className="w">{t('settings.mcp.signin.newSessions')}</span> }
+}
+
+function stateOf({ t, row, l, signIn }: Ctx): { text?: string; bad?: boolean } {
   if (l.testing) return { text: t('settings.mcp.row.testing') }
-  const state = l.state ?? row.state
+  const state = signIn?.kind === 'done' ? 'connected' : (l.state ?? row.state)
   const tools = l.tools ?? row.tools.length
   if (state === 'connected') return { text: tools ? t('settings.ext.mcp.tools', { count: tools }) : STATE_TEXT.connected }
   if (state === 'failed') return { text: STATE_TEXT.failed, bad: true }
@@ -100,15 +114,9 @@ const lockWhy = ({ row, read }: Ctx): string | undefined =>
 function Switching(c: Ctx) {
   const { t, row, l, read, roster, mode } = c
   const on = isOn(row, l)
-  const signIn = on && (l.state ?? row.state) === 'needs-auth' && signsInHere(row, read.capabilities.connectorKind) && !l.terminal
   const locked = mode.switches ? lockWhy(c) : undefined
   return (
     <>
-      {signIn && (
-        <Button small data-tip={t('settings.opensBrowser')} onClick={() => roster.signIn(row)}>
-          {SIGN_IN[read.engine]}
-        </Button>
-      )}
       {mode.switches && row.toggleable && (
         <Switch on={on} ariaLabel={t('settings.mcp.row.switchAria', { name: row.name, on: on ? 'on' : 'off', here: read.engine === 'claude' ? 'yes' : 'no' })} onChange={(next) => roster.toggle(row, next)} />
       )}
@@ -121,16 +129,30 @@ function Switching(c: Ctx) {
   )
 }
 
+function SignIn({ row, l, read, roster, signIn }: Ctx) {
+  if (signIn?.kind !== 'needs' || !isOn(row, l) || localDetail({ row, l, roster } as Ctx)) return null
+  const name = pluginOf(row).name
+  return <SignInButton row={row} label={name} kind={read.capabilities.connectorKind} retry={signIn.retry} viaTerminal={roster.signIns.viaTerminal(row.name)} onSignIn={() => roster.signIns.start(row)} />
+}
+
 function Controls(c: Ctx) {
   if (c.l.removed) return null
-  if (c.l.signing)
-    return (
-      <Button small onClick={() => c.roster.cancelSignIn(c.row)}>
-        {c.t('common.cancel')}
-      </Button>
-    )
-  return c.mode.own && undecidedRow(c.row) ? <Decide {...c} /> : <Switching {...c} />
+  return (
+    <>
+      <SignIn {...c} />
+      {signsInThroughAgy(c.read.engine, c.row) && <AgySignInButton onSignIn={c.roster.signIns.inAgy} />}
+      {(c.mode.own || c.mode.switches) && (c.mode.own && undecidedRow(c.row) ? <Decide {...c} /> : <Switching {...c} />)}
+    </>
+  )
 }
+
+function shownState(c: Ctx): { text?: ReactNode; bad?: boolean } {
+  const { row, mode } = c
+  return signInState(c) ?? (mode.health ? stateOf(c) : !mode.switches && row.state === 'disabled' ? { text: STATE_TEXT.disabled } : {})
+}
+
+const markOf = ({ row, l, signIn }: Ctx): McpMark =>
+  signIn?.kind === 'waiting' || l.testing ? 'start' : signIn?.kind === 'done' ? 'ok' : MARK[l.state ?? row.state]
 
 export function McpItem({
   row,
@@ -148,15 +170,15 @@ export function McpItem({
   const t = useT()
   const [confirming, setConfirming] = useState(false)
   const l = roster.rowLocal(row)
-  const c: Ctx = { t, row, l, read, roster, mode }
+  const signIn = roster.signIns.show({ ...row, state: l.state ?? row.state })
+  const c: Ctx = { t, row, l, read, roster, mode, signIn }
   const { detail, tone } = localDetail(c) ?? stateDetail(c)
-  const state = mode.health ? stateOf(c) : !mode.switches && row.state === 'disabled' ? { text: STATE_TEXT.disabled } : {}
-  const mark = l.signing || l.testing ? 'start' : MARK[l.state ?? row.state]
+  const state = shownState(c)
   return (
     <>
       <ExtItem
         name={pluginOf(row).name}
-        status={mode.health ? STATUS[mark] : undefined}
+        status={mode.health ? STATUS[markOf(c)] : undefined}
         detail={detail}
         detailTone={tone}
         state={state.text}
@@ -165,7 +187,7 @@ export function McpItem({
         find={`${row.name} ${runsText(row) ?? ''}`}
         menu={mode.own ? menuOf(c, () => onEdit(row), () => setConfirming(true)) : undefined}
       >
-        {(mode.own || mode.switches) && <Controls {...c} />}
+        <Controls {...c} />
       </ExtItem>
       {confirming && !l.removed && (
         <McpRemoveSheet name={row.name} scope={row.source as McpConfigScope} engine={read.engine} onRemove={() => roster.remove(row)} onClose={() => setConfirming(false)} />

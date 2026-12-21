@@ -6,8 +6,8 @@
   bottom: calc(var(--aside-bottom, var(--sp-4)) + var(--sp-2));
   transform: none;
   transform-origin: bottom right;
-  width: min(320px, calc(100% - var(--main-left, 0px) - var(--dock-track, 0px) - 2 * var(--sp-4)));
-  height: min(525px, calc(100% - 38px - var(--sp-3) - var(--sp-2) - var(--aside-bottom, var(--sp-4))));
+  width: min(calc(400px * var(--ui-k, 1)), calc(100% - var(--main-left, 0px) - var(--dock-track, 0px) - 2 * var(--sp-4)));
+  height: min(calc(525px * var(--ui-k, 1)), calc(100% - 38px - var(--sp-3) - var(--sp-2) - var(--aside-bottom, var(--sp-4))));
   max-height: none;
   animation: aside-pop-in 0.16s ease;
 }
@@ -68,6 +68,7 @@
   flex-direction: column;
 }
 .a-row {
+  position: relative;
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -83,7 +84,7 @@
   text-align: left;
   cursor: pointer;
 }
-.a-row:hover {
+.a-row:is(:hover, :focus-within) {
   background: var(--card-2);
 }
 .a-row .t {
@@ -92,14 +93,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.a-row .when {
-  flex: none;
-  min-width: 52px;
-  text-align: right;
-  color: var(--text-3);
-  font-size: var(--fs-label);
-  font-variant-numeric: tabular-nums;
 }
 .a-row .sg {
   width: 13px;
@@ -110,21 +103,19 @@
 .a-row .r {
   flex: none;
   display: grid;
-  justify-items: end;
-  align-items: center;
-  min-width: 52px;
 }
-.a-row .r > * {
-  grid-area: 1 / 1;
+.a-row .r:empty {
+  display: none;
 }
 .a-row .del {
-  justify-self: stretch;
+  position: absolute;
+  inset-block: 0;
+  right: 0;
   display: inline-flex;
-  justify-content: flex-end;
   align-items: center;
-  padding: 0;
+  padding: 0 var(--sp-4) 0 22px;
   border: 0;
-  background: none;
+  background: linear-gradient(to right, transparent, var(--card-2) 16px);
   font: inherit;
   font-size: var(--fs-label);
   color: var(--text-3);
@@ -137,11 +128,17 @@
 .a-row:is(:hover, :focus-within) .del {
   visibility: visible;
 }
-.a-row:is(:hover, :focus-within) .r > :not(.del) {
+.a-row.cur .del {
+  background: linear-gradient(to right, transparent, var(--surface-selected) 16px);
+}
+.a-row:is(:hover, :focus-within) .r {
   visibility: hidden;
 }
 .a-row.cur .t {
   font-weight: var(--fw-medium);
+}
+:is(.lt-slide, .lt-col) .aside-list {
+  flex: none;
 }
 .aside-list .day {
   padding: var(--sp-3) var(--sp-4) 4px;

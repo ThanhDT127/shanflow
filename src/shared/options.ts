@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import {
   type AgentEngine,
+  type AppSettings,
   type ModelId,
   type SessionOptions,
   type OptionOverrides,
@@ -77,6 +78,35 @@ export function resolveSessionOptions(engine: AgentEngine, layers: OptionLayers)
     skillsOff: undefined,
     outputStyle: undefined
   }
+}
+
+export function appOptionLayer(app: AppSettings): SessionOptions {
+  return {
+    model: app.model,
+    permissionMode: app.permissionMode,
+    thinking: app.thinking,
+    autoCompactIdle: app.autoCompactIdle,
+    autoCompactCeiling: app.autoCompactCeiling,
+    codexModel: app.codexModel,
+    codexThinking: app.codexThinking,
+    antigravityModel: app.antigravityModel,
+    antigravityThinking: app.antigravityThinking,
+    codexCompactAt: app.codexCompactAt,
+    antigravityCompactAt: app.antigravityCompactAt,
+    outputStyle: app.outputStyle || undefined
+  }
+}
+
+export const STAMPED_OPTIONS = ['model', 'thinking', 'permissionMode'] as const
+
+export function stampedOptions(
+  engine: AgentEngine,
+  app: AppSettings,
+  project: OptionOverrides | undefined,
+  session: OptionOverrides | undefined
+): OptionOverrides {
+  const { model, thinking, permissionMode } = resolveSessionOptions(engine, { app: appOptionLayer(app), project, session })
+  return { ...session, model, thinking, permissionMode }
 }
 
 function engineModel(engine: AgentEngine, cascade: (ModelId | undefined)[]): ModelId {

@@ -49,6 +49,12 @@ const SEND_SHAPE = {
     .optional()
     .describe(
       "true when you're waiting on their answer or result — they're asked to reply when done. false when it's for their information and no reply is needed. Leave it out if neither fits."
+    ),
+  delivery: z
+    .enum(['steer', 'queue'])
+    .optional()
+    .describe(
+      "If the session is working: steer joins its running turn; queue waits until that turn ends and starts a new one. Steer when the message changes what it's doing right now (a correction, \"stop that and do this\", an answer it's waiting on); queue new work and anything that can wait. If unsure, queue. Leave it out to steer into a session you started and queue everything else."
     )
 }
 
@@ -166,7 +172,7 @@ export function crossSessionServer(sends: CrossSessionSends): AppToolServer {
     if (tool === 'send_message_to_session') {
       const a = parsed(SEND_SHAPE, args)
       if (!a) return badArgs(tool)
-      return sends.sendMessage(origin, a.target, a.message, { title: a.title, needsResponse: a.needs_response, signal })
+      return sends.sendMessage(origin, a.target, a.message, { title: a.title, needsResponse: a.needs_response, delivery: a.delivery, signal })
     }
     if (tool === 'start_session') {
       const a = parsed(START_SHAPE, args)

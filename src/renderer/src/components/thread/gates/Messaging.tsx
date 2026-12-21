@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useRef, useState } from 'react'
-import type { FamilyRelation } from '@shared/protocol'
+import type { FamilyRelation, SendOutcome } from '@shared/protocol'
 import { formatClock } from '@shared/schedule-time'
 import type { ThreadItem } from '../../../store'
 import { absoluteTime, useStore } from '../../../store'
@@ -21,7 +21,7 @@ type BlockedItem = Extract<ThreadItem, { role: 'blocked' }>
 interface Receipt {
   targetTitle: string
   title?: string | undefined
-  queued: boolean
+  outcome: SendOutcome
   at?: number | undefined
   declined?: boolean | undefined
   trusted?: boolean | undefined
@@ -43,7 +43,7 @@ export function SendReceipt({ item }: { item: ActionItem }) {
       receipt={{
         targetTitle: send?.targetTitle ?? named ?? recipient,
         title: card.headline,
-        queued: send?.queued ?? card.resultLabel === 'queued',
+        outcome: send?.outcome ?? sent?.outcome ?? (card.resultLabel === 'queued' ? 'queued' : 'started'),
         at: send?.at ?? sent?.at,
         declined: send?.declined,
         trusted: send ? send.trusted : sent?.trusted,
@@ -76,13 +76,30 @@ function RouteWord({ trusted, relation }: Pick<Receipt, 'trusted' | 'relation'>)
   )
 }
 
+const WAIT_TIP: Partial<Record<SendOutcome, 'thread.sent.heldTip' | 'thread.sent.cantSteerTip'>> = {
+  held: 'thread.sent.heldTip',
+  cantSteer: 'thread.sent.cantSteerTip'
+}
+
+function OutcomeWord({ outcome }: { outcome: SendOutcome }) {
+  const t = useT()
+  if (outcome === 'started') return null
+  if (outcome === 'steered') return <span className="act-stat">{t('thread.sent.steered')}</span>
+  const tip = WAIT_TIP[outcome]
+  return (
+    <span className="act-stat" data-tip={tip ? t(tip) : undefined}>
+      {t('thread.sent.queued')}
+    </span>
+  )
+}
+
 export function SentStandIn({ targetTitle, title, body }: Pick<Receipt, 'targetTitle' | 'title' | 'body'>) {
-  return <SentRecord receipt={{ targetTitle, title, body, queued: false }} standIn />
+  return <SentRecord receipt={{ targetTitle, title, body, outcome: 'started' }} standIn />
 }
 
 function SentRecord({ receipt, standIn }: { receipt: Receipt; standIn?: boolean }) {
   const t = useT()
-  const { targetTitle, title, queued, at, declined, trusted, relation, body } = receipt
+  const { targetTitle, title, outcome, at, declined, trusted, relation, body } = receipt
   const key = openKey(targetTitle, title)
   const [open, setOpen] = useState(() => openedOnSend.has(key))
   useEffect(() => {
@@ -99,7 +116,7 @@ function SentRecord({ receipt, standIn }: { receipt: Receipt; standIn?: boolean 
           {declined ? (
             <span className="act-stat sent-declined">{t('thread.sent.declined')}</span>
           ) : (
-            queued && <span className="act-stat">{t('thread.sent.queued')}</span>
+            <OutcomeWord outcome={outcome} />
           )}
           {at !== undefined && (
             <span className="act-stat" data-tip={absoluteTime(at)}>

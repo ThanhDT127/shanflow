@@ -90,7 +90,7 @@ export function BurnForecast() {
 
   if (external || !visible || !forecast || !activeId) return null
 
-  const tokens = <b>{t('composer.burn.tokens', { tokens: fmtBurn(forecast.tokens) })}</b>
+  const tokens = <b>{t('composer.burn.tokens', { count: forecast.tokens, tokens: fmtBurn(forecast.tokens) })}</b>
   const idleMs = lastActiveAt != null ? now - lastActiveAt : null
   const family = forecastFamily(forecast.reason, idleMs)
   const lead = richFormat(

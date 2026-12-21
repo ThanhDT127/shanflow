@@ -99,7 +99,7 @@ export function workingMember(items: GroupMember[]): GroupMember | undefined {
 export function liveNarration(m: GroupMember): string {
   if (m.role === 'thinking')
     return m.tokens
-      ? getT()('thread.fold.thinkingTokens', { tokens: fmtTokens(m.tokens) })
+      ? getT()('thread.fold.thinkingTokens', { count: m.tokens, tokens: fmtTokens(m.tokens) })
       : getT()('thread.thinking.thinking')
   const title = m.card.kind === 'bash' ? (m.summaryText ?? m.card.subtitle ?? '').trim() : ''
   return title ? clip(title) : narrateAction(m)

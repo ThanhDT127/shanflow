@@ -43,9 +43,11 @@ interface Stored {
   vapid: VapidKey['jwk']
 }
 
+export class KeysUnreadable extends Error {}
+
 export function loadIdentity(file: string, vault: PhoneVault): PhoneIdentity {
   if (!vault.available()) throw new Error('secure storage is not available')
-  if (existsSync(file)) return fromStored(JSON.parse(vault.decrypt(readFileSync(file, 'utf8'))) as Stored)
+  if (existsSync(file)) return fromStored(JSON.parse(unseal(vault, readFileSync(file, 'utf8'))) as Stored)
   const ed = signingKeyPair()
   const stored: Stored = {
     ed: { publicKey: toBase64Url(ed.publicKey), secretKey: toBase64Url(ed.secretKey) },
@@ -54,6 +56,14 @@ export function loadIdentity(file: string, vault: PhoneVault): PhoneIdentity {
   }
   atomicWriteSync(file, vault.encrypt(JSON.stringify(stored)))
   return fromStored(stored)
+}
+
+function unseal(vault: PhoneVault, blob: string): string {
+  try {
+    return vault.decrypt(blob)
+  } catch (err) {
+    throw new KeysUnreadable(err instanceof Error ? err.message : String(err))
+  }
 }
 
 function fromStored(s: Stored): PhoneIdentity {

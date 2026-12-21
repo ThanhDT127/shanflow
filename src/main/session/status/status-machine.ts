@@ -19,6 +19,7 @@ export class StatusMachine {
   private baseActivity: BaseActivity = 'idle'
   private readonly openGates = new Map<string, GateKind>()
   private readonly asks = new Map<string, string>()
+  private settledUnderGate = false
 
   public get base(): BaseActivity {
     return this.baseActivity
@@ -26,10 +27,12 @@ export class StatusMachine {
 
   public turnAnnounced(): void {
     this.baseActivity = 'running'
+    this.settledUnderGate = false
   }
 
   public turnSettled(terminal: 'idle' | 'stopped'): void {
     this.baseActivity = terminal
+    this.settledUnderGate = this.openGates.size > 0
   }
 
   public failed(): void {
@@ -44,6 +47,7 @@ export class StatusMachine {
   public gateSettled(gateId: string): void {
     this.openGates.delete(gateId)
     this.asks.delete(gateId)
+    if (this.openGates.size === 0) this.settledUnderGate = false
   }
 
   public ask(): string | undefined {
@@ -51,6 +55,10 @@ export class StatusMachine {
       if (kind === 'permission' || kind === 'plan') return undefined
     }
     return this.asks.values().next().value
+  }
+
+  public atRest(): boolean {
+    return this.settledUnderGate && this.openGates.size > 0
   }
 
   public projectedStatus(): SessionStatus {

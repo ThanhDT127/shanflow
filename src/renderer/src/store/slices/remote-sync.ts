@@ -17,12 +17,14 @@ export interface RemoteSyncSlice {
   seedRemoteSync(sessionId: string): Promise<void>
   phone: PhoneStatus | null
   hydratePhone(): Promise<void>
+  phoneVia: Record<string, string>
 }
 
 export const createRemoteSyncSlice: Slice<RemoteSyncSlice> = (set, get) => ({
   remoteSync: {},
   codexRemote: CODEX_OFF,
   phone: null,
+  phoneVia: {},
   hydratePhone: async () => {
     const status = await api.phoneStatus().catch(() => null)
     if (status) set({ phone: status })
@@ -59,8 +61,9 @@ async function seedCodex(set: StoreSet, get: StoreGet, sid: string): Promise<voi
   if (st) set((s) => (s.codexRemote === before ? { codexRemote: st } : {}))
 }
 
-export const remoteSyncEvents: EventHandlers<'sync.status' | 'sync.prompt' | 'codex.remote' | 'phone.status'> = {
+export const remoteSyncEvents: EventHandlers<'sync.status' | 'sync.prompt' | 'codex.remote' | 'phone.status' | 'phone.via'> = {
   'phone.status': (set, _get, e) => set({ phone: e.status }),
+  'phone.via': (set, _get, e) => set((s) => ({ phoneVia: { ...s.phoneVia, [e.id]: e.phone } })),
   'sync.status': (set, _get, e) =>
     set((s) => ({ remoteSync: { ...s.remoteSync, [e.sessionId]: e.status } })),
   'sync.prompt': (set, get, e) => {

@@ -4,7 +4,7 @@ import { isSessionStart } from '@shared/tool-kind'
 import { AgentNames } from '../agent-names'
 import { extractText, isToolDenial } from '../tool-format'
 import { toolCard, toolResult } from '../tool-card'
-import { sentOnTrust, sentRelation } from '../message-card'
+import { sentMark } from '../message-card'
 import {
   TaskPlanAccumulator,
   blockItemId,
@@ -25,6 +25,8 @@ import type { PlanDecisionEntry } from '../transcript/plan-decision-sidecar'
 import type { FrameContentBlock, TranscriptFrame } from './transcript-frame'
 import type { AnsweredQuestionEntry } from '../ports'
 import { diffFromToolUse } from './history-diff'
+import { ReplayEnds } from './replay-ends'
+import { HeldPrompts } from './held-prompts'
 import { promptId, promptItem } from './prompt-item'
 import { hydrateThinking, type ThinkingSidecar } from '../transcript/thinking-sidecar'
 
@@ -69,7 +71,8 @@ export function* replaySteps(frames: TranscriptFrame[], opts: ParseHistoryOpts):
     user: (obj) => state.onUserFrame(obj),
     assistant: (obj) => state.onAssistantFrame(obj),
     attachment: (obj) => state.onAttachmentFrame(obj),
-    system: (obj) => state.onSystemFrame(obj)
+    system: (obj) => state.onSystemFrame(obj),
+    'queue-operation': (obj) => state.onQueueFrame(obj)
   }
   for (const obj of pruneDeadBranches(frames, opts.deadRoots ?? [])) {
     if (!isEngineFiller(obj)) handlers[obj.type ?? '']?.(obj)
@@ -86,6 +89,8 @@ class ReplayState {
   private readonly workflowPhases = new Map<string, number>()
   private readonly plan = new TaskPlanAccumulator()
   private readonly agentNames = new AgentNames()
+  private readonly ends = new ReplayEnds()
+  private readonly held = new HeldPrompts()
   private readonly persistedIds = new Set<string>()
   private planIdx = -1
   private readonly exitPlanIds = new Set<string>()
@@ -116,6 +121,7 @@ class ReplayState {
     const at = parseAt(obj)
     const frame = classifyUserFrame(obj)
     if (!frame) return
+    const held = this.held.take()
     for (const block of frame.toolResults) this.onToolResult(obj, block)
     switch (frame.kind) {
       case 'compact-summary':
@@ -126,16 +132,19 @@ class ReplayState {
         this.settleWork()
         break
       case 'interrupt':
-        this.touchWork(at)
-        this.restorePartial(obj.interruptedMessageId, typeof obj.message?.content === 'string' ? at : undefined)
-        this.items.push({ kind: 'notice', id: String(obj.uuid), notice: { kind: 'stopped' } })
-        stopPlanItem(this.items[this.planIdx])
+        this.ends.onInterrupt(false)
+        this.onStop(obj, at)
         break
       case 'prompt':
-        this.onPrompt(frame, obj, at)
+        this.onPrompt(frame, obj, at, held)
         break
       case 'wake':
+        this.ends.onWake(frame.wake!)
         this.pushWake(frame.wake!, String(obj.uuid), at)
+        break
+      case 'tool-denial':
+        if (this.ends.onInterrupt(true)) this.onStop(obj, at)
+        else this.touchWork(at)
         break
       case 'carried':
         this.items.push({ kind: 'carried', id: String(obj.uuid), ...frame.carry! })
@@ -145,23 +154,36 @@ class ReplayState {
     }
   }
 
-  private onPrompt(frame: ClassifiedUserFrame, obj: TranscriptFrame, at: number | undefined): void {
+  private onStop(obj: TranscriptFrame, at: number | undefined): void {
+    this.touchWork(at)
+    this.restorePartial(obj.interruptedMessageId, typeof obj.message?.content === 'string' ? at : undefined)
+    this.items.push({ kind: 'notice', id: String(obj.uuid), notice: { kind: 'stopped' } })
+    stopPlanItem(this.items[this.planIdx])
+  }
+
+  private onPrompt(frame: ClassifiedUserFrame, obj: TranscriptFrame, at: number | undefined, held: boolean): void {
     const id = promptId(obj)
     if (frame.carried) {
       this.settleWork()
       this.items.push(promptItem(frame.carried, at, reportItemId(id)))
     }
-    this.pushPrompt(frame, obj, at, true)
+    this.pushPrompt(frame, obj, at, !held || !this.work)
     frame.framed?.forEach((app, n) => this.items.push(promptItem(app, at, `${id}:${n + 1}`)))
     if (frame.framed && this.work) this.work.userIdx = this.items.length - 1
   }
 
   public onAttachmentFrame(obj: TranscriptFrame): void {
+    this.ends.onAttachment(obj)
     const frame = classifyQueuedCommandFrame(obj)
     if (frame) this.pushPrompt(frame, obj, parseAt(obj))
   }
 
+  public onQueueFrame(obj: TranscriptFrame): void {
+    this.held.onQueue(obj)
+  }
+
   public onAssistantFrame(obj: TranscriptFrame): void {
+    this.held.onReply()
     const content = obj.message?.content
     if (!Array.isArray(content)) return
     const at = parseAt(obj)
@@ -212,6 +234,7 @@ class ReplayState {
       return
     }
     this.agentNames.onToolUse(name, id, block.input)
+    this.ends.onToolUse(name, id, block.input)
     const diff = diffFromToolUse(name, block.input, this.cwd)
     const { card, output } = toolCard(name, id, block.input, this.agentNames.resolve)
     card.status = 'done'
@@ -233,6 +256,9 @@ class ReplayState {
     this.agentNames.onToolResult(block.tool_use_id ?? '', extractText(block.content))
     applyResult(this.items, this.actionIndex, block, isToolDenial(obj.toolUseResult))
     this.markSent(block, parseAt(obj))
+    const action = this.items[this.actionIndex.get(block.tool_use_id ?? '') ?? -1]
+    const denied = this.ends.onToolResult(block, obj.toolUseResult, action?.kind === 'action' ? action.card : undefined)
+    if (denied) this.items.push(denied)
   }
 
   private markSent(block: FrameContentBlock, at: number | undefined): void {
@@ -244,10 +270,7 @@ class ReplayState {
     }
     if (item.card.kind !== 'message') return
     if (item.card.resultLabel !== 'sent' && item.card.resultLabel !== 'queued') return
-    const text = extractText(block.content)
-    const relation = sentRelation(text)
-    const skipped = relation ? { relation } : sentOnTrust(text) ? { trusted: true as const } : {}
-    item.sent = { ...(at !== undefined ? { at } : {}), ...skipped }
+    item.sent = { ...(at !== undefined ? { at } : {}), ...sentMark(extractText(block.content)) }
   }
 
   private pushPrompt(

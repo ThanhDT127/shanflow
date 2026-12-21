@@ -71,7 +71,7 @@ function BackgroundSpend({ rows }: { rows: RosterRow[] }) {
     0
   )
   const count = rows.length
-  const text = tokens > 0 ? t('schedules.bg.spendTokens', { count, tokens: tokensShort(tokens) }) : t('schedules.bg.spend', { count })
+  const text = tokens > 0 ? t('schedules.bg.spendTokens', { count, tokenCount: tokens, tokens: tokensShort(tokens) }) : t('schedules.bg.spend', { count })
   return (
     <span className="spend">
       <Facts text={text} />

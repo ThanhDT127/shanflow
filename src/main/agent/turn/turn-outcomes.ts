@@ -86,7 +86,7 @@ export function handleFailure(host: OutcomeDeps, err: unknown): TurnOutcome {
     failure,
     ...(failure === 'auth' && { authReason: 'signed-out' as const })
   })
-  host.generations.complete('failed', shown, undefined, failure === 'auth')
+  host.generations.complete('failed', shown, undefined, failure === 'auth' ? 'signed-out' : undefined)
   return { needsContinue: false, compacted: host.generations.compacted, deliberatelyEnded: true }
 }
 

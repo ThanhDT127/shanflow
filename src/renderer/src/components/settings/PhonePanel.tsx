@@ -1,14 +1,17 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useEffect, useState } from 'react'
-import type { PhoneDevice, PhoneStatus } from '@shared/protocol'
+import { useEffect } from 'react'
+import type { PhoneStatus } from '@shared/protocol'
 import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import { Button, Switch } from '../controls'
+import { Check, ClaudeMark, CodexMark } from '../icons'
 import { QrMark } from '../lib/QrMark'
-import { isJustNow, relTime } from '../lib/rel-time'
 import { useNow } from '../lib/useNow'
 import { trace } from '../lib/trace'
-import { PermBox, PermRow } from './perm/PermParts'
+import { PermRow } from './perm/PermParts'
+import { InfoTip } from '../lib/InfoTip'
+import { PhoneDevices } from './PhoneDevices'
+import { PhoneProjects } from './PhoneProjects'
 
 const api = window.api
 const log = trace('settings')
@@ -20,33 +23,73 @@ export function PhonePanel() {
   useEffect(() => {
     void hydrate()
   }, [hydrate])
+  useEffect(() => cancelOnLeave, [])
   if (!status) return null
   return (
     <>
-      <PermBox>
-        <PermRow title={t('settings.phone.label')} sub={t('settings.phone.teach')}>
-          <Switch
-            on={status.enabled}
-            ariaLabel={t('settings.phone.label')}
-            onChange={(on) => {
-              log('write', { key: 'phone', value: on })
-              void api.phoneSetEnabled(on)
-            }}
-          />
-        </PermRow>
-        {status.enabled && <PairRow status={status} />}
-      </PermBox>
-      {status.enabled && <Devices devices={status.devices} />}
+      <div className="sx-g" data-find="">
+        <div className="sx-box prm-box phone-box">
+          <div className="sx-head">
+            <div className="sx-head-t">
+              <b>
+                {t('settings.phone.switchTitle')}
+                <InfoTip title={t('settings.phone.switchTitle')} text={t('settings.phone.privacy')} />
+              </b>
+              <span className="phone-teach">{t('settings.phone.teach')}</span>
+              {(status.error || status.keysReset) && (
+                <span className="prm-warn phone-error">{t(status.error ? 'settings.phone.keysError' : 'settings.phone.keysReset')}</span>
+              )}
+            </div>
+            <Switch
+              on={status.enabled}
+              ariaLabel={t('settings.phone.switchTitle')}
+              onChange={(on) => {
+                log('write', { key: 'phone', value: on })
+                void api.phoneSetEnabled(on)
+              }}
+            />
+          </div>
+          {status.enabled && <PairRow status={status} />}
+        </div>
+      </div>
+      {status.enabled && <PhoneDevices devices={status.devices} />}
+      {status.enabled && <PhoneProjects status={status} />}
+      <div className="sx-g" data-find="">
+        <div className="sx-box prm-box">
+          <div className="sx-head">
+            <div className="sx-head-t">
+              <b>
+                {t('settings.phone.otherRoute')}
+                <InfoTip title={t('settings.phone.otherRoute')} text={t('settings.phone.otherRouteSub')} end />
+              </b>
+            </div>
+            <span className="phone-marks">
+              <ClaudeMark aria-hidden="true" />
+              <CodexMark aria-hidden="true" />
+            </span>
+          </div>
+        </div>
+      </div>
     </>
   )
 }
 
 const pair = (): void => void api.phoneStartPairing()
 
+function cancelOnLeave(): void {
+  if (useStore.getState().phone?.pairing) void api.phoneCancelPairing()
+}
+
+const clockOf = (expiresAt: number, now: number): string => {
+  const left = Math.max(0, Math.ceil((expiresAt - now) / 1000))
+  return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
+}
+
 function PairRow({ status }: { status: PhoneStatus }) {
   const t = useT()
   const p = status.pairing
   if (p?.state === 'open') return <QrRow url={p.url} expiresAt={p.expiresAt} offline={status.relay === 'retrying'} />
+  if (p?.state === 'pending') return <ApproveRow name={p.name} verify={p.verify} expiresAt={p.expiresAt} />
   if (status.relay === 'retrying')
     return (
       <PermRow title={t('settings.phone.pair')} sub={t('settings.phone.relayDown')} warn>
@@ -57,14 +100,20 @@ function PairRow({ status }: { status: PhoneStatus }) {
     )
   if (p?.state === 'paired')
     return (
-      <PermRow title={t('settings.phone.paired', { name: p.name })}>
+      <div className="sx-head">
+        <div className="sx-head-t">
+          <div className="phone-ok">
+            <Check className="phone-ok-mark" />
+            {t('settings.phone.paired', { name: p.name })}
+          </div>
+        </div>
         <Button onClick={pair}>{t('settings.phone.pairAnother')}</Button>
-      </PermRow>
+      </div>
     )
   const [title, btn] =
     p?.state === 'expired' ? [t('settings.phone.expired'), t('settings.phone.newCode')] : [t('settings.phone.pair'), t('settings.phone.pairBtn')]
   return (
-    <PermRow title={title}>
+    <PermRow title={title} sub={t('settings.phone.grants')}>
       <Button variant="primary" onClick={pair} disabled={status.relay !== 'online'}>
         {btn}
       </Button>
@@ -75,8 +124,7 @@ function PairRow({ status }: { status: PhoneStatus }) {
 function QrRow({ url, expiresAt, offline }: { url: string; expiresAt: number; offline: boolean }) {
   const t = useT()
   const now = useNow()
-  const left = Math.max(0, Math.ceil((expiresAt - now) / 1000))
-  const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
+  const clock = clockOf(expiresAt, now)
   return (
     <div className="sx-head phone-qr">
       <div className="phone-qr-plate">
@@ -91,41 +139,29 @@ function QrRow({ url, expiresAt, offline }: { url: string; expiresAt: number; of
   )
 }
 
-function Devices({ devices }: { devices: PhoneDevice[] }) {
-  const t = useT()
-  return (
-    <div className="sx-g" data-find="">
-      <div className="phone-devices-h">
-        <b>{t('settings.phone.phones')}</b>
-        {devices.length > 0 && <span className="phone-devices-n">{devices.length}</span>}
-      </div>
-      <div className="sx-box prm-box">
-        {devices.length === 0 ? <div className="phone-empty">{t('settings.phone.none')}</div> : devices.map((d) => <DeviceRow key={d.id} device={d} />)}
-      </div>
-    </div>
-  )
-}
-
-function DeviceRow({ device }: { device: PhoneDevice }) {
+function ApproveRow({ name, verify, expiresAt }: { name: string; verify: string; expiresAt: number }) {
   const t = useT()
   const now = useNow()
-  const [confirming, setConfirming] = useState(false)
-  if (confirming)
-    return (
-      <PermRow title={t('settings.phone.removeAsk', { name: device.name })} sub={t('settings.phone.removeMeans')}>
-        <span className="phone-row-btns">
-          <Button variant="danger" onClick={() => void api.phoneRemoveDevice(device.id)}>
-            {t('settings.phone.remove')}
-          </Button>
-          <Button onClick={() => setConfirming(false)}>{t('common.cancel')}</Button>
-        </span>
-      </PermRow>
-    )
-  const ago = isJustNow(device.lastSeenAt, now) ? t('chrome.time.justNow') : t('chrome.time.ago', { time: relTime(device.lastSeenAt, now) })
-  const seen = device.connected ? t('settings.phone.connected') : t('settings.phone.lastSeen', { time: ago })
+  const [before, after] = t('settings.phone.verifyMatch', { code: '\u0000' }).split('\u0000')
   return (
-    <PermRow title={device.name} sub={seen}>
-      <Button onClick={() => setConfirming(true)}>{t('settings.phone.remove')}</Button>
-    </PermRow>
+    <div className="sx-head phone-ask">
+      <div className="sx-head-t">
+        <b>{t('settings.phone.approveAsk', { name })}</b>
+        <span className="phone-teach">
+          {before}
+          <span className="phone-code-end">
+            <span className="phone-code">{`${verify.slice(0, 3)} ${verify.slice(3)}`}</span>
+            {after}
+          </span>
+        </span>
+        <span className="phone-qr-left">{t('settings.phone.expiresIn', { time: clockOf(expiresAt, now) })}</span>
+      </div>
+      <span className="phone-row-btns">
+        <Button variant="primary" onClick={() => void api.phoneApprovePairing()}>
+          {t('settings.phone.approve')}
+        </Button>
+        <Button onClick={() => void api.phoneDenyPairing()}>{t('settings.phone.deny')}</Button>
+      </span>
+    </div>
   )
 }

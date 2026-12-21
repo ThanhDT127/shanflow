@@ -1,6 +1,17 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { docZoom, layoutRect } from '../../../fontScale'
 
+export function rowsNeed(slide: HTMLElement): number {
+  const was = slide.style.width
+  slide.style.width = 'max-content'
+  const need = Math.ceil(layoutRect(slide).width)
+  slide.style.width = was
+  return need
+}
+
+export const peekWidth = (need: number, room: number): string =>
+  `min(max(var(--lt-list-w), ${need}px), calc(440px * var(--ui-k, 1)), ${room}px)`
+
 export const HEADS = '.ladder-head, .item-head, .bt-head, .bt-list-head, .fv-top, .topbar, .dock-head, .review-diff > .bar'
 
 export function stepColumn(btn: HTMLElement, list: { items: string; current: string }, dir: number): void {
@@ -17,6 +28,19 @@ export function stepRows(root: HTMLElement, sel: string, dir: number): void {
   if (!rows.length) return
   const i = rows.indexOf(document.activeElement as HTMLElement)
   rows[i < 0 ? 0 : (i + dir + rows.length) % rows.length]?.focus()
+}
+
+export function watchArea(btn: HTMLElement | null, place: () => void): (() => void) | undefined {
+  const area = btn?.closest(HEADS)?.parentElement
+  if (!area) return undefined
+  const settled = (e: Event): void => void ((e.target as Node).contains(area) && place())
+  document.addEventListener('animationend', settled)
+  const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place)
+  ro?.observe(area)
+  return () => {
+    document.removeEventListener('animationend', settled)
+    ro?.disconnect()
+  }
 }
 
 export function slideBox(el: HTMLElement, btn: HTMLElement | null): { top: number; left: number; width: number; height: number } | null {

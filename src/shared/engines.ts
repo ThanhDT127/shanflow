@@ -77,7 +77,7 @@ export const ENGINES: Readonly<Record<AgentEngine, EngineEntry>> = {
     capabilities: {
       modes: ['default', 'acceptEdits', 'auto', 'bypass'],
       liveMode: false,
-      efforts: ['low', 'medium', 'high', 'extra', 'ultra'],
+      efforts: ['low', 'medium', 'high', 'extra', 'ultra', 'persistent'],
       steer: { lands: 'fold', withdrawable: false },
       skills: 'engine',
       mcp: 'engine',

@@ -25,7 +25,7 @@ export function AppBrowserPanel() {
 
   return (
     <>
-      <SettingRow label={t('settings.browser.keep.label')} teach={t(WIN ? 'settings.browser.keep.teachAppWin' : 'settings.browser.keep.teachApp')} consq={t('settings.browser.keep.consq')}>
+      <SettingRow label={t('settings.browser.keep.label')} teach={t(WIN ? 'settings.browser.keep.teachAppWin' : 'settings.browser.keep.teachApp')}>
         <Switch
           on={keep}
           ariaLabel={t('settings.browser.keep.label')}
@@ -71,7 +71,7 @@ export function BrowserSettingsPanel({ project }: { project: Project }) {
 
   return (
     <>
-      <SettingRow label={t('settings.browser.keep.label')} teach={t(WIN ? 'settings.browser.keep.teachWin' : 'settings.browser.keep.teach')} consq={t('settings.browser.keep.consq')}>
+      <SettingRow label={t('settings.browser.keep.label')} teach={t(WIN ? 'settings.browser.keep.teachWin' : 'settings.browser.keep.teach')}>
         <CascadeSelect
           ariaLabel={t('settings.browser.keep.label')}
           value={pick(project.browserKeepCookies)}

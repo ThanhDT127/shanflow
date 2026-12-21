@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { PlanUsageSample } from './analytics'
-import type { AgentEngine } from './domain'
+import type { AgentEngine, EngineScope } from './domain'
 import type { ModelId, PermissionMode, ThinkingMode } from './models'
 import type { ClaudeAuthWithoutConnectors } from './mcp-wire'
 import type { OpenTerminalResult } from './terminal'
@@ -126,7 +126,7 @@ export const AGY_INSTALL_FAILED = 3
 export const isSignInTerminal = (terminalId: string): boolean =>
   terminalId.startsWith(CLAUDE_SIGN_IN_TERMINAL) || terminalId.startsWith(AGY_SIGN_IN_TERMINAL)
 export const SIGN_IN_GRID = { cols: 80, rows: 10 } as const
-export type AgyTerminalRun = 'login' | 'verify' | 'logout'
+export type AgyTerminalRun = 'login' | 'verify' | 'logout' | 'mcp'
 
 export interface EngineApi {
   getEngineAuth(engine: ExternalEngine, recheck?: EngineRecheck): Promise<EngineAuth>
@@ -149,6 +149,7 @@ export interface EngineApi {
   downloadEngine(engine: ExternalEngine): Promise<EngineAuth>
   cancelEngineDownload(engine: ExternalEngine): Promise<void>
   startAgySignInTerminal(grid: { cols: number; rows: number }, run?: AgyTerminalRun, projectId?: string): Promise<OpenTerminalResult>
+  openAgyMcpTerminal(scope: EngineScope): Promise<OpenTerminalResult>
   getEngineLimits(engine: ExternalEngine): Promise<EngineLimits | null>
   getEngineLimitHistory(engine: ExternalEngine): Promise<PlanUsageSample[]>
   approveAutoDenial(sessionId: string, denialId: string): Promise<AutoDenialApproval>

@@ -5,10 +5,16 @@ import { randomBytes } from './wire/relay-auth'
 
 export const PAIR_WINDOW_MS = 10 * 60_000
 
+export interface PairClaim {
+  connId: string
+  name: string
+  verify: string
+}
+
 interface Window {
   code: Uint8Array
   expiresAt: number
-  usedBy: string | null
+  claim: PairClaim | null
 }
 
 export type PairCheck = { ok: true } | { ok: false; code: Extract<ErrCode, 'code-wrong' | 'code-expired' | 'code-used' | 'pair-closed'> }
@@ -20,46 +26,59 @@ export class PairingWindow {
   public constructor(private readonly now: () => number = Date.now) {}
 
   public start(): { code: Uint8Array; expiresAt: number } {
-    const w: Window = { code: randomBytes(32), expiresAt: this.now() + PAIR_WINDOW_MS, usedBy: null }
+    const w: Window = { code: randomBytes(32), expiresAt: this.now() + PAIR_WINDOW_MS, claim: null }
     this.open = w
     this.ended = null
     return { code: w.code, expiresAt: w.expiresAt }
   }
 
-  public cancel(): void {
+  public cancel(): PairClaim | null {
+    const claim = this.open?.claim ?? null
     this.open = null
     this.ended = null
+    return claim
   }
 
   public accepting(): boolean {
     this.lapse()
-    return !!this.open && this.open.usedBy === null
+    return !!this.open && this.open.claim === null
+  }
+
+  public pendingClaim(): PairClaim | null {
+    return this.open?.claim ?? null
+  }
+
+  public claim(c: PairClaim): void {
+    if (this.open) this.open.claim = c
   }
 
   public check(code: unknown): PairCheck {
     this.lapse()
     const w = this.open
     if (!w) return { ok: false, code: this.ended?.state === 'expired' ? 'code-expired' : 'pair-closed' }
-    if (w.usedBy !== null) return { ok: false, code: 'code-used' }
+    if (w.claim !== null) return { ok: false, code: 'code-used' }
     return equalBytes(decode(code), w.code) ? { ok: true } : { ok: false, code: 'code-wrong' }
   }
 
   public paired(name: string): void {
-    if (this.open) this.open.usedBy = name
+    this.open = null
     this.ended = { state: 'paired', name }
   }
 
   public view(): { state: 'open'; expiresAt: number } | PhonePairing | null {
     this.lapse()
-    if (this.open && this.open.usedBy === null) return { state: 'open', expiresAt: this.open.expiresAt }
+    const claim = this.open?.claim
+    if (claim) return { state: 'pending', name: claim.name, verify: claim.verify, expiresAt: this.open!.expiresAt }
+    if (this.open) return { state: 'open', expiresAt: this.open.expiresAt }
     return this.ended
   }
 
-  private lapse(): void {
-    if (!this.open || this.now() <= this.open.expiresAt) return
-    const used = this.open.usedBy !== null
+  public lapse(): PairClaim | null {
+    if (!this.open || this.now() <= this.open.expiresAt) return null
+    const claim = this.open.claim
     this.open = null
-    if (!used) this.ended = { state: 'expired' }
+    this.ended = { state: 'expired' }
+    return claim
   }
 }
 
