@@ -10,7 +10,7 @@ export type ExternalEngine = Exclude<AgentEngine, 'claude'>
 
 export type EngineState = 'ready' | 'unknown' | 'signed-out' | 'rejected' | 'missing' | 'unsupported' | 'cant-start'
 
-export type EngineRecheck = 'read' | 'restart'
+export type EngineRecheck = 'read' | 'restart' | 'first-run'
 
 export type EngineAccountKind = 'chatgpt' | 'apiKey' | 'bedrock' | 'provider' | 'google'
 

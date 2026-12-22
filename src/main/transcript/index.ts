@@ -28,6 +28,7 @@ export {
 } from './classify'
 export {
   FAMILY_REPLY_HINT,
+  buildBoardReviewPrompt,
   buildInjectPrompt,
   messageTitle,
   parseInjectPrompt,

@@ -9,6 +9,7 @@ import {
   type Platform
 } from '@shared/protocol'
 import { allBrowserCommands } from './browser'
+import { boardCommands } from './board'
 import { changesBridge } from './changes'
 import { claudeRuleCommands } from './claude-rules'
 import { command, listen } from './command'
@@ -67,6 +68,7 @@ const api: { [K in CommandName]: BridgeFn<K> } & PreloadNonCommand = {
   ...updateCommands,
   ...allBrowserCommands,
   ...toolWindowBridge,
+  ...boardCommands,
 
   onEvent: listen<AgentEvent>(CHANNELS.event),
   onMenuCommand: listen<string>(CHANNELS.menuCommand)

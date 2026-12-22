@@ -58,6 +58,8 @@ export const TERMINAL_TOOL_PREFIX = 'mcp__shanflow-terminal__'
 export const COMPUTER_TOOL_PREFIX = 'mcp__shanflow-computer__'
 export const CHROME_TOOL_PREFIX = 'mcp__claude-in-chrome__'
 export const CHROME_EXT_TOOL_PREFIX = 'mcp__shanflow-chrome__'
+export const BOARD_TOOL_PREFIX = 'mcp__shanflow-board__'
+export const isBoardTool = (tool: string | undefined): boolean => !!tool?.startsWith(BOARD_TOOL_PREFIX)
 
 export function chromeToolName(toolName: string | undefined): string | undefined {
   if (toolName?.startsWith(CHROME_TOOL_PREFIX)) return toolName.slice(CHROME_TOOL_PREFIX.length)
@@ -92,5 +94,5 @@ const STANDALONE = new Set(['EnterPlanMode', 'ExitPlanMode', 'EnterWorktree', 'E
 export function toolSeat(tool: string): Pick<ActionCard, 'seat'> {
   if (tool === 'ImageGeneration') return { seat: 'image' }
   if (PLUMBING.has(tool)) return { seat: 'plumbing' }
-  return STANDALONE.has(tool) ? { seat: 'own' } : {}
+  return STANDALONE.has(tool) || isBoardTool(tool) ? { seat: 'own' } : {}
 }

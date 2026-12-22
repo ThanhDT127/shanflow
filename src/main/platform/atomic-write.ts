@@ -87,7 +87,11 @@ export function loadJsonFileSync<T>(path: string): LoadedFile<T> {
   try {
     return { present: true, value: JSON.parse(raw) as T }
   } catch {
-    renameSync(path, `${path}.corrupt-${Date.now()}`)
+    keepCorruptFileAside(path)
     return { present: false }
   }
+}
+
+export function keepCorruptFileAside(path: string): void {
+  renameSync(path, `${path}.corrupt-${Date.now()}`)
 }

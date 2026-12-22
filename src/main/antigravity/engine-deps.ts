@@ -19,6 +19,7 @@ export interface AcpOverrides {
   run?: Partial<AcpRunDeps> | undefined
   auth?: Partial<AcpAuthDeps> | undefined
   remote?: Pick<AcpRemoteDeps, 'commandMs'> | undefined
+  updateIdleMs?: number | undefined
 }
 
 export interface AntigravityEngineDeps {

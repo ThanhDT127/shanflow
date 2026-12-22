@@ -38,6 +38,7 @@ import { recordPlanDecision } from '../transcript/plan-decision-sidecar'
 import { requireSession, projectPath } from './session-lookup'
 import { wireBrowser } from './browser-wiring'
 import type { ScheduleCoreRef } from './schedule/schedule-core'
+import type { BoardCoreRef } from './board/board-core'
 import { subscribeScheduleHooks } from './schedule/schedule-hooks'
 import { wireTurnEndNotices } from './turn/turn-end-notices'
 import { wireLimitContinue } from './plan/limit-continue-wiring'
@@ -70,6 +71,7 @@ export interface SessionCollaboratorDeps {
   onTimelinePush?: ((projectId: string, body: TimelinePushBody) => void) | undefined
   sweepSessionState: (sessionId: string) => void
   scheduleCore: ScheduleCoreRef
+  boardCore: BoardCoreRef
 }
 
 interface TurnCore {
@@ -139,9 +141,7 @@ function buildTurnCore(deps: SessionCollaboratorDeps): TurnCore {
   const { emit, ports } = deps
   const events = new TurnEvents()
   const mcpApprovals = primedMcpApprovals(ports)
-  const config = new TurnConfigResolver(ports, {
-    approvalOf: (path) => mcpApprovals.current(path)
-  })
+  const config = new TurnConfigResolver(ports, { approvalOf: (path) => mcpApprovals.current(path), boardOn: (projectId) => deps.boardCore.current?.isOn(projectId) === true })
   const state = buildTurnEngineState(ports, config, events)
   const { status } = state
   const factEmit = republishFacts(events, emit)
@@ -165,6 +165,7 @@ function buildTurnCore(deps: SessionCollaboratorDeps): TurnCore {
     events,
     status: statusAuthority,
     schedules: deps.scheduleCore,
+    board: deps.boardCore,
     stopTurn: (id: string) => engine.interrupt(id)
   }
   const parts = buildTurnEngineCollaborators(state, ports, config, seams)
@@ -179,8 +180,7 @@ function buildTurnCore(deps: SessionCollaboratorDeps): TurnCore {
     messages.flushQueue(id)
   })
   events.on('steerTakenBack', (id, clientMsgId) => messages.requeueTakenBack(id, clientMsgId))
-  const { ends } = parts.idlePark
-  return { config, events, ends, status, statusAuthority, engine, gates, messages, mcpApprovals }
+  return { config, events, ends: parts.idlePark.ends, status, statusAuthority, engine, gates, messages, mcpApprovals }
 }
 
 function buildMessageHub(

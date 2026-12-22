@@ -1,0 +1,58 @@
+// Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { ReactNode } from 'react'
+import type { T } from '../../../i18n'
+import { richT } from '../../../i18n/rich'
+import { assertNever } from '../../lib/assertNever'
+import { BoardItemChip } from './BoardItemChip'
+import type { BoardReviewWait, BoardRowFacts } from './board-row-facts'
+
+export interface BoardRowWords {
+  sentence: ReactNode
+  tail?: string | undefined
+  need?: boolean | undefined
+  showItem?: number | null | undefined
+}
+
+const chip = (itemNumber: number): ReactNode => <BoardItemChip itemNumber={itemNumber} />
+
+const titled = (title: string): ReactNode => <span className="bdt-title">{title}</span>
+
+function waitWords(t: T, waits: BoardReviewWait | undefined): Pick<BoardRowWords, 'tail' | 'need'> {
+  if (!waits) return {}
+  if (waits.kind === 'you') return { tail: t('thread.board.waitsForYou'), need: true }
+  return { tail: t('thread.board.waitsFor', { name: waits.name }) }
+}
+
+function openWords(t: T, facts: Extract<BoardRowFacts, { act: 'open' }>): BoardRowWords {
+  if (!facts.shown) return { sentence: t('thread.board.openedBoard'), showItem: facts.item ?? null }
+  if (facts.item === undefined) return { sentence: t('thread.board.openedBoard') }
+  return { sentence: richT(t, 'thread.board.opened', { item: chip(facts.item) }) }
+}
+
+export function boardRowWords(t: T, facts: BoardRowFacts): BoardRowWords {
+  switch (facts.act) {
+    case 'list':
+      return { sentence: t('thread.board.list'), tail: t('thread.board.items', { count: facts.count }) }
+    case 'read':
+    case 'create':
+      return { sentence: richT(t, `thread.board.${facts.act}`, { item: chip(facts.item), title: titled(facts.title) }) }
+    case 'take':
+    case 'giveUp':
+      return { sentence: richT(t, `thread.board.${facts.act}`, { item: chip(facts.item) }) }
+    case 'status':
+      return { sentence: richT(t, 'thread.board.status', { item: chip(facts.item) }, { status: t(`board.status.${facts.status}`) }), tail: facts.reason }
+    case 'note':
+      return { sentence: richT(t, 'thread.board.note', { item: chip(facts.item) }), tail: facts.stage }
+    case 'approve':
+    case 'sendBack':
+      return { sentence: richT(t, `thread.board.${facts.act}`, { item: chip(facts.item) }, { stage: facts.stage }) }
+    case 'finish':
+      return { sentence: richT(t, 'thread.board.finish', { item: chip(facts.item) }, { stage: facts.stage }), ...waitWords(t, facts.waits) }
+    case 'skip':
+      return { sentence: richT(t, 'thread.board.skip', { item: chip(facts.item) }, { stage: facts.stage }), tail: facts.reason }
+    case 'open':
+      return openWords(t, facts)
+    default:
+      return assertNever(facts)
+  }
+}

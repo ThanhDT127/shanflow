@@ -64,7 +64,8 @@ export const TOOL_PANEL: Record<ToolWindowTool, UsageDimValue<'panel'>> = {
   changes: 'changes',
   terminal: 'terminal',
   browser: 'browser',
-  tasks: 'background-tasks'
+  tasks: 'background-tasks',
+  board: 'board'
 }
 
 export function countAttachments(usage: UsageCounter | undefined, attached?: { images?: unknown[] | undefined; files?: unknown[] | undefined }): void {

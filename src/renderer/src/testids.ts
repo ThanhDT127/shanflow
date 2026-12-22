@@ -27,7 +27,11 @@ export const TEST_IDS = {
   permRule: 'perm-rule',
   commandPalette: 'command-palette',
   commandPaletteInput: 'command-palette-input',
-  searchInput: 'search-input'
+  searchInput: 'search-input',
+  boardSettings: 'board-settings',
+  boardPicker: 'board-picker',
+  boardPanel: 'board-panel',
+  boardMoreRow: 'board-more-row'
 } as const
 
 export type TestId = (typeof TEST_IDS)[keyof typeof TEST_IDS]

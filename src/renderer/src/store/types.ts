@@ -54,6 +54,8 @@ import type { ComputerUseSlice } from './slices/computer-use'
 import type { BrowserOwn } from '../components/browser/state/kit'
 import type { DetailsSlice } from './slices/details'
 import type { SchedulesSlice } from './slices/schedules'
+import type { BoardSlice } from './slices/board'
+import type { BoardSurfaceSlice } from './slices/board-surface'
 import type { PlacementsSlice } from './slices/placements'
 import type { ToolWindowsSlice } from './slices/tool-windows'
 import type { ThreadSnapSlice } from './slices/thread-snap'
@@ -142,6 +144,8 @@ export interface State
     BrowserOwn,
     DetailsSlice,
     SchedulesSlice,
+    BoardSlice,
+    BoardSurfaceSlice,
     PlacementsSlice,
     ToolWindowsSlice,
     ThreadSnapSlice {

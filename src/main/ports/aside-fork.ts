@@ -16,6 +16,7 @@ export type AsideForkParams = Pick<
   | 'chrome'
   | 'chromeExtension'
   | 'nextStepsOff'
+  | 'board'
   | 'expectedMcpServers'
   | 'spawnEnv'
   | 'enableWorkflows'

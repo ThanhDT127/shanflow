@@ -13,9 +13,10 @@ import {
   WRAP_UP_TOOL,
   isCodeReview,
   isSessionSend,
-  isWrapUp
+  isWrapUp,
+  toolSeat
 } from '@shared/tool-kind'
-import { BROWSER_SERVER, CHROME_EXT_SERVER, CODEX_BUS_SERVER, COMPUTER_SERVER, OWN_BUS_SERVER, TERMINAL_SERVER } from './app-mcp-names'
+import { BOARD_SERVER, BROWSER_SERVER, CHROME_EXT_SERVER, CODEX_BUS_SERVER, COMPUTER_SERVER, OWN_BUS_SERVER, TERMINAL_SERVER } from './app-mcp-names'
 import { sentMark } from './message-card'
 import { cardDetail, classify, label, resultLabel, summarize, taskCardFields } from './tool-format'
 
@@ -107,7 +108,11 @@ export const isChromeExtCall = (call: Pick<AppMcpCall, 'server'>): boolean => ca
 
 export const chromeExtCard = (call: AppMcpCall): ActionCard => claudeNamedCard(call, CHROME_EXT_SERVER)
 
+export const isBoardCall = (call: Pick<AppMcpCall, 'server'>): boolean => call.server === BOARD_SERVER
+
+export const boardCard = (call: AppMcpCall): ActionCard => claudeNamedCard(call, BOARD_SERVER)
+
 function claudeNamedCard({ id, tool: name, args }: AppMcpCall, server: string): ActionCard {
   const tool = `mcp__${server}__${name}`
-  return { id, kind: classify(tool), name: label(tool), tool, subtitle: summarize(tool, args), ...cardDetail(tool, args), destructive: false, status: 'running' }
+  return { id, kind: classify(tool), name: label(tool), tool, ...toolSeat(tool), subtitle: summarize(tool, args), ...cardDetail(tool, args), destructive: false, status: 'running' }
 }

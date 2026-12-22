@@ -3,13 +3,17 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { activeCaps } from '../../store/context-window'
 import { useStore } from '../../store'
 import { shownStatuses } from '../../store/session-status'
-import { messagingProjectScope, type AgentEngine, type AgentSummary, type PaletteItem, type SlashCommand, type TerminalInfo } from '@shared/protocol'
-import { type Menu, type SessionOption, type AtItem, type SlashRow } from './MenuPopover'
-import { atAgentItems, mergeFileRefs, rankByRelevance, rankFileRefs } from './mention'
+import { messagingProjectScope, type AgentEngine, type Session, type AgentSummary, type PaletteItem, type SlashCommand, type TerminalInfo } from '@shared/protocol'
+import { type Menu, type SessionOption, type SlashRow } from './MenuPopover'
+import { atAgentItems, rankByRelevance } from './mention'
+import { loadAtItems } from './at-items'
 import { matchTrigger, type Trigger } from './trigger'
 import type { RichInputHandle } from './RichInput'
 import { runPicked, slashRows } from './app-commands'
 import { fastOffered } from './fast-mode'
+import { boardPickRows } from './board-pick'
+import { boardRefLook } from './board-ref'
+import { boardHolderLive, projectBoard } from './board-ref-store'
 import { trace } from '../lib/trace'
 
 const log = trace('mention')
@@ -19,24 +23,39 @@ const keepPriorListOnFailure = (): void => {}
 const AT_DEBOUNCE_MS = 70
 const SESSION_MENU_CAP = 50
 
-async function loadAtItems(q: string, projectId: string | undefined, sessionId: string): Promise<{ items: AtItem[]; capped: boolean }> {
-  const files = projectId
-    ? await window.api.listProjectFiles(projectId, q, useStore.getState().newDirs)
-    : await window.api.listFiles(sessionId, q)
-  const ranked = (kind: 'file' | 'folder') =>
-    rankFileRefs(
-      files
-        .filter((r) => (kind === 'folder' ? r.path.endsWith('/') : !r.path.endsWith('/')))
-        .map((r) => ({ type: kind, path: r.path, ...(r.ignored ? { ignored: true } : {}), ...(r.root ? { root: r.root } : {}) })),
-      q
-    )
-  return { items: mergeFileRefs(ranked('file'), ranked('folder'), q), capped: files.length >= 50 }
-}
-
 function toSlash(items: PaletteItem[]): SlashCommand[] {
   return items
     .filter((c) => c.kind !== 'agent')
     .map((c) => ({ name: c.name, description: c.description, source: c.source, kind: c.kind === 'skill' ? 'skill' : 'command' }))
+}
+
+function sessionOptions(allSessions: Session[], activeId: string | null, query: string): SessionOption[] {
+  const me = allSessions.find((s) => s.id === activeId)
+  if (!me) return []
+  const q = query.toLowerCase()
+  const { projects, projectLinks } = useStore.getState()
+  const statuses = shownStatuses(useStore.getState())
+  const scope = messagingProjectScope(projectLinks, me.projectId)
+  return allSessions
+    .filter((s) => scope.has(s.projectId) && s.id !== me.id && (!q || s.title.toLowerCase().includes(q)))
+    .sort((a, b) => Number(!!a.archived) - Number(!!b.archived) || b.lastActiveAt - a.lastActiveAt)
+    .map((s) => ({
+      id: s.id,
+      title: s.title,
+      project: s.projectId === me.projectId ? undefined : projects.find((p) => p.id === s.projectId)?.name,
+      status: statuses[s.id] ?? s.status,
+      disabled: s.archived
+    }))
+}
+
+function firstSelectable(items: { disabled?: boolean }[]): number {
+  const i = items.findIndex((it) => !it.disabled)
+  return i < 0 ? 0 : i
+}
+
+function insertBoardPick(r: RichInputHandle, menu: Extract<Menu, { kind: 'board' }>, index: number, deleteCount: number): void {
+  const it = menu.items[index]
+  if (it) r.insertBoardRef(deleteCount, boardRefLook(menu.board, it, boardHolderLive(useStore.getState(), it)))
 }
 
 export function useTriggerMenu(
@@ -78,32 +97,11 @@ export function useTriggerMenu(
     setMenu(null)
   }, [])
 
-  function matchSessions(query: string): SessionOption[] {
-    const me = allSessions.find((s) => s.id === activeId)
-    if (!me) return []
-    const q = query.toLowerCase()
-    const { projects, projectLinks } = useStore.getState()
-    const statuses = shownStatuses(useStore.getState())
-    const scope = messagingProjectScope(projectLinks, me.projectId)
-    return allSessions
-      .filter((s) => scope.has(s.projectId) && s.id !== me.id && (!q || s.title.toLowerCase().includes(q)))
-      .sort((a, b) => Number(!!a.archived) - Number(!!b.archived) || b.lastActiveAt - a.lastActiveAt)
-      .map((s) => ({
-        id: s.id,
-        title: s.title,
-        project: s.projectId === me.projectId ? undefined : projects.find((p) => p.id === s.projectId)?.name,
-        status: statuses[s.id] ?? s.status,
-        disabled: s.archived
-      }))
-  }
-
-  function firstSelectable(items: { disabled?: boolean }[]): number {
-    const i = items.findIndex((it) => !it.disabled)
-    return i < 0 ? 0 : i
-  }
+  const matchSessions = (query: string): SessionOption[] => sessionOptions(allSessions, activeId, query)
 
   useEffect(() => {
     if (newProjectId) {
+      if (!useStore.getState().boards[newProjectId]) void useStore.getState().loadBoard(newProjectId)
       if (engine !== 'claude') paletteRef.current = []
       else window.api.listProjectPalette(newProjectId, engine).then((p) => (paletteRef.current = p)).catch(keepPriorListOnFailure)
       return
@@ -179,7 +177,8 @@ export function useTriggerMenu(
     setHi(0)
     clearTimeout(atTimer.current)
 
-    const trigger = matchTrigger(before)
+    const board = projectBoard(useStore.getState(), newProjectId ?? activeProject)
+    const trigger = matchTrigger(before, { board: board?.on })
 
     const kind = trigger?.kind ?? null
     if (kind !== openedKind.current) {
@@ -204,6 +203,11 @@ export function useTriggerMenu(
     if (trigger?.kind === 'terminal') {
       terminalMenu(trigger.query)
       return
+    }
+
+    if (trigger?.kind === 'board' && board) {
+      openTrigger.current = null
+      return setMenu({ kind: 'board', query: trigger.query, board, items: boardPickRows(board, trigger.query) })
     }
 
     if (trigger?.kind === 'at' && (activeId || newProjectId)) {
@@ -254,12 +258,17 @@ export function useTriggerMenu(
     if (menu.kind === 'at') {
       const it = menu.items[index]
       if (!it) return
-      if (it.type === 'file' || it.type === 'folder') {
+      if (it.type !== 'agent') {
         log('commit', { kind: 'at', pick: it.type })
         r.insertFileRef(deleteCount, it.path, it.type, it.root)
       }
       closeAfterPick()
       return
+    }
+
+    if (menu.kind === 'board') {
+      insertBoardPick(r, menu, index, deleteCount)
+      return closeAfterPick()
     }
 
     if (menu.kind === 'terminal') {

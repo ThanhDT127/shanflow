@@ -6,6 +6,8 @@ import { NESTED_SESSIONS_GUIDANCE, OTHER_SESSIONS_GUIDANCE } from '../prompts/ne
 import { NEXT_STEP_GUIDANCE } from '../prompts/next-step-guidance'
 import { CODEX_PLAN_GUIDANCE } from '../prompts/plan-guidance'
 import { CODEX_TERMINAL_GUIDANCE } from '../prompts/terminal-guidance'
+import { CODEX_BOARD_GUIDANCE } from '../prompts/board-guidance'
+import type { AppToolFlags } from './mcp/thread-mcp-config'
 import type { ConfigLayer } from './server/protocol/v2/ConfigLayer'
 import type { RpcConnection } from './server/rpc'
 
@@ -30,13 +32,13 @@ const ADOPTED_INTRO = [
   "- Another client's thread tools, such as send_message_to_thread or handoff_thread, don't exist in ShanFlow: another session is messaged with send_message_to_session (mcp__shanflow_bus)."
 ].join('\n')
 
-export const appGuidance = (nextStepsOff: boolean, chrome = false): string => {
-  const base = chrome ? baseGuidance(true) : BASE_GUIDANCE
-  return nextStepsOff ? base : `${base}\n\n${NEXT_STEP_GUIDANCE}\n${CODEX_WRAP_UP_LINE}`
+export const appGuidance = (flags: AppToolFlags = {}): string => {
+  const base = flags.chromeExtension ? baseGuidance(true) : BASE_GUIDANCE
+  const steps = flags.nextStepsOff ? base : `${base}\n\n${NEXT_STEP_GUIDANCE}\n${CODEX_WRAP_UP_LINE}`
+  return flags.board ? `${steps}\n\n${CODEX_BOARD_GUIDANCE}` : steps
 }
 
-export const adoptedGuidance = (nextStepsOff: boolean, chrome = false): string =>
-  `${ADOPTED_INTRO}\n\n${appGuidance(nextStepsOff, chrome)}`
+export const adoptedGuidance = (flags: AppToolFlags = {}): string => `${ADOPTED_INTRO}\n\n${appGuidance(flags)}`
 
 const READ_TIMEOUT_MS = 5_000
 
@@ -45,10 +47,10 @@ const log = logger('codex/instructions')
 export class DeveloperInstructions {
   private warned = false
 
-  public async forThread(rpc: RpcConnection, cwd: string, nextStepsOff = false, chrome = false): Promise<ThreadInstructions> {
+  public async forThread(rpc: RpcConnection, cwd: string, flags: AppToolFlags = {}): Promise<ThreadInstructions> {
     const layers = await this.readLayers(rpc, cwd)
     const own = effectiveInstructions(layers)
-    const app = appGuidance(nextStepsOff, chrome)
+    const app = appGuidance(flags)
     return { text: own === undefined ? app : `${own}\n\n${app}`, layers }
   }
 

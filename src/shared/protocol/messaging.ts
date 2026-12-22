@@ -1,8 +1,18 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { BoardActor } from './board'
 import type { ProjectId } from './brand'
 import type { BaseEvent } from './domain'
 import type { FamilyRelation, UserNest } from './nesting'
 import type { SendCommand } from './session-options'
+
+export interface BoardReviewNote {
+  itemNumber: number
+  stageName: string
+  verdict: 'approved' | 'sent_back'
+  by: BoardActor
+  nextStage?: string | undefined
+  comment?: string | undefined
+}
 
 export interface MessageProvenance {
   title: string
@@ -102,6 +112,7 @@ export type MessagingEvent =
       clientMsgId?: string
       delivery?: InboundDelivery
       nest?: UserNest
+      board?: BoardReviewNote
     })
   | (BaseEvent & {
       type: 'message.sent'

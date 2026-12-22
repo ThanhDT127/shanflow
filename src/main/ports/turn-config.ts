@@ -1,7 +1,14 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentEngine, McpServerConfig, ModelId, NetworkMode, PermissionMode, ThinkingMode } from '@shared/protocol'
 
-export interface TurnConfig {
+export interface TurnAppToolFlags {
+  chrome?: true | undefined
+  chromeExtension?: true | undefined
+  nextStepsOff?: true | undefined
+  board?: true | undefined
+}
+
+export interface TurnConfig extends TurnAppToolFlags {
   engine: AgentEngine
   model: ModelId
   permissionMode: PermissionMode
@@ -11,9 +18,6 @@ export interface TurnConfig {
   disallowedMcpTools: string[]
   rejectedMcpjson?: string[] | undefined
   connectorsOff?: true | undefined
-  chrome?: true | undefined
-  chromeExtension?: true | undefined
-  nextStepsOff?: true | undefined
   userMcpServers?: Record<string, McpServerConfig>
   cwd: string
   enableWorkflows?: boolean | undefined

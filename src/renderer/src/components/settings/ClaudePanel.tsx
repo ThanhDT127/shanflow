@@ -134,14 +134,10 @@ function CompactionRows() {
 export function ClaudePanel({ active }: { project?: Project | undefined; active: boolean }) {
   const t = useT()
   useClaudeAccount(active)
-  const setSupportedModels = useStore((s) => s.setSupportedModels)
+  const recheckClaudeModels = useStore((s) => s.recheckClaudeModels)
   useEffect(() => {
-    if (active)
-      window.api
-        .recheckClaudeModels()
-        .then((m) => m.length > 0 && setSupportedModels(m))
-        .catch(() => {})
-  }, [active, setSupportedModels])
+    if (active) void recheckClaudeModels()
+  }, [active, recheckClaudeModels])
   return (
     <>
       <EngineHead engine="claude" />

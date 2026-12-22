@@ -16,9 +16,11 @@ export interface ToolWindowOpenRequest {
   savedFrame: ToolWindowFrame | undefined
 }
 
+export type ToolWindowFocus = 'focus' | 'quiet'
+
 export interface ToolWindowHandle {
   readonly id: number
-  raise(): void
+  raise(focus?: ToolWindowFocus): void
   close(): void
   push(push: ToolPush): void
 }

@@ -21,6 +21,7 @@ export type SurfaceId =
   | 'terminalBottom'
   | 'detailsOut'
   | 'tasksOut'
+  | 'boardOut'
   | 'browser'
   | 'magnify'
   | 'settings'
@@ -62,6 +63,7 @@ export const SURFACE_LADDER: readonly SurfaceRung[] = [
   { id: 'terminalBottom', isOpen: (s) => s.termBottom && focusIn('.term-bottom'), overlay: false, close: (s) => s.closeTerminalTool() },
   { id: 'detailsOut', isOpen: (s) => s.detailsAt === 'float' || s.detailsAt === 'full', overlay: false, close: (s) => s.dismissTool('details') },
   { id: 'tasksOut', isOpen: (s) => s.tasksAt === 'float' || s.tasksAt === 'full', overlay: false, close: (s) => s.closeTasks() },
+  { id: 'boardOut', isOpen: (s) => s.boardAt === 'float' || s.boardAt === 'full', overlay: false, close: (s) => s.closeBoard() },
   { id: 'smartRunPopup', isOpen: onSide((s) => s.smartRunPopup != null), overlay: true }
 ]
 
@@ -71,7 +73,8 @@ const ITEM_CLOSERS: Record<string, (s: State) => (() => void) | null> = {
   changes: (s) => (s.reviewDocked ? s.closeReview : null),
   files: (s) => (s.filesFile ? s.closeFilesFile : null),
   tasks: (s) => (s.agentStack.length ? () => s.popAgentTo(s.agentStack.length - 2) : null),
-  asides: (s) => s.closeAsideItem
+  asides: (s) => s.closeAsideItem,
+  board: (s) => (s.boardItemOpen !== null ? () => s.openBoardItem(null) : null)
 }
 
 function itemCloser(s: State): (() => void) | null {

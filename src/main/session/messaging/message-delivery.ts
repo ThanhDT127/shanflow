@@ -2,6 +2,7 @@
 import { randomUUID } from 'crypto'
 import type {
   AgentEvent,
+  BoardReviewNote,
   InboundDelivery,
   OptionOverrides,
   PageNotesPart,
@@ -18,14 +19,14 @@ import type { RecoveredSteer } from '../turn/turn-events'
 import type { OwnQueued, QueuedMessage, UnifiedQueue } from './message-queue'
 import { SteerOrigins } from './steer-origins'
 import type { PeerLoopGuard } from './peer-loop-guard'
-import { FAMILY_REPLY_HINT, buildInjectPrompt, buildReportPrompt } from '../../transcript'
+import { FAMILY_REPLY_HINT, buildBoardReviewPrompt, buildInjectPrompt, buildReportPrompt } from '../../transcript'
 import { logger } from '../../platform/logger'
 
 const dlog = logger('message-delivery')
 
 export type InjectedMessage = Pick<
   QueuedMessage,
-  'from' | 'fromId' | 'sendId' | 'text' | 'title' | 'needsResponse' | 'hopsSinceUser' | 'report'
+  'from' | 'fromId' | 'sendId' | 'text' | 'title' | 'needsResponse' | 'hopsSinceUser' | 'report' | 'board'
 >
 
 interface PromptContext {
@@ -36,6 +37,7 @@ interface PromptContext {
 
 function injectPrompt(m: InjectedMessage, { fromParent, loopHint, delivery }: PromptContext): string {
   if (m.report) return [buildReportPrompt(m.report), loopHint].filter((h) => !!h).join('\n\n')
+  if (m.board) return [buildBoardReviewPrompt(m.text, m.board), loopHint].filter((h) => !!h).join('\n\n')
   const hints = [fromParent ? FAMILY_REPLY_HINT : undefined, loopHint].filter((h) => !!h)
   return buildInjectPrompt({ ...m.from, id: m.fromId }, m.text, {
     title: m.title,
@@ -48,7 +50,8 @@ function injectPrompt(m: InjectedMessage, { fromParent, loopHint, delivery }: Pr
 function injectedMeta(
   m: InjectedMessage,
   delivery: InboundDelivery | undefined
-): { title?: string; needsResponse?: boolean; nest?: UserNest; delivery?: InboundDelivery } {
+): { title?: string; needsResponse?: boolean; nest?: UserNest; delivery?: InboundDelivery; board?: BoardReviewNote } {
+  if (m.board) return { board: m.board }
   return {
     ...(m.title ? { title: m.title } : {}),
     ...(m.needsResponse !== undefined ? { needsResponse: m.needsResponse } : {}),

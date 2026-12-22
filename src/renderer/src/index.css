@@ -74,3 +74,8 @@
 @import './styles/turn-notices.css';
 @import './styles/code-review.css';
 @import './styles/code-review-changes.css';
+@import './styles/board.css';
+@import './styles/board-item.css';
+@import './styles/board-settings.css';
+@import './styles/board-picker.css';
+@import './styles/board-thread.css';

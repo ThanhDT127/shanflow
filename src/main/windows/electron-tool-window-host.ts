@@ -2,7 +2,7 @@
 import { join } from 'path'
 import { app, BrowserWindow, screen, type Input, type Rectangle, type WebContents, type WebPreferences } from 'electron'
 import { CHANNELS, type ToolPush, type ToolWindowTool } from '@shared/protocol'
-import type { ToolWindowEnd, ToolWindowFrame, ToolWindowHandle, ToolWindowHost, ToolWindowOpenRequest } from '../ports'
+import type { ToolWindowEnd, ToolWindowFocus, ToolWindowFrame, ToolWindowHandle, ToolWindowHost, ToolWindowOpenRequest } from '../ports'
 import { getMainWindow } from './main-window'
 import { blockReloadAccelerators, isDev, openLinksExternally, revealWindow, sharedWindowOptions } from './window-shared'
 import { TOOL_WINDOW_MIN } from './tool-window-size'
@@ -20,10 +20,15 @@ class ElectronToolWindow implements ToolWindowHandle {
     this.id = win.webContents.id
   }
 
-  public raise(): void {
+  public raise(focus: ToolWindowFocus = 'focus'): void {
     if (this.win.isDestroyed()) return
     if (this.win.isMinimized()) this.win.restore()
     if (isHeadless()) return
+    if (focus === 'quiet') {
+      this.win.showInactive()
+      this.win.moveTop()
+      return
+    }
     this.win.show()
     this.win.focus()
   }

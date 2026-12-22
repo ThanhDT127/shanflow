@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 export * from './session-store'
 export * from './schedule-store'
+export * from './board-store'
 export * from './schedule-launcher'
 export * from './schedule-notifier'
 export * from './turn-notices'
@@ -123,6 +124,7 @@ import type { SideChatSpendLog } from './side-chat-spend'
 import type { BrowserPort } from './browser'
 import type { SavedSites } from './saved-sites'
 import type { ScheduleStore } from './schedule-store'
+import type { BoardStore } from './board-store'
 import type { TerminalsPort } from './terminals'
 import type { FolderLifecycle } from './folder-lifecycle'
 import type { ComputerDesktop } from './computer'
@@ -183,6 +185,7 @@ export interface Ports {
   browser?: BrowserPort
   savedSites?: SavedSites
   schedules?: ScheduleStore
+  boards?: BoardStore
   terminals?: TerminalsPort
   folders?: FolderLifecycle
   bashRules?: BashRules

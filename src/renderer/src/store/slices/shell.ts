@@ -153,7 +153,8 @@ export const createShellSlice: Slice<ShellSlice> = (set, get, store) => ({
       ...(s.browserFull && panelFacet !== 'browser' ? { browserFull: false } : {}),
       ...(s.termAt === 'full' && panelFacet !== 'terminal' ? { termAt: null } : {}),
       ...(s.detailsAt === 'full' && panelFacet !== 'details' ? { detailsAt: null } : {}),
-      ...(s.tasksAt === 'full' && panelFacet !== 'tasks' ? { tasksAt: null } : {})
+      ...(s.tasksAt === 'full' && panelFacet !== 'tasks' ? { tasksAt: null } : {}),
+      ...(s.boardAt === 'full' && panelFacet !== 'board' ? { boardAt: null } : {})
     })
   },
   showFacet: (id) => {

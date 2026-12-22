@@ -3,14 +3,14 @@ import { basename, dirname, isAbsolute, relative } from 'node:path'
 import type { ActionCard, ActionStatus, ChangeType, FileChange, SentMark } from '@shared/protocol'
 import { lineDiff } from '@shared/line-diff'
 import { toolSeat, AGY_PLAN_HANDBACK_TOOL, AGY_PLAN_HANDOFF_TOOL } from '@shared/tool-kind'
-import { appToolName, browserCard, busCard, chromeExtCard, codeReviewCard, computerCard, busTaskCard, isBrowserCall, isBusCodeReview, isBusTask, isBusSend, isBusWrapUp, isChromeExtCall, isComputerCall, isTerminalCall, terminalCard, wrapUpCard, type AppMcpCall } from '../app-mcp-cards'
-import { BROWSER_SERVER, CHROME_EXT_SERVER, CODEX_BUS_SERVER, COMPUTER_SERVER, DIAGRAM_APP_SERVER, OWN_BUS_SERVER, TERMINAL_SERVER } from '../app-mcp-names'
+import { appToolName, boardCard, browserCard, busCard, chromeExtCard, codeReviewCard, computerCard, busTaskCard, isBrowserCall, isBusCodeReview, isBusTask, isBusSend, isBusWrapUp, isBoardCall, isChromeExtCall, isComputerCall, isTerminalCall, terminalCard, wrapUpCard, type AppMcpCall } from '../app-mcp-cards'
+import { BOARD_SERVER, BROWSER_SERVER, CHROME_EXT_SERVER, CODEX_BUS_SERVER, COMPUTER_SERVER, DIAGRAM_APP_SERVER, OWN_BUS_SERVER, TERMINAL_SERVER } from '../app-mcp-names'
 import { classify, detailFor, label, summarize } from '../tool-format'
 import { isShellEgress, needsConfirm, shellDanger } from '../tool-danger'
 import type { ToolRef } from './step-types'
 import { AGY_FINISH_TOOL, AGY_WORKFLOW_TOOL } from './workflows'
 
-const APP_SERVERS: ReadonlySet<string> = new Set([CODEX_BUS_SERVER, OWN_BUS_SERVER, BROWSER_SERVER, TERMINAL_SERVER, DIAGRAM_APP_SERVER, COMPUTER_SERVER, CHROME_EXT_SERVER])
+const APP_SERVERS: ReadonlySet<string> = new Set([CODEX_BUS_SERVER, OWN_BUS_SERVER, BROWSER_SERVER, TERMINAL_SERVER, DIAGRAM_APP_SERVER, COMPUTER_SERVER, CHROME_EXT_SERVER, BOARD_SERVER])
 const PROMPT_CHARS = 160
 
 export interface ToolOutcome {
@@ -164,6 +164,7 @@ function mcpCard(id: string, tool: ToolRef): ActionCard {
   if (isTerminalCall(call)) return terminalCard(call)
   if (isComputerCall(call)) return computerCard(call)
   if (isChromeExtCall(call)) return chromeExtCard(call)
+  if (isBoardCall(call)) return boardCard(call)
   if (server === DIAGRAM_APP_SERVER) return named(id, `mcp__diagram__${tool.name}`, 'mermaid')
   const name = APP_SERVERS.has(server) ? appToolName(call) : `mcp__${server}__${tool.name}`
   return { id, kind: 'other', name: tool.name, tool: name, ...toolSeat(name), subtitle: `${server} · ${tool.name}`, destructive: false, status: 'running' }

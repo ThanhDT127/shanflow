@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { DiffLine, InlineDoc } from '@shared/protocol'
 
-export type PanelFacet = 'details' | 'changes' | 'tasks' | 'terminal' | 'files' | 'browser' | 'asides'
+export type PanelFacet = 'details' | 'changes' | 'tasks' | 'terminal' | 'files' | 'browser' | 'asides' | 'board'
 
 export interface GlanceTarget {
   path: string
@@ -56,6 +56,7 @@ export type SettingsTab =
   | 'pluginsproj'
   | 'hooksproj'
   | 'browserproj'
+  | 'boardproj'
   | 'archivedproj'
 
 export type SettingsScope = 'app' | 'project'

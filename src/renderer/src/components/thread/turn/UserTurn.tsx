@@ -9,9 +9,8 @@ import { UserBubble } from '../prose/UserBubble'
 import { useMentionPeers } from '../prose/renderUserText'
 import { scanUserText } from '../prose/userText'
 import { splitImageRefs } from '../../lib/user-wire'
-import { quotesAsMarkdown } from '../prose/UserQuote'
-import { foldTokens } from '../prose/userTokens'
-import { MarkdownText } from '../MarkdownText'
+import { QuotedMarkdown } from '../prose/UserQuote'
+import { foldTokens, type UserToken } from '../prose/userTokens'
 import { FileChip } from '../../lib/FileChip'
 import { IconCopyButton } from '../prose/CopyButton'
 import { useMagnify } from '../hooks/useMagnify'
@@ -22,6 +21,7 @@ import { FactDot, Facts } from '../../lib/FactDot'
 import { docZoom, layoutRect } from '../../../fontScale'
 import { RewindConfirm, type PopAt } from './RewindConfirm'
 import { PromptTime } from './PromptTime'
+import { usePromptView, type ViewState } from './usePromptView'
 import { PhoneVia } from '../PhoneVia'
 import { useThreadSession } from '../thread-engine'
 import type { NextReply } from './next-step'
@@ -110,11 +110,6 @@ function ViewToggle({ formatted, onToggle }: ViewState) {
 function confirmAt(btn: Element): PopAt {
   const r = layoutRect(btn.closest('.user-turn')!.querySelector('.prompt-block')!)
   return { top: r.bottom + 6, right: innerWidth / docZoom() - r.right }
-}
-
-interface ViewState {
-  formatted: boolean
-  onToggle: () => void
 }
 
 function TurnActions({ item, view }: { item: UserItem; view: ViewState | undefined }) {
@@ -206,8 +201,10 @@ function PageNotes({ item }: { item: UserItem }) {
   )
 }
 
-const formatsWhole = (item: UserItem, text: string, folds: number, peers: ReadonlyMap<string, string>): boolean =>
-  !item.doc && !folds && scanUserText(text, peers, item.terminalOutput ?? []).every((m) => m.kind === 'url')
+const formatsWhole = (item: UserItem, text: string, tokens: UserToken[], peers: ReadonlyMap<string, string>): boolean =>
+  !item.doc &&
+  tokens.every((t) => t.k === 'quote') &&
+  scanUserText(text, peers, item.terminalOutput ?? []).every((m) => m.kind === 'url')
 
 function specialBody(item: UserItem, reply: NextReply | undefined): { cls: string; body: ReactNode } | undefined {
   if (reply) return { cls: ' is-next', body: <NextReplyBody reply={reply} /> }
@@ -222,8 +219,8 @@ export const UserTurn = memo(function UserTurn({ item, reply }: { item: UserItem
   const { paths, rest } = splitImageRefs(item.text)
   const sent = item.images ?? []
   const { text, tokens } = foldTokens(rest, sent, item.pastedSizes)
-  const [asMarkdown] = useState(() => formatsWhole(item, text, tokens.length, peers))
-  const [raw, setRaw] = useState(false)
+  const [asMarkdown] = useState(() => formatsWhole(item, text, tokens, peers))
+  const { raw, anchor, view } = usePromptView(item.id, text)
   const markdown = asMarkdown && !raw
   const imgs = [
     ...sent.map((src) => ({ src })),
@@ -257,13 +254,13 @@ export const UserTurn = memo(function UserTurn({ item, reply }: { item: UserItem
               </div>
             )}
             {bubble && (
-              <div className="ub-anchor">
+              <div className="ub-anchor" ref={anchor}>
                 <div className={`user-bubble${special ? special.cls : markdown ? ' md' : ''}`} {...magnify}>
                   {item.title && <div className="ub-title">{item.title}</div>}
                   {special ? (
                     special.body
                   ) : markdown ? (
-                    <MarkdownText text={quotesAsMarkdown(rest)} />
+                    <QuotedMarkdown text={text} tokens={tokens} />
                   ) : (
                     <UserBubble text={text} terminals={item.terminalOutput} doc={item.doc} tokens={tokens} raw={raw} />
                   )}
@@ -272,20 +269,7 @@ export const UserTurn = memo(function UserTurn({ item, reply }: { item: UserItem
             )}
           </div>
         </div>
-        <TurnActions
-          item={item}
-          view={
-            text && !special
-              ? {
-                  formatted: !raw,
-                  onToggle: () => {
-                    log('user-view', { id: item.id, to: raw ? 'formatted' : 'raw' })
-                    setRaw((v) => !v)
-                  }
-                }
-              : undefined
-          }
-        />
+        <TurnActions item={item} view={special ? undefined : view} />
       </div>
     </div>
   )

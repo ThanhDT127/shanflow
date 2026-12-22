@@ -19,6 +19,7 @@ import { NestRecordsStore } from './store/nest-records'
 import { AsideRecordsStore } from './store/aside-records'
 import { SideChatSpendStore } from './store/side-chat-spend-store'
 import { ScheduleJsonStore } from './store/schedule-store'
+import { BoardJsonStore } from './store/board-store'
 import { importLegacyChats } from './store/chat-legacy-import'
 import { createStagingService } from './attachments/staging'
 import {
@@ -207,6 +208,7 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
     asideRecords: new AsideRecordsStore(join(app.getPath('userData'), 'asides')),
     sideChatSpend: new SideChatSpendStore(join(app.getPath('userData'), 'asides', 'spend.jsonl')),
     schedules: new ScheduleJsonStore(join(app.getPath('userData'), 'scheduled-tasks.json')),
+    boards: new BoardJsonStore(join(app.getPath('userData'), 'boards'), (id) => stores.projects.getProject(id)?.path),
     interrupted: { record: recordInterruptedPartial, delete: deleteInterruptedPartials, copy: copyInterruptedPartials },
     answeredQuestions: { record: recordAnsweredQuestion, delete: deleteAnsweredQuestions, copy: copyAnsweredQuestions },
     changes: { getChanges, gitBranch, listBranches, getBranchChanges, gitLog, commitChanges, branchTipChanges, fileLog, listBranchesAt, diffFileWithBranch, fileAtRef },

@@ -3,6 +3,7 @@ import type { AgentEvent } from './agent-event'
 import type { AgentsApi } from './agents'
 import type { AnalyticsApi } from './analytics'
 import type { AsidesApi } from './asides'
+import type { BoardApi } from './board'
 import type { BrowserApi } from './browser'
 import type { ComputerUseApi } from './computer-use'
 import type { BrowserAnnotateApi } from './browser-annotate'
@@ -79,6 +80,7 @@ export interface Api
     MessagingApi,
     NestingApi,
     ScheduleApi,
+    BoardApi,
     ComposerApi,
     AsidesApi,
     ChangesApi,

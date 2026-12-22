@@ -9,6 +9,8 @@ const log = logger('codex/server')
 
 const STDERR_LINES_PER_WINDOW = 50
 const STDERR_WINDOW_MS = 10_000
+const STDERR_TAIL_LINES = 10, STDERR_TAIL_CHARS = 90, STDERR_DRAIN_MS = 250
+const TIMESTAMP = /^\d{4}-\d\d-\d\dT[\d:.]+Z?\s+/
 
 export function spawnCodexServer(spec: CodexLaunchSpec): SpawnedServer {
   return new CodexServerProcess(spec)
@@ -42,8 +44,12 @@ class CodexServerProcess implements SpawnedServer {
         this.closeListeners.push(cb)
       }
     }
+    const stderrDrained = new Promise<void>((resolve) => {
+      child.stderr.once('close', resolve)
+      child.once('exit', () => setTimeout(resolve, STDERR_DRAIN_MS).unref())
+    })
     this.exited = new Promise((resolve) => {
-      child.once('exit', (code, signal) => resolve({ code, signal }))
+      child.once('exit', (code, signal) => void stderrDrained.then(() => resolve({ code, signal })))
       child.on('error', (err) => {
         log.error(`codex app-server process error: ${err.message}`)
         if (child.pid === undefined) {
@@ -56,6 +62,10 @@ class CodexServerProcess implements SpawnedServer {
 
   public get pid(): number | undefined {
     return this.group.child.pid
+  }
+
+  public stderrTail(): string[] {
+    return this.stderr.tail()
   }
 
   public closeStdin(): void {
@@ -75,12 +85,19 @@ class RateLimitedStderr {
   private windowStartMs = 0
   private linesInWindow = 0
   private droppedLines = 0
+  private readonly lastLines: string[] = []
 
   public write(chunk: string): void {
-    for (const line of chunk.split('\n')) if (line.trim()) this.writeLine(line)
+    for (const line of chunk.split(/\r?\n/)) if (line.trim()) this.writeLine(line)
+  }
+
+  public tail(): string[] {
+    return [...this.lastLines]
   }
 
   private writeLine(line: string): void {
+    this.lastLines.push(line.replace(TIMESTAMP, '').slice(0, STDERR_TAIL_CHARS))
+    if (this.lastLines.length > STDERR_TAIL_LINES) this.lastLines.shift()
     const now = Date.now()
     if (now - this.windowStartMs >= STDERR_WINDOW_MS) {
       if (this.droppedLines) log.debug(`(${this.droppedLines} stderr lines dropped)`)

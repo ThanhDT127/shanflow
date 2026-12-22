@@ -7,6 +7,7 @@ import { FileLink, fullWindowTip } from '../actions/FileLink'
 import { PathRef } from './FileRef'
 import { SentTermRef } from './SentTermRef'
 import { ThreadLink } from './ThreadLink'
+import { BoardRefBox } from './BoardRefBox'
 import { detectPaths, scanUserText, type Mark } from './userText'
 import { useThreadSession } from '../thread-engine'
 import { useT } from '../../../i18n'
@@ -56,6 +57,8 @@ function markNode(mk: Mark, text: string, resolved: Record<string, string>): Rea
           {mk.href}
         </ThreadLink>
       )
+    case 'board':
+      return <BoardRefBox key={mk.start} number={mk.number} title={mk.title} />
   }
 }
 

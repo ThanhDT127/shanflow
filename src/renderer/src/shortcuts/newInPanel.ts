@@ -2,7 +2,7 @@
 import type { State } from '../store/types'
 import { useStore } from '../store'
 import { terminalsFull } from '../store/term-items'
-import { browserOnScreen, panelOpen, terminalOnScreen } from '../store/dock-visibility'
+import { boardOnScreen, browserOnScreen, panelOpen, terminalOnScreen } from '../store/dock-visibility'
 import { asideOpen } from '../store/aside-selectors'
 import { newPageIn } from '../components/browser/newPage'
 import { focusShownTerminal } from '../components/dock/terminal/termFocus'
@@ -10,14 +10,16 @@ import { focusShownTerminal } from '../components/dock/terminal/termFocus'
 const TERMINAL = '.term-list-box, .term-detail, .term-col'
 const BROWSER = '.brw, webview[data-page]'
 const ASIDES = '.asides-panel'
+const BOARD = '.board-panel'
 
-type Panel = 'terminal' | 'browser' | 'asides'
-type PanelState = Pick<State, 'activeId' | 'sessions' | 'terminals' | 'browserPages' | 'createTerminal' | 'newBrowserPage' | 'openNewAside'>
+type Panel = 'terminal' | 'browser' | 'asides' | 'board'
+type PanelState = Pick<State, 'activeId' | 'sessions' | 'terminals' | 'browserPages' | 'createTerminal' | 'newBrowserPage' | 'openNewAside' | 'setBoardNewOpen'>
 
 function panelOf(el: EventTarget | null): Panel | null {
   if (!(el instanceof Element)) return null
   if (el.closest(TERMINAL)) return 'terminal'
   if (el.closest(BROWSER)) return 'browser'
+  if (el.closest(BOARD)) return 'board'
   return el.closest(ASIDES) ? 'asides' : null
 }
 
@@ -36,7 +38,8 @@ export function installPanelMemory(): () => void {
 const SHOWN: Record<Panel, (s: State) => boolean> = {
   terminal: terminalOnScreen,
   browser: browserOnScreen,
-  asides: (s) => asideOpen(s) || (s.asidePlacement === 'dock' && s.panelFacet === 'asides' && panelOpen(s))
+  asides: (s) => asideOpen(s) || (s.asidePlacement === 'dock' && s.panelFacet === 'asides' && panelOpen(s)),
+  board: boardOnScreen
 }
 
 export function enterByKey(key: string): void {
@@ -55,5 +58,6 @@ export function newInPanel(s: PanelState): void {
     const projectId = s.sessions.find((x) => x.id === sessionId)?.projectId
     if (projectId && !terminalsFull(s.terminals[projectId])) void s.createTerminal(sessionId)
   } else if (panel === 'browser') newPageIn(s, sessionId)
+  else if (panel === 'board') s.setBoardNewOpen(true)
   else s.openNewAside()
 }

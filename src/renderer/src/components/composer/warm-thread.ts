@@ -10,7 +10,7 @@ const warmedAt = new Map<string, number>()
 
 export function warmThread(sessionId: string): void {
   const s = useStore.getState().sessions.find((x) => x.id === sessionId)
-  if (!s?.agentSessionId || sessionEngine(s) !== 'antigravity') return
+  if (!s?.agentSessionId || sessionEngine(s) === 'claude') return
   const now = Date.now()
   if (now - (warmedAt.get(sessionId) ?? 0) < AGAIN_MS) return
   warmedAt.set(sessionId, now)
@@ -22,12 +22,13 @@ let lastNew = { key: '', at: 0 }
 export function warmNewThread(ns: NewSessionCtx): void {
   const s = useStore.getState()
   const placed = s.newPlace?.projectId === ns.projectId && s.newPlace.kind !== 'group'
-  if (ns.engine !== 'antigravity' || !ns.projectId || ns.projectId === PLAYGROUND_ID || ns.isolation || placed) return
-  const key = JSON.stringify([ns.projectId, s.newDirs])
+  const engine = ns.engine
+  if ((engine !== 'antigravity' && engine !== 'codex') || !ns.projectId || ns.projectId === PLAYGROUND_ID || ns.isolation || placed) return
+  const key = JSON.stringify([engine, ns.projectId, s.newDirs])
   const now = Date.now()
   if (key === lastNew.key && now - lastNew.at < AGAIN_MS) return
   lastNew = { key, at: now }
-  const setup = { engine: 'antigravity' as const, options: newViewOptions('antigravity', s.newOpts), ...(s.newDirs.length ? { extraDirs: s.newDirs } : {}) }
+  const setup = { engine, options: newViewOptions(engine, s.newOpts), ...(s.newDirs.length ? { extraDirs: s.newDirs } : {}) }
   void window.api.warmNewThread(ns.projectId, setup).catch(() => {})
 }
 

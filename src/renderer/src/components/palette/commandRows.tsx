@@ -6,7 +6,8 @@ import type { PaletteScope } from '../../store/slices/shell'
 import type { RosterGlyph } from '../lib/presence'
 import { stepZoom } from '../../fontScale'
 import { activateRail, type RailTarget } from '../../rail'
-import { DetailsGlyph, FilesGlyph, GlobeGlyph, TerminalToolGlyph } from '../icons'
+import { DetailsGlyph, FilesGlyph, GlobeGlyph, SquareKanban, TerminalToolGlyph } from '../icons'
+import { openBoardPanel } from '../board/BoardMoreRow'
 import { chordLabel } from '../lib/chords'
 import { openRecent } from '../titlebar/recent-roster'
 import { inListedWorktree } from '../../store/session-sort'
@@ -168,6 +169,7 @@ function panelRows(s: AppState): Row[] {
     rail(s, 'terminal', t('chrome.palette.terminal'), <TerminalToolGlyph />),
     command('terminalBottom', t('chrome.palette.terminalBottom'), () => s.placeTerminal('bottom'), { icon: <TerminalToolGlyph />, words: ['panel', 'under'] }),
     rail(s, 'tasks', t('chrome.palette.backgroundTasks'), null),
+    command('board', t('board.palette.open'), openBoardPanel, { icon: <SquareKanban />, words: ['kanban', 'tracking', 'items'] }),
     command('workflow', t('chrome.palette.workflow'), () => openWorkflow(s, s.activeId!)),
     command('sidePanel', t('chrome.palette.sidePanel'), () => s.pressSideToggle(), { words: ['show', 'hide'] }),
     command('asides', t('chrome.palette.sideChats'), () => s.toggleAsides(), { words: ['side questions'] }),

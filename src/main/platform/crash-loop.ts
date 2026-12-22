@@ -26,9 +26,9 @@ export class CrashLoop {
     this.recentMs = []
   }
 
-  public record(code: number | null, signal: NodeJS.Signals | null): void {
+  public record(code: number | null, signal: NodeJS.Signals | null, detail = ''): void {
     const now = Date.now()
-    this.log.warn(`${this.label} exited unexpectedly (code ${code}, signal ${signal})`)
+    this.log.warn(`${this.label} exited unexpectedly (code ${code}, signal ${signal})${detail}`)
     this.recentMs = [...this.recentMs.filter((t) => now - t < CRASH_LOOP_WINDOW_MS), now]
     if (this.recentMs.length < CRASH_LOOP_EXITS) return
     this.log.error(`${this.label} crash loop: ${CRASH_LOOP_EXITS} exits within ${CRASH_LOOP_WINDOW_MS}ms`)

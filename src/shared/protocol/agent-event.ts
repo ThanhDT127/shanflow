@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ActionEvent } from './actions'
 import type { PlanUsage } from './analytics'
+import type { BoardEvent } from './board'
 import type { BrowserEvent, ChromeExtensionStatus, ExtensionAskEvent } from './browser'
 import type { ComputerUseEvent } from './computer-use'
 import type { ChangesEvent } from './changes'
@@ -131,6 +132,7 @@ export type AgentEvent =
   | MessagingEvent
   | NestingEvent
   | ScheduleEvent
+  | BoardEvent
   | NoteEvent
   | PermissionEvent
   | ElicitationEvent

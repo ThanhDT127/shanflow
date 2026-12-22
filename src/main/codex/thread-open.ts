@@ -2,7 +2,7 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { randomUUID } from 'node:crypto'
 import { CODEX_DEFAULT_MODEL, codexAgentSessionId, codexThreadId, codexWireModel, isCodexAgentSessionId } from '@shared/codex'
-import type { ModelId } from '@shared/protocol'
+import type { AgentEvent, ModelId } from '@shared/protocol'
 import { logger } from '../platform/logger'
 import type { StartTurnParams } from '../ports'
 import type { AccountGate } from './account'
@@ -14,7 +14,7 @@ import type { ThreadConfigLayers } from './mcp/thread-config-layers'
 import { classifyRpcError, ImplicitSteerError, type RpcErrorKind } from './errors'
 import type { LoadedThreads } from './loaded-threads'
 import type { CodexModelCatalog } from './models'
-import { compactConfig, compactLimitOf, skillsConfig, threadConfig, turnStartParams, turnTuple, type WireChoice } from './options'
+import { compactConfig, compactLimitOf, skillsConfig, threadConfig, turnStartParams, turnTuple, type TurnRequestInput, type WireChoice } from './options'
 import { skillInputs } from './palette/skill-input'
 import type { RunResult } from './run-hosts'
 import type { RpcConnection } from './server/rpc'
@@ -36,7 +36,21 @@ export interface OpenerDeps extends PreflightDeps {
   activeTurns: ActiveTurns
   appTools: ThreadAppTools
   adopted: AdoptedThreads
+  warmed?: WarmedThreads | undefined
 }
+
+export interface WarmedThreads {
+  settled(sessionId: string): Promise<void>
+  takeFresh(sessionId: string): FreshWarm | undefined
+}
+
+export interface FreshWarm {
+  threadId: string
+  events: AgentEvent[]
+}
+
+export type OpenerParams = TurnRequestInput &
+  Pick<StartTurnParams, 'sessionId' | 'resume' | 'model' | 'compactAt' | 'nextStepsOff' | 'chromeExtension' | 'board' | 'codexSkillsOff' | 'emit' | 'onAgentSessionId'>
 
 type ThreadRef = Pick<OpenedThread, 'threadId' | 'fresh'>
 
@@ -58,7 +72,7 @@ export class ThreadOpener {
 
   public constructor(
     private readonly deps: OpenerDeps,
-    private readonly params: StartTurnParams
+    private readonly params: OpenerParams
   ) {}
 
   public sentModel(): string | undefined {
@@ -132,13 +146,25 @@ export class ThreadOpener {
   }
 
   private async openOrReuse(handle: CodexServerHandle): Promise<ThreadRef> {
+    await this.deps.warmed?.settled(this.params.sessionId)
     const threadId = resumeThreadOf(this.params)
-    if (threadId === undefined) return this.open(handle, threadId)
+    if (threadId === undefined) return this.takeWarmed(handle) ?? this.open(handle, threadId)
     const { loaded } = this.deps
-    const settled = loaded.has(threadId, handle.generation) && loaded.shapeOf(threadId) === this.shape(handle)
-    if (settled) return { threadId, fresh: false }
+    if (this.loadedAsIs(handle, threadId)) return { threadId, fresh: false }
     if (loaded.has(threadId, handle.generation) || loaded.bare(threadId, handle.generation)) await this.unload(handle, threadId)
     return this.open(handle, threadId)
+  }
+
+  private loadedAsIs(handle: CodexServerHandle, threadId: string): boolean {
+    return this.deps.loaded.has(threadId, handle.generation) && this.deps.loaded.shapeOf(threadId) === this.shape(handle)
+  }
+
+  private takeWarmed(handle: CodexServerHandle): ThreadRef | undefined {
+    const warm = this.deps.warmed?.takeFresh(this.params.sessionId)
+    if (!warm) return undefined
+    if (!this.loadedAsIs(handle, warm.threadId)) return void this.unload(handle, warm.threadId)
+    for (const e of warm.events) this.params.emit(e)
+    return { threadId: warm.threadId, fresh: true }
   }
 
   private async unload(handle: CodexServerHandle, threadId: string): Promise<void> {
@@ -151,10 +177,10 @@ export class ThreadOpener {
   }
 
   private async open(handle: CodexServerHandle, resumeThreadId: string | undefined, sessionStartSource?: 'clear'): Promise<OpenedThread> {
-    const { cwd, additionalDirectories, sessionId, nextStepsOff, chromeExtension } = this.params
-    const bus = await this.deps.appTools.open(sessionId, nextStepsOff, chromeExtension === true)
+    const { cwd, additionalDirectories, sessionId } = this.params
+    const bus = await this.deps.appTools.open(sessionId, this.params)
     const config = { ...threadConfig(cwd, additionalDirectories ?? []), ...skillsConfig(this.params.codexSkillsOff), ...bus.config, ...compactConfig(this.limit(handle)) }
-    const { text: developerInstructions, layers } = await this.deps.instructions.forThread(handle.rpc, cwd, nextStepsOff, chromeExtension === true)
+    const { text: developerInstructions, layers } = await this.deps.instructions.forThread(handle.rpc, cwd, this.params)
     const request = { resumeThreadId, cwd, model: this.wire(handle).model, tuple: turnTuple(this.params), config, developerInstructions, sessionStartSource }
     const opened = await openThread(handle.rpc, request).catch((err: unknown) => {
       bus.discard()
@@ -163,7 +189,7 @@ export class ThreadOpener {
     bus.bound(opened.threadId)
     this.deps.configLayers.keep(opened.threadId, layers)
     this.sent = opened.resolvedModel
-    if (opened.adopted) await this.deps.adopted.guide(handle.rpc, opened.threadId, nextStepsOff, chromeExtension === true)
+    if (opened.adopted) await this.deps.adopted.guide(handle.rpc, opened.threadId, this.params)
     pluginsOn(handle.rpc, cwd).then(
       (on) => this.params.emit({ type: 'session.plugins', sessionId, on }),
       () => undefined
@@ -183,7 +209,7 @@ export class ThreadOpener {
   }
 
   public shape(handle: CodexServerHandle): string {
-    return JSON.stringify([this.limit(handle) ?? null, this.params.chromeExtension === true, this.params.nextStepsOff === true])
+    return JSON.stringify([this.limit(handle) ?? null, this.params.chromeExtension === true, this.params.nextStepsOff === true, this.params.board === true])
   }
 
   public limit(handle: CodexServerHandle): number | undefined {

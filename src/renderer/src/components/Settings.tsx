@@ -26,6 +26,7 @@ import { PluginsPane } from './settings/ext/PluginsPane'
 import { HooksPane } from './settings/ext/HooksPane'
 import { ConnectorsPane } from './settings/ext/ConnectorsPane'
 import { ProjectArchivedPanel } from './settings/ProjectArchivedPanel'
+import { BoardSettingsPanel } from './settings/BoardSettingsPanel'
 import { AppBrowserPanel, BrowserSettingsPanel } from './settings/BrowserSettingsPanel'
 import { onFilterEscape } from './lib/overlay/escape'
 import { useT } from '../i18n'
@@ -228,6 +229,7 @@ export function Settings() {
                 {pane('pluginsproj', <PluginsPane scope="project" project={project} active={activeTab === 'pluginsproj'} />)}
                 {pane('hooksproj', <HooksPane scope="project" project={project} active={activeTab === 'hooksproj'} />)}
                 {pane('browserproj', <BrowserSettingsPanel project={project} />)}
+                {pane('boardproj', <BoardSettingsPanel project={project} active={activeTab === 'boardproj'} />)}
                 {pane('archivedproj', <ProjectArchivedPanel project={project} />)}
               </>
             )}

@@ -3,7 +3,10 @@ import { CodexUnavailableError, CodexWontRunError } from '../errors'
 import type { ServerExitStatus } from './supervisor'
 
 export class StartupExit extends Error {
-  public constructor(public readonly status: ServerExitStatus) {
+  public constructor(
+    public readonly status: ServerExitStatus,
+    public readonly stderr: readonly string[] = []
+  ) {
     super(`codex app-server exited during startup (code ${status.code}, signal ${status.signal})`)
   }
 }

@@ -3,6 +3,7 @@ import type {
   ActionCard,
   AgentEngine,
   AgentQuestion,
+  BoardReviewNote,
   AutoDenialApproval,
   CarriedEntry,
   CompactFacts,
@@ -69,6 +70,7 @@ export type ThreadItem =
       promptId?: string | undefined
       doc?: ComposerDoc | undefined
       nest?: UserNest | undefined
+      board?: BoardReviewNote | undefined
       answer?: QuestionAnswer | undefined
     }
   | {

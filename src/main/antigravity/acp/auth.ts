@@ -26,6 +26,7 @@ export interface AcpAuthDeps {
   catalogFile: string
   email?: (() => string | undefined) | undefined
   update?: (() => Promise<AgyUpdateOutcome>) | undefined
+  keepCurrent?: (() => void) | undefined
   ladder?: LadderTimings | undefined
   ttlMs?: number | undefined
   requestTimeoutMs?: number | undefined
@@ -69,10 +70,11 @@ export class AcpAuth {
     if (recheck === 'read') return Promise.resolve(this.snapshot ?? this.located())
     if (recheck !== 'restart' && this.snapshot && this.now() - this.probedAt < (this.deps.ttlMs ?? TTL_MS)) return Promise.resolve(this.snapshot)
     if (this.probing && recheck !== 'restart') return this.probing
+    const updates = recheck !== 'first-run'
     const run: Promise<EngineAuth> = (this.probing ?? Promise.resolve())
       .then(
-        () => this.probe(),
-        () => this.probe()
+        () => this.probe(updates),
+        () => this.probe(updates)
       )
       .finally(() => {
         if (this.probing === run) this.probing = undefined
@@ -103,13 +105,14 @@ export class AcpAuth {
     return (this.deps.now ?? Date.now)()
   }
 
-  private async probe(): Promise<EngineAuth> {
+  private async probe(updates: boolean): Promise<EngineAuth> {
     const located = this.deps.locate()
     if (located.kind === 'missing') return this.publish(this.authOf(located, { state: 'missing', detail: located.reason }))
+    if (updates) this.deps.keepCurrent?.()
     const signOuts = this.signOuts
     let probed = await this.ask(located.path)
     if (probed.state === 'ready' && this.signOuts !== signOuts && this.snapshot) return this.snapshot
-    if (probed.state === 'unsupported' && agyTooOld(this.version) && (await this.deps.update?.()) === 'updated') probed = await this.ask(located.path)
+    if (updates && probed.state === 'unsupported' && agyTooOld(this.version) && (await this.deps.update?.()) === 'updated') probed = await this.ask(located.path)
     if (probed.state === 'ready') {
       this.catalog = probed.models ?? []
       writeModels(this.deps.catalogFile, this.catalog)

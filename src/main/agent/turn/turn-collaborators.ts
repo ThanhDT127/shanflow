@@ -9,6 +9,7 @@ import { createBrowserServer } from '../browser-tools'
 import { createTerminalServer } from '../terminal-tools'
 import { createComputerServer } from '../computer-tools'
 import { createChromeExtServer } from '../chrome-ext-tools'
+import { createBoardServer } from '../board-tools'
 import { logger } from '../../platform/logger'
 import type { StartTurnParams } from '../types'
 import { buildTurnOptions } from './options'
@@ -190,6 +191,7 @@ function buildOptions(seed: CollaboratorSeed, settings: LiveSettings, router: Me
     terminal: createTerminalServer(params.appTools, params.sessionId),
     computer: createComputerServer(params.appTools, params.sessionId),
     chromeExt: params.chromeExtension ? createChromeExtServer(params.appTools, params.sessionId) : undefined,
+    board: params.board ? createBoardServer(params.appTools, params.sessionId) : undefined,
     abort: seed.abort,
     onStderr: seed.onStderr,
     onCompactSummary: (summary) => router.onCompactSummary(summary)

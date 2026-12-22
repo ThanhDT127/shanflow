@@ -6,6 +6,7 @@ import { runAgyCommand } from './usage'
 export const AGY_UPDATE_ARGV: readonly string[] = ['update']
 
 const UPDATE_TIMEOUT_MS = 10 * 60_000
+const UPDATE_IDLE_MS = 60_000
 
 export type AgyUpdateOutcome = 'updated' | 'current' | 'failed'
 
@@ -14,11 +15,16 @@ const log = logger('antigravity/update')
 export interface AgyUpdaterDeps {
   spawn(argv: string[]): SpawnedAgy
   timeoutMs?: number | undefined
+  idleMs?: number | undefined
+  updated?: (() => void) | undefined
 }
 
 export class AgyUpdater {
   private last: Promise<AgyUpdateOutcome> | undefined
   private outcome: AgyUpdateOutcome | undefined
+  private wanted = false
+  private live = 0
+  private timer: NodeJS.Timeout | undefined
 
   public constructor(private readonly deps: AgyUpdaterDeps) {}
 
@@ -28,6 +34,39 @@ export class AgyUpdater {
     const run = this.run().then((outcome) => (this.outcome = outcome))
     this.last = run
     return run
+  }
+
+  public want(): void {
+    this.wanted = true
+    this.whenIdle()
+  }
+
+  public track(agy: SpawnedAgy): SpawnedAgy {
+    this.live++
+    clearTimeout(this.timer)
+    void agy.exited.then(() => {
+      this.live--
+      this.whenIdle()
+    })
+    return agy
+  }
+
+  public dispose(): void {
+    clearTimeout(this.timer)
+    this.wanted = false
+  }
+
+  private whenIdle(): void {
+    if (!this.wanted || this.live > 0) return
+    clearTimeout(this.timer)
+    this.timer = setTimeout(() => void this.updateWhenWanted(), this.deps.idleMs ?? UPDATE_IDLE_MS)
+    this.timer.unref?.()
+  }
+
+  private async updateWhenWanted(): Promise<void> {
+    this.wanted = false
+    if (this.outcome === 'current' || this.outcome === 'updated') return
+    if ((await this.update()) === 'updated') this.deps.updated?.()
   }
 
   private async run(): Promise<AgyUpdateOutcome> {

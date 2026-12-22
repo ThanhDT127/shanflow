@@ -22,6 +22,7 @@ export const REVIEW_BLOCKED_TOOLS: readonly string[] = ['Edit', 'Write', 'Notebo
 
 export interface TurnMcpInputs {
   approvalOf(projectPath: string): McpApproval
+  boardOn?(projectId: string): boolean
 }
 
 export class TurnConfigResolver {
@@ -80,6 +81,7 @@ export class TurnConfigResolver {
       ...(this.ports.settings.getSettings().claudeAiConnectors === false ? { connectorsOff: true as const } : {}),
       ...this.chromeRoute(session, provider),
       ...this.nextSteps(),
+      ...this.board(session),
       userMcpServers: {},
       cwd: root,
       additionalDirectories: [this.ports.staging.dir(session.id)],
@@ -96,6 +98,10 @@ export class TurnConfigResolver {
     const off = new Set(options.skillsOff)
     const known = new Set([...this.ports.files.skillNames(root), ...(this.ports.claudeSkills?.engineSkills(root) ?? [])])
     return { skills: [...known].filter((n) => !off.has(n) && sdkSkillName(n)), skillsOff: [...off].sort() }
+  }
+
+  private board(session: Session): { board?: true } {
+    return this.mcp.boardOn?.(session.projectId) ? { board: true } : {}
   }
 
   private nextSteps(): { nextStepsOff?: true } {
@@ -138,6 +144,7 @@ export class TurnConfigResolver {
       ...(options.network !== undefined ? { network: options.network } : {}),
       ...this.nextSteps(),
       ...this.chromeExtension(session),
+      ...this.board(session),
       disallowedMcpTools: [],
       userMcpServers: {},
       cwd: sessionRoot(session),

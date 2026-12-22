@@ -2,17 +2,8 @@
 import type { AsideQuestion, AutoDenialApproval, EngineAuth, EngineLimits, EngineLimitWindow } from '@shared/protocol'
 import type { EngineRecheck, PlanUsageSample, SupportedModel } from '@shared/protocol'
 import { logger } from '../platform/logger'
-import type {
-  AgentRun,
-  AsideAnswer,
-  AsideStream,
-  CodexAsideSource,
-  CodexEnginePort,
-  CrossAgentOutcome,
-  CrossAgentSink,
-  CrossAgentSpec,
-  StartTurnParams
-} from '../ports'
+import type { AgentRun, AsideAnswer, AsideStream, CodexAsideSource, CodexEnginePort } from '../ports'
+import type { CrossAgentOutcome, CrossAgentSink, CrossAgentSpec, StartTurnParams, WarmFacts } from '../ports'
 import { AdoptedThreads } from './adopted-threads'
 import { CommandLedger } from './command-ledger'
 import { CommandReaper, psProcessTable } from './command-reaper'
@@ -43,6 +34,7 @@ import { CodexSideFork } from './side-fork'
 import { interruptTurn } from './stop'
 import { CodexThreadCatalog } from './thread-catalog'
 import { resumeThreadOf } from './thread-open'
+import { ThreadWarmer } from './thread-warm'
 import { ThreadRouter } from './thread-router'
 import { CodexSessionTitles } from './session-title'
 import { startCodexTurn, type CodexRunDeps } from './turn'
@@ -83,6 +75,7 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
   private readonly saved: SavedCodexModels
   private readonly phone: EngineRemote
   private readonly installs: CodexInstalls
+  private readonly warmer: ThreadWarmer
   private isDisposing = false
 
   public constructor(private readonly deps: CodexEngineDeps) {
@@ -123,7 +116,7 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
     this.sideFork = new CodexSideFork({ rpc: () => this.rpc(), router: this.router, appTools: this.appTools })
     this.crossAgents = new CodexCrossAgents({ server: () => this.server(), router, ledger, reaper })
     const titles = new CodexSessionTitles({ rpc: () => this.rpc(), router: this.router, catalog: this.catalog })
-    this.runDeps = {
+    const runDeps: CodexRunDeps = {
       server: () => this.server(),
       disposing: () => this.isDisposing,
       router: this.router,
@@ -147,6 +140,8 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
       trackStop: (threadId, flow) => this.registry.trackStop(threadId, flow),
       current: () => this.supervisor.current()
     }
+    this.warmer = new ThreadWarmer(runDeps, (threadId) => this.markUnloaded(threadId))
+    this.runDeps = { ...runDeps, warmed: this.warmer }
     this.phone.boot()
   }
 
@@ -196,7 +191,10 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
 
   public askAside(sessionId: string, source: CodexAsideSource, ask: AsideQuestion, stream: AsideStream): Promise<AsideAnswer | null> { return this.sideFork.ask(sessionId, source, ask, stream) }
 
+  public preWarm(facts: WarmFacts): void { this.warmer.warm(facts) }
+
   public dropSession(sessionId: string): void {
+    this.warmer.drop(sessionId)
     this.usageTotals.delete(sessionId)
     this.appTools.dropSession(sessionId)
     for (const threadId of this.registry.dropSession(sessionId)) {

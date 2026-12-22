@@ -51,6 +51,10 @@ export function NewSession() {
   useEffect(() => {
     void ensureSupportedModels()
   }, [ensureSupportedModels])
+  const recheckClaudeModels = useStore((s) => s.recheckClaudeModels)
+  useEffect(() => {
+    if (selectedId && engine === 'claude') void recheckClaudeModels('outdated')
+  }, [selectedId, engine, recheckClaudeModels])
   const loadEngineAuth = useStore((s) => s.loadEngineAuth)
   useEffect(() => {
     void loadEngineAuth('read')

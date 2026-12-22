@@ -59,6 +59,7 @@ const TAB_KEY: Record<SettingsTab, MessageKey> = {
   pluginsproj: 'settings.tab.plugins',
   hooksproj: 'settings.tab.hooks',
   browserproj: 'settings.tab.browser',
+  boardproj: 'settings.tab.board',
   archivedproj: 'settings.tab.archived'
 }
 
@@ -90,6 +91,7 @@ export const PROJECT_TABS: SettingsTab[] = [
   'pluginsproj',
   'hooksproj',
   'browserproj',
+  'boardproj',
   'archivedproj'
 ]
 

@@ -5,6 +5,7 @@ import { toolWidth } from './components/lib/placement/widths'
 import { dockTool } from './dockTool'
 import type { LiveTarget } from './components/lib/placement/liveWidth'
 import { TASKS_OPENING } from './components/agents/tasks-modes'
+import { BOARD_OPENING } from './components/board/board-modes'
 
 const WIDE_PANEL = {
   terminal: 'clamp(360px, 100% - 704px, 560px)',
@@ -28,6 +29,7 @@ function openingWidth(o: { forced: boolean; termDocked: boolean; pageDocked: boo
   if (o.forced) return 'var(--panel-w)'
   if (o.termDocked) return WIDE_PANEL.terminal
   if (o.pageDocked) return WIDE_PANEL.browser
+  if (o.tool === 'board') return BOARD_OPENING
   return o.tool === 'tasks' ? TASKS_OPENING : 'var(--panel-w)'
 }
 

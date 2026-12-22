@@ -34,6 +34,7 @@ import { browserPagesEvents } from '../components/browser/state/pages'
 import { browserMenuEvents } from '../components/browser/state/menu'
 import { browserAnnotateEvents } from '../components/browser/state/annotate'
 import { scheduleEvents } from './slices/schedules'
+import { boardEvents } from './slices/board'
 import { toolWindowsEvents } from './slices/tool-windows'
 import { pluginsEvents } from './slices/plugins'
 import { asidesEvents } from './slices/asides'
@@ -54,6 +55,7 @@ export const eventMaps = [
   messagingEvents,
   nestingEvents,
   scheduleEvents,
+  boardEvents,
   notesEvents,
   queueEvents,
   composerEvents,

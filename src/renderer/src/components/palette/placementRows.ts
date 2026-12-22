@@ -9,12 +9,15 @@ import { FILES_RUNGS } from '../../fileviewer/filesPlacement'
 import { REVIEW_RUNGS } from '../review/placement'
 import { TERMINAL_MODES } from '../dock/terminal/terminalTool'
 import { TASKS_MODES } from '../agents/tasks-modes'
+import { BOARD_MODES } from '../board/board-modes'
 import type { Row } from './commandRows'
 
 type AppState = ReturnType<typeof useStore.getState>
 
+type PlacedTool = RailTarget | 'board'
+
 interface Placed {
-  tool: RailTarget
+  tool: PlacedTool
   modes: readonly PlacementMode[]
   place: (s: AppState, m: PlacementMode) => void
 }
@@ -31,10 +34,14 @@ const PLACED: readonly Placed[] = [
   { tool: 'files', modes: FILES_RUNGS, place: (s, m) => (m === 'window' ? s.openFilesWindow() : s.placeFiles(inApp(m))) },
   { tool: 'changes', modes: REVIEW_RUNGS.filter((m) => m !== 'window'), place: (s, m) => s.placeChanges(inApp(m), null) },
   { tool: 'terminal', modes: TERMINAL_MODES.filter((m) => m !== 'bottom'), place: (s, m) => s.placeTerminal(m) },
-  { tool: 'tasks', modes: TASKS_MODES, place: (s, m) => s.placeTasks(m) }
+  { tool: 'tasks', modes: TASKS_MODES, place: (s, m) => s.placeTasks(m) },
+  { tool: 'board', modes: BOARD_MODES, place: (s, m) => s.placeBoard(m) }
 ]
 
-const toolName = (tool: RailTarget): string => (tool === 'tasks' ? getT()('chrome.palette.backgroundTasks') : RAIL_LABEL[tool])
+function toolName(tool: PlacedTool): string {
+  if (tool === 'tasks') return getT()('chrome.palette.backgroundTasks')
+  return tool === 'board' ? getT()('board.title') : RAIL_LABEL[tool]
+}
 
 export function placementRows(s: AppState): Row[] {
   if (s.view !== 'session' || !s.activeId) return []

@@ -12,7 +12,7 @@ import type {
   ToolWindowTool,
   ToolWindowsEvent
 } from '@shared/protocol'
-import type { ToolWindowFrame, ToolWindowFrameStore, ToolWindowHandle, ToolWindowHooks, ToolWindowHost, UsageCounter } from '../ports'
+import type { ToolWindowFocus, ToolWindowFrame, ToolWindowFrameStore, ToolWindowHandle, ToolWindowHooks, ToolWindowHost, UsageCounter } from '../ports'
 import { TOOL_PANEL } from '../analytics/usage-dims'
 import type { ToolWindowSpec } from './tool-window-specs'
 
@@ -83,10 +83,10 @@ export class ToolWindowRegistry {
     return 'raised'
   }
 
-  public raise(tool: ToolWindowTool, scope: ToolScope): boolean {
+  public raise(tool: ToolWindowTool, scope: ToolScope, focus?: ToolWindowFocus): boolean {
     const held = this.held.get(tool)
     if (!held || !isSameToolScope(held.scope, scope)) return false
-    held.handle.raise()
+    held.handle.raise(focus)
     return true
   }
 

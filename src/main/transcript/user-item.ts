@@ -41,7 +41,8 @@ export function userItem(text: string, images: readonly string[], at: { at?: num
       from: { title: peer.name, project: peer.project ?? '' },
       ...(peer.title ? { title: peer.title } : {}),
       ...(peer.needsResponse !== undefined ? { needsResponse: peer.needsResponse } : {}),
-      ...(peer.delivery ? { delivery: peer.delivery } : {})
+      ...(peer.delivery ? { delivery: peer.delivery } : {}),
+      ...(peer.board ? { board: peer.board } : {})
     }
   }
   const { namedPaths: _paths, ...own } = decodeOwnText(text)

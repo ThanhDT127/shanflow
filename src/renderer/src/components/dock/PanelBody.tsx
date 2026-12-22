@@ -7,11 +7,12 @@ import { FilesPane } from '../../fileviewer/FilesPane'
 import { BrowserSurface } from '../browser/BrowserSurface'
 import { DetailsSurface } from '../details/DetailsSurface'
 import { AsidesDock } from '../AsidesView'
+import { BoardPanel } from '../board/BoardPanel'
 import { ToolEdge } from '../lib/placement/ToolEdge'
 import { dockTool } from '../../dockTool'
 import { dockLiveTargets } from '../../dockGeometry'
 
-const OTHER_FACETS: ReadonlySet<string> = new Set(['files', 'browser', 'details', 'asides', 'terminal'])
+const OTHER_FACETS: ReadonlySet<string> = new Set(['files', 'browser', 'details', 'asides', 'terminal', 'board'])
 
 const dockPane = (): HTMLElement | null => document.querySelector('.dock-right > .panel')
 
@@ -36,6 +37,8 @@ export function PanelBody({ reviewDocked, tasksFacet }: { reviewDocked: boolean;
       <DetailsSurface placement="dock" />
     ) : panelFacet === 'asides' ? (
       <AsidesDock />
+    ) : panelFacet === 'board' ? (
+      <BoardPanel placement="dock" />
     ) : (
       <TerminalSurface placement="dock" />
     )

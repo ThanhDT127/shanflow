@@ -6,6 +6,7 @@ import { SentDoc } from './SentDoc'
 import { FoldedToken } from './FoldedToken'
 import { loneToken, splitAtTokens, type UserToken } from './userTokens'
 import { UserQuote } from './UserQuote'
+import { quoted } from '../../lib/user-wire'
 import { renderUserText, useMentionPeers, useResolvedPaths } from './renderUserText'
 
 interface BubbleProps {
@@ -31,7 +32,14 @@ function TextBubble({ text, terminals, tokens = [], raw }: BubbleProps) {
     <>
       {text.split('\n\n').map((run, i) => {
         const lone = tokens[loneToken(run) ?? -1]
-        if (lone?.k === 'quote') return <UserQuote key={i} text={lone.text} />
+        if (lone?.k === 'quote')
+          return raw ? (
+            <p className="ut-p" key={i}>
+              {quoted(lone.text)}
+            </p>
+          ) : (
+            <UserQuote key={i} text={lone.text} />
+          )
         return (
           <p className="ut-p" key={i}>
             {splitAtTokens(run).map((part, j) => (

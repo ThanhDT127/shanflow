@@ -61,7 +61,7 @@ export class CodexSideFork {
     try {
       const rpc = await this.deps.rpc()
       const open = 'thread' in source ? await forkOf(rpc, source.thread) : freshIn(rpc, source.cwd)
-      const tools = await this.deps.appTools.open(sessionId, source.nextStepsOff)
+      const tools = await this.deps.appTools.open(sessionId, { nextStepsOff: source.nextStepsOff })
       try {
         if (signal.aborted) return null
         return await this.askOn(rpc, await open(tools.config), ask, stream)

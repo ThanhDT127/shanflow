@@ -26,6 +26,7 @@ import { STUCK_MCP_SERVERS, mcpGateNeeded, waitForMcpReady } from './mcp-ready'
 import { createTerminalServer } from './terminal-tools'
 import { createComputerServer } from './computer-tools'
 import { createChromeExtServer } from './chrome-ext-tools'
+import { createBoardServer } from './board-tools'
 import { buildTurnOptions, turnSpawnEnv } from './turn/options'
 
 const log = logger('agent/aside-fork')
@@ -75,6 +76,7 @@ export function inertSessionOptions(
       terminal: createTerminalServer(params.appTools, params.sessionId),
       computer: createComputerServer(params.appTools, params.sessionId),
       chromeExt: params.chromeExtension ? createChromeExtServer(params.appTools, params.sessionId) : undefined,
+      board: params.board ? createBoardServer(params.appTools, params.sessionId) : undefined,
       abort,
       onStderr,
       onCompactSummary: () => undefined

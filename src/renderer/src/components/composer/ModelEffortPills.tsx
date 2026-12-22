@@ -57,6 +57,7 @@ function ModelPill({
   const t = useT()
   const supportedModels = useStore((s) => s.supportedModels)
   const ensureSupportedModels = useStore((s) => s.ensureSupportedModels)
+  const recheckClaudeModels = useStore((s) => s.recheckClaudeModels)
   const providers = useStore((s) => s.providers)
   const model = listedModel(useStore(pillModel), supportedModels)
   const newEngine = useStore(newEngineView)
@@ -78,6 +79,7 @@ function ModelPill({
       return
     }
     ensureSupportedModels()
+    if (engine === 'claude') void recheckClaudeModels('outdated')
     const p = parseProviderModel(model).provider
     setProv(p && providers.some((s) => s.id === p && !providerSegmentReason(s)) ? p : null)
   }, [open])

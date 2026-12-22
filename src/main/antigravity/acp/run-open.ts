@@ -3,11 +3,12 @@ import { agyConversationId } from '@shared/antigravity'
 import type { AgentEvent, PermissionMode } from '@shared/protocol'
 import type { Logger } from '../../platform/logger'
 import type { RemoteOpenFacts, StartTurnParams } from '../../ports'
-import { BROWSER_SERVER, CODEX_BUS_SERVER } from '../../app-mcp-names'
+import { BOARD_SERVER, BROWSER_SERVER, CODEX_BUS_SERVER } from '../../app-mcp-names'
 import { AGY_BROWSER_GUIDANCE, AGY_OWN_BROWSER_GUIDANCE } from '../../prompts/browser-guidance'
 import { NEXT_STEP_GUIDANCE } from '../../prompts/next-step-guidance'
 import { EXTERNAL_WORKFLOW_GUIDANCE } from '../../prompts/nested-sessions-guidance'
 import { AGY_PLAN_GUIDANCE } from '../../prompts/plan-guidance'
+import { AGY_BOARD_GUIDANCE } from '../../prompts/board-guidance'
 import { mediaCopier } from '../images'
 import type { PromptLedger } from '../ledger'
 import type { McpServerSpec } from '../step-types'
@@ -36,7 +37,7 @@ export const runCid = (deps: Pick<AcpRunDeps, 'sessions'>, params: StartTurnPara
 export type OpenFacts = Omit<RemoteOpenFacts, 'resume' | 'permissionMode'>
 
 export async function openRequestOf(deps: Pick<AcpRunDeps, 'appTools' | 'where' | 'settings' | 'windows'>, params: OpenFacts, mode: PermissionMode, at: { signal?: AbortSignal; window?: number; mark?: OpenRequest['mark'] } = {}): Promise<OpenRequest> {
-  const specs = await deps.appTools.servers(params.sessionId, params.nextStepsOff === true, params.chromeExtension === true)
+  const specs = await deps.appTools.servers(params.sessionId, params)
   const settings = deps.settings(params)
   const ownVar = params.compactAt === undefined && deps.where.env[AGY_COMPACT_ENV] !== undefined
   const compactAt = ownVar ? undefined : agyStartLimit(params.compactAt, at.window || deps.windows.of(settings.model))
@@ -44,7 +45,8 @@ export async function openRequestOf(deps: Pick<AcpRunDeps, 'appTools' | 'where' 
     AGY_PLAN_GUIDANCE,
     ...(specs.some((s) => s.name === CODEX_BUS_SERVER) ? [EXTERNAL_WORKFLOW_GUIDANCE] : []),
     ...(params.nextStepsOff === true ? [] : [NEXT_STEP_GUIDANCE]),
-    ...browserGuidance(specs, params.chromeExtension === true)
+    ...browserGuidance(specs, params.chromeExtension === true),
+    ...(specs.some((s) => s.name === BOARD_SERVER) ? [AGY_BOARD_GUIDANCE] : [])
   ].join('\n\n')
   return { cwd: params.cwd, dirs: workspacesOf(params).slice(1), specs, where: deps.where, settings, mode, signal: at.signal, compactAt, compactDefault: params.compactAt === undefined, guidance, mark: at.mark }
 }

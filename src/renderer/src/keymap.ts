@@ -147,6 +147,7 @@ export const bindings: Bindings<AppState> = {
   ...Object.fromEntries((['tasks', ...RAIL_ORDER] as RailTarget[]).map((id) => [`rail.${id}`, railKey(id)])),
   workflow: { when: (s) => inSession(s) && !!s.activeId, run: (s) => openWorkflow(s, s.activeId!) },
   newInPanel: { run: newInPanel },
+  board: { when: (s) => !!s.activeId, run: (s) => s.toggleBoardFacet() },
   browserNewPage: { when: (s) => !!s.activeId, run: (s) => newPageIn(s, s.activeId!) },
   messages: { when: inSession, run: (s) => s.setMsgList(!s.msgList) },
   searchAll: { run: openSearch },

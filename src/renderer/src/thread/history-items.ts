@@ -21,6 +21,7 @@ const userItem = (h: Extract<HistoryItem, { kind: 'user' }>, id: string): Thread
   at: h.at,
   checkpointUuid: h.checkpointUuid,
   ...(h.nest ? { nest: h.nest } : {}),
+  ...(h.board ? { board: h.board } : {}),
   ...(h.answer ? { answer: h.answer } : {})
 })
 

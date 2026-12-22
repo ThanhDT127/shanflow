@@ -19,7 +19,7 @@ import { sessionEngine } from '@shared/codex'
 import { remoteOpenFacts, RemoteSyncRouter } from './remote-sync/remote-sync-router'
 import { ForeignTurnAttach } from './turn/foreign-turn'
 import type { WarmParkManager } from './warm/warm-park'
-import { externalEngines, type Ports } from '../ports'
+import { externalEngine, externalEngines, type Ports } from '../ports'
 import type { SessionWatcher } from './session-watcher'
 import type { TurnEngine } from './turn/turn-engine'
 import type { ProjectAdmin } from './project-admin'
@@ -38,6 +38,9 @@ import type { LimitContinue } from './plan/limit-continue'
 import { SessionSweepRegistry } from './session-sweep'
 import { SessionScheduleLauncher } from './schedule/schedule-launcher'
 import { ScheduleCoreRef, type ScheduleSessionCore } from './schedule/schedule-core'
+import type { BoardReviewEnded } from '@shared/board/board-rules'
+import { BoardCoreRef, type BoardCore } from './board/board-core'
+import { answerBoardReview } from './board/board-review-answer'
 import type { ScheduleLauncher } from '../ports'
 
 export { PREWARM_DEBOUNCE_MS, WARM_FLOOR } from './turn/turn-engine'
@@ -72,6 +75,7 @@ export class SessionManager {
   private readonly limitContinue: LimitContinue
   private readonly sweeps = new SessionSweepRegistry()
   private readonly scheduleCore = new ScheduleCoreRef()
+  private readonly boardCore = new BoardCoreRef()
 
   public constructor(
     private emit: (event: AgentEvent) => void,
@@ -86,7 +90,8 @@ export class SessionManager {
       onReviewSignal,
       onTimelinePush,
       sweepSessionState: (id) => this.sweepSessionState(id),
-      scheduleCore: this.scheduleCore
+      scheduleCore: this.scheduleCore,
+      boardCore: this.boardCore
     })
     this.engine = c.engine
     this.statusAuthority = c.statusAuthority
@@ -156,6 +161,14 @@ export class SessionManager {
     this.scheduleCore.current = core
   }
 
+  public connectBoard(core: BoardCore): void {
+    this.boardCore.current = core
+  }
+
+  public boardReviewEnded(_projectId: string, ended: BoardReviewEnded): string | undefined {
+    return answerBoardReview({ messages: this.messages, ports: this.ports }, ended)
+  }
+
   public dispose(): void {
     this.remoteSync.disposeAll()
     this.dropForeignTurns()
@@ -217,9 +230,10 @@ export class SessionManager {
 
   public warmSession(sessionId: string): void {
     const session = this.ports.sessionStore.getSession(sessionId)
-    if (!session || sessionEngine(session) !== 'antigravity' || this.engine.isRunning(sessionId)) return
+    const engine = session && sessionEngine(session)
+    if (!engine || engine === 'claude' || this.engine.isRunning(sessionId)) return
     const facts = remoteOpenFacts(this.ports.sessionStore, this.config, sessionId)
-    if (facts) this.ports.antigravityEngine?.preWarm?.(facts)
+    if (facts) externalEngine(this.ports, engine)?.preWarm?.(facts)
   }
 
   public hasActiveTurnInProject(projectId: string): boolean {

@@ -5,7 +5,7 @@ import type { FileChange } from './changes'
 import type { CompactFacts } from './compaction'
 import type { AgentEngine, BaseEvent } from './domain'
 import type { ModelReroute } from './engines'
-import type { AgentQuestion, InboundDelivery, MessageProvenance, QuestionAnswer, SendOutcome } from './messaging'
+import type { AgentQuestion, BoardReviewNote, InboundDelivery, MessageProvenance, QuestionAnswer, SendOutcome } from './messaging'
 import type { ModelId } from './models'
 import type { FamilyRelation, StoredNestRecord, UserNest } from './nesting'
 import type { FailureKind, TurnNotice } from './notice'
@@ -39,6 +39,7 @@ export type HistoryItem =
       delivery?: InboundDelivery
       work?: ReplayedWork
       nest?: UserNest
+      board?: BoardReviewNote
       answer?: QuestionAnswer
     }
   | { kind: 'nest-record'; id?: string; record: StoredNestRecord }

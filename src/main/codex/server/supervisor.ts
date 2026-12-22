@@ -32,6 +32,7 @@ export interface SpawnedServer {
   closeStdin(): void
   kill(signal: NodeJS.Signals): void
   readonly exited: Promise<ServerExitStatus>
+  stderrTail(): string[]
 }
 
 export interface ClientIdentity {
@@ -166,7 +167,7 @@ export class CodexSupervisor {
       return await this.launch(spec)
     } catch (err) {
       if (!this.isStartupRace(err)) throw toUnavailable(err)
-      log.warn('codex app-server exited 1 during startup; retrying once')
+      log.warn(`codex app-server exited 1 during startup; retrying once${stderrNote((err as StartupExit).stderr)}`)
       return this.launch(spec).catch((retryErr: unknown) => Promise.reject(toUnavailable(retryErr)))
     }
   }
@@ -230,7 +231,7 @@ export class CodexSupervisor {
       return err
     }
     const status = await exitWithin(live.server, STARTUP_EXIT_WAIT_MS)
-    if (status) return new StartupExit(status)
+    if (status) return new StartupExit(status, live.server.stderrTail())
     this.stopServer(live)
     return err
   }
@@ -255,7 +256,7 @@ export class CodexSupervisor {
     live.rpc.close(new Error(`codex app-server exited (code ${status.code}, signal ${status.signal})`))
     if (this.live === live) this.live = undefined
     if (this.handle?.generation === live.generation) this.handle = undefined
-    if (!live.stopRequested) this.crashes.record(status.code, status.signal)
+    if (!live.stopRequested) this.crashes.record(status.code, status.signal, stderrNote(live.server.stderrTail()))
     const crashed = live.stopRequested ? {} : ({ crashed: true } as const)
     const exit: ServerExit = { generation: live.generation, code: status.code, signal: status.signal, phase: live.phase, ...crashed }
     for (const listener of [...this.exitListeners]) listener(exit)
@@ -270,6 +271,8 @@ export class CodexSupervisor {
     this.launchedVersion = version
   }
 }
+
+const stderrNote = (lines: readonly string[]): string => (lines.length ? `; its last error output:\n${lines.join('\n')}` : '')
 
 const shuttingDown = (): CodexUnavailableError => new CodexUnavailableError('spawn-failed', 'the Codex engine is shutting down')
 

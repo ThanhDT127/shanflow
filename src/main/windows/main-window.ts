@@ -12,6 +12,7 @@ import { OpenGateLedger } from './open-gate-ledger'
 import { onViewerWindows } from './viewer-windows'
 import { routeAppCommands } from '../menu/app-command'
 import { mainT } from '../i18n/main-translator'
+import { ShownSession } from './shown-session'
 
 const rlog = logger('renderer')
 const wlog = logger('window')
@@ -36,6 +37,7 @@ const emitGate = new EmitGate(
 
 const liveTasks = new LiveTaskLedger()
 const openGates = new OpenGateLedger()
+export const shownSession = new ShownSession()
 
 let shapeEvent = (event: AgentEvent): AgentEvent => event
 
@@ -169,6 +171,7 @@ function sampleRendererMemory(): void {
 
 function onRendererGone(details: Electron.RenderProcessGoneDetails): void {
   emitGate.suspend()
+  shownSession.set(null)
   rlog.error(`render process gone: reason=${details.reason} exitCode=${details.exitCode} ${memoryNote(rendererMemory, Date.now())}`)
   rendererMemory = undefined
   if (details.reason === 'clean-exit') return
@@ -226,12 +229,14 @@ export function createWindow(): void {
     clearInterval(memoryTimer)
     mainWindow = null
     emitGate.close()
+    shownSession.set(null)
     hooks.onClosed()
   })
   let loaded = false
   mainWindow.webContents.on('did-start-navigation', (details) => {
     if (isRendererReload(details)) {
       emitGate.suspend()
+      shownSession.set(null)
       if (loaded) hooks.onRendererReload()
       loaded = true
     }

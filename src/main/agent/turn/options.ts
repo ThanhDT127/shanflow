@@ -26,6 +26,7 @@ import { BROWSER_TOOL_RULE, CHROME_TOOL_RULE } from '../browser-tools'
 import { TERMINAL_TOOL_RULE } from '../terminal-tools'
 import { COMPUTER_SUBAGENT_GUARD, COMPUTER_TOOL_RULE } from '../computer-tools'
 import { CHROME_EXT_SUBAGENT_GUARD, CHROME_EXT_TOOL_RULE } from '../chrome-ext-tools'
+import { BOARD_TOOL_RULE } from '../board-tools'
 import type { createMessageBus } from '../message-bus'
 import type { StartTurnParams } from '../types'
 import { cachePrefixOptions } from './cache-prefix'
@@ -43,6 +44,7 @@ export interface TurnOptionDeps {
   terminal?: McpSdkServerConfigWithInstance | undefined
   computer?: McpSdkServerConfigWithInstance | undefined
   chromeExt?: McpSdkServerConfigWithInstance | undefined
+  board?: McpSdkServerConfigWithInstance | undefined
   abort: AbortController
   onStderr: (chunk: string) => void
   onCompactSummary: (summary: string) => void
@@ -70,7 +72,7 @@ function elicitation(params: StartTurnParams): { onElicitation?: OnElicitation }
   return { onElicitation }
 }
 
-type AppServers = Record<'diagram' | 'browser' | 'terminal' | 'computer' | 'chrome' | 'chromeExt', boolean>
+type AppServers = Record<'diagram' | 'browser' | 'terminal' | 'computer' | 'chrome' | 'chromeExt' | 'board', boolean>
 
 function allowRules(servers: AppServers): string[] {
   return [
@@ -90,7 +92,8 @@ function allowRules(servers: AppServers): string[] {
     ...(servers.terminal ? [TERMINAL_TOOL_RULE] : []),
     ...(servers.computer ? [COMPUTER_TOOL_RULE] : []),
     ...(servers.chrome ? [CHROME_TOOL_RULE] : []),
-    ...(servers.chromeExt ? [CHROME_EXT_TOOL_RULE] : [])
+    ...(servers.chromeExt ? [CHROME_EXT_TOOL_RULE] : []),
+    ...(servers.board ? [BOARD_TOOL_RULE] : [])
   ]
 }
 
@@ -120,7 +123,7 @@ function flagSettings(params: StartTurnParams): NonNullable<Options['settings']>
 }
 
 export function buildTurnOptions(params: StartTurnParams, deps: TurnOptionDeps): Options {
-  const { bypass, sdkModel, canUseTool, messageBus, browser, terminal, computer, chromeExt, abort, onStderr } = deps
+  const { bypass, sdkModel, canUseTool, messageBus, browser, terminal, computer, chromeExt, board, abort, onStderr } = deps
   const check = params.checkDiagram
   return {
     ...cachePrefixOptions({
@@ -132,6 +135,7 @@ export function buildTurnOptions(params: StartTurnParams, deps: TurnOptionDeps):
       terminal,
       computer,
       chromeExt,
+      board,
       disallowedTools: params.disallowedMcpTools,
       skills: params.skills,
       chrome: !!params.chrome,
@@ -141,7 +145,7 @@ export function buildTurnOptions(params: StartTurnParams, deps: TurnOptionDeps):
     permissionMode: (bypass ? 'bypassPermissions' : params.permissionMode) as NonNullable<Options['permissionMode']>,
     canUseTool,
     ...elicitation(params),
-    allowedTools: allowRules({ diagram: !!check, browser: !!browser, terminal: !!terminal, computer: !!computer, chrome: !!params.chrome, chromeExt: !!chromeExt }),
+    allowedTools: allowRules({ diagram: !!check, browser: !!browser, terminal: !!terminal, computer: !!computer, chrome: !!params.chrome, chromeExt: !!chromeExt, board: !!board }),
     includePartialMessages: true,
     agentProgressSummaries: true,
     abortController: abort,

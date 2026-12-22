@@ -45,5 +45,7 @@ export async function runToolAct(set: StoreSet, get: StoreGet, act: ToolAct): Pr
       return redirectFromWindow(set, get, act.sessionId, act.taskId)
     case 'tasks-open':
       return get().showAgentStack(act.stack)
+    case 'open-session':
+      return
   }
 }

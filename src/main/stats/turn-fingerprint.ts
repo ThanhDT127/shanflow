@@ -74,6 +74,7 @@ export function turnConfigFingerprint(cfg: TurnConfig): string {
     ...(cfg.chrome ? { chrome: true } : {}),
     ...(cfg.chromeExtension ? { chromeExtension: true } : {}),
     ...(cfg.nextStepsOff ? { nextStepsOff: true } : {}),
+    ...(cfg.board ? { board: true } : {}),
     ...(cfg.engine !== 'claude' ? { engine: cfg.engine } : {})
   })
 }

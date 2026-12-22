@@ -5,15 +5,17 @@ import { startToolPush } from './toolPush'
 import { TerminalWindowApp } from './terminal/TerminalWindowApp'
 import { BrowserWindowApp } from './browser/BrowserWindowApp'
 import { TasksWindowApp } from './tasks/TasksWindowApp'
+import { BoardWindowApp } from './board/BoardWindowApp'
 
-export type HostedTool = Extract<ToolWindowTool, 'terminal' | 'browser' | 'tasks'>
+export type HostedTool = Extract<ToolWindowTool, 'terminal' | 'browser' | 'tasks' | 'board'>
 
-export const HOSTED_TOOLS: readonly HostedTool[] = ['terminal', 'browser', 'tasks']
+export const HOSTED_TOOLS: readonly HostedTool[] = ['terminal', 'browser', 'tasks', 'board']
 
 export function ToolWindowRoot({ tool }: { tool: HostedTool }): React.JSX.Element {
   const [scope, setScope] = useState<ToolScope | null>(null)
   useEffect(() => startToolPush(setScope), [])
   if (tool === 'terminal') return <TerminalWindowApp scope={scope} />
   if (tool === 'browser') return <BrowserWindowApp scope={scope} />
+  if (tool === 'board') return <BoardWindowApp scope={scope} />
   return <TasksWindowApp scope={scope} />
 }

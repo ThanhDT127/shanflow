@@ -14,6 +14,7 @@ import { FileLinkMenuContext } from './components/thread/prose/useFileMenu'
 import { GitFilesFromStore } from './components/lib/GitFilesFromStore'
 import { restoreToolWidths } from './components/lib/placement/widths'
 import { bindKeepAwake } from './store/keep-awake'
+import { bindShownSession } from './store/shown-session'
 import { bindUsageWatch } from './store/usage-watch'
 import { bindSideSlot } from './store/side-slot'
 import { bindWebLinkCopy } from './components/thread/prose/webCopy'
@@ -28,6 +29,7 @@ import './review/reader/reader.css'
 await initI18n()
 ;(window as unknown as { store: typeof useStore }).store = useStore
 bindKeepAwake(useStore)
+bindShownSession(useStore)
 bindUsageWatch(useStore)
 bindSideSlot(useStore)
 bindWebLinkCopy()

@@ -70,7 +70,6 @@ export class AntigravityEngine implements ExternalEnginePort, CrossAgentRunner {
   private readonly asides: AcpAsides
   private readonly crossAgents: AcpCrossAgents
   private readonly updater: AgyUpdater
-  private updateKicked = false
   private readonly runs = new Set<AcpRun>()
   private readonly spentBySession = new Map<string, number>()
   private readonly probeDir: string
@@ -100,14 +99,12 @@ export class AntigravityEngine implements ExternalEnginePort, CrossAgentRunner {
     const imports = new AgyImports({ dataDir, summaries: new AgySummaries(dataDir), own, record, ledgers: this.ledgers })
     this.records = new TurnRecords(saveDir)
     this.appTools = new AgyAppTools(deps.appTools)
-    this.updater = new AgyUpdater({ spawn: (argv) => this.inProbeDir(argv) })
+    this.updater = new AgyUpdater({ spawn: (argv) => this.inProbeDir(argv), idleMs: over.updateIdleMs, updated: () => void this.signIn.check('restart') })
     this.signIn = new AcpAuth({
       locate: () => this.locate(),
-      spawn: (path) => {
-        this.keepCurrent()
-        return over.spawn ?? spawnAgy(path)
-      },
+      spawn: (path) => (argv, env, cwd) => this.updater.track((over.spawn ?? spawnAgy(path))(argv, env, cwd)),
       update: () => this.updater.update(),
+      keepCurrent: () => this.updater.want(),
       env: deps.env,
       table,
       clientInfo,
@@ -227,6 +224,7 @@ export class AntigravityEngine implements ExternalEnginePort, CrossAgentRunner {
 
   public dispose(): Promise<void> | undefined {
     this.sessionRemote.dispose()
+    this.updater.dispose()
     const probe = this.signIn.dispose()
     const busy = this.sessions.active || this.runs.size > 0 || this.asides.active || this.crossAgents.active
     for (const run of [...this.runs]) run.kill()
@@ -253,14 +251,6 @@ export class AntigravityEngine implements ExternalEnginePort, CrossAgentRunner {
     return locateAgy({ setting: undefined, env: deps.env, devOverrides, platform: deps.platformName ?? process.platform, home: deps.env.HOME ?? homedir() }, deps.overrides?.exists)
   }
 
-  private keepCurrent(): void {
-    if (this.updateKicked) return
-    this.updateKicked = true
-    void this.updater.update().then((outcome) => {
-      if (outcome === 'updated') void this.signIn.check('restart')
-    })
-  }
-
   private inProbeDir(argv: string[]): ReturnType<SpawnAgy> {
     mkdirSync(this.probeDir, { recursive: true })
     return this.spawn(argv, acpEnv(this.deps.env), this.probeDir)
@@ -269,7 +259,7 @@ export class AntigravityEngine implements ExternalEnginePort, CrossAgentRunner {
   private spawn(argv: string[], env: NodeJS.ProcessEnv, cwd: string): ReturnType<SpawnAgy> {
     const located = this.locate()
     if (located.kind === 'missing') throw new Error(`agy isn’t installed (${located.reason}).`)
-    if (argv[0] === 'acp') this.keepCurrent()
-    return (this.deps.overrides?.spawn ?? spawnAgy(located.path))(argv, env, cwd)
+    if (argv[0] === 'acp') this.updater.want()
+    return this.updater.track((this.deps.overrides?.spawn ?? spawnAgy(located.path))(argv, env, cwd))
   }
 }

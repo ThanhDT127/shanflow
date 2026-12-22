@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { decodeOwnText } from './user-item'
-import type { MessageProvenance, SentPageNote, TerminalOutputPart, UserNest, WakeTask } from '@shared/protocol'
+import type { BoardReviewNote, MessageProvenance, SentPageNote, TerminalOutputPart, UserNest, WakeTask } from '@shared/protocol'
 import { extractText } from '../tool-format'
 import { imageDataUrl } from './image-blocks'
 import { isTaskNotification, wakeTasksFromText } from './wake'
@@ -61,6 +61,7 @@ export interface ClassifiedUserFrame {
   title?: string
   needsResponse?: boolean
   nest?: UserNest
+  board?: BoardReviewNote
   framed?: ClassifiedUserFrame[]
   carried?: ClassifiedUserFrame
   wake?: WakeTask[]
@@ -126,7 +127,8 @@ function appPrompt(text: string): ClassifiedUserFrame | null {
     from: { title: frame.name, project: frame.project ?? '' },
     ...(frame.title ? { title: frame.title } : {}),
     ...(frame.needsResponse !== undefined ? { needsResponse: frame.needsResponse } : {}),
-    ...(frame.delivery ? { delivery: frame.delivery } : {})
+    ...(frame.delivery ? { delivery: frame.delivery } : {}),
+    ...(frame.board ? { board: frame.board } : {})
   })
 }
 

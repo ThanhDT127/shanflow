@@ -23,6 +23,7 @@ export type DocSeg =
   | { k: 'fref'; path: string; kind: 'file' | 'folder'; root?: string | undefined }
   | { k: 'ref'; id: string }
   | ({ k: 'term' } & TerminalTag)
+  | { k: 'board'; number: number; title: string }
 
 export interface ComposerDoc {
   segs: DocSeg[]

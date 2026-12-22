@@ -3,6 +3,7 @@ import type { CanUseTool, PermissionResult } from '@anthropic-ai/claude-agent-sd
 import type { PermissionMode } from '@shared/protocol'
 import {
   CHROME_EXT_TOOL_PREFIX,
+  isBoardTool,
   CROSS_AGENT_TOOL,
   START_WORKFLOW_TOOL,
   DELETE_SCHEDULE_TOOL,
@@ -74,7 +75,7 @@ function waitedOutNotice(toolName: string, outcome: Pick<PermissionOutcome, 'tim
 }
 
 function isSelfGated(toolName: string): boolean {
-  return isBrowserTool(toolName) || isTerminalTool(toolName) || isComputerTool(toolName) || toolName.startsWith(CHROME_EXT_TOOL_PREFIX)
+  return isBrowserTool(toolName) || isTerminalTool(toolName) || isComputerTool(toolName) || toolName.startsWith(CHROME_EXT_TOOL_PREFIX) || isBoardTool(toolName)
 }
 
 export function createCanUseTool(params: StartTurnParams, getPermissionMode: () => PermissionMode): CanUseTool {

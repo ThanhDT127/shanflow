@@ -25,6 +25,7 @@ import { stopChildToolServer } from '../lineage/stop-child-tool'
 import type { RunCallbackParts } from './run-callbacks'
 import { ScheduleCoreRef } from '../schedule/schedule-core'
 import { scheduleToolServer } from '../schedule/schedule-tools'
+import { boardToolServer } from '../board/board-tools'
 import { codeReviewToolServer } from './code-review-tool'
 import { nextStepToolServer } from './next-step-tool'
 import { planToolServer } from './plan-tool'
@@ -38,7 +39,7 @@ const CARD_URL_CHARS = 1000
 type SessionOf = (sessionId: string) => Session | undefined
 
 export function appToolServers(
-  seams: Pick<TurnSeams, 'messaging' | 'gates' | 'schedules'> & Partial<Pick<TurnSeams, 'emit' | 'events' | 'stopTurn' | 'status'>>,
+  seams: Pick<TurnSeams, 'messaging' | 'gates' | 'schedules'> & Partial<Pick<TurnSeams, 'emit' | 'events' | 'stopTurn' | 'status' | 'board'>>,
   ports: Pick<Ports, 'browser' | 'terminals' | 'bashRules' | 'sessionStore' | 'projectStore' | 'transcripts' | 'nestRecords'> &
     Partial<Pick<Ports, 'diagramValidator' | 'computer' | 'computerHost' | 'chromeExtension' | 'settings' | 'usage'>>,
   config: Pick<TurnConfigResolver, 'effectiveOptions'>,
@@ -97,10 +98,8 @@ export function appToolServers(
   const titleOf = (id: string): string => session(id)?.title ?? 'another conversation'
   const computer = computerServer(seams, ports, { titleOf, engineOf, modeOf })
   const chrome = chromeServer(seams, ports, { titleOf, modeOf })
-  return [
-    bus,
-    ...[browser, terminals, diagram, computer, chrome].filter((server): server is AppToolServer => !!server)
-  ]
+  const board = seams.board && boardToolServer({ core: seams.board, sessions: ports.sessionStore })
+  return [bus, ...[browser, terminals, diagram, computer, chrome, board].filter((server): server is AppToolServer => !!server)]
 }
 
 function chromeServer(

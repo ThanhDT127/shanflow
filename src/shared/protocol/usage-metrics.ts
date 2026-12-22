@@ -22,7 +22,8 @@ export const USAGE_DIMENSIONS = {
     'scheduled-tasks',
     'settings',
     'palette',
-    'search'
+    'search',
+    'board'
   ],
   placement: ['docked', 'float', 'full', 'window'],
   fork: ['same-engine', 'other-engine', 'compaction'],

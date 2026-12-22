@@ -50,8 +50,14 @@ function explicit(path: string, source: 'setting' | 'env', exists: FileExists): 
 
 function findOnPath(name: string, input: Pick<LocateInput, 'env' | 'platform'>, exists: FileExists): string | undefined {
   const api = pathApi(input.platform)
-  const dirs = (input.env.PATH ?? '').split(api.delimiter).filter(Boolean)
+  const dirs = (pathOf(input) ?? '').split(api.delimiter).filter(Boolean)
   return dirs.map((dir) => api.join(dir, name)).find(exists)
+}
+
+function pathOf({ env, platform }: Pick<LocateInput, 'env' | 'platform'>): string | undefined {
+  if (platform !== 'win32') return env.PATH
+  const key = Object.keys(env).find((k) => k.toUpperCase() === 'PATH')
+  return key ? env[key] : undefined
 }
 
 function usualDirs({ platform, env, home }: LocateInput): string[] {

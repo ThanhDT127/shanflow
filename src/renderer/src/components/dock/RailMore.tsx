@@ -9,6 +9,7 @@ import { trace } from '../lib/trace'
 import { useT } from '../../i18n'
 import { SwitchMark } from '../controls'
 import { openRepo, starGlyph } from '../growth/StarAsk'
+import { BoardMoreRow } from '../board/BoardMoreRow'
 
 const log = trace('dock')
 
@@ -65,6 +66,7 @@ export function RailMore({ railRef, onClosed }: { railRef: React.RefObject<HTMLE
             {t('files.tasks.title')}
             <span className="key">{chordLabel('rail.tasks')}</span>
           </button>
+          <BoardMoreRow onPick={close} />
           <div className="rail-div" />
           <button
             className="ka"

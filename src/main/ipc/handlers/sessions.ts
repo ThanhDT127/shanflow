@@ -80,7 +80,7 @@ export function sessionHandlers(
     getSubAgentEffort: (sessionId: string, agentId: string) => ctx.manager.reads.getSubAgentEffort(sessionId, agentId),
     getUsage: (sessionId: string) => ctx.manager.reads.getUsage(sessionId),
     getSupportedModels: () => ctx.supportedModels(),
-    recheckClaudeModels: () => ctx.recheckClaudeModels(),
+    recheckClaudeModels: (only?: 'outdated') => ctx.recheckClaudeModels(only),
     repairSession: (sessionId: string) => ctx.manager.reads.repairSession(sessionId),
     getPlanUsage: () => ctx.manager.planUsageReader.read(),
     getSavedPlanUsage: async () => ctx.manager.planUsageReader.saved(),

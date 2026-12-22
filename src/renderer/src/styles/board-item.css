@@ -1,0 +1,396 @@
+/* Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0. */
+.bdi {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  container-type: inline-size;
+}
+.bdi-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+}
+.bdi-name .num {
+  color: var(--text-3);
+  font-weight: var(--fw-regular);
+  font-variant-numeric: tabular-nums;
+}
+.bdi-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  height: 38px;
+  padding: 0 6px 0 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+.bdi-head .bdi-name {
+  flex: 1;
+}
+.bdi-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.bdi-body {
+  padding: 12px 16px 32px;
+}
+.bdi-meta {
+  color: var(--text-3);
+}
+
+.bdi-who {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  margin-top: 8px;
+  border-radius: var(--r-2);
+  background: var(--ctl-fill);
+}
+.bdi-who:hover {
+  background: var(--ctl-fill-hover);
+}
+.bdi-whoname,
+.bdi-whopick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+.bdi-whoname {
+  min-width: 0;
+  padding: 0 4px 0 8px;
+}
+.bdi-whonm {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bdi-whopick {
+  flex: 1;
+  justify-content: flex-end;
+  padding: 0 8px;
+  color: var(--text-3);
+}
+.bdi-nobody {
+  color: var(--text-3);
+}
+.bdi-g {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.bdi-whopick .bdi-g {
+  width: 12px;
+  height: 12px;
+}
+
+.bdi-desc {
+  margin-top: 10px;
+}
+.bdi-desc p {
+  margin: 0;
+  color: var(--text-2);
+  line-height: var(--lh-ui);
+  white-space: pre-wrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.bdi-desc p.open {
+  display: block;
+}
+.bdi-fold {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.bdi-fold:hover {
+  color: var(--text);
+}
+
+.bdi-rev {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 14px -4px 0;
+  padding: 10px 10px 10px 12px;
+  border-radius: var(--r-3);
+  background: color-mix(in srgb, var(--need) 7%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--need) 22%, var(--border));
+}
+.bdi-revtop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bdi-revw {
+  flex: 1;
+  min-width: 10ch;
+  color: var(--text);
+}
+.bdi-revacts {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+@container (max-width: 520px) {
+  .bdi-revw {
+    flex-basis: calc(100% - 20px);
+  }
+  .bdi-revacts {
+    width: 100%;
+    margin-top: 4px;
+  }
+  .bdi-revacts .btn {
+    flex: 1;
+    justify-content: center;
+  }
+}
+.bdi-sendback {
+  margin-top: 10px;
+}
+.bdi-sendback textarea.field {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 64px;
+  resize: vertical;
+  font: inherit;
+  line-height: var(--lh-ui);
+}
+.bdi-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+.bdi-quiet {
+  margin-top: 14px;
+  color: var(--text-2);
+}
+
+.bdi-sh {
+  margin: 22px 0 6px;
+  color: var(--text-3);
+}
+.bdi-line {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.bdi-st {
+  position: relative;
+  padding: 0 0 12px 24px;
+}
+.bdi-st::before {
+  content: '';
+  position: absolute;
+  left: 6.5px;
+  top: 18px;
+  bottom: -2px;
+  width: 1px;
+  background: var(--border);
+}
+.bdi-st:last-child::before {
+  display: none;
+}
+.bdi-st > .bd-mark {
+  position: absolute;
+  left: 0;
+  top: 3px;
+  width: 14px;
+  height: 14px;
+}
+.bdi-sth {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-height: 20px;
+  padding-right: 30px;
+}
+.bdi-sth b {
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+}
+.bdi-st.later .bdi-sth b,
+.bdi-st.skipped .bdi-sth b {
+  color: var(--text-3);
+  font-weight: var(--fw-regular);
+}
+.bdi-m {
+  color: var(--text-3);
+}
+.bdi-s {
+  color: var(--text-2);
+}
+.bdi-s.need {
+  color: var(--need);
+}
+.bdi-stmore {
+  position: absolute;
+  top: -4px;
+  right: 0;
+  visibility: hidden;
+}
+.bdi-st:hover .bdi-stmore,
+.bdi-stmore[aria-expanded='true'],
+.bdi-stmore:focus-visible {
+  visibility: visible;
+}
+
+.bdi-note {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 6px;
+}
+.bdi-out {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  min-width: 0;
+  padding: 0 8px;
+  margin: 0 -8px;
+  border: 0;
+  border-radius: var(--r-2);
+  background: none;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+}
+button.bdi-out:not(:disabled) {
+  cursor: pointer;
+}
+button.bdi-out:not(:disabled):hover {
+  background: var(--surface-hover);
+}
+.bdi-out > svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--text-2);
+}
+.bdi-path {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+}
+.bdi-path::before {
+  content: '\200E';
+}
+.bdi-sha {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+  color: var(--text-2);
+}
+.bdi-sub,
+.bdi-from {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-2);
+}
+.bdi-from {
+  color: var(--text-3);
+}
+.bdi-bad {
+  color: var(--danger);
+}
+.bdi-txt {
+  margin: 2px 0 4px;
+  color: var(--text-2);
+  line-height: var(--lh-ui);
+  white-space: pre-wrap;
+}
+.bdi-quote {
+  margin: 6px 0 4px;
+  padding: 2px 0 2px 10px;
+  border-left: 2px solid var(--border-strong);
+}
+.bdi-quote p {
+  margin: 0;
+  color: var(--text);
+  line-height: var(--lh-ui);
+  white-space: pre-wrap;
+}
+.bdi-by {
+  margin-top: 2px;
+  color: var(--text-3);
+}
+
+.bdi-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% + 16px);
+  min-height: 28px;
+  padding: 0 8px;
+  margin: 0 -8px;
+  border: 0;
+  border-radius: var(--r-2);
+  background: none;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.bdi-link:hover {
+  background: var(--surface-hover);
+}
+.bdi-link > .bdi-g {
+  color: var(--text-2);
+}
+.bdi-link .bdi-m {
+  margin-left: auto;
+  flex: none;
+}
+.bdi-hist {
+  display: flex;
+  flex-direction: column;
+}
+.bdi-h {
+  display: flex;
+  gap: 10px;
+  min-height: 26px;
+  align-items: baseline;
+  color: var(--text-2);
+}
+.bdi-t {
+  width: 28px;
+  flex: none;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.bdi-hwho {
+  color: var(--text);
+  white-space: nowrap;
+}
+.bdi-sec > .bdi-fold {
+  margin-top: 4px;
+}

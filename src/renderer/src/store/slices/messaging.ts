@@ -168,7 +168,8 @@ export const messagingEvents: EventHandlers<
       ...(e.title ? { title: e.title } : {}),
       ...(e.needsResponse !== undefined ? { needsResponse: e.needsResponse } : {}),
       ...(e.delivery ? { delivery: e.delivery } : {}),
-      ...(e.nest ? { nest: e.nest } : {})
+      ...(e.nest ? { nest: e.nest } : {}),
+      ...(e.board ? { board: e.board } : {})
     })
     if (!e.nest || e.nest.kind === 'brief') set((s) => requestSnap(s, sid))
     if (cid) set((s) => trackSteer(s, sid, cid, { text: e.body }))

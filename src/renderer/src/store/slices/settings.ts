@@ -122,6 +122,7 @@ export interface SettingsSlice {
   listOutputStyles(sessionId: string): Promise<string[]>
   refreshAccount(): Promise<void>
   ensureSupportedModels(): Promise<void>
+  recheckClaudeModels(only?: 'outdated'): Promise<void>
   setSupportedModels(models: SupportedModel[]): void
   setProviderKey(provider: ProviderId, key: string): Promise<void>
   clearProviderKey(provider: ProviderId): Promise<void>
@@ -245,6 +246,14 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
       if (modelGap(get()) !== 'engine') return
       await sleep(ms)
       await fetchSupportedModels(get)
+    }
+  },
+  async recheckClaudeModels(only) {
+    try {
+      const models = await api.recheckClaudeModels(only)
+      if (models.length > 0) get().setSupportedModels(models)
+    } catch (err) {
+      log.warn('recheckClaudeModels-failed', { err: String(err) })
     }
   },
   setSupportedModels: (models) => {

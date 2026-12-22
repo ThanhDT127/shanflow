@@ -21,4 +21,5 @@ export interface OsApi {
   openInBrowser(path: string): Promise<void>
   getAccount(): Promise<AccountFacts>
   setKeepAwake(on: boolean): Promise<void>
+  setShownSession(sessionId: string | null): Promise<void>
 }

@@ -44,11 +44,12 @@ import { UsageStatsCache } from './stats/usage-stats-cache'
 import { readFileForViewer, resolveWithin } from './file-viewer/file-viewer'
 import { ChangesWatchers } from './changes/changes-watcher'
 import { LocalHistoryCapture, defaultLocalHistoryGit } from './history/local-history'
-import { emit, getMainWindow, hasLiveMainWindow, observeForPhone, pushPtyData, reopenMainWindow, showSession, wireMainWindow } from './windows/main-window'
+import { emit, getMainWindow, hasLiveMainWindow, observeForPhone, pushPtyData, reopenMainWindow, shownSession, showSession, wireMainWindow } from './windows/main-window'
 import { wireImages } from './boot/tool-images-wiring'
 import { ToolWindowRegistry } from './windows/tool-windows'
 import { TOOL_WINDOW_SPECS } from './windows/tool-window-specs'
 import { wireSchedules } from './boot/schedule-wiring'
+import { wireBoard } from './boot/board-wiring'
 import { electronTurnNotices } from './platform/turn-notices'
 import { followThemeOnTitleBars } from './windows/window-shared'
 import { installAppMenu, refreshAppMenu } from './menu/install-menu'
@@ -130,10 +131,8 @@ ports.folders = {
   },
   projectRemoved: (projectId) => terminalManager.closeIn(projectId)
 }
-
 const usageCache = new UsageStatsCache(join(app.getPath('userData'), 'usage-stats-cache.json'), app.getVersion())
 const quitGate = new QuitGate()
-
 const rendererGone = (): void => {
   terminalManager.detachWhere((projectId) => !terminalWindow.drawsProject(projectId))
   watchRegistry.releaseAll()
@@ -200,6 +199,7 @@ const ctx: HandlerContext = {
   terminalManager,
   smartRuns,
   schedules: schedules.ipc,
+  ...wireBoard({ store: ports.boards!, emit, shownSession, manager, toolWindows }),
   remoteSync: manager.remote,
   updates,
   analytics,
@@ -227,7 +227,7 @@ const ctx: HandlerContext = {
   preWarmEnabled: process.env.E2E_HEADLESS !== '1',
   ...modelCatalog(ports, {
     claude: () => getSupportedModels(homedir(), ports.planUsage).finally(claudeSignedIn),
-    recheckClaude: () => refreshClaudeCatalog(homedir(), ports.planUsage).finally(claudeSignedIn),
+    recheckClaude: (only) => refreshClaudeCatalog(homedir(), ports.planUsage, only).finally(claudeSignedIn),
     providers: () => ports.providers.supportedModelEntries()
   }),
   contextStats: (filters) => getContextStats(ports.sessionStore, ports.projectStore, filters),

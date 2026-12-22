@@ -1,19 +1,27 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { BROWSER_SERVER, CHROME_EXT_SERVER, CODEX_BUS_SERVER, COMPUTER_SERVER, TERMINAL_SERVER } from '../../app-mcp-names'
+import { BOARD_SERVER, BROWSER_SERVER, CHROME_EXT_SERVER, CODEX_BUS_SERVER, COMPUTER_SERVER, TERMINAL_SERVER } from '../../app-mcp-names'
 import type { AppToolEndpoint, AppToolLease } from '../../ports'
 import type { JsonValue } from '../server/protocol/serde_json/JsonValue'
 
-export function appToolsConfig(lease: AppToolLease, nextStepsOff = false, chromeExtension = false): Record<string, JsonValue> {
+export interface AppToolFlags {
+  readonly nextStepsOff?: boolean | undefined
+  readonly chromeExtension?: boolean | undefined
+  readonly board?: boolean | undefined
+}
+
+export function appToolsConfig(lease: AppToolLease, flags: AppToolFlags = {}): Record<string, JsonValue> {
   const browser = lease.endpointFor(BROWSER_SERVER)
   const terminal = lease.endpointFor(TERMINAL_SERVER)
   const computer = lease.endpointFor(COMPUTER_SERVER)
-  const chrome = chromeExtension ? lease.endpointFor(CHROME_EXT_SERVER) : undefined
+  const chrome = flags.chromeExtension ? lease.endpointFor(CHROME_EXT_SERVER) : undefined
+  const board = flags.board ? lease.endpointFor(BOARD_SERVER) : undefined
   return {
-    ...busServerConfig(lease.endpoint, nextStepsOff),
+    ...busServerConfig(lease.endpoint, flags.nextStepsOff === true),
     ...(browser ? browserServerConfig(browser) : {}),
     ...(terminal ? terminalServerConfig(terminal) : {}),
     ...(computer ? computerServerConfig(computer) : {}),
-    ...(chrome ? selfGatedServer(CHROME_EXT_SERVER, chrome) : {})
+    ...(chrome ? selfGatedServer(CHROME_EXT_SERVER, chrome) : {}),
+    ...(board ? selfGatedServer(BOARD_SERVER, board, { omit_tools_from: ['deferred'] }) : {})
   }
 }
 
@@ -56,7 +64,7 @@ export function computerServerConfig(endpoint: AppToolEndpoint): Record<string, 
   return selfGatedServer(COMPUTER_SERVER, endpoint)
 }
 
-function selfGatedServer(name: string, endpoint: AppToolEndpoint): Record<string, JsonValue> {
+function selfGatedServer(name: string, endpoint: AppToolEndpoint, listed: Record<string, JsonValue> = {}): Record<string, JsonValue> {
   return {
     [`mcp_servers.${name}`]: {
       url: endpoint.url,
@@ -65,7 +73,8 @@ function selfGatedServer(name: string, endpoint: AppToolEndpoint): Record<string
       required: false,
       startup_timeout_sec: 10,
       tool_timeout_sec: 86_400,
-      default_tools_approval_mode: 'approve'
+      default_tools_approval_mode: 'approve',
+      ...listed
     }
   }
 }

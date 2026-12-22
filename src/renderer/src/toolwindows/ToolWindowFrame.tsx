@@ -12,7 +12,8 @@ const TOOL_NAME: Record<ToolWindowTool, MessageKey> = {
   changes: 'files.tool.changes',
   terminal: 'files.terminal.title',
   browser: 'files.browser.title',
-  tasks: 'files.tasks.title'
+  tasks: 'files.tasks.title',
+  board: 'board.title'
 }
 
 export function ToolWindowFrame({

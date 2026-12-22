@@ -91,6 +91,7 @@ type RailState = Pick<
   | 'termBottom'
   | 'detailsAt'
   | 'tasksAt'
+  | 'boardAt'
   | 'asides'
   | 'asidePlacement'
 >
@@ -101,7 +102,8 @@ const FULLS: readonly (readonly [PanelFacet, (s: RailState) => boolean])[] = [
   ['terminal', (s) => s.termAt === 'full'],
   ['details', (s) => s.detailsAt === 'full'],
   ['files', filesFullShown],
-  ['tasks', (s) => s.tasksAt === 'full']
+  ['tasks', (s) => s.tasksAt === 'full'],
+  ['board', (s) => s.boardAt === 'full']
 ]
 
 export function fullFacets(s: RailState): PanelFacet[] {
@@ -125,6 +127,7 @@ const FLOATS: readonly (readonly [PanelFacet, (s: RailState) => boolean])[] = [
   ['changes', (s) => s.reviewFloat],
   ['files', (s) => s.filesAt === 'float'],
   ['tasks', (s) => s.tasksAt === 'float'],
+  ['board', (s) => s.boardAt === 'float'],
   ['asides', (s) => s.asidePlacement === 'float' && !!s.activeId && !!s.asides[s.activeId]?.open]
 ]
 
@@ -163,7 +166,7 @@ export function shownPanel(s: SideState): { facet: PanelFacet; at: ShownAt } | n
 
 export function sideFree(s: RailState): boolean {
   const overUp =
-    s.termAt != null || s.detailsAt != null || s.tasksAt != null || s.reviewFloat || s.filesAt === 'float' || s.browserFloat
+    s.termAt != null || s.detailsAt != null || s.tasksAt != null || s.boardAt != null || s.reviewFloat || s.filesAt === 'float' || s.browserFloat
   return s.view === 'session' && !s.sideHidden && !overUp && !panelShown(s)
 }
 
@@ -213,4 +216,14 @@ export function tasksDocked(s: Omit<TasksScreenState, 'tasksAt'>): boolean {
 
 export function tasksOnScreen(s: TasksScreenState): boolean {
   return s.tasksAt !== null || tasksDocked(s)
+}
+
+type BoardScreenState = Pick<State, 'boardAt' | 'panelFacet' | 'dockCollapsed' | 'sideHidden' | 'activeId' | 'view' | 'reviewDocked' | 'placements'>
+
+export function boardDocked(s: Omit<BoardScreenState, 'boardAt'>): boolean {
+  return s.panelFacet === 'board' && panelOpen(s) && !reviewDockShown(s)
+}
+
+export function boardOnScreen(s: BoardScreenState): boolean {
+  return s.boardAt !== null || boardDocked(s)
 }

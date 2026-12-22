@@ -43,6 +43,7 @@ export const MENU_LAYOUT = {
     'rail.terminal',
     'rail.tasks',
     'workflow',
+    'board',
     'asides',
     '-',
     'zoomIn',

@@ -12,6 +12,7 @@ import { ToolRail } from './dock/ToolRail'
 import { BrowserSurface } from './browser/BrowserSurface'
 import { DetailsSurface } from './details/DetailsSurface'
 import { TasksOverlay } from './agents/TasksOverlay'
+import { BoardPanel } from './board/BoardPanel'
 
 function panelClass(termDocked: boolean): string {
   return `panel${termDocked ? ' term-docked' : ''}`
@@ -42,6 +43,7 @@ function OverThread() {
   const browserAt = useStore(browserOverAt)
   const detailsAt = useStore((s) => s.detailsAt)
   const tasksOver = useStore((s) => s.tasksAt !== null)
+  const boardAt = useStore((s) => s.boardAt)
   const filesFloat = useStore((s) => s.filesAt === 'float')
   return (
     <>
@@ -51,6 +53,7 @@ function OverThread() {
       {browserAt && <BrowserSurface placement={browserAt} />}
       {detailsAt && <DetailsSurface placement={detailsAt} />}
       {tasksOver && <TasksOverlay />}
+      {boardAt && <BoardPanel placement={boardAt} />}
     </>
   )
 }

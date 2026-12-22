@@ -5,7 +5,7 @@ import type { HandlerContext } from '../ipc/handler-context'
 
 export interface CatalogReads {
   claude(): Promise<SupportedModel[]>
-  recheckClaude(): Promise<SupportedModel[]>
+  recheckClaude(only?: 'outdated'): Promise<SupportedModel[]>
   providers(): SupportedModel[]
 }
 
@@ -20,7 +20,7 @@ export function modelCatalog(
   }
   return {
     supportedModels: () => supportedModels(read.claude()),
-    recheckClaudeModels: () => supportedModels(read.recheckClaude()),
+    recheckClaudeModels: (only) => supportedModels(read.recheckClaude(only)),
     claudeAuth: () => read.claude().then(() => (ports.agent.claudeLogin ? ports.agent.claudeLogin() : 'unread'))
   }
 }

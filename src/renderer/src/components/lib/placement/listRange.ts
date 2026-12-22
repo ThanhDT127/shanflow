@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-export type ListTool = 'changes' | 'files' | 'tasks' | 'asides' | 'browser' | 'terminal'
+export type ListTool = 'changes' | 'files' | 'tasks' | 'asides' | 'browser' | 'terminal' | 'board'
 
 export interface ListRange {
   min: number
@@ -15,7 +15,8 @@ export const LIST_RANGE: Record<ListTool, ListRange> = {
   tasks: EVERY_LIST,
   asides: EVERY_LIST,
   browser: EVERY_LIST,
-  terminal: EVERY_LIST
+  terminal: EVERY_LIST,
+  board: EVERY_LIST
 }
 
 export interface ListWidth {

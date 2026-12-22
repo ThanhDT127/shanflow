@@ -1,67 +1,18 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ActionKind, CodeReviewCall, NextStep } from '@shared/protocol'
-import { CROSS_AGENT_TOOL, READ_REPLY_TOOL, REPORT_CODE_REVIEW_TOOL, START_WORKFLOW_TOOL, STOP_SESSION_TOOL, WRAP_UP_TOOL, classify, engineAgentType } from '@shared/tool-kind'
+import { CROSS_AGENT_TOOL, START_WORKFLOW_TOOL, classify, engineAgentType } from '@shared/tool-kind'
 import { bashTitle } from './bash-title'
 import { messageParts, sendOutcome } from './message-card'
-import { browserSubtitle, isBrowserTool, isChromeExtTool, isChromeTool } from './browser/tool-rows'
-import { isTerminalTool, terminalDetail, terminalSubtitle } from './terminal/tool-rows'
-import { computerLabel, computerSubtitle } from './computer/tool-rows'
+import { browserSubtitle } from './browser/tool-rows'
+import { terminalDetail, terminalSubtitle } from './terminal/tool-rows'
+import { computerSubtitle } from './computer/tool-rows'
+import { boardSubtitle } from './session/board/board-tool-rows'
 import { parseWorkflowMeta } from './transcript/workflow-meta'
 import { cardForm } from './card-form'
 
 export { classify }
 
-const CHECK_MERMAID = 'mcp__diagram__check_mermaid'
-
-const LABEL_BY_TOOL: Record<string, string> = {
-  Grep: 'Search',
-  Glob: 'Search',
-  WebFetch: 'Web',
-  WebSearch: 'Web',
-  PushNotification: 'Web',
-  RemoteTrigger: 'Web',
-  DesignSync: 'Web',
-  MultiEdit: 'Edit',
-  NotebookEdit: 'Edit',
-  BashOutput: 'Bash',
-  TaskOutput: 'Bash',
-  SendMessage: 'Message',
-  TaskStop: 'Stop task',
-  KillBash: 'Stop task',
-  KillShell: 'Stop task',
-  RefreshMcpTools: 'MCP refresh',
-  ListMcpResourcesTool: 'MCP resource',
-  ReadMcpResourceTool: 'MCP resource',
-  ReadMcpResourceDirTool: 'MCP resource',
-  ToolSearch: 'Tool search',
-  [CHECK_MERMAID]: 'Diagram check',
-  REPL: 'Analysis',
-  CronList: 'Cron',
-  CronCreate: 'Cron',
-  CronDelete: 'Cron',
-  ScheduleWakeup: 'Schedule',
-  ReportFindings: 'Findings',
-  EnterWorktree: 'Worktree',
-  ExitWorktree: 'Worktree',
-  AskUserQuestion: 'Question',
-  ExitPlanMode: 'Plan',
-  EnterPlanMode: 'Plan mode',
-  [WRAP_UP_TOOL]: 'Next step',
-  [READ_REPLY_TOOL]: 'Session reply',
-  [STOP_SESSION_TOOL]: 'Stop session',
-  [REPORT_CODE_REVIEW_TOOL]: 'Code review',
-  [CROSS_AGENT_TOOL]: 'Agent',
-  [START_WORKFLOW_TOOL]: 'Workflow'
-}
-
-export function label(toolName: string): string {
-  if (toolName.includes('send_message_to_session')) return 'Message'
-  if (isBrowserTool(toolName)) return 'Browser'
-  if (isChromeExtTool(toolName)) return 'Your browser'
-  if (isChromeTool(toolName)) return 'Chrome'
-  if (isTerminalTool(toolName)) return 'Terminal'
-  return LABEL_BY_TOOL[toolName] ?? computerLabel(toolName) ?? toolName
-}
+export { label } from './tool-label'
 
 export function pickPath(input: Record<string, unknown> | undefined): string | undefined {
   const p = input?.file_path ?? input?.path ?? input?.notebook_path
@@ -190,7 +141,7 @@ export function summarize(
     case 'Skill':
       return typeof i.skill === 'string' ? i.skill : 'skill'
     default:
-      return browserSubtitle(toolName, i) ?? terminalSubtitle(toolName, i) ?? computerSubtitle(toolName, i) ?? unknownToolTitle(toolName)
+      return browserSubtitle(toolName, i) ?? terminalSubtitle(toolName, i) ?? computerSubtitle(toolName, i) ?? boardSubtitle(toolName, i) ?? unknownToolTitle(toolName)
   }
 }
 

@@ -36,7 +36,7 @@ function launchRoots(ctx: HandlerContext): string[] {
 
 export function osHandlers(
   ctx: HandlerContext
-): HandlersFor<'openInEditor' | 'showInFinder' | 'showInTerminal' | 'openInBrowser' | 'getAccount' | 'setKeepAwake'> {
+): HandlersFor<'openInEditor' | 'showInFinder' | 'showInTerminal' | 'openInBrowser' | 'getAccount' | 'setKeepAwake' | 'setShownSession'> {
   const keepAwake = new KeepAwake()
   return {
     openInEditor: async (path: string) => {
@@ -64,6 +64,7 @@ export function osHandlers(
       await openUnlessRunnable(path, () => shell.openExternal(pathToFileURL(path).href))
     },
     getAccount: () => ctx.detectAccount(),
-    setKeepAwake: async (on: boolean) => keepAwake.set(on)
+    setKeepAwake: async (on: boolean) => keepAwake.set(on),
+    setShownSession: (sessionId: string | null) => ctx.shownSession.set(sessionId)
   }
 }

@@ -4,6 +4,8 @@ import { terminalToken } from '@shared/terminal-output'
 import type { TerminalTag } from '../../store/types'
 import type { AtAgent, AtItem } from './MenuPopover'
 import { refSentinel, termTagOf } from './tokens'
+import { boardRefTagOf } from './board-ref'
+import { boardRefPromptText } from './board-ref-text'
 import { frefTarget } from './folder-name'
 import { encodeAgentMentions } from '../lib/user-wire'
 
@@ -96,6 +98,7 @@ function elementText(el: HTMLElement): string {
   }
   if (el.classList.contains('fref')) return `@${frefTarget(el.dataset.path ?? '', el.dataset.root)}`
   if (el.classList.contains('iref')) return refSentinel(el.dataset.refId ?? '')
+  if (el.classList.contains('bref')) return boardRefPromptText(boardRefTagOf(el))
   return el.textContent ?? ''
 }
 

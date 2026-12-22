@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect } from 'react'
-import type { SessionStatus, SlashCommand, TerminalInfo } from '@shared/protocol'
+import type { Board, BoardItem, SessionStatus, SlashCommand, TerminalInfo } from '@shared/protocol'
 import { Mail, AgentDiamond, FileText, Folder, Folders, SkillGlyph } from '../icons'
 import { folderName } from './folder-name'
 import { PersonGlyph, CommandGlyph } from '../agents/bgGlyphs'
 import { TerminalMenu } from './TerminalMenu'
+import { BoardMenu } from './BoardMenu'
 import { Facts } from '../lib/FactDot'
 import type { MessageKey } from '@shared/i18n'
 import type { AppCommand } from './app-commands'
@@ -34,6 +35,7 @@ export type Menu =
   | { kind: 'at'; query: string; items: AtItem[]; capped?: boolean | undefined }
   | { kind: 'session'; query: string; items: SessionOption[] }
   | { kind: 'terminal'; query: string; items: TerminalInfo[] }
+  | { kind: 'board'; query: string; board: Board; items: BoardItem[] }
   | null
 
 export function menuLen(menu: Menu): number {
@@ -310,6 +312,7 @@ export function MenuPopover({
   }
 
   if (menu.kind === 'terminal') return <TerminalMenu items={menu.items} hi={hi} setHi={setHi} onPick={onPick} />
+  if (menu.kind === 'board') return <BoardMenu board={menu.board} items={menu.items} hi={hi} setHi={setHi} onPick={onPick} />
 
   const atSel = menu.items[hi]
   const atHasPrev = !!atSel && atSel.type === 'agent'

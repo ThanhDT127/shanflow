@@ -44,6 +44,7 @@ export interface AcpProcessDeps {
   label?: string
   signal?: AbortSignal
   retry?: StartRetry
+  initializeMs?: number
 }
 
 export interface StartRetry {
@@ -68,6 +69,12 @@ const pause = (ms: number, signal: AbortSignal | undefined): Promise<void> =>
   })
 
 const STDERR_LINES = 50
+const NOTE_LINES = 10
+const NOTE_CHARS = 90
+const TIMESTAMP = /^\d{4}-\d\d-\d\dT[\d:.]+Z?\s+/
+
+const stderrNote = (lines: readonly string[]): string =>
+  lines.length ? `; its last error output:\n${lines.slice(-NOTE_LINES).map((l) => l.replace(TIMESTAMP, '').slice(0, NOTE_CHARS)).join('\n')}` : ''
 const LOGGED_STDERR_LINES = 500
 const log = logger('antigravity/acp-process')
 
@@ -166,11 +173,11 @@ export class AcpProcess {
       return { err, code: codeOf(err) }
     }
     try {
-      await proc.conn.initialize(deps.clientInfo)
+      await proc.conn.initialize(deps.clientInfo, undefined, deps.initializeMs)
       return proc
     } catch (err) {
       proc.killTree('SIGKILL')
-      log.warn(`agy did not start: ${err instanceof Error ? err.message : String(err)}`, proc.stderrTail().join('\n'))
+      log.warn(`agy did not start: ${err instanceof Error ? err.message : String(err)}${stderrNote(proc.stderrTail())}`)
       return { err, code: proc.child.startError?.() }
     }
   }

@@ -47,6 +47,8 @@ import type { TimelineConsumers } from '../platform/push-consumers'
 import type { LocalHistoryCapture } from '../history/local-history'
 import type { QuitGate } from '../boot/app-lifecycle'
 import type { ScheduleService } from '../schedule/schedule-service'
+import type { BoardService } from '../board/board-service'
+import type { ShownSession } from '../windows/shown-session'
 import type { ToolWindowRegistry } from '../windows/tool-windows'
 import type { ProviderManager } from '../provider/manager'
 import type { LocaleService } from '../i18n/locale-service'
@@ -78,6 +80,8 @@ export interface HandlerContext {
   terminalManager: TerminalManager
   smartRuns: SmartRunManager
   schedules: ScheduleIpc
+  board: Pick<BoardService, 'get' | 'history' | 'apply'>
+  shownSession: ShownSession
   remoteSync: Pick<RemoteSyncRouter, 'start' | 'stop' | 'status'>
   updates: AppUpdates
   analytics: AnalyticsService
@@ -106,7 +110,7 @@ export interface HandlerContext {
   detectAccount(): Promise<AccountFacts>
   reconcileLocalHistory(): void
   supportedModels(): Promise<SupportedModel[]>
-  recheckClaudeModels(): Promise<SupportedModel[]>
+  recheckClaudeModels(only?: 'outdated'): Promise<SupportedModel[]>
   claudeAuth(): Promise<ClaudeLogin>
   claudeSignIn: ClaudeSignInPort
   contextStats(filters?: ContextFilters): Promise<ContextStats>
