@@ -60,6 +60,7 @@ function useLists(found: string[], query: string, gitOf: GitOf): Lists {
     useShallow((s) => [s.sessions, s.projects, shownStatuses(s), s.tasks, s.unseen, s.offline, s.localStatusAt, s.workspaces,
       s.activeWorkspaceId, s.recentFiles, s.view, s.activeId, s.selectedProjectId, s.density, s.usage, s.changes])
   )
+  const sessions = useMemo(() => sessionSources(useStore.getState(), Date.now()), deps)
   return useMemo(() => {
     const s = useStore.getState()
     const project = paletteProject(s)
@@ -73,10 +74,10 @@ function useLists(found: string[], query: string, gitOf: GitOf): Lists {
       here: hereActions(s),
       open: openActions(s),
       more: moreActions(s),
-      ...sessionSources(s, Date.now()),
+      ...sessions,
       workspaces: workspaceRows(s)
     }
-  }, [found, query, gitOf, ...deps])
+  }, [found, query, gitOf, sessions, ...deps])
 }
 
 function Palette(): React.JSX.Element {

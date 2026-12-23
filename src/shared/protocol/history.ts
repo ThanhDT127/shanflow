@@ -1,14 +1,15 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ActionCard } from './actions'
+import type { SentPageNote } from './browser-annotate'
 import type { FileChange } from './changes'
 import type { CompactFacts } from './compaction'
 import type { AgentEngine, BaseEvent } from './domain'
 import type { ModelReroute } from './engines'
-import type { AgentQuestion, MessageProvenance, QuestionAnswer } from './messaging'
+import type { AgentQuestion, BoardReviewNote, InboundDelivery, MessageProvenance, QuestionAnswer, SendOutcome } from './messaging'
 import type { ModelId } from './models'
 import type { FamilyRelation, StoredNestRecord, UserNest } from './nesting'
 import type { FailureKind, TurnNotice } from './notice'
-import type { PlanRecord, PlanStep } from './permissions'
+import type { PermissionRequest, PlanRecord, PlanStep } from './permissions'
 import type { TerminalOutputPart } from './terminal'
 import type { TimelineGloss } from './time-machine'
 
@@ -16,6 +17,7 @@ export interface HistoryPage {
   items: HistoryItem[]
   truncatedBytes?: number
   droppedItems?: number
+  missing?: true
 }
 
 export type HistoryItem =
@@ -27,14 +29,17 @@ export type HistoryItem =
       attachedFiles?: string[]
       pastedSizes?: Record<string, number>
       terminalOutput?: TerminalOutputPart[]
+      pageNotes?: SentPageNote[]
       at?: number
       checkpointUuid?: string
       gloss?: TimelineGloss
       from?: MessageProvenance
       title?: string
       needsResponse?: boolean
+      delivery?: InboundDelivery
       work?: ReplayedWork
       nest?: UserNest
+      board?: BoardReviewNote
       answer?: QuestionAnswer
     }
   | { kind: 'nest-record'; id?: string; record: StoredNestRecord }
@@ -54,10 +59,12 @@ export type HistoryItem =
       at?: number
     }
   | { kind: 'carried'; id?: string; from: AgentEngine; entries: CarriedEntry[] }
+  | { kind: 'denied'; id: string; request: PermissionRequest }
 
 export type CarriedEntry =
-  | { kind: 'prompt' | 'answer' | 'tool' | 'summary'; text: string }
-  | { kind: 'gap'; count: number }
+  | { kind: 'prompt' | 'answer' | 'summary'; text: string }
+  | { kind: 'tool'; text: string; body?: string }
+  | { kind: 'gap'; count: number; steps?: true }
 
 export interface ReplayedWork {
   durationMs: number
@@ -70,6 +77,7 @@ export interface SentMark {
   at?: number
   trusted?: true
   relation?: FamilyRelation
+  outcome?: SendOutcome
 }
 
 export interface SubAgentMeta {
@@ -107,6 +115,7 @@ export interface WakeTask {
   phases?: number
   agents?: number
   engine?: AgentEngine
+  outputFile?: string
 }
 
 export interface TaskUsage {
@@ -126,6 +135,7 @@ export interface WorkflowAgentProgress {
   state: WorkflowAgentState
   error?: string
   model?: string
+  engine?: AgentEngine
   startedAt?: number
   promptPreview?: string
   tokens?: number
@@ -142,6 +152,7 @@ export interface TaskPatch {
   totalPausedMs?: number
   error?: string
   isBackgrounded?: boolean
+  movedBySteer?: true
 }
 
 export type TaskEvent =
@@ -160,6 +171,8 @@ export type TaskEvent =
       parentToolUseId?: string
       ownedBySubagent?: boolean
       commandGloss?: string
+      stopsTurn?: boolean
+      appRun?: boolean
       agentPath?: string
       startedAt?: number
       model?: ModelId
@@ -194,6 +207,7 @@ export type TaskEvent =
       name?: string
       description?: string
       phases: string[]
+      phaseDetails?: string[]
       declared: boolean
       script?: string
     })

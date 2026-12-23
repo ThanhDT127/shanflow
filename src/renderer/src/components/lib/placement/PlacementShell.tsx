@@ -5,6 +5,7 @@ import type { PlacementWaiting } from './PlacementSwitcher'
 import { SurfaceHead, type SurfaceHeadBack } from './SurfaceHead'
 import { ToolEdge } from './ToolEdge'
 import { floatWidth } from './widths'
+import { useFullSlide, type ExpandStage } from './useExpandStage'
 import { useFloatClickAway } from './floatClickAway'
 import { usePopoverMotion, type PopoverMotion } from './popoverMotion'
 import { isComposing } from '../keyboard'
@@ -20,6 +21,7 @@ export interface PlacementHeadProps {
   backLabel?: ReactNode
   backTitle?: string
   onBack?: () => void
+  lead?: ReactNode
 }
 
 export interface PlacementShellProps extends PopoverMotion, PlacementHeadProps {
@@ -39,6 +41,7 @@ export interface PlacementShellProps extends PopoverMotion, PlacementHeadProps {
   overlayAbove?: (() => boolean) | undefined
   className?: string | undefined
   aside?: ReactNode
+  fullStage?: ExpandStage
   children: ReactNode
 }
 
@@ -110,7 +113,7 @@ export function PlacementShell(props: PlacementShellProps): React.JSX.Element {
   const back = onBack ? { label: backLabel, title: backTitle, onClick: onBack } : undefined
   const overlayHead = (
     <>
-      {head ?? <SurfaceHead title={title} meta={meta} back={back} actions={actions} {...switcher} onClose={onClose} closeTitle={closeTitle} />}
+      {head ?? <SurfaceHead title={title} meta={meta} lead={props.lead} back={back} actions={actions} {...switcher} onClose={onClose} closeTitle={closeTitle} />}
       {props.itemHead}
     </>
   )
@@ -140,7 +143,7 @@ export function PlacementShell(props: PlacementShellProps): React.JSX.Element {
     return (
       <aside
         ref={rootRef}
-        className={`ladder-float${cls}`}
+        className={`ladder-float${props.aside ? ' has-aside' : ''}${cls}`}
         data-region="panel"
         tabIndex={-1}
         role="dialog"
@@ -148,8 +151,10 @@ export function PlacementShell(props: PlacementShellProps): React.JSX.Element {
         {...(widthTool ? { style: { width: floatWidth(widthTool, props.floatOpening ?? 'min(720px, 56%)') } } : {})}
       >
         {widthTool && <ToolEdge className="float-edge" tool={widthTool} slot="float" pane={() => rootRef.current} />}
-        {overlayHead}
-        <div className="ladder-body">{props.children}</div>
+        <WithAside aside={props.aside}>
+          {overlayHead}
+          <div className="ladder-body">{props.children}</div>
+        </WithAside>
       </aside>
     )
 
@@ -179,18 +184,22 @@ function DockedShell({
   const t = useT()
   const full = p.placement === 'full'
   const bottom = p.placement === 'bottom'
-  const aside = full || bottom ? p.aside : undefined
+  const { aside } = p
+  useFullSlide(p.fullStage ?? null, rootRef)
   const main = (
     <>
-      <SurfaceHead
-        dock
-        title={title}
-        back={back}
-        actions={actions}
-        focusHint={full ? undefined : focusHint}
-        {...switcher}
-        {...(closeInDock ? { onClose, closeTitle } : {})}
-      />
+      {p.head ?? (
+        <SurfaceHead
+          dock
+          title={title}
+          lead={p.lead}
+          back={back}
+          actions={actions}
+          focusHint={full ? undefined : focusHint}
+          {...switcher}
+          {...(closeInDock ? { onClose, closeTitle } : {})}
+        />
+      )}
       {p.itemHead}
       {meta && <div className="ladder-meta">{meta}</div>}
       <div className="ladder-body">{p.children}</div>
@@ -199,19 +208,22 @@ function DockedShell({
   return (
     <section
       ref={rootRef}
-      className={`ladder-dock${full ? ' full' : ''}${bottom ? ' bottom' : ''}${aside ? ' has-aside' : ''}${dockFocusRing ? ' has-focus-ring' : ''}${p.className ? ` ${p.className}` : ''}`}
+      className={`ladder-dock${full ? ' full' : ''}${p.fullStage ? ' over-dock' : ''}${bottom ? ' bottom' : ''}${aside ? ' has-aside' : ''}${dockFocusRing ? ' has-focus-ring' : ''}${p.className ? ` ${p.className}` : ''}`}
       data-region="panel"
       tabIndex={-1}
       aria-label={t('chrome.placement.docked', { label, where: full ? 'full' : bottom ? 'bottom' : 'dock' })}
     >
-      {aside ? (
-        <>
-          {aside}
-          <div className="ladder-main">{main}</div>
-        </>
-      ) : (
-        main
-      )}
+      <WithAside aside={aside}>{main}</WithAside>
     </section>
+  )
+}
+
+function WithAside({ aside, children }: { aside: ReactNode; children: ReactNode }): React.JSX.Element {
+  if (aside === undefined) return <>{children}</>
+  return (
+    <>
+      {aside}
+      <div className="ladder-main">{children}</div>
+    </>
   )
 }

@@ -120,14 +120,8 @@ export function discoverSessions(projectPath: string): DiscoveredSession[] {
       title,
       lastActiveAt: stat.mtimeMs,
       createdAt: stat.birthtimeMs || stat.mtimeMs,
-      renamed: info.customTitle !== undefined || rename !== undefined,
-      ...(info.rewoundFrom.length > 0 && { supersedes: info.rewoundFrom })
+      renamed: info.customTitle !== undefined || rename !== undefined
     })
   }
-  return latestOfEachLineage(out).sort((a, b) => b.lastActiveAt - a.lastActiveAt)
-}
-
-export function latestOfEachLineage(found: DiscoveredSession[]): DiscoveredSession[] {
-  const replaced = new Set(found.flatMap((s) => s.supersedes ?? []))
-  return found.filter((s) => !replaced.has(s.agentSessionId))
+  return out.sort((a, b) => b.lastActiveAt - a.lastActiveAt)
 }

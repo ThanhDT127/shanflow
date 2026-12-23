@@ -7,7 +7,10 @@ import { turnRunning } from '../../store/session-status'
 import { isCmdOrCtrl } from '../lib/keyboard'
 import { renderItems, subAgentParentId } from '../thread'
 import { ThreadEngineContext, useSessionEngine } from '../thread/thread-engine'
-import { TasksHeadControls } from './BgTasksList'
+import { TasksHeadControls, useTasksSlide } from './BgTasksList'
+import { useListStop } from '../lib/placement/ListStop'
+import { useT } from '../../i18n'
+import { stopTasksWith } from '../../tasks/stop-tasks'
 import { isRunCard } from '../../tasks/task-transcript'
 import { effortTarget, redirectPrefill, taskLive, type TaskSessionData } from '../../tasks/task-view'
 import { TaskDetailView, type TaskDetailActs } from './TaskDetailView'
@@ -62,21 +65,27 @@ export function BgTaskDetail() {
   const live = taskLive(data, stack)
   const target = effortTarget(live)
   const effort = useSubAgentEffort(target.id, target.version)
+  const lt = useTasksSlide(stack.length === 1 ? stack[0] : undefined)
+  const narrow = !useListStop()?.beside
+  const t = useT()
 
   if (!activeId || !stack.length) return null
+  const root = stack.length === 1
+  const top = root && narrow
   const s = useStore.getState
   const acts: TaskDetailActs = {
-    onBack: () => s().popAgentTo(stack.length - 2),
+    onBack: root ? undefined : () => s().popAgentTo(stack.length - 2),
     onDrill: (id) => s().drillAgent(id),
     onRedirect: (task, subject) => s().requestRestore(redirectPrefill(engine, subject, task)),
-    onStop: (ids) => ids.forEach((id) => void s().stopTask(activeId, id)),
-    onStopAll: () => s().interrupt(activeId),
+    onStop: stopTasksWith((...args) => s().stopTask(activeId, ...args)),
     onOutputFile: (path, e) => (isCmdOrCtrl(e) ? s().openFile : s().glanceFile)(path),
     readOutput: (taskId) => readTaskOutput(activeId, taskId)
   }
   return (
     <ThreadEngineContext.Provider value={{ sessionId: activeId, engine }}>
       <TaskDetailView
+        {...(top ? { lead: lt.toggle } : {})}
+        {...(top && lt.cover ? { heading: t('schedules.bg.title') } : {})}
         data={data}
         stack={stack}
         supportedModels={supportedModels}
@@ -86,6 +95,7 @@ export function BgTaskDetail() {
         renderTranscript={(items) => renderItems(items, { onDrillIn: (id) => s().drillAgent(id) })}
         acts={acts}
       />
+      {top && lt.slide}
     </ThreadEngineContext.Provider>
   )
 }

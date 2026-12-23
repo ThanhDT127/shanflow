@@ -1,0 +1,118 @@
+/* Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0. */
+.bref {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  vertical-align: baseline;
+  max-width: 30ch;
+  padding: 1.5px 7px 1.5px 5px;
+  margin: 0 1px;
+  border-radius: var(--r-1);
+  background: var(--ctl-fill);
+  font-size: var(--fs-label);
+  line-height: var(--lh-flush);
+  color: var(--text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bref:hover {
+  background: var(--ctl-fill-hover);
+}
+.bref .bd-mark {
+  display: inline-block;
+  vertical-align: -1.5px;
+  width: 11px;
+  height: 11px;
+  flex: none;
+}
+.bref .num {
+  flex: none;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.bref .t {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-bottom: 3px;
+  margin-bottom: -3px;
+}
+
+.bdp-pop.at-pop {
+  width: min(820px, 100%);
+}
+.bdp-detail .ap-tag {
+  line-height: var(--lh-ui);
+}
+
+.bdp-pop .cp-opt {
+  gap: 8px;
+  white-space: nowrap;
+}
+.bdp-pop .cp-opt .bd-mark,
+.bdp-detail .bdp-stages .bd-mark {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+.bdp-pop .cp-opt .bdp-num {
+  flex: none;
+  width: 26px;
+  color: var(--text-3);
+  font-size: var(--fs-label);
+  font-variant-numeric: tabular-nums;
+}
+.bdp-pop .cp-opt .ot {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bdp-pop .cp-opt .bdp-stage {
+  flex: none;
+  font-size: var(--fs-label);
+  color: var(--text-3);
+}
+.bdp-pop .cp-opt .bdp-stage.need {
+  color: var(--need);
+}
+.bdp-detail .bdp-title {
+  font-size: var(--fs-label);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+}
+.bdp-detail .bdp-who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: var(--fs-label);
+  color: var(--text-2);
+}
+.bdp-detail .bdp-who .bdp-eng {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+.bdp-detail .bdp-who .bdp-live {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+}
+.bdp-detail .bdp-stages {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  font-size: var(--fs-label);
+}
+.bdp-detail .bdp-stages span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-3);
+}
+.bdp-detail .bdp-stages span.cur {
+  color: var(--text);
+}

@@ -2,12 +2,14 @@
 import type {
   AgentEvent,
   ChildReportRow,
+  ChildWorktree,
   CodeReviewOpenFinding,
   HistoryPage,
   Session,
   SessionStatus,
   StoredNestRecord
 } from '@shared/protocol'
+import { ownsWorktree } from '@shared/protocol'
 import { sessionEngine } from '@shared/codex'
 import { startTitle } from '@shared/nesting'
 import type { Ports } from '../../ports'
@@ -25,15 +27,17 @@ const SETTLED: ReadonlySet<SessionStatus> = new Set<SessionStatus>(['idle', 'sto
 interface Snapshot {
   endedAt: number
   facts: TurnFacts
+  sent: boolean
 }
 
 export interface ChildReporterDeps {
-  ports: Pick<Ports, 'sessionStore' | 'chatStore' | 'nestRecords'>
-  status: Pick<RunStatusReader, 'warmHandle'>
+  ports: Pick<Ports, 'sessionStore' | 'chatStore' | 'nestRecords' | 'worktreeGit'>
+  status: Pick<RunStatusReader, 'warmHandle' | 'backgroundCount'>
   tracker: Pick<TurnOutcomeTracker, 'outcome'>
   ends: Pick<TurnEnds, 'take'>
   history: (sessionId: string) => Promise<HistoryPage>
   deliver: (parentId: string, row: ChildReportRow, quiet: boolean) => void
+  tookSend: (childId: string) => boolean
   emit: (event: AgentEvent) => void
 }
 
@@ -44,9 +48,10 @@ export class ChildReporter {
   public constructor(private readonly deps: ChildReporterDeps) {}
 
   public onTurnEnded(childId: string, facts: TurnFacts, compact: boolean): void {
+    const sent = this.deps.tookSend(childId)
     if (compact || facts.empty || !this.parentOf(childId)) return
     this.held.delete(childId)
-    const snapshot = { endedAt: Date.now(), facts }
+    const snapshot = { endedAt: Date.now(), facts, sent }
     if (this.waits(childId)) this.held.set(childId, snapshot)
     else this.report(childId, snapshot)
   }
@@ -58,14 +63,18 @@ export class ChildReporter {
   public onParkedReply(childId: string): void {
     if (this.held.has(childId)) return queueMicrotask(() => this.recheck(childId))
     if (!this.parentOf(childId)) return
-    const snapshot = { endedAt: Date.now(), facts: this.deps.ends.take(childId) }
+    const snapshot = { endedAt: Date.now(), facts: this.deps.ends.take(childId), sent: this.deps.tookSend(childId) }
     if (this.waits(childId)) this.held.set(childId, snapshot)
     else this.report(childId, snapshot)
   }
 
+  public onBackgroundEnded(childId: string): void {
+    if (this.held.has(childId)) queueMicrotask(() => this.recheck(childId))
+  }
+
   public onWarmth(): void {
     for (const [childId, snapshot] of this.held) {
-      if (this.deps.status.warmHandle(childId)) continue
+      if (this.deps.status.warmHandle(childId) || this.deps.status.backgroundCount(childId)) continue
       this.dropSession(childId)
       this.report(childId, snapshot)
     }
@@ -77,15 +86,16 @@ export class ChildReporter {
   }
 
   private recheck(childId: string): void {
-    if (!this.held.has(childId)) return
+    const was = this.held.get(childId)
+    if (!was) return
     if (!this.parentOf(childId)) return this.dropSession(childId)
     if (this.waits(childId)) return
     this.held.delete(childId)
-    this.report(childId, { endedAt: Date.now(), facts: this.deps.ends.take(childId) })
+    this.report(childId, { endedAt: Date.now(), facts: this.deps.ends.take(childId), sent: was.sent })
   }
 
   private waits(childId: string): boolean {
-    const count = this.deps.status.warmHandle(childId)?.backgroundTaskCount?.() ?? 0
+    const count = this.deps.status.backgroundCount(childId)
     if (count === 0) {
       this.lastWaits.delete(childId)
       return false
@@ -108,6 +118,9 @@ export class ChildReporter {
     if (!child) return
     const { gist, byUser, findings } = await this.read(childId, snapshot)
     const outcome = await this.deps.tracker.outcome(child, snapshot.facts)
+    const worktree = await this.worktreeOf(child)
+    const quiet = byUser || outcome.kind === 'stopped'
+    if (snapshot.sent && quiet) return
     const parent = this.parentOf(childId)
     if (!parent) return
     const row: ChildReportRow = {
@@ -117,10 +130,11 @@ export class ChildReporter {
       outcome,
       gist,
       ...(findings.length && { findings }),
+      ...(worktree && { worktree }),
       ...(this.deps.ports.nestRecords && { report: reportsTo(this.deps.ports.nestRecords.list(child.id), parent.id).length + 1 })
     }
     this.record(child, parent, row, snapshot.endedAt)
-    this.deps.deliver(parent.id, row, byUser || outcome.kind === 'stopped')
+    this.deps.deliver(parent.id, row, quiet)
   }
 
   private async read(childId: string, snapshot: Snapshot): Promise<{ gist: string; byUser: boolean; findings: CodeReviewOpenFinding[] }> {
@@ -131,6 +145,18 @@ export class ChildReporter {
       return { gist: reportGist(page, endedAt, fallback), byUser: startedByUser(page, endedAt), findings: reportFindings(page) }
     } catch {
       return { gist: capGist(fallback), byUser: false, findings: [] }
+    }
+  }
+
+  private async worktreeOf(child: Session): Promise<ChildWorktree | undefined> {
+    if (!child.worktree || !ownsWorktree(child)) return undefined
+    const { path, branch, base } = child.worktree
+    try {
+      const { branchOnlyCommits: _commits, ...changed } = await this.deps.ports.worktreeGit.facts(path, branch, base)
+      return { branch, path, ...changed }
+    } catch (e) {
+      log.warn(`[${child.id.slice(0, 8)}] worktree not read: ${e instanceof Error ? e.message : String(e)}`)
+      return undefined
     }
   }
 

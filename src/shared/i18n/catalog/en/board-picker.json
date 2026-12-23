@@ -1,0 +1,22 @@
+{
+  "title": "Board",
+  "label": "Board items",
+  "none": "No item matches",
+  "token": "Board item: #{number} {title}",
+  "status.todo": "To do",
+  "status.in_progress": "In progress",
+  "status.blocked": "Blocked",
+  "status.on_hold": "On hold",
+  "status.in_review": "In review",
+  "status.waiting": "Waiting for your review",
+  "tip.todo": "{stage} · to do",
+  "tip.in_progress": "{stage} · in progress",
+  "tip.blocked": "{stage} · blocked",
+  "tip.on_hold": "{stage} · on hold",
+  "tip.in_review": "{stage} · in review",
+  "tip.waiting": "{stage} · waiting for your review",
+  "meta": "#{number} · {type} · {status}",
+  "who.you": "You",
+  "who.nobody": "Nobody has it",
+  "who.live": "running"
+}

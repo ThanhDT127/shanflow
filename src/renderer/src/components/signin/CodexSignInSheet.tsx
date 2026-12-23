@@ -16,6 +16,9 @@ const DEVICE_PAGE = 'auth.openai.com/codex/device'
 
 type Tab = 'chatgpt' | 'apiKey'
 
+const keySignedIn = (auth: EngineAuth | undefined): boolean =>
+  auth?.account === 'apiKey' && (auth.state === 'ready' || auth.state === 'rejected')
+
 export function CodexSignInSheet() {
   const target = useStore((s) => s.signIn)
   return target?.engine === 'codex' && !target.signOut ? <Sheet tab={target.tab ?? 'chatgpt'} /> : null
@@ -73,6 +76,8 @@ function SignInBody({ flow, tab, auth }: { flow: CodexSignIn; tab: Tab; auth: En
           </p>
         </>
       )
+    case 'loading':
+      return <Waiting line={t('settings.signIn.codex.gettingCode')} />
     case 'code':
       return (
         <>
@@ -89,7 +94,7 @@ function SignInBody({ flow, tab, auth }: { flow: CodexSignIn; tab: Tab; auth: En
         </p>
       )
     default:
-      return tab === 'chatgpt' ? <p>{t('settings.signIn.codex.chatgptLead')}</p> : <KeyForm flow={flow} />
+      return tab === 'chatgpt' ? <p>{t('settings.signIn.codex.chatgptLead')}</p> : <KeyForm flow={flow} keySignedIn={keySignedIn(auth)} />
   }
 }
 
@@ -125,11 +130,12 @@ function DeviceCode({ url, code }: { url: string; code: string }) {
   )
 }
 
-function KeyForm({ flow }: { flow: CodexSignIn }) {
+function KeyForm({ flow, keySignedIn }: { flow: CodexSignIn; keySignedIn: boolean }) {
   const t = useT()
   return (
     <>
       <p>{t('settings.signIn.codex.keyLead')}</p>
+      {keySignedIn && <p className="si-small">{t('settings.signIn.codex.keyReplaces')}</p>}
       <form
         id="si-key"
         onSubmit={(e) => {
@@ -182,7 +188,7 @@ function SignInActions({ flow, tab }: { flow: CodexSignIn; tab: Tab }) {
           {t('settings.tryAgain')}
         </Button>
       )}
-      <CloseButton label={idle ? t('common.close') : t('common.cancel')} onClick={flow.cancel} />
+      <CloseButton label={step.at === 'before' ? t('common.close') : t('common.cancel')} onClick={flow.cancel} />
     </div>
   )
 }

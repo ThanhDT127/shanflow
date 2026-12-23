@@ -29,6 +29,7 @@ export const commandText = (detail: string): string => detail.replace(/^\$ /, ''
 
 const DANGERS: Record<DangerKind, { text: MessageKey; phrase: string }> = {
   egress: { text: 'thread.danger.egress', phrase: '' },
+  'reads-secrets': { text: 'thread.danger.readsSecrets', phrase: '' },
   'overwrites-disk': { text: 'thread.danger.overwritesDisk', phrase: 'erase' },
   'runs-downloaded-code': { text: 'thread.danger.runsDownloadedCode', phrase: 'run' },
   'deletes-files': { text: 'thread.danger.deletesFiles', phrase: 'delete' },
@@ -56,10 +57,7 @@ export function grantsNetwork(request: PermissionRequest): boolean {
   return access.network === true && !access.read?.length && !access.write?.length && !access.deny?.length
 }
 
-export function fileCount(request: PermissionRequest): number {
-  const stated = /\d+/.exec(request.summary)
-  return stated ? Number(stated[0]) : (request.files?.length ?? 0)
-}
+export const fileCount = (request: PermissionRequest): number => request.fileCount ?? request.files?.length ?? 0
 
 type Action = { key: MessageKey; params?: Record<string, string | number> }
 
@@ -93,6 +91,8 @@ function approvalAction(request: PermissionRequest): Action {
       return { key: 'thread.approval.title.runScript' }
     case 'browserUpload':
       return { key: 'thread.approval.title.upload', params: { target: request.summary } }
+    case 'browserProfile':
+      return { key: 'thread.approval.title.useProfile', params: { name: request.summary } }
     case 'terminal':
       return terminalAction(request)
     case undefined:
@@ -176,13 +176,15 @@ const firstLine = (text: string): string => {
   return cut < 0 ? text.trim() : `${text.trim().slice(0, cut).trimEnd()} …`
 }
 
+const SUMMED = new Set<PermissionRequest['approvalKind']>(['browserScript', 'browserUpload', 'browserProfile'])
+
 export function noteDetail(request: PermissionRequest): string {
   if (isComputerCard(request)) return request.approvalKind === 'computerApps' ? appNames(request) : ''
   if (request.approvalKind === 'browserSite') {
     const { site, page } = siteParts(request.detail)
     return site + page
   }
-  if (request.approvalKind === 'browserScript' || request.approvalKind === 'browserUpload') return request.summary
+  if (SUMMED.has(request.approvalKind)) return request.summary
   return request.approvalKind === 'terminal' && terminalTool(request) === 'open_terminal'
     ? request.summary
     : firstLine(commandText(request.detail))

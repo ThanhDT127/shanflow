@@ -2,6 +2,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { isFieldTarget } from '../../lib/keyboard'
 import { trace } from '../../lib/trace'
+import { ROW_HEADS, dropRoom, markParked, useLanding } from './landing'
+import { useOwnSend } from './ownSend'
 import { usePlacement } from './rise'
 
 const log = trace('follow')
@@ -11,6 +13,7 @@ const FOLLOW_REARM = 8
 const PIN_DEADBAND = 4
 
 const gapToBottom = (el: HTMLElement): number => el.scrollHeight - el.scrollTop - el.clientHeight
+const fits = (el: HTMLElement): boolean => el.scrollHeight <= el.clientHeight
 
 const scrollsUp = (e: KeyboardEvent): boolean =>
   e.key === 'ArrowUp' || e.key === 'PageUp' || e.key === 'Home' || (e.key === ' ' && e.shiftKey)
@@ -36,7 +39,7 @@ function listenForBreaks(el: HTMLElement, release: (reason: string) => void): ()
     if (e.deltaY < 0 && !innerScrollsUp(e.target as Element, el)) release('wheel')
   }
   const onClick = (e: MouseEvent): void => {
-    if ((e.target as Element).closest('.act-h.expandable, .tf-toggle')) release('expand')
+    if ((e.target as Element).closest(ROW_HEADS)) release('expand')
   }
   const onKey = (e: KeyboardEvent): void => {
     if (e.defaultPrevented || !scrollsUp(e) || isFieldTarget(e.target)) return
@@ -52,6 +55,23 @@ function listenForBreaks(el: HTMLElement, release: (reason: string) => void): ()
   }
 }
 
+function everyFrame(run: () => void): () => void {
+  let frame = requestAnimationFrame(function next() {
+    run()
+    frame = requestAnimationFrame(next)
+  })
+  return () => cancelAnimationFrame(frame)
+}
+
+function useFramePin(live: boolean, pin: () => void): RefObject<boolean> {
+  const glued = useRef(true)
+  useEffect(() => {
+    glued.current = !live
+    return live ? everyFrame(pin) : undefined
+  }, [live])
+  return glued
+}
+
 export interface Follow {
   following(): boolean
   release(reason: string): void
@@ -65,33 +85,34 @@ export function useFollow(
   sessionId: string,
   live: boolean
 ) {
-  const [atBottom, setAtBottom] = useState(true)
+  const [place, setPlace] = useState<'end' | 'near' | 'away'>('end')
   const on = useRef(true)
-  const glued = useRef(true)
+  const viewSeen = useRef(0)
   const seen = useRef(0)
   const floor = useRef(0)
   const [shrank] = useState(shrinkMark)
 
-  const release = (reason: string): void => {
-    if (on.current) log('break', { reason })
-    on.current = false
+  const hold = (following: boolean, event: string, why: Record<string, unknown>): void => {
+    log(event, why)
+    on.current = following
+    markParked(scrollRef.current!, colRef.current!, !following)
+    if (!following) viewSeen.current = scrollRef.current!.clientHeight
+    setPlace(following ? 'end' : 'near')
   }
-  const toBottom = (el: HTMLElement): void => {
-    el.scrollTop = el.scrollHeight
+  const release = (reason: string): void => {
+    if (on.current && (reason === 'expand' || !fits(scrollRef.current!))) hold(false, 'break', { reason })
+  }
+  const moveTo = (el: HTMLElement, top: number): void => {
+    el.scrollTop = top
     floor.current = el.scrollTop
     shrank(el)
   }
+  const toBottom = (el: HTMLElement): void => moveTo(el, el.scrollHeight)
   const engage = (reason: string): void => {
-    log('engage', { reason })
-    on.current = true
-    setAtBottom(true)
+    hold(true, 'engage', { reason })
     toBottom(scrollRef.current!)
   }
-  const rearm = (gap: number, by: string): void => {
-    log('rearm', { gap, by })
-    on.current = true
-    setAtBottom(true)
-  }
+  const rearm = (gap: number, by: string): void => hold(true, 'rearm', { gap, by })
   const follow: Follow = {
     following: () => on.current,
     release,
@@ -106,31 +127,28 @@ export function useFollow(
     seen.current = 0
     engage('session')
   }, [sessionId])
+  const view = { el: () => scrollRef.current!, col: () => colRef.current!, following: () => on.current }
   usePlacement(sessionId, {
-    el: () => scrollRef.current!,
-    col: () => colRef.current!,
+    ...view,
     seen: () => floor.current,
-    following: () => on.current,
     snap: () => engage('snap'),
     pin: () => toBottom(scrollRef.current!)
   })
-
-  useEffect(() => {
-    glued.current = !live
-    if (!live) return
-    let frame = requestAnimationFrame(function pin() {
-      if (on.current && gapToBottom(scrollRef.current!) > PIN_DEADBAND) toBottom(scrollRef.current!)
-      frame = requestAnimationFrame(pin)
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [live])
+  useLanding(sessionId, { ...view, moveTo: (top) => moveTo(scrollRef.current!, top) })
+  useOwnSend(sessionId, { ...view, viewSeen: () => viewSeen.current }, (gap) => {
+    if (gap <= FOLLOW_REARM) rearm(gap, 'send')
+  })
+  const glued = useFramePin(live, () => {
+    if (on.current && gapToBottom(scrollRef.current!) > PIN_DEADBAND) toBottom(scrollRef.current!)
+  })
 
   useEffect(() => {
     const el = scrollRef.current!
     const ro = new ResizeObserver(() => {
+      if (dropRoom(el, colRef.current!)) shrank(el)
       const gap = gapToBottom(el)
-      if (shrank(el) && gap <= FOLLOW_REARM && !on.current) rearm(gap, 'shrink')
-      else if (!on.current) return setAtBottom(gap < FOLLOW_BREAK)
+      if (((shrank(el) && gap <= FOLLOW_REARM) || fits(el)) && !on.current) rearm(gap, 'shrink')
+      else if (!on.current) return setPlace(gap < FOLLOW_BREAK ? 'near' : 'away')
       seen.current = Math.min(seen.current, el.scrollTop)
       if (glued.current || gap > PIN_DEADBAND) toBottom(el)
     })
@@ -145,15 +163,17 @@ export function useFollow(
 
   const onScrollUpdate = (): boolean => {
     const el = scrollRef.current!
+    if (dropRoom(el, colRef.current!)) shrank(el)
     const [top, gap, fell] = [el.scrollTop, gapToBottom(el), shrank(el)]
     const up = top < seen.current
     const back = top > floor.current
     seen.current = floor.current = top
+    viewSeen.current = el.clientHeight
     if (gap >= FOLLOW_BREAK && up) release('scroll')
     else if (gap <= FOLLOW_REARM && (back || fell) && !on.current) rearm(gap, 'scroll')
-    setAtBottom(gap < FOLLOW_BREAK)
+    setPlace(gap >= FOLLOW_BREAK ? 'away' : on.current ? 'end' : 'near')
     return up
   }
 
-  return { follow, atBottom, onScrollUpdate }
+  return { follow, atBottom: place !== 'away', atEnd: place === 'end', onScrollUpdate }
 }

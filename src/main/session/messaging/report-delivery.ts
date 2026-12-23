@@ -23,6 +23,7 @@ export interface ReportDeliveryDeps {
 
 export class ReportDelivery {
   private readonly held = new Map<string, Held>()
+  private readonly sentThisTurn = new Set<string>()
 
   public constructor(private readonly deps: ReportDeliveryDeps) {}
 
@@ -30,6 +31,21 @@ export class ReportDelivery {
     if (this.deps.parentOf(row.childId) !== parentId) return
     const hops = this.deps.loop.outboundHops(row.childId)
     if (quiet) return this.hold(parentId, row, hops)
+    this.wake(parentId, row, hops)
+  }
+
+  public deliverSend(parentId: string, row: ChildReportRow, inTurn: boolean): { queued: boolean } {
+    if (inTurn) this.sentThisTurn.add(row.childId)
+    const queued = this.deps.busy(parentId)
+    this.wake(parentId, row, this.deps.loop.outboundHops(row.childId))
+    return { queued }
+  }
+
+  public tookSend(childId: string): boolean {
+    return this.sentThisTurn.delete(childId)
+  }
+
+  private wake(parentId: string, row: ChildReportRow, hops: number): void {
     const held = this.take(parentId)
     const rows = withRow(held?.rows ?? [], row)
     const allHops = Math.max(hops, held?.hops ?? 0)
@@ -62,6 +78,7 @@ export class ReportDelivery {
 
   public dropSession(sessionId: string): void {
     this.held.delete(sessionId)
+    this.sentThisTurn.delete(sessionId)
   }
 
   private hold(parentId: string, row: ChildReportRow, hops: number): void {

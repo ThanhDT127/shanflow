@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import type { AgentSummary } from '@shared/protocol'
+import type { AgentSummary, ConfigEntry, ConfigOrigin } from '@shared/protocol'
 import type { RpcConnection } from '../server/rpc'
 import type { ConfigLayer } from '../server/protocol/v2/ConfigLayer'
 
@@ -12,11 +12,20 @@ const BUILT_IN: AgentSummary[] = [
 
 type Entry = { description?: unknown }
 
-function configRoles(layer: ConfigLayer): AgentSummary[] {
+type Role = AgentSummary & Pick<ConfigEntry, 'origin' | 'file'>
+
+const originOf = (layer: ConfigLayer): ConfigOrigin => (layer.name.type === 'user' ? 'user' : layer.name.type === 'project' ? 'project' : 'managed')
+
+function configFile(layer: ConfigLayer): string {
+  if (layer.name.type === 'project') return join(layer.name.dotCodexFolder, 'config.toml')
+  return 'file' in layer.name ? layer.name.file : ''
+}
+
+function configRoles(layer: ConfigLayer): Role[] {
   const agents = (layer.config as { agents?: Record<string, unknown> } | null)?.agents ?? {}
   return Object.entries(agents).flatMap(([name, entry]) => {
     const description = typeof entry === 'object' && entry !== null ? (entry as Entry).description : undefined
-    return typeof description === 'string' ? [{ name, description: firstLine(description) }] : []
+    return typeof description === 'string' ? [{ name, description: firstLine(description), origin: originOf(layer), file: configFile(layer) }] : []
   })
 }
 
@@ -25,7 +34,7 @@ function folderOf(layer: ConfigLayer): string | undefined {
   return layer.name.type === 'project' ? layer.name.dotCodexFolder : undefined
 }
 
-function roleFiles(folder: string): AgentSummary[] {
+function roleFiles(folder: string, origin: ConfigOrigin): Role[] {
   let files: string[]
   try {
     files = readdirSync(join(folder, 'agents')).filter((f) => f.endsWith('.toml'))
@@ -36,7 +45,7 @@ function roleFiles(folder: string): AgentSummary[] {
     const toml = topLevel(readFileSync(join(folder, 'agents', file), 'utf8'))
     const name = field(toml, 'name')
     const description = field(toml, 'description')
-    return name && description ? [{ name, description: firstLine(description) }] : []
+    return name && description ? [{ name, description: firstLine(description), origin, file: join(folder, 'agents', file) }] : []
   })
 }
 
@@ -53,13 +62,20 @@ export class CodexAgentRoles {
   public constructor(private readonly rpc: () => Promise<RpcConnection>) {}
 
   public async list(cwd: string): Promise<AgentSummary[]> {
-    const { layers } = await (await this.rpc()).request('config/read', { cwd, includeLayers: true })
-    const custom = (layers ?? []).flatMap((layer) => {
-      const folder = folderOf(layer)
-      return [...configRoles(layer), ...(folder ? roleFiles(folder) : [])]
-    })
     const seen = new Set<string>()
-    const unique = custom.filter((r) => !seen.has(r.name) && !!seen.add(r.name)).sort((a, b) => a.name.localeCompare(b.name))
+    const unique = (await this.custom(cwd))
+      .filter((r) => !seen.has(r.name) && !!seen.add(r.name))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map(({ name, description }) => ({ name, description }))
     return [...unique, ...BUILT_IN.filter((r) => !seen.has(r.name))]
+  }
+
+  public async custom(cwd: string): Promise<Role[]> {
+    const { layers } = await (await this.rpc()).request('config/read', { cwd, includeLayers: true })
+    return (layers ?? []).flatMap((layer) => {
+      if (layer.disabledReason) return []
+      const folder = folderOf(layer)
+      return [...configRoles(layer), ...(folder ? roleFiles(folder, originOf(layer)) : [])]
+    })
   }
 }

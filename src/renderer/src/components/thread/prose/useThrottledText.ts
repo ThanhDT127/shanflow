@@ -64,5 +64,5 @@ export function useThrottledText(text: string, active: boolean): string {
 
   useEffect(() => () => clearTimeout(timer.current), [])
 
-  return active ? shown : text
+  return active && shown ? shown : text
 }

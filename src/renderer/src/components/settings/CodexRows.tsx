@@ -10,7 +10,6 @@ import {
   CODEX_NOTE,
   canDownload,
   downloadLine,
-  newerThanTestedLine,
   reasonFor
 } from '../engines/engine-copy'
 import { planShort } from '../engines/pay-line'
@@ -29,9 +28,10 @@ export interface RowProps {
   ctl: ReactNode
   lines?: (string | undefined)[]
   lineTip?: string | undefined
+  under?: ReactNode
 }
 
-export function Row({ label, teach, ctl, lines = [], lineTip }: RowProps) {
+export function Row({ label, teach, ctl, lines = [], lineTip, under }: RowProps) {
   return (
     <div className="set-row" data-teach={teach}>
       <div className="info">
@@ -44,6 +44,7 @@ export function Row({ label, teach, ctl, lines = [], lineTip }: RowProps) {
             {line}
           </span>
         ))}
+        {under}
       </div>
       <div className="ctl">{ctl}</div>
     </div>
@@ -51,7 +52,7 @@ export function Row({ label, teach, ctl, lines = [], lineTip }: RowProps) {
 }
 
 export function CheckAgain({ engine = 'codex' }: { engine?: ExternalEngine }) {
-  const checking = useStore((s) => s.engineChecking)
+  const checking = useStore((s) => !!s.engineChecking[engine])
   const checkAgain = useCheckAgain(engine)
   return (
     <Button small disabled={checking} onClick={checkAgain}>
@@ -206,7 +207,6 @@ export function VersionRow({ auth }: { auth: EngineAuth }) {
       label={t('settings.version.label')}
       teach={binary && t(VERSION_TEACH[binary.source] ?? 'settings.codex.version.installed', { path: binary.path })}
       lines={[
-        newerThanTestedLine(auth),
         auth.restartPending && CODEX_NOTE.restartPending,
         binary?.source === 'env' ? CODEX_NOTE.envNote : undefined
       ]}

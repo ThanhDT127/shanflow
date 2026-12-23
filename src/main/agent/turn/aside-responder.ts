@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { Query } from '@anthropic-ai/claude-agent-sdk'
-import type { AsideQuestion } from '@shared/protocol'
+import { modelLabelFromRaw, type AsideQuestion } from '@shared/protocol'
 import { asideSideQuestion, cleanAside, type SideQuestion } from '../../prompts/aside'
-import type { AsideAnswer, AsideBusy } from '../types'
+import type { AsideAnswer, AsideBusy, AsideUsage } from '../types'
 import { logger } from '../../platform/logger'
+import { sdkErrorCode } from '../sdk-error-code'
 
 const tlog = logger('agent/turn')
 
@@ -29,6 +30,9 @@ export interface AsideResponderDeps {
 const BUSY_RETRY = { everyMs: 500, maxMs: 60_000 }
 
 export class AsideResponder {
+  private asking = 0
+  private started = 0
+
   public constructor(private readonly deps: AsideResponderDeps) {}
 
   public async ask(ask: AsideQuestion, signal: AbortSignal): Promise<AsideAnswer | AsideBusy | null> {
@@ -49,24 +53,37 @@ export class AsideResponder {
       tlog.error(`[${this.deps.sessionId.slice(0, 8)}] SDK handle has no askSideQuestion — asides are down`)
       return null
     }
-    const { question, history } = asideSideQuestion(ask, 'native')
+    const alone = this.asking++ === 0
     try {
-      const t0 = Date.now()
-      const before = await this.usageSnapshot(h)
-      const r = await h.askSideQuestion(question, { history, signal })
-      const text = r?.response ? cleanAside(r.response) : null
-      if (!text) return null
-      const after = before ? await this.usageSnapshot(h) : null
-      tlog.info(`[${this.deps.sessionId.slice(0, 8)}] /btw side-question answered in-process (warm) in ${Date.now() - t0} ms`)
-      return { text, tokens: before && after ? asideColdWriteTokens(before, after) : 0 }
+      return await this.answer(h, ask, signal, alone)
     } catch (e) {
       if (signal.aborted) return null
       if ((e as { errorCode?: unknown } | null)?.errorCode === BUSY_CODE) return { busy: true }
-      tlog.warn(
-        `[${this.deps.sessionId.slice(0, 8)}] askSideQuestion failed: ${e instanceof Error ? e.message : String(e)}`
-      )
+      const message = e instanceof Error ? e.message : String(e)
+      tlog.warn(`[${this.deps.sessionId.slice(0, 8)}] askSideQuestion failed (${sdkErrorCode(e)})`, message)
       return null
+    } finally {
+      this.asking--
     }
+  }
+
+  private async answer(h: SideQuestionHandle, ask: AsideQuestion, signal: AbortSignal, alone: boolean): Promise<AsideAnswer | null> {
+    const mine = ++this.started
+    const { question, history } = asideSideQuestion(ask, 'native')
+    const t0 = Date.now()
+    const before = alone ? await this.usageSnapshot(h) : null
+    const r = await h.askSideQuestion?.(question, { history, signal })
+    const text = r?.response ? cleanAside(r.response) : null
+    if (!text) return null
+    tlog.info(`[${this.deps.sessionId.slice(0, 8)}] /btw side-question answered in-process (warm) in ${Date.now() - t0} ms`)
+    const usage = await this.spendSince(h, before, mine)
+    return { text, tokens: usage?.cacheWrite ?? 0, ...(usage ? { usage } : {}) }
+  }
+
+  private async spendSince(h: SideQuestionHandle, before: Record<string, AsideUsageSlice> | null, mine: number): Promise<AsideUsage | undefined> {
+    if (!before || this.started !== mine) return undefined
+    const after = await this.usageSnapshot(h)
+    return after && this.started === mine ? asideSpend(before, after) : undefined
   }
 
   private async usageSnapshot(h: SideQuestionHandle): Promise<Record<string, AsideUsageSlice> | null> {
@@ -82,17 +99,25 @@ export class AsideResponder {
 }
 
 export interface AsideUsageSlice {
+  inputTokens?: number
+  outputTokens?: number
+  cacheReadInputTokens?: number
   cacheCreationInputTokens: number
 }
 
-export function asideColdWriteTokens(
-  before: Record<string, AsideUsageSlice>,
-  after: Record<string, AsideUsageSlice>
-): number {
-  let total = 0
+export function asideSpend(before: Record<string, AsideUsageSlice>, after: Record<string, AsideUsageSlice>): AsideUsage {
+  const spend: AsideUsage = { inputTotal: 0, cacheRead: 0, cacheWrite: 0, output: 0 }
+  let most = 0
   for (const [model, a] of Object.entries(after)) {
     const b = before[model]
-    total += Math.max(0, a.cacheCreationInputTokens - (b?.cacheCreationInputTokens ?? 0))
+    const grew = (k: keyof AsideUsageSlice): number => Math.max(0, (a[k] ?? 0) - (b?.[k] ?? 0))
+    const [read, write, output] = [grew('cacheReadInputTokens'), grew('cacheCreationInputTokens'), grew('outputTokens')]
+    const input = grew('inputTokens') + read + write
+    spend.inputTotal += input
+    spend.cacheRead += read
+    spend.cacheWrite += write
+    spend.output += output
+    if (input + output > most) [most, spend.model] = [input + output, modelLabelFromRaw(model)]
   }
-  return total
+  return spend
 }

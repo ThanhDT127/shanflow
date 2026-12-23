@@ -21,13 +21,11 @@ export interface AsideHeadParts {
   title: ReactNode
   meta: ReactNode
   actions: ReactNode
-  onBack: (() => void) | undefined
 }
 
 export function useAsideHead(inAside: boolean, aside: Aside | undefined): AsideHeadParts {
   const t = useT()
   const openNewAside = useStore((s) => s.openNewAside)
-  const showAsideList = useStore((s) => s.showAsideList)
   const title = inAside ? (
     <span className="ax-title q">{aside ? <AsideName aside={aside} /> : t('thread.aside.new')}</span>
   ) : (
@@ -40,5 +38,5 @@ export function useAsideHead(inAside: boolean, aside: Aside | undefined): AsideH
       <PlusGlyph />
     </button>
   )
-  return { title, meta: inAside ? undefined : <ReadOnly />, actions, onBack: inAside ? showAsideList : undefined }
+  return { title, meta: inAside ? undefined : <ReadOnly />, actions }
 }

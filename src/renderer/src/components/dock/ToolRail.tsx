@@ -7,6 +7,7 @@ import { RailFoot } from './RailFoot'
 import { RailMore } from './RailMore'
 import { useRailReveal } from './useRailReveal'
 import { RailGuide, useRailGuide } from './RailGuide'
+import { PlacementGuide, usePlacementGuide } from '../lib/placement/PlacementGuide'
 import { useRailToolbar, type RailToolbar } from './useRailToolbar'
 import { useShellsRunning } from './terminal/termLive'
 import { inFolder, runWorktreeOf } from '../smartrun/runFolder'
@@ -25,7 +26,7 @@ import { trace } from '../lib/trace'
 import { chordLabel } from '../lib/chords'
 import { ACCEL_HOLD_MS, accelHoldKey, useStillHold } from '../../shortcuts/hold'
 import { WINDOW_GLYPH } from '../lib/placement/icons'
-import { toolInWindow } from '../../store/tool-scope'
+import { railHeld } from '../../store/tool-scope'
 import { useT } from '../../i18n'
 import { TEST_IDS } from '../../testids'
 
@@ -61,7 +62,6 @@ interface RailItem {
   id: RailTool
   glyph: ReactElement
   badge?: number
-  inbox?: boolean
   attn?: boolean
   flash?: boolean
 }
@@ -70,11 +70,10 @@ interface TileProps {
   item: RailItem
   active: boolean
   held: boolean
-  folded: boolean
   toolbar: RailToolbar
 }
 
-function RailTile({ item: { id, glyph, badge, inbox, attn, flash }, active, held, folded, toolbar }: TileProps) {
+function RailTile({ item: { id, glyph, badge, attn, flash }, active, held, toolbar }: TileProps) {
   const t = useT()
   const key = chordLabel(`rail.${id}`)
   const counted = badge != null && badge > 0
@@ -84,7 +83,7 @@ function RailTile({ item: { id, glyph, badge, inbox, attn, flash }, active, held
       className={`prail-btn${active || held ? ' active' : ''}${held ? ' in-window' : ''}${flash ? ' prail-flash' : ''}`}
       aria-pressed={active || held}
       aria-label={away(railName(id, badge, attn))}
-      data-tip={away(folded ? railName(id, badge, attn) : RAIL_LABEL[id])}
+      data-tip={away(railName(id, badge, attn))}
       {...(key ? { 'data-key': key } : {})}
       aria-keyshortcuts={railAria(id)}
       data-testid={TEST_IDS.toolRailButton}
@@ -99,7 +98,7 @@ function RailTile({ item: { id, glyph, badge, inbox, attn, flash }, active, held
       <span className="prail-g">
         {glyph}
         {(counted || attn) && (
-          <span className={`prail-badge${inbox ? ' inbox' : ''}${attn ? ' attn' : ''}${counted ? '' : ' dot'}`}>
+          <span className={`prail-badge${attn ? ' attn' : ''}${counted ? '' : ' dot'}`}>
             {counted ? (badge > 99 ? '99+' : badge) : ''}
           </span>
         )}
@@ -148,12 +147,12 @@ export function ToolRail({ reviewDocked, changesOut, filesOut }: { reviewDocked:
   const browserFull = useStore((s) => s.browserFull || s.browserFloat)
   const detailsAway = useStore((s) => s.detailsAt != null)
   const termOut = useStore((s) => s.termAt != null || s.termBottom)
-  const folded = useStore((s) => s.railFolded)
   const peek = useStillHold(view === 'session' ? accelHoldKey() : null, PEEK)
   const guide = useRailGuide()
+  const placeGuide = usePlacementGuide(guide.up)
   const reveal = useRailReveal(useStore(railAway), peek, guide.up)
   const items = useRailItems()
-  const inWindow = useStore(useShallow((s) => RAIL_ORDER.filter((t) => t !== 'details' && toolInWindow(s, t))))
+  const inWindow = useStore(useShallow((s) => RAIL_ORDER.filter((t) => t !== 'details' && railHeld(s, t))))
   const flags = { panelFacet, dockCollapsed, reviewDocked, view, browserFull, detailsAway, changesOut, filesOut, termOut }
   const toolbar = useRailToolbar(RAIL_ORDER, RAIL_ORDER.find((id) => railBtnFlags(id, flags).selected) ?? null)
   const tile = (id: RailTool): ReactElement => (
@@ -162,7 +161,6 @@ export function ToolRail({ reviewDocked, changesOut, filesOut }: { reviewDocked:
       item={items[id]}
       active={railBtnFlags(id, flags).active}
       held={inWindow.includes(id)}
-      folded={folded}
       toolbar={toolbar}
     />
   )
@@ -194,6 +192,7 @@ export function ToolRail({ reviewDocked, changesOut, filesOut }: { reviewDocked:
       <RailMore railRef={reveal.railRef} onClosed={reveal.release} />
       <RailFoot railRef={reveal.railRef} onClosed={reveal.release} />
       {guide.up && <RailGuide railRef={reveal.railRef} onClose={guide.close} />}
+      {placeGuide.up && <PlacementGuide onClose={placeGuide.close} />}
     </nav>
   )
 }

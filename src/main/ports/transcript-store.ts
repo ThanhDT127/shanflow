@@ -10,15 +10,12 @@ export interface DiscoveredSession {
   lastActiveAt: number
   createdAt: number
   renamed: boolean
-  /** Older transcripts this one replaced when the conversation was rewound or continued. */
-  supersedes?: string[] | undefined
 }
 
 export interface ExternalSession extends DiscoveredSession {
   engine: AgentEngine
   model?: string | undefined
-  /** Set when the thread is only a copy of a Claude transcript that is still on disk. */
-  copyOfClaude?: boolean | undefined
+  importedFrom?: string | undefined
 }
 
 export type ForkFate = { kind: 'forked'; agentSessionId: string } | { kind: 'fresh' }
@@ -54,4 +51,5 @@ export interface TranscriptStore {
   rewindBefore?(agentSessionId: string, anchor: string, projectPath: string): Promise<RewindFate>
   discoverExternal?(projectPath: string, opts: { mayStart: boolean }): Promise<ExternalSession[] | null>
   watchExternal?(onSession: (agentSessionId: string, cwd: string) => void): () => void
+  isWorkflowAgent?(agentSessionId: string): boolean
 }

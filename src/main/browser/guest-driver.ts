@@ -89,6 +89,7 @@ export interface GuestHandle {
   find(text: string, options: GuestFindOptions): Promise<BrowserFindResult>
   stopFind(): void
   print(): void
+  muteNativeDialogs(): () => void
   inWorld(code: string): Promise<unknown>
 }
 

@@ -2,7 +2,8 @@
 import type { SpawnOptions, SpawnedProcess } from '@anthropic-ai/claude-agent-sdk'
 import { AUTO_COMPACT_DEFAULT_WINDOW } from '@shared/protocol'
 import { logger } from '../platform/logger'
-import { spawnProcessGroup } from '../platform/process-group'
+import { spawnProcessGroup, type PipedChild } from '../platform/process-group'
+import { onlyProxyLogin } from './proxy-route'
 import { version as appVersion } from '../../../package.json'
 
 const elog = logger('agent/env')
@@ -65,6 +66,8 @@ const NATIVE_CROSS_SESSION_OFF = { CLAUDE_CODE_HARBOR_KITE: '0' }
 
 const ENGINE_SCHEDULER_OFF = { CLAUDE_CODE_DISABLE_CRON: '1' }
 
+const STARTUP_FAILURE_RESULTS = { CLAUDE_CODE_STARTUP_FAILURE_RESULTS: '1' }
+
 const NOT_FROM_LOGIN_SHELL = /^(ANTHROPIC_|CLAUDE|PWD$|OLDPWD$|SHLVL$|_$)/
 
 type LoginShellRead = () => Promise<NodeJS.ProcessEnv>
@@ -105,8 +108,10 @@ export function sdkSpawnEnv(
     CLAUDE_AGENT_SDK_CLIENT_APP: SDK_CLIENT_APP,
     ...extra,
     ...NATIVE_CROSS_SESSION_OFF,
-    ...ENGINE_SCHEDULER_OFF
+    ...ENGINE_SCHEDULER_OFF,
+    ...STARTUP_FAILURE_RESULTS
   }
+  if (extra?.ANTHROPIC_AUTH_TOKEN) onlyProxyLogin(env)
   delete env.__CFBundleIdentifier
   if (!extra?.CLAUDE_CODE_ENTRYPOINT) delete env.CLAUDE_CODE_ENTRYPOINT
   if (process.platform !== 'win32') {
@@ -124,6 +129,24 @@ export function sdkSpawnEnv(
   return env
 }
 
+type ProcessListener = (token: string, started: boolean) => void
+
+let processListener: ProcessListener = () => undefined
+
+export const watchEngineProcesses = (listener: ProcessListener): void => void (processListener = listener)
+
+function announceProcess(token: string | undefined, child: PipedChild): void {
+  if (!token) return
+  processListener(token, true)
+  let over = false
+  const end = (): void => {
+    if (!over) processListener(token, false)
+    over = true
+  }
+  child.once('exit', end)
+  child.once('error', end)
+}
+
 export function makeClaudeSpawn(
   onStderr?: (data: string) => void
 ): (options: SpawnOptions) => SpawnedProcess {
@@ -135,6 +158,7 @@ export function makeClaudeSpawn(
       signal: options.signal
     })
     child.kill = killTree as typeof child.kill
+    announceProcess(options.env.ANTHROPIC_AUTH_TOKEN, child)
     return child
   }
 }

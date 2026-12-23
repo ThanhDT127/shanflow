@@ -3,7 +3,7 @@ import type { HistoryPage, PlanStep, ReplayedWork, SessionTask } from '@shared/p
 import { isWrapUp } from '@shared/tool-kind'
 import { isTaskLive } from '../tasks/task-status'
 import { historyToThreadItems } from '../thread/history-items'
-import type { CompactMeta, ThreadItem } from './types'
+import type { CompactMeta, State, ThreadItem } from './types'
 import { nextId } from './ids'
 
 const opensTurn = (role: ThreadItem['role']): boolean => role === 'user' || role === 'wake'
@@ -30,6 +30,7 @@ export interface HistoryRead {
   items: ThreadItem[]
   work: Record<string, ReplayedWork>
   gap: HistoryGap | null
+  missing: boolean
 }
 
 export function historyRead(page: HistoryPage): HistoryRead {
@@ -37,7 +38,7 @@ export function historyRead(page: HistoryPage): HistoryRead {
     page.truncatedBytes || page.droppedItems ? { bytes: page.truncatedBytes ?? 0, items: page.droppedItems ?? 0 } : null
   const work: Record<string, ReplayedWork> = {}
   for (const h of page.items) if ((h.kind === 'user' || h.kind === 'wake') && h.id && h.work) work[h.id] = h.work
-  return { items: historyToThreadItems(page.items, nextId), work, gap }
+  return { items: historyToThreadItems(page.items, nextId), work, gap, missing: !!page.missing }
 }
 
 export function stampReplayWork(work: Record<string, ReplayedWork>, items: ThreadItem[]): Record<string, ReplayedWork> {
@@ -135,23 +136,29 @@ const opensPlanTurn = (it: ThreadItem): boolean =>
   (it.role === 'user' && !it.steer && !it.steeredIn) || it.role === 'wake'
 
 export function turnPlanIndex(items: ThreadItem[]): number {
+  let woke = false
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i]!
-    if (it.role === 'plan') return i
-    if (opensPlanTurn(it)) return -1
+    if (it.role === 'plan') return woke && !unfinished(it) ? -1 : i
+    if (it.role === 'wake') woke = true
+    else if (opensPlanTurn(it)) return -1
   }
   return -1
 }
 
 type PlanItem = Extract<ThreadItem, { role: 'plan' }>
 
+const unfinished = (plan: PlanItem): boolean => plan.steps.some((p) => p.status !== 'done')
+
 export function latestPlanItem(items: ThreadItem[], waiting = false): PlanItem | undefined {
-  let carried = false
+  let prompted = false
+  let woke = false
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i]!
     if (it.role === 'notice' && it.notice.kind === 'stopped') return undefined
-    if (it.role === 'plan') return carried && !(waiting && it.steps.some((p) => p.status !== 'done')) ? undefined : it
-    carried ||= opensPlanTurn(it)
+    if (it.role === 'plan') return !(prompted || woke) || (unfinished(it) && (waiting || !prompted)) ? it : undefined
+    if (it.role === 'wake') woke = true
+    else prompted ||= opensPlanTurn(it)
   }
   return undefined
 }
@@ -170,15 +177,19 @@ function wrappedUp(items: ThreadItem[], plan: number): boolean {
 const endsOnItsOwn = (t: SessionTask): boolean =>
   t.taskType === 'local_agent' || t.taskType === 'local_workflow' || t.taskType === 'remote_agent'
 
-export function planWaitsOnTask(items: ThreadItem[], tasks: Record<string, SessionTask> | undefined): boolean {
-  const running = Object.values(tasks ?? {}).filter((t) => t.isBackgrounded && isTaskLive(t))
+export function planWaitsOnTask(items: ThreadItem[], s: Pick<State, 'tasks' | 'sessions'>, sid: string): boolean {
+  const running = Object.values(s.tasks[sid] ?? {}).filter((t) => t.isBackgrounded && isTaskLive(t))
   if (!running.length) return false
   const plan = items.findLastIndex((it) => it.role === 'plan')
   if (plan < 0) return false
   const goesOn = (items[plan] as PlanItem).steps.some((p) => p.status === 'pending')
-  const holding = !goesOn && wrappedUp(items, plan) ? running.filter(endsOnItsOwn) : running
+  const reports = !!s.sessions.find((x) => x.id === sid)?.parentId
+  const holding = !goesOn && !reports && wrappedUp(items, plan) ? running.filter(endsOnItsOwn) : running
   const live = new Set(holding.map((t) => t.toolUseId))
-  return items.some((it, i) => i > plan && it.role === 'action' && live.has(it.id))
+  const carried = new Set(running.filter(endsOnItsOwn).map((t) => t.toolUseId))
+  const first = items.findIndex((it) => it.role === 'plan')
+  const turn = items.findLastIndex((it, i) => i < plan && opensPlanTurn(it))
+  return items.some((it, i) => it.role === 'action' && (i > turn ? live.has(it.id) : i > first && carried.has(it.id)))
 }
 
 export function endPlans(items: ThreadItem[], keepNewest: boolean): ThreadItem[] {

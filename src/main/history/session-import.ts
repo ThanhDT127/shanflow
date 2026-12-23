@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomUUID } from 'crypto'
-import { asAgentSessionId, asSessionId, SCHEMA_VERSION, type Project, type Session, type SessionWorktree } from '@shared/protocol'
+import { asAgentSessionId, asSessionId, SCHEMA_VERSION, type Project, type Session, type SessionId, type SessionWorktree } from '@shared/protocol'
 import type { DiscoveredSession, ExternalSession, Ports } from '../ports'
 import { samePath } from '../platform/path-key'
 import { listedWorktree } from '../store/worktrees-meta'
@@ -45,9 +45,11 @@ function sessionsByAgentId(ports: ImportPorts): Map<string, Session> {
   return known
 }
 
+const isAgent = (ports: ImportPorts, id: string): boolean => id.startsWith('agent-') || (ports.transcripts.isWorkflowAgent?.(id) ?? false)
+
 export function importProjectSessions(ports: ImportPorts, project: Project): boolean {
   return batched(ports, () => {
-    const subAgents = ports.sessionStore.listSessions().filter((x) => x.projectId === project.id && x.agentSessionId?.startsWith('agent-'))
+    const subAgents = ports.sessionStore.listSessions().filter((x) => x.projectId === project.id && x.agentSessionId && isAgent(ports, x.agentSessionId))
     for (const s of subAgents) ports.sessionStore.deleteSession(s.id)
     let changed = subAgents.length > 0
     const known = sessionsByAgentId(ports)
@@ -71,49 +73,26 @@ export async function importExternalSessions(ports: ImportPorts, project: Projec
   return changed
 }
 
-const settledRow = (s: Session): boolean => s.status === 'idle' || s.status === 'stopped' || s.status === 'error'
-
-function dropRow(ports: ImportPorts, known: Map<string, Session>, row: Session): void {
-  ports.sessionStore.deleteSession(row.id)
-  if (row.agentSessionId) known.delete(row.agentSessionId)
-}
-
-function foldReplaced(ports: ImportPorts, found: DiscoveredSession, known: Map<string, Session>): boolean {
-  const rows = (found.supersedes ?? []).flatMap((id) => known.get(id) ?? []).filter(settledRow)
-  if (!rows.length) return false
-  const [keep, ...rest] = known.has(found.agentSessionId) ? [undefined, ...rows] : [...rows].sort((a, b) => b.lastActiveAt - a.lastActiveAt)
-  for (const row of rest) if (row) dropRow(ports, known, row)
-  if (keep?.agentSessionId) {
-    known.delete(keep.agentSessionId)
-    keep.agentSessionId = asAgentSessionId(found.agentSessionId)
-    ports.sessionStore.upsertSession(keep)
-    known.set(found.agentSessionId, keep)
-  }
-  return true
-}
-
-function dropCopy(ports: ImportPorts, found: DiscoveredSession | ExternalSession, known: Map<string, Session>): boolean {
-  const row = known.get(found.agentSessionId)
-  if (!row || !settledRow(row)) return false
-  dropRow(ports, known, row)
-  return true
+function originalOf(found: Partial<ExternalSession>, existing: Session | undefined, known: Map<string, Session>): SessionId | undefined {
+  if (found.importedFrom === undefined || existing?.status === 'running') return undefined
+  return known.get(found.importedFrom)?.id ?? existing?.importedFrom
 }
 
 function upsertDiscovered(ports: ImportPorts, found: DiscoveredSession | ExternalSession, { project, known, worktree }: ImportTarget): boolean {
-  if ('copyOfClaude' in found && found.copyOfClaude) return dropCopy(ports, found, known)
   if (ports.sessionStore.isHidden(found.agentSessionId)) return false
-  const folded = foldReplaced(ports, found, known)
+  const external: Partial<ExternalSession> = found
   const existing = known.get(found.agentSessionId)
+  const importedFrom = originalOf(external, existing, known)
   if (existing) {
     const nextTitle = found.renamed || !existing.customTitle ? found.title : existing.title
     const lastActiveAt = Math.max(existing.lastActiveAt, found.lastActiveAt)
-    if (existing.title === nextTitle && existing.lastActiveAt === lastActiveAt) return folded
+    if (existing.title === nextTitle && existing.lastActiveAt === lastActiveAt && existing.importedFrom === importedFrom) return false
     existing.title = nextTitle
     existing.lastActiveAt = lastActiveAt
+    existing.importedFrom = importedFrom
     ports.sessionStore.upsertSession(existing)
     return true
   }
-  const external: Partial<ExternalSession> = found
   const session: Session = {
     id: asSessionId(randomUUID()),
     projectId: project.id,
@@ -126,6 +105,7 @@ function upsertDiscovered(ports: ImportPorts, found: DiscoveredSession | Externa
     lastActiveAt: found.lastActiveAt,
     archived: false,
     ...(worktree && { worktree }),
+    ...(importedFrom && { importedFrom }),
     ...(external.model !== undefined && { options: { model: external.model } }),
     schemaVersion: SCHEMA_VERSION
   }
@@ -139,7 +119,7 @@ export class ExternalSessionImport {
   private lastBackground = -Infinity
   private interval: ReturnType<typeof setInterval> | undefined
   private unwatch: (() => void) | undefined
-  private readonly following = new Map<string, ReturnType<typeof setTimeout>>()
+  private readonly following = new Map<string, { waiting: Map<string, number>; timer: ReturnType<typeof setTimeout> }>()
 
   public constructor(
     private readonly ports: ImportPorts & Pick<Ports, 'projectStore'>,
@@ -158,32 +138,34 @@ export class ExternalSessionImport {
 
   public unwatchAll(): void {
     this.unwatch?.()
-    for (const timer of this.following.values()) clearTimeout(timer)
+    for (const { timer } of this.following.values()) clearTimeout(timer)
     this.following.clear()
   }
 
   public written(agentSessionId: string, cwd: string): void {
-    if (this.listed(agentSessionId) || this.following.has(agentSessionId)) return
+    if (this.listed(agentSessionId) || [...this.following.values()].some((f) => f.waiting.has(agentSessionId))) return
     const project = this.ports.projectStore.listProjects().find((p) => importRoots(this.ports, p).some((r) => samePath(r.path, cwd)))
-    if (project) this.follow(agentSessionId, project, this.now(), 0)
-    else this.unknownFolder?.(cwd)
+    if (!project) return this.unknownFolder?.(cwd)
+    const follow = this.following.get(project.id)
+    if (follow) follow.waiting.set(agentSessionId, this.now())
+    else this.follow(project, new Map([[agentSessionId, this.now()]]), 0)
   }
 
-  private follow(agentSessionId: string, project: Project, since: number, attempt: number): void {
+  private follow(project: Project, waiting: Map<string, number>, attempt: number): void {
     const delay = RELIST_MS[Math.min(attempt, RELIST_MS.length - 1)]
     const timer = setTimeout(async () => {
-      if (!this.listed(agentSessionId)) await this.project(project, false)
-      if (this.listed(agentSessionId) || this.now() - since >= RELIST_FOR_MS || !this.following.has(agentSessionId)) {
-        this.following.delete(agentSessionId)
-        return
-      }
-      this.follow(agentSessionId, project, since, attempt + 1)
+      if ([...waiting.keys()].some((id) => !this.listed(id))) await this.project(project, false)
+      if (this.following.get(project.id)?.waiting !== waiting) return
+      for (const [id, since] of waiting) if (this.listed(id) || this.now() - since >= RELIST_FOR_MS) waiting.delete(id)
+      if (waiting.size === 0) this.following.delete(project.id)
+      else this.follow(project, waiting, attempt + 1)
     }, delay)
-    this.following.set(agentSessionId, timer)
+    this.following.set(project.id, { waiting, timer })
   }
 
   private listed(agentSessionId: string): boolean {
-    return this.ports.sessionStore.findByAgentSessionId(agentSessionId) !== undefined || this.ports.sessionStore.isHidden(agentSessionId)
+    const session = this.ports.sessionStore.findByAgentSessionId(agentSessionId)
+    return (session !== undefined && !session.importedFrom) || this.ports.sessionStore.isHidden(agentSessionId)
   }
 
   public onEngineAvailable(): Promise<void> {

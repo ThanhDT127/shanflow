@@ -6,6 +6,7 @@ import { TmPointDiff } from '../../review/tm/TmPointDiff'
 import type { ReaderPrefs } from '../../review/DiffPane'
 
 export function TimePointReader(): React.JSX.Element {
+  const activeId = useStore((s) => s.activeId)
   const tmPoints = useStore((s) => s.tmPoints)
   const tmScope = useStore((s) => s.tmScope)
   const sel = useStore((s) => s.tmTransport.sel)
@@ -27,6 +28,7 @@ export function TimePointReader(): React.JSX.Element {
     <section className="review-diff tm-reader">
       {selected && (
         <TmPointDiff
+          sessionId={activeId!}
           point={selected}
           prev={filtered[sel - 1]}
           turn={tmScope.kind === 'session' ? sel + 1 : null}

@@ -1,16 +1,16 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { ForkLinks } from './turn/ForkLinks'
 import { useCallback, useEffect, useMemo } from 'react'
 import { useStore, type ThreadItem } from '../../store'
 import { turnUnderWay } from '../../store/session-status'
 import { useHeldItems } from '../../store/live-hold'
 import { ThreadEngineContext, useSessionEngine } from './thread-engine'
 import { Composer } from '../Composer'
-import { ChevronDown } from '../icons'
 import { blockKey, turnMeta } from './blocks'
 import { BlockView } from './BlockView'
+import { JumpLatest } from './JumpLatest'
 import { HistoryNotices } from './HistoryNotices'
 import { LiveCompactionDivider } from './turn/CompactionDivider'
+import { useCompactionLine } from './hooks/useCompactionLine'
 import { useThreadBlocks } from './hooks/useThreadBlocks'
 import { useThreadScroll } from './hooks/useThreadScroll'
 import { messageTarget, passageTarget } from './hooks/passage'
@@ -23,10 +23,10 @@ import { ExpandDiagramContext } from './prose/diagramOpen'
 import { diagramDoc, diagramName } from './prose/inlineDoc'
 import { OpenImageContext } from './prose/MdImage'
 import { threadImages } from '../lib/threadImages'
-import { ownKeyTip } from '../lib/keyHint'
 import { SteerFloat } from './turn/SteerFloat'
 import { QueueTail } from './turn/QueueTail'
 import { QuestionSeat, openAsyncQuestions } from './turn/QuestionSeat'
+import { ExtensionAskCard } from './gates/ExtensionAskCard'
 import { SessionFind } from './turn/SessionFind'
 import { CompactBanner } from './turn/CompactBanner'
 import { AccountWalls } from './banners/AccountWalls'
@@ -48,14 +48,15 @@ export function Thread({ sessionId }: { sessionId: string }) {
     useStore((s) => s.threads[sessionId] ?? NO_ITEMS)
   )
   const engine = useSessionEngine(sessionId)
-  const scope = useMemo(() => ({ sessionId, engine }), [sessionId, engine])
+  const scope = useMemo(() => ({ sessionId, engine, openSteps: new Map<string, boolean>() }), [sessionId, engine])
   const running = useStore((s) => turnUnderWay(s, sessionId))
-  const compacting = useStore((s) => !!s.runPhase[sessionId]?.compacting)
   const manualCompact = useStore((s) => !!s.runPhase[sessionId]?.awaitingCompact)
   const foldedRepeats = useMemo(() => foldedRepeatIds(items), [items])
+  const send = useStore((s) => s.sends[sessionId])
   const openQuestions = useMemo(() => openAsyncQuestions(items), [items])
   const { draining, report } = useRevealDrain()
-  const view = useThreadBlocks(sessionId, items)
+  const line = useCompactionLine(sessionId, items)
+  const view = useThreadBlocks(sessionId, line.shown)
   const [scrollRef, colRef, scroll] = useThreadScroll(sessionId, items, running || draining, view)
   useThreadShown(sessionId)
 
@@ -136,24 +137,24 @@ export function Thread({ sessionId }: { sessionId: string }) {
                       />
                     )
                   })}
-                  <ForkLinks sessionId={sessionId} />
                   <WorkingIndicator sessionId={sessionId} draining={draining} />
-                  {(compacting || manualCompact) && <LiveCompactionDivider />}
+                  {line.below && <LiveCompactionDivider />}
                   <PlanCard sessionId={sessionId} draining={draining} />
                   <QuestionSeat open={openQuestions} />
+                  <ExtensionAskCard sessionId={sessionId} />
                 </div>
                 <SteerFloat sessionId={sessionId} />
                 <QueueTail sessionId={sessionId} />
               </div>
-              <button
-                className={`scroll-latest${scroll.atBottom ? '' : ' show'}`}
-                onClick={scroll.scrollToBottom}
-                aria-label={t('thread.jumpLatest.label')}
-                data-tip={t('thread.jumpLatest.tip')}
-                {...ownKeyTip({ key: 'End' })}
-              >
-                <ChevronDown />
-              </button>
+              <JumpLatest
+                key={sessionId}
+                away={!scroll.atBottom}
+                atEnd={scroll.atEnd}
+                send={send}
+                following={scroll.following}
+                onJump={scroll.scrollToBottom}
+                endKey
+              />
             </div>
             <AccountWalls sessionId={sessionId} />
             <CompactBanner sessionId={sessionId} />

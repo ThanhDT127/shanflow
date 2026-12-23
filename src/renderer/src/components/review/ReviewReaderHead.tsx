@@ -6,7 +6,6 @@ import { FileActs, FileIdent } from '../../review/reader/ReaderBar'
 import { REVIEW_RUNGS, type ReaderPlacement } from './placement'
 import { fileSteps } from '../../review/reader/fileSteps'
 import type { ReviewVM } from './reviewVm'
-import { MaximizeButton } from '../lib/placement/MaximizeButton'
 import { useHistoryOn } from './HistoryReaderPane'
 import { UnlistedIdent } from './findings/FindingAlone'
 import { useT } from '../../i18n'
@@ -44,37 +43,35 @@ export function useFileHead(rx: ReviewVM): {
 }
 
 export function ReviewReaderHead({
-  host,
   title,
-  maximized,
-  onToggleMaximize,
+  maximize,
   placement,
   onPlacement,
   onBack,
+  lead,
   onClose,
   closeTitle,
   fileActs
 }: {
-  host: 'dock' | 'full'
   title: React.ReactNode
   fileActs?: React.ReactNode
-  maximized?: boolean
-  onToggleMaximize?: () => void
+  maximize?: React.ReactNode
   placement: ReaderPlacement
   onPlacement: (m: PlacementMode) => void
   onBack?: (() => void) | undefined
+  lead?: React.ReactNode
   onClose: () => void
   closeTitle: string
 }): React.JSX.Element {
   const t = useT()
-  const maximize = host === 'full' && <MaximizeButton maximized={!!maximized} onToggle={onToggleMaximize} />
   return (
     <SurfaceHead
-      dock={host === 'dock'}
+      dock
       title={<span className="rev-head-title">{title}</span>}
+      lead={lead}
       {...(onBack ? { back: { label: t('review.window.changes'), title: t('review.changes.backToList'), onClick: onBack } } : {})}
       meta={fileActs ? <span className="rev-head-acts">{fileActs}</span> : undefined}
-      actions={maximize || undefined}
+      actions={maximize}
       placement={placement}
       allowedModes={REVIEW_RUNGS}
       onPlacement={onPlacement}

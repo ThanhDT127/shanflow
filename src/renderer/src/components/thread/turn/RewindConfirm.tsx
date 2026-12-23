@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { capsOf, ENGINE_NAME } from '@shared/engines'
 import type { RewindFilesPreview } from '@shared/protocol'
 import { useStore, type ThreadItem } from '../../../store'
 import { sessionEngineOf } from '../../../store/context-window'
@@ -23,10 +24,10 @@ const choiceOf = (p: RewindFilesPreview): Choice =>
   p.unavailableReason ? { block: p.unavailableReason } : { counts: restoreCounts(p.files) }
 
 function useRestoreChoice(sid: string, checkpointUuid: string): Choice {
-  const engine = useStore((s) => sessionEngineOf(s, sid))
-  const [choice, setChoice] = useState<Choice>(engine !== 'claude' ? { block: engine } : undefined)
+  const supported = useStore((s) => capsOf(sessionEngineOf(s, sid)).restoreFiles)
+  const [choice, setChoice] = useState<Choice>(undefined)
   useEffect(() => {
-    if (engine !== 'claude') return
+    if (!supported) return
     let live = true
     api.previewRewindFiles(sid, checkpointUuid).then(
       (p) => live && setChoice(choiceOf(p)),
@@ -35,8 +36,8 @@ function useRestoreChoice(sid: string, checkpointUuid: string): Choice {
     return () => {
       live = false
     }
-  }, [engine, sid, checkpointUuid])
-  return choice
+  }, [supported, sid, checkpointUuid])
+  return supported ? choice : { block: 'engine-unsupported' }
 }
 
 function useModelNote(sid: string, itemId: string): string | undefined {
@@ -69,7 +70,9 @@ export function RewindConfirm({
   const titleId = useId()
   const choice = useRestoreChoice(sid, item.checkpointUuid!)
   const modelNote = useModelNote(sid, item.id)
-  const reason = choice && 'block' in choice ? RESTORE_REASON[choice.block] : undefined
+  const engine = useStore((s) => ENGINE_NAME[sessionEngineOf(s, sid)])
+  const block = choice && 'block' in choice ? choice.block : undefined
+  const reason = block === 'engine-unsupported' ? t('thread.rewind.reason.unsupported', { engine }) : block && RESTORE_REASON[block]
   useDismiss(true, [ref, anchor], onClose, { yieldWhen: ladderYield })
   useConfirmKeys(ref, false)
   useEffect(() => {

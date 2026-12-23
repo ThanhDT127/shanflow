@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { resolveViewerPath } from '../components/lib/viewerPath'
 import { useState } from 'react'
 import type { GitCommit } from '@shared/protocol'
 import { copyText } from '../components/lib/clipboard'
@@ -44,8 +45,8 @@ function rowPaths(menu: TreeMenuTarget, projectPath: string | undefined) {
   const dirRel = kind === 'dir' ? path : parentRel
   return {
     name: path.split('/').pop() ?? path,
-    abs: projectPath ? `${projectPath}/${path}` : undefined,
-    dirAbs: projectPath ? (dirRel ? `${projectPath}/${dirRel}` : projectPath) : undefined
+    abs: projectPath ? resolveViewerPath(projectPath, path) : undefined,
+    dirAbs: projectPath ? (dirRel ? resolveViewerPath(projectPath, dirRel) : projectPath) : undefined
   }
 }
 

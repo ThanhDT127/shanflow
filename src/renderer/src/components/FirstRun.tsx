@@ -19,7 +19,7 @@ export function FirstRun() {
     void refreshAccount()
   }, [refreshAccount, supportedModels])
   useEffect(() => {
-    void loadEngineAuth()
+    void loadEngineAuth('first-run')
   }, [loadEngineAuth])
   useLayoutEffect(() => {
     if (readyKey) openFirstRunForm(readyEngines(useStore.getState()))

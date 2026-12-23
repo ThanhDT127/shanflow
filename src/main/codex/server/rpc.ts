@@ -5,10 +5,12 @@ import type { M1Method, ParamsOf, ResponseMap } from './methods'
 import type { ServerNotification } from './protocol/ServerNotification'
 import type { ServerRequest } from './protocol/ServerRequest'
 import { REDACTED, REMOTE_REDACTED, type RemoteMethod, type RemoteWire } from './remote-wire'
+import { describeUnreadableLine, replyIdsIn } from './unreadable-line'
 
 export interface LineTransport {
   send(line: string): void
   onLine(cb: (line: string) => void): void
+  onOversized?(cb: (head: string) => void): void
   onClose(cb: (err?: Error) => void): void
 }
 
@@ -35,6 +37,7 @@ export class RpcError extends Error {
 
 export const SERVER_GONE = -32099
 export const REQUEST_TIMEOUT = -32098
+export const REPLY_TOO_LARGE = -32097
 export const SERVER_OVERLOADED = -32001
 export const METHOD_NOT_FOUND = -32601
 export const INTERNAL_ERROR = -32603
@@ -95,6 +98,7 @@ export class RpcConnection {
     private readonly opts: RpcOptions = {}
   ) {
     transport.onLine((line) => this.receive(line))
+    transport.onOversized?.((head) => this.dropOversized(head))
     transport.onClose((err) => this.close(err ?? new Error('codex app-server closed the connection')))
   }
 
@@ -190,7 +194,8 @@ export class RpcConnection {
   private receive(line: string): void {
     const frame = parseFrame(line)
     if (!frame) {
-      log.warn(`dropped an unparseable line (${line.length} chars)`)
+      log.warn(`dropped an unparseable line (${describeUnreadableLine(line, (id) => this.pending.get(id)?.method)})`)
+      for (const id of replyIdsIn(line)) this.failReply(id, REQUEST_TIMEOUT, 'Codex sent an unreadable reply')
       return
     }
     this.tap('in', this.redactedReply(frame) ?? frame)
@@ -200,6 +205,21 @@ export class RpcConnection {
       else dropUnknown('notification', frame.method)
     } else if (typeof frame.id === 'number') this.settle(frame.id, frame)
     else log.warn('dropped a frame with neither method nor numeric id')
+  }
+
+  private dropOversized(head: string): void {
+    const [id] = replyIdsIn(head)
+    const method = id === undefined ? undefined : this.pending.get(id)?.method
+    log.warn(`dropped a line over the size cap (${method ? `reply to ${method}` : 'no pending reply'})`)
+    if (id !== undefined) this.failReply(id, REPLY_TOO_LARGE, 'Codex’s reply was too large to read')
+  }
+
+  private failReply(id: number, code: number, why: string): void {
+    const p = this.pending.get(id)
+    if (!p) return
+    this.pending.delete(id)
+    clearTimeout(p.timer)
+    p.reject(new RpcError(code, `${p.method}: ${why}`))
   }
 
   private settle(id: number, frame: Frame): void {

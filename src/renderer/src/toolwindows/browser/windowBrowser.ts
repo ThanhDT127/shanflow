@@ -51,7 +51,7 @@ export async function hydrate(sessionId: string): Promise<void> {
   const { session, pages, front, keepCookies, downloads } = read
   useWindowBrowser.setState({
     sessions: [session],
-    projects: [{ id: session.projectId, ...(keepCookies ? {} : { browserKeepCookies: false as const }) }],
+    projects: [{ id: session.projectId, browserKeepCookies: keepCookies }],
     browserPages: { [sessionId]: pages },
     browserFront: { [sessionId]: front },
     browserDownloads: { [sessionId]: downloads }

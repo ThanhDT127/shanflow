@@ -35,9 +35,12 @@ export class CodexEngineMcpRoster implements EngineMcpRoster {
     return this.feed.setEnabled(cwd, target, enabled, threadId)
   }
 
-  public signIn(cwd: string, name: string, agentSessionId?: string): Promise<McpAuthOutcome> {
-    const app = this.appOf(cwd, threadOf(agentSessionId), name)
-    return app === undefined ? this.signer.server(name) : this.signer.app(app)
+  public async signIn(cwd: string, name: string, agentSessionId?: string): Promise<McpAuthOutcome> {
+    const threadId = threadOf(agentSessionId)
+    const app = this.appOf(cwd, threadId, name)
+    const outcome = await (app === undefined ? this.signer.server(name) : this.signer.app(app))
+    if (outcome.kind === 'signed-in') await this.feed.read(cwd, threadId).catch(() => undefined)
+    return outcome
   }
 
   private learn(view: CodexMcpRosterView): void {

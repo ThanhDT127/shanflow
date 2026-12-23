@@ -1,0 +1,12 @@
+/* Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0. */
+.tw-frame[data-tool='board'] .ladder-head {
+  container-type: inline-size;
+}
+.tw-frame[data-tool='board'] .tw-title {
+  display: inline-flex;
+  align-items: center;
+}
+.tw-frame[data-tool='board'] .ladder-head .nm {
+  margin-right: 8px;
+  white-space: nowrap;
+}

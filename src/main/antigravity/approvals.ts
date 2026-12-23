@@ -8,7 +8,7 @@ import type { ToolDecideParams, ToolDecideResult, ToolRef } from './step-types'
 
 const MAX_LINE = 120
 
-type ToolClass = 'read' | 'edit' | 'command' | 'free' | 'web' | 'app' | 'mcp' | 'unknown'
+type ToolClass = 'read' | 'edit' | 'command' | 'workflow' | 'free' | 'web' | 'app' | 'mcp' | 'unknown'
 
 const CLASS_BY_NAME: Record<string, ToolClass> = {
   view_file: 'read',
@@ -22,10 +22,13 @@ const CLASS_BY_NAME: Record<string, ToolClass> = {
   delete_file: 'edit',
   move_file: 'edit',
   run_command: 'command',
+  run_workflow: 'workflow',
   search_web: 'free',
   generate_image: 'free',
   invoke_subagent: 'free',
   ask_question: 'free',
+  exit_plan_mode: 'free',
+  enter_plan_mode: 'free',
   read_url_content: 'web'
 }
 
@@ -60,9 +63,14 @@ const POLICY: Record<ToolClass, Row> = {
   app: ALWAYS,
   edit: { ...GATED, acceptEdits: 'allow' },
   command: GATED,
+  workflow: GATED,
   web: { ...GATED, plan: 'card' },
   mcp: { ...GATED, auto: 'card' },
   unknown: { ...GATED, auto: 'card' }
+}
+
+export function commandAutoAllowed(mode: PermissionMode): boolean {
+  return POLICY.command[mode] === 'allow'
 }
 
 export function decide(p: ToolDecideParams, ctx: DecideCtx): Decision {
@@ -114,6 +122,8 @@ function cardRequest(p: ToolDecideParams, ctx: DecideCtx, cls: ToolClass): CardR
       return commandRequest(p.tool, base, ctx.cwd)
     case 'edit':
       return editRequest(p.tool, base, ctx.cwd)
+    case 'workflow':
+      return workflowRequest(p.tool, base)
     case 'web': {
       const url = arg(p.tool, 'url')
       const host = hostOf(url)
@@ -131,6 +141,11 @@ function commandRequest(t: ToolRef, base: CardBase, root: string): CardRequest {
   const shownCwd = cwd && cwd !== root ? relative(root, cwd) || '.' : undefined
   const approval = { approvalKind: 'command' as const, summary: clip(`$ ${command}`), detail: `$ ${command}`, ...(shownCwd ? { cwd: shownCwd } : {}) }
   return { ...base, toolName: 'Bash', input: { command }, ...(danger ? { danger } : {}), approval }
+}
+
+function workflowRequest(t: ToolRef, base: CardBase): CardRequest {
+  const text = (k: string): string => (typeof t.args[k] === 'string' ? (t.args[k] as string) : '')
+  return { ...base, toolName: 'Workflow', input: { description: text('Description'), script: text('Script') || text('ScriptPath') } }
 }
 
 const FILE_OPS: Record<string, { verb: string; changeType?: ChangeType }> = {

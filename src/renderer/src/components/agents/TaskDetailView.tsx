@@ -23,16 +23,24 @@ import { taskInfo } from '../../tasks/roster-agents'
 import { getT, useT } from '../../i18n'
 import { deriveTaskView, shellTask, taskLive, type TaskSessionData, type TaskView } from '../../tasks/task-view'
 
+function noStepsText(runState: RunState, result: boolean): string {
+  const t = getT()
+  if (runState === 'running' || runState === 'stalled') return t('schedules.bg.note.noStepsYet')
+  return t(runState === 'done' && !result ? 'schedules.bg.note.notFound' : 'schedules.bg.note.steps')
+}
+
 function NoTranscriptNote({
   kind,
   taskOnly,
   outputFile,
+  runState,
   result,
   task
 }: {
   kind: TaskKind
   taskOnly: boolean
   outputFile: boolean
+  runState: RunState
   result: boolean
   task: SessionTask | undefined
 }) {
@@ -44,7 +52,7 @@ function NoTranscriptNote({
     ? t('schedules.bg.note.taskOnly', { file })
     : kind === 'monitor'
       ? t('schedules.bg.note.monitor', { file })
-      : t('schedules.bg.note.steps', { below: result ? 'yes' : 'no' })
+      : noStepsText(runState, result)
   return <div className="ad-note">{text}</div>
 }
 
@@ -57,6 +65,8 @@ export interface TaskDetailActs extends Omit<TaskFootActs, 'onRedirect'> {
 }
 
 export interface TaskDetailProps {
+  lead?: React.ReactNode
+  heading?: string | undefined
   data: TaskSessionData
   stack: string[]
   supportedModels: SupportedModel[]
@@ -144,7 +154,7 @@ export function TaskDetailView(props: TaskDetailProps) {
 
   return (
     <div className="bt-detail">
-      <BgTaskHead name={view.heading} parentName={view.parentName} onBack={acts.onBack} controls={props.controls} />
+      <BgTaskHead name={props.heading ?? view.heading} parentName={view.parentName} lead={props.lead} onBack={acts.onBack} controls={props.controls} />
       <TaskTop view={view} runState={runState} now={now} model={model ? modelFactLabel(model, props.supportedModels) : undefined} effort={props.effort} />
 
       <div className="bt-body" ref={scrollRef}>
@@ -166,7 +176,7 @@ export function TaskDetailView(props: TaskDetailProps) {
         {info?.hasRun || view.transcript.length > 0 ? (
           <div className="ad-transcript">{props.renderTranscript(view.transcript)}</div>
         ) : (
-          <NoTranscriptNote kind={kind} taskOnly={view.taskOnly} outputFile={!!outputFile} result={!!result} task={liveTask} />
+          <NoTranscriptNote kind={kind} taskOnly={view.taskOnly} outputFile={!!outputFile} runState={runState} result={!!result} task={liveTask} />
         )}
 
         <BgTaskRunState
@@ -190,8 +200,6 @@ export function TaskDetailView(props: TaskDetailProps) {
       <BgTaskFoot
         liveTask={liveTask}
         ownedLive={view.ownedLive}
-        tasks={data.tasks}
-        parked={parked}
         acts={{ ...acts, onRedirect: (task) => acts.onRedirect(task, view.subject) }}
       />
     </div>

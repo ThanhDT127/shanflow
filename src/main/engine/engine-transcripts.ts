@@ -65,6 +65,10 @@ export class EngineTranscripts implements TranscriptStore {
     return () => unwatch.forEach((stop) => stop())
   }
 
+  public isWorkflowAgent(agentSessionId: string): boolean {
+    return this.owner(agentSessionId)?.store.isWorkflowAgent?.(agentSessionId) ?? false
+  }
+
   public getHistory(projectPath: string, agentSessionId: string, opts?: HistoryReadOpts): Awaitable<HistoryPage> {
     const o = this.owner(agentSessionId)
     if (o) return o.store.getHistory(agentSessionId, opts)
@@ -72,7 +76,8 @@ export class EngineTranscripts implements TranscriptStore {
   }
 
   public getWorkflowAgentHistory(projectPath: string, ownerAgentSessionId: string, agentId: string): HistoryItem[] {
-    if (this.owner(ownerAgentSessionId)) return []
+    const o = this.owner(ownerAgentSessionId)
+    if (o) return o.store.workflowAgentHistory?.(ownerAgentSessionId, agentId) ?? []
     return this.claude.getWorkflowAgentHistory(projectPath, ownerAgentSessionId, agentId)
   }
 

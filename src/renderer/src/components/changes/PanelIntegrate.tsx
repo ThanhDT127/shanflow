@@ -7,6 +7,7 @@ import { PushConfirm } from './PushConfirm'
 import { useT } from '../../i18n'
 import { richT } from '../../i18n/rich'
 import { Button } from '../controls'
+import { prHost } from '../review/reviewLogic'
 
 const hasPublish = (vcs: VcsState | null): boolean => !!vcs?.git && !vcs.remote && vcs.gh
 
@@ -43,7 +44,7 @@ function IntegrateRows({
       )}
       {!!vcs?.remote && (
         <button className="pi-row" role="menuitem" onClick={onOpenPr}>
-          <span className="pi-nm">{t('review.integrate.openPr')}</span>
+          <span className="pi-nm">{t('review.integrate.openPr', prHost(vcs?.gitlab))}</span>
           <span className="pi-egress">{richT(t, 'review.integrate.from', { branch: <b>{branch}</b> })}</span>
         </button>
       )}

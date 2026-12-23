@@ -6,7 +6,6 @@ import { getT } from '../../i18n'
 
 export interface DrawChange {
   kind: ChangeKind
-  out: boolean
 }
 
 export function drawSeam(
@@ -30,8 +29,7 @@ export function drawSeam(
     const z1 = b1 - r.scroll
     if (Math.max(y1, z1) < 0 || Math.min(y0, z0) > h) return
     const p = bandPath(w, [y0, y1], [z0, z1])
-    const out = c.out ? ' left-out' : ''
-    s += `<path class="f-${c.kind}${out}" d="${p.fill}"/><path class="e e-${c.kind}${out}" d="${p.edge}"/>`
+    s += `<path class="f-${c.kind}" d="${p.fill}"/><path class="e e-${c.kind}" d="${p.edge}"/>`
   })
   svg.innerHTML = s
 }
@@ -56,7 +54,7 @@ export function drawStrip(
     const sp = side.spans[i]
     if (!sp) return
     const [y0, y1] = spanY(side.tops, sp)
-    const cls = `${c.kind}${i === cur ? ' cur' : ''}${c.out ? ' left-out' : ''}${y1 === y0 ? ' z' : ''}`
+    const cls = `${c.kind}${i === cur ? ' cur' : ''}${y1 === y0 ? ' z' : ''}`
     s += `<i class="${cls}" data-go="${i}" data-tip="${tr('review.strip.change', { n: i + 1 })}" style="top:${(y0 / total) * H}px;height:${((y1 - y0) / total) * H}px"></i>`
   })
   for (const t of side.ticks ?? []) {

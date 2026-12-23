@@ -3,11 +3,12 @@ import { useEffect, useState } from 'react'
 import type { EngineScope, McpRoster, McpServerState, McpServerView } from '@shared/protocol'
 import { useStore } from '../../store'
 import { trace } from '../lib/trace'
+import type { SignInFailed } from '../mcp/sign-in-reason'
 import type { NewView } from './useSessionMcp'
 
 const log = trace('composer')
 
-type Connect = 'connecting' | 'connected' | { error: string }
+type Connect = 'connecting' | 'connected' | SignInFailed
 
 export function useRosterMcp(open: boolean, newView?: NewView) {
   const sessionId = useStore((s) => s.activeId)
@@ -74,7 +75,7 @@ export function useRosterMcp(open: boolean, newView?: NewView) {
     log('mcp-connect', { name: row.name, key })
     setConnect((prev) => ({ ...prev, [row.name]: 'connecting' }))
     window.api.signInMcpServer(projectId, row.name, scope).then((out) =>
-      setConnect((prev) => ({ ...prev, [row.name]: out.kind === 'signed-in' ? 'connected' : { error: out.kind === 'failed' ? out.error : '' } }))
+      setConnect((prev) => ({ ...prev, [row.name]: out.kind === 'signed-in' ? 'connected' : out.kind === 'failed' ? out : { kind: 'failed' } }))
     )
   }
 

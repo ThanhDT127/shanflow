@@ -24,7 +24,7 @@ export function WorkingIndicator({ sessionId, draining }: { sessionId: string; d
   if (!band) return null
   const extras = (
     <>
-      {band.bg && <BgTasksFact count={band.bg.count} withDot={band.bg.dot} inWindow={inputs.tasksHeld} />}
+      {band.bg && <BgTasksFact sessionId={sessionId} count={band.bg.count} withDot={band.bg.dot} inWindow={inputs.tasksHeld} />}
       <ComputerUseNote sessionId={sessionId} />
       {band.live && <EscStopNote sessionId={sessionId} />}
     </>

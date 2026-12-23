@@ -13,7 +13,8 @@ const PANEL: Partial<Record<PanelFacet, UsageDimValue<'panel'>>> = {
   terminal: 'terminal',
   browser: 'browser',
   details: 'details',
-  tasks: 'background-tasks'
+  tasks: 'background-tasks',
+  board: 'board'
 }
 const AT: Record<ShownAt, UsageDimValue<'placement'>> = { full: 'full', float: 'float', dock: 'docked' }
 const INSIGHTS: ReadonlySet<State['view']> = new Set(['dashboard', 'usage'])

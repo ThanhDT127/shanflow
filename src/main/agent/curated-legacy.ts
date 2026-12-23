@@ -75,28 +75,7 @@ function planSized(m: SupportedModel, plan: string | null): SupportedModel {
   return { ...m, value: `${m.value}[1m]` }
 }
 
-const ranAs = (m: SupportedModel): string => m.resolvedModel ?? m.value
-
-function withFable52(sdkList: SupportedModel[]): SupportedModel[] {
-  if (sdkList.some((m) => ranAs(m).startsWith('claude-fable-5-2'))) return sdkList
-  return sdkList.flatMap((m) =>
-    ranAs(m).startsWith('claude-fable-5-1')
-      ? [
-          {
-            ...m,
-            value: 'claude-fable-5-2',
-            resolvedModel: 'claude-fable-5-2',
-            description: m.description.replace('Fable 5.1', 'Fable 5.2'),
-            displayVersion: '5.2'
-          },
-          { ...m, older: true }
-        ]
-      : [m]
-  )
-}
-
 export function withCuratedLegacy(sdkList: SupportedModel[], plan: string | null): SupportedModel[] {
-  const list = withFable52(sdkList)
-  const listed = new Set(list.map((m) => m.value))
-  return [...list, ...CURATED_LEGACY_MODELS.map((m) => planSized(m, plan)).filter((m) => !listed.has(m.value))]
+  const listed = new Set(sdkList.map((m) => m.value))
+  return [...sdkList, ...CURATED_LEGACY_MODELS.map((m) => planSized(m, plan)).filter((m) => !listed.has(m.value))]
 }

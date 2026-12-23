@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { AgentEngine, EngineState, ExternalEngine, ModelId, OptionOverrides, ProviderId, SupportedModel, ThinkingMode } from '@shared/protocol'
+import type { AgentEngine, EngineState, ExternalEngine, ModelId, OptionOverrides, SupportedModel, ThinkingMode } from '@shared/protocol'
 import { nominalContextWindow, priceVsOpus } from '@shared/protocol'
 import { ENGINES, ENGINE_IDS, EXTERNAL_ENGINES, isExternalEngine, modelEngine, sessionEngine } from '@shared/engines'
 import { engineDefaults, type AppTier } from '@shared/options'
@@ -75,13 +75,9 @@ export function engineModels(models: SupportedModel[], engine: AgentEngine): Sup
   return models.filter((m) => modelEngine(m.value) === engine && listedModel(m.value, models) === m.value)
 }
 
-export function scopeModels(
-  models: SupportedModel[],
-  prov: ProviderId | null,
-  engine: AgentEngine = 'claude'
-): SupportedModel[] {
+export function scopeModels(models: SupportedModel[], engine: AgentEngine = 'claude'): SupportedModel[] {
   const own = engineModels(models, engine)
-  return isExternalEngine(engine) ? own : own.filter((m) => parseProviderModel(m.value).provider === prov)
+  return isExternalEngine(engine) ? own : own.filter((m) => parseProviderModel(m.value).provider === null)
 }
 
 export const appTierOf = (s: AppTierState): AppTier => ({

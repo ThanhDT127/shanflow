@@ -9,7 +9,7 @@ export type StartDecide = (answer: StartAnswer) => Promise<StartRecord>
 
 interface StartMeta {
   firstTitle: string
-  total: number
+  indices: ReadonlySet<number>
   decided: Set<number>
   deciding: Set<number>
   decide: StartDecide
@@ -37,7 +37,7 @@ export class StartGateBroker {
     const requestId = randomUUID()
     return new Promise((resolve) => {
       const firstTitle = tasks[0]?.title ?? ''
-      const meta: StartMeta = { firstTitle, total: tasks.length, decided: new Set(), deciding: new Set(), decide }
+      const meta: StartMeta = { firstTitle, indices: new Set(tasks.map((t) => t.index)), decided: new Set(), deciding: new Set(), decide }
       if (!this.gate.register(requestId, { resolve, sessionId: parentId, meta })) return
       this.emit({ type: 'start.proposed', sessionId: parentId, requestId, tasks })
       this.status.gateOpened(parentId, requestId, 'start-session', startAsk(tasks.length))
@@ -57,7 +57,7 @@ export class StartGateBroker {
       meta.decided.add(answer.index)
       this.emit({ type: 'start.decided', sessionId, requestId, record })
     }
-    if (meta.decided.size < meta.total) return undefined
+    if (meta.decided.size < meta.indices.size) return undefined
     const entry = this.gate.take(requestId)
     if (!entry) return undefined
     this.status.gateSettled(sessionId, requestId)
@@ -74,8 +74,7 @@ export class StartGateBroker {
   }
 
   private claim(meta: StartMeta, index: number): boolean {
-    const open = Number.isInteger(index) && index >= 0 && index < meta.total
-    if (!open || meta.decided.has(index) || meta.deciding.has(index)) return false
+    if (!meta.indices.has(index) || meta.decided.has(index) || meta.deciding.has(index)) return false
     meta.deciding.add(index)
     return true
   }

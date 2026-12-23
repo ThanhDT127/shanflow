@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { mkdirSync, rmSync, writeFileSync } from 'fs'
 import { readFile } from 'fs/promises'
+import { homedir } from 'os'
 import { join } from 'path'
 import { codexAgentSessionId } from '@shared/codex'
 import type { CarriedConversation, CarrySource, TranscriptStore } from '../ports'
 import { cleanCarry } from '../history/carry-clean'
-import { projectsRoot, transcriptPath } from '../transcript'
+import { transcriptPath } from '../transcript'
 import { discardRewindRoots, loadRewindRoots } from '../transcript/rewind-sidecar'
 
 export interface CarryToCodexDeps {
@@ -15,7 +16,7 @@ export interface CarryToCodexDeps {
   }
 }
 
-const scratchDir = (): string => join(projectsRoot(), 'shanflow-carry')
+const scratchDir = (): string => join(homedir(), '.claude', 'projects', 'shanflow-carry')
 
 export async function carryToCodex(deps: CarryToCodexDeps, source: CarrySource): Promise<CarriedConversation | undefined> {
   const copy = await deps.claude.forkBefore(source.agentSessionId, source.anchor, source.cwd)

@@ -4,7 +4,6 @@ import type {
   BranchInfo,
   ChangesSummary,
   DiffIgnore,
-  ChangePick,
   FileVsBranch,
   GitLogPage,
   HistoryItem,
@@ -26,10 +25,10 @@ import { randomUUID } from 'crypto'
 import { sessionRoot } from '@shared/protocol'
 import { isCommitSha, isSafeBranchName } from '@shared/nesting'
 import { sessionEngine } from '@shared/engines'
-import { parseProviderModel } from '@shared/providers'
 import { buildDraftPrPrompt, buildDraftPrompt, cleanMessage, parsePr } from '../prompts/drafts'
 import type { Ports } from '../ports'
 import { isFilesRoot } from './files-root'
+import type { TurnConfigResolver } from './turn/turn-config'
 
 const MAX_RECAP_FILES = 80
 
@@ -45,7 +44,7 @@ type Refused = Extract<VcsActionResult, { kind: 'refused' }>
 export interface VcsFacadeHost {
   requireSession(sessionId: string): Session
   hasActiveTurn(sessionId: string): boolean
-  modelOf(session: Session): ModelId
+  config: Pick<TurnConfigResolver, 'effectiveOptions' | 'helperRun'>
   onReviewSignal?: ((sessionId: string, phase: 'start' | 'recompute') => void) | undefined
 }
 
@@ -130,10 +129,8 @@ export class VcsFacade {
       lines.length > MAX_RECAP_FILES
         ? [...lines.slice(0, MAX_RECAP_FILES), `…and ${lines.length - MAX_RECAP_FILES} more files`]
         : lines
-    return this.ports.agent.recapChanges(
-      { mode, diff, files, prompts: await this.recentPrompts(session) },
-      this.ports.settings.getSettings().helperModel
-    )
+    const run = this.host.config.helperRun(session)
+    return run && this.ports.agent.recapChanges({ mode, diff, files, prompts: await this.recentPrompts(session) }, run)
   }
 
   private async recentPrompts(session: Session): Promise<string[]> {
@@ -153,7 +150,7 @@ export class VcsFacade {
 
   public async probeVcs(sessionId: string): Promise<VcsState> {
     const session = this.ports.sessionStore.getSession(sessionId)
-    if (!session) return { git: false, remote: false, gh: false, branch: null, unpushed: [], head: null }
+    if (!session) return { git: false, remote: false, gh: false, gitlab: false, branch: null, unpushed: [], head: null }
     return this.ports.vcs.probe(sessionRoot(session))
   }
 
@@ -164,8 +161,11 @@ export class VcsFacade {
     const session = this.ports.sessionStore.getSession(sessionId)
     if (!session) return null
     const ctx = await this.ports.vcs.draftContext(sessionRoot(session), paths)
-    const model = this.draftModel(session)
-    if (sessionEngine(session) === 'claude') return this.ports.agent.draftCommitMessage(ctx, model)
+    const model = this.host.config.effectiveOptions(session).model
+    if (sessionEngine(session) === 'claude') {
+      const run = this.host.config.helperRun(session, model)
+      return run && this.ports.agent.draftCommitMessage(ctx, run)
+    }
     const text = await this.draftOnEngine(session, buildDraftPrompt(ctx), model)
     const message = text == null ? null : cleanMessage(text)
     return message ? { message, costUsd: 0 } : null
@@ -178,16 +178,14 @@ export class VcsFacade {
     const session = this.ports.sessionStore.getSession(sessionId)
     if (!session) return null
     const ctx = await this.ports.vcs.prDraftContext(sessionRoot(session), base)
-    const model = this.draftModel(session)
-    if (sessionEngine(session) === 'claude') return this.ports.agent.draftPr(ctx, model)
+    const model = this.host.config.effectiveOptions(session).model
+    if (sessionEngine(session) === 'claude') {
+      const run = this.host.config.helperRun(session, model)
+      return run && this.ports.agent.draftPr(ctx, run)
+    }
     const text = await this.draftOnEngine(session, buildDraftPrPrompt(ctx), model)
     const pr = text == null ? null : parsePr(text)
     return pr ? { ...pr, costUsd: 0 } : null
-  }
-
-  private draftModel(session: Session): ModelId {
-    const model = this.host.modelOf(session)
-    return parseProviderModel(model).provider ? this.ports.settings.getSettings().helperModel : model
   }
 
   private async draftOnEngine(session: Session, prompt: string, model: ModelId): Promise<string | null> {
@@ -233,10 +231,6 @@ export class VcsFacade {
     if (isFilesRoot(this.ports, root)) await this.ports.vcs.ignore(root, paths)
   }
 
-  public async commitPicks(sessionId: string, picks: ChangePick[], message: string): Promise<VcsActionResult> {
-    return this.mutate(sessionId, (cwd) => this.ports.vcs.commitPicks(cwd, picks, message))
-  }
-
   public async pushBranch(sessionId: string): Promise<PushResult> {
     const cwd = this.liveRoot(sessionId)
     if (typeof cwd !== 'string') return cwd
@@ -254,8 +248,8 @@ export class VcsFacade {
     return r
   }
 
-  public async createPr(sessionId: string, draft: PrDraft): Promise<VcsActionResult> {
-    return this.mutate(sessionId, (cwd) => this.ports.vcs.createPr(cwd, draft))
+  public async createPr(sessionId: string, draft: PrDraft, onCreated: (output: string) => void): Promise<VcsActionResult> {
+    return this.mutate(sessionId, async (cwd) => onCreated(await this.ports.vcs.createPr(cwd, draft)))
   }
 
   private gate(sessionId: string): string | Refused {

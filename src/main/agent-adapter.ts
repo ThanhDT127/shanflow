@@ -3,8 +3,8 @@ export { startTurn, reviveRun } from './agent/turn'
 export { openAsideFork } from './agent/aside-fork'
 export { claudeCrossAgents } from './agent/cross-agent-run'
 
-export { testMcpServer, probeMcpServers } from './agent/mcp-status'
-export { readMcpjsonSettingsSources, readSandboxSources } from './agent/settings-sources'
+export { testMcpServer } from './agent/mcp-status'
+export { readMcpjsonSettingsSources, readRuleSources, readSandboxSources } from './agent/settings-sources'
 export { openMcpRosterHandle } from './agent/mcp-roster-handle'
 export { runClaudeMcpCli } from './agent/mcp-cli'
 export { ClaudePlugins } from './agent/plugins/claude-plugins'
@@ -18,6 +18,7 @@ export {
   forgetClaudeAccount,
   isSupportedModel,
   keepClaudeProbeAt,
+  offersFastMode,
   probedSignIn,
   refreshClaudeCatalog,
   refreshStaleClaudeCatalog
@@ -35,7 +36,7 @@ export { draftCommitMessage } from './agent/helpers/draft-commit'
 export { draftPr } from './agent/helpers/draft-pr'
 export { generateGloss } from './agent/helpers/gloss'
 export { recapChanges } from './agent/helpers/recap'
-export { adoptLoginShellEnv } from './agent/env'
+export { adoptLoginShellEnv, watchEngineProcesses } from './agent/env'
 
 export {
   analyzeSmartRun,
@@ -44,4 +45,4 @@ export {
   diagnoseSmartRunFailure
 } from './agent/helpers/smartrun-analyze'
 
-export { asideColdWriteTokens, type AsideUsageSlice } from './agent/turn/aside-responder'
+export { asideSpend, type AsideUsageSlice } from './agent/turn/aside-responder'

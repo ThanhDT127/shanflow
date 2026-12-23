@@ -11,11 +11,11 @@ import { stepZoom } from './fontScale'
 import { RAIL_ORDER, activateRail, type RailTarget } from './rail'
 import { browserBindings, zoomFocusedPage } from './components/browser/browserKeys'
 import { openRecent } from './components/titlebar/recent-roster'
-import { openPanelSwitcher } from './components/lib/placement/ItemSwitcher'
+import { openPanelSwitcher } from './components/lib/placement/panelSwitcher'
 import { focusShownTerminal } from './components/dock/terminal/termFocus'
 import { goToWaiting, lastSession, renameActive, revealSession, stepWorkspace } from './session-nav'
-import { stepPlace } from './place-nav'
-import { overlayAbove } from './store/surface-ladder'
+import { canStepPlace, stepPlace } from './place-nav'
+import { cmdWBlocked, overlayAbove, topCmdWSurface } from './store/surface-ladder'
 import type { PaletteScope } from './store/slices/shell'
 import { findAside, waitingLookup } from './store/aside-model'
 import { asideOpen } from './store/aside-selectors'
@@ -24,10 +24,13 @@ import { regionBindings } from './shortcuts/regions'
 import { findBindings } from './shortcuts/find'
 import { pillBindings } from './components/composer/pill-bindings'
 import { menuBindings } from './shortcuts/menu-bindings'
+import { modalAllows } from './shortcuts/modal-gate'
 import { openWorkflow } from './components/composer/app-commands'
 import { enterByKey, installPanelMemory, newInPanel } from './shortcuts/newInPanel'
 import { newPageIn } from './components/browser/newPage'
 import { focusedProject } from './store/slices/project-focus'
+import { paletteProject } from './components/palette/sources'
+import { getT } from './i18n'
 
 const log = trace('app')
 
@@ -42,7 +45,6 @@ function closed(e: KeyboardEvent, action: string, close: () => void): true {
 
 export const escLadder: Array<(s: AppState, e: KeyboardEvent) => boolean> = [
   (s, e) => !!s.quitSheet && closed(e, 'dismissQuitSheet', s.dismissQuitSheet),
-  (s) => s.mcpOpen,
   (s, e) => !!s.glance && !s.commandPalette && closed(e, 'closeGlance', s.closeGlance),
   (s, e) => s.commandPalette && closed(e, 'closeCommandPalette', s.closeCommandPalette),
   (s, e) => !!s.magnify && closed(e, 'closeMagnify', s.closeMagnify),
@@ -106,14 +108,21 @@ const palette = (scope: PaletteScope): Binding<AppState> => ({
   }
 })
 
+const searchOnTop = (s: AppState): boolean =>
+  s.view === 'history' && !topCmdWSurface(s) && !cmdWBlocked(s) && canStepPlace(s, -1)
+
 function openSearch(s: AppState): void {
   s.openSearch()
-  requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.search-field input')?.focus())
+  requestAnimationFrame(() => {
+    const field = document.querySelector<HTMLInputElement>('.search-field input')
+    field?.focus()
+    field?.select()
+  })
 }
 
 export const bindings: Bindings<AppState> = {
   newSession: { run: newSession },
-  quickOpen: palette('files'),
+  quickOpen: { run: (s) => (paletteProject(s) ? palette('files').run(s) : s.flashHint(getT()('chrome.nav.noProject'), 2000)) },
   goToSession: palette('sessions'),
   findAction: palette('actions'),
   reviewWindow: {
@@ -123,7 +132,7 @@ export const bindings: Bindings<AppState> = {
   palette: palette('all'),
   shortcuts: { run: (s) => s.openSettings('shortcuts') },
   settings: { run: (s) => s.openSettings() },
-  close: { run: (s) => s.closeTopSurface() },
+  close: { run: (s) => (searchOnTop(s) ? stepPlace(s, -1) : s.closeTopSurface()) },
   sidebar: { run: (s) => s.toggleSidebar() },
   'session.prev': { run: (s) => stepPlace(s, -1, true) },
   'session.next': { run: (s) => stepPlace(s, 1, true) },
@@ -137,6 +146,7 @@ export const bindings: Bindings<AppState> = {
   ...Object.fromEntries((['tasks', ...RAIL_ORDER] as RailTarget[]).map((id) => [`rail.${id}`, railKey(id)])),
   workflow: { when: (s) => inSession(s) && !!s.activeId, run: (s) => openWorkflow(s, s.activeId!) },
   newInPanel: { run: newInPanel },
+  board: { when: (s) => !!s.activeId, run: (s) => s.toggleBoardFacet() },
   browserNewPage: { when: (s) => !!s.activeId, run: (s) => newPageIn(s, s.activeId!) },
   messages: { when: inSession, run: (s) => s.setMsgList(!s.msgList) },
   searchAll: { run: openSearch },
@@ -158,7 +168,8 @@ export const bindings: Bindings<AppState> = {
   ...findBindings,
   ...regionBindings,
   ...pillBindings,
-  ...menuBindings
+  ...menuBindings,
+  dictate: { when: (s) => s.view === 'session' || s.view === 'new', run: (s, e) => void (e?.repeat || s.requestDictate()) }
 }
 
 export function matchShortcut(e: KeyboardEvent): string | null {
@@ -166,7 +177,7 @@ export function matchShortcut(e: KeyboardEvent): string | null {
 }
 
 const sheetOwnsEsc = (s: AppState): boolean =>
-  s.scheduleForm != null || s.wtNaming != null || s.newSmartRunFor != null || s.smartRunPopup != null
+  s.scheduleForm != null || s.wtNaming != null || s.smartRunPopup != null
 
 function routeEscape(e: KeyboardEvent, s: AppState): void {
   for (const rung of escLadder) if (rung(s, e)) return
@@ -176,7 +187,7 @@ function routeEscape(e: KeyboardEvent, s: AppState): void {
   })
 }
 
-const router = new KeyRouter<AppState>({ bindings, state: useStore.getState, escape: routeEscape })
+const router = new KeyRouter<AppState>({ bindings, state: useStore.getState, escape: routeEscape, gate: modalAllows })
 
 export function dispatchKey(e: KeyboardEvent, s: AppState): void {
   router.dispatch(e, s)

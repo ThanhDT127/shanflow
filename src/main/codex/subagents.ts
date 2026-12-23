@@ -192,7 +192,10 @@ export class SubAgents implements SubAgentsPort {
     this.clearKeepAlive(task)
     if (task.card.status !== outcome.status || task.card.resultLabel !== outcome.resultLabel) this.setCard(task, outcome.status, outcome.resultLabel)
     const { sessionId } = this.host
-    this.host.emit({ type: 'task.notification', sessionId, taskId: task.id, toolUseId: task.id, status, summary, outputFile: '', usage: this.usage(task) })
+    const usage = this.usage(task)
+    this.host.emit({ type: 'task.notification', sessionId, taskId: task.id, toolUseId: task.id, status, summary, outputFile: '', usage })
+    if (status === 'stopped' || task.spawner !== this.host.rootThreadId()) return
+    this.host.reported({ taskId: task.id, title: task.title, status, result: summary, durationMs: usage.durationMs })
   }
 
   private setCard(task: Task, status: ActionStatus, resultLabel?: string): void {

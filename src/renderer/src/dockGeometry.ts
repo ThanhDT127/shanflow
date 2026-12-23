@@ -3,7 +3,9 @@ import { useStore, termDockShown, reviewDockShown, railAway, railFloatHeld, brow
 import { PANEL_FLOOR_PX } from './components/lib/placement/mode'
 import { toolWidth } from './components/lib/placement/widths'
 import { dockTool } from './dockTool'
+import type { LiveTarget } from './components/lib/placement/liveWidth'
 import { TASKS_OPENING } from './components/agents/tasks-modes'
+import { BOARD_OPENING } from './components/board/board-modes'
 
 const WIDE_PANEL = {
   terminal: 'clamp(360px, 100% - 704px, 560px)',
@@ -27,6 +29,7 @@ function openingWidth(o: { forced: boolean; termDocked: boolean; pageDocked: boo
   if (o.forced) return 'var(--panel-w)'
   if (o.termDocked) return WIDE_PANEL.terminal
   if (o.pageDocked) return WIDE_PANEL.browser
+  if (o.tool === 'board') return BOARD_OPENING
   return o.tool === 'tasks' ? TASKS_OPENING : 'var(--panel-w)'
 }
 
@@ -50,4 +53,11 @@ export function useDockGeometry(dockShown: boolean): DockGeometry {
   const railCol = dockW === 'var(--dock-rail-w)' && !sideHidden && !floatHeld
   const classes = `${folded ? ' rail-folded' : ''}${sideHidden ? ' side-hidden' : ''}${away ? ' rail-auto' : ''}${floatHeld ? ' rail-held' : ''}${railCol ? ' rail-col' : ''}`
   return { panelW, dockW, dockTrack, gridTrack: floatHeld ? null : dockTrack, classes }
+}
+
+export function dockLiveTargets(): LiveTarget[] {
+  return [
+    [document.querySelector<HTMLElement>('.dock-right'), 'width', (px) => `calc(${px}px + var(--dock-rail-w))`],
+    [document.querySelector<HTMLElement>('.window > .body'), 'grid-template-columns', (px, was) => was.replace('var(--dock-panel-w)', `${px}px`)]
+  ]
 }

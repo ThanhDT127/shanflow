@@ -4,20 +4,22 @@ import { useStore } from '../../../store'
 import { overlayAbove } from '../../../store/surface-ladder'
 import { PlacementShell } from '../../lib/placement/PlacementShell'
 import type { InWindowPlacement } from '../../lib/placement/mode'
+import { useListOff } from '../../lib/placement/listOff'
 import { ItemHead } from './ItemHead'
-import { TermListToggle } from './TermListBody'
-import { useTermSwitcher } from './TermSwitcher'
+import { useTermListToggle } from './useTermListToggle'
 import { focusComposer, TERMINAL_MODES } from './terminalTool'
-import { getT, useT } from '../../../i18n'
+import { useT } from '../../../i18n'
 
 export interface TermItemShellProps {
   placement: InWindowPlacement
   wide: boolean
   aside?: ReactNode
   className: string
+  itemKey: string
   name: ReactNode
   state: ReactNode
   buttons: ReactNode
+  edits: ReactNode
   shell?: boolean
   asking?: boolean
   children: ReactNode
@@ -29,10 +31,12 @@ export function TermItemShell(p: TermItemShellProps): React.JSX.Element {
   const placeTerminal = useStore((s) => s.placeTerminal)
   const backToTermList = useStore((s) => s.backToTermList)
   const closeTerminalTool = useStore((s) => s.closeTerminalTool)
-  const listPlacement = placement === 'full' || placement === 'bottom' ? placement : null
-  const listOff = useStore((s) => (listPlacement ? !!s.termListOff[listPlacement] : false))
-  const sw = useTermSwitcher(p.name, !wide || listOff, wide)
-  const way = wide ? wideHead(p, sw.title, listPlacement, listOff) : narrowHead(p, sw.title, backToTermList)
+  const listOff = useListOff('terminal', placement)
+  const mode = !wide ? 'narrow' : listOff ? 'hidden' : 'beside'
+  const lt = useTermListToggle(placement, p.itemKey, mode)
+  const title = lt.cover ? <span className="nm">{t('files.terminal.title')}</span> : <span className="ts-name">{p.name}</span>
+  const lead = mode === 'beside' ? null : lt.toggle
+  const way = wide ? wideHead(p, headTitle(lead, title, p.edits), listOff) : narrowHead(p, headTitle(lead, title, !lt.cover && p.edits), lt.cover)
   const popover = placement === 'popover'
 
   return (
@@ -55,34 +59,39 @@ export function TermItemShell(p: TermItemShellProps): React.JSX.Element {
       closeInDock
     >
       {p.children}
-      {sw.menu}
+      {lt.slide}
     </PlacementShell>
   )
 }
 
-function narrowHead(p: TermItemShellProps, title: ReactNode, back: () => void) {
+const headTitle = (lead: ReactNode, title: ReactNode, edits: ReactNode): ReactNode => (
+  <>
+    {lead}
+    {title}
+    {edits}
+  </>
+)
+
+function narrowHead(p: TermItemShellProps, title: ReactNode, cover: boolean) {
   return {
     title,
-    ...(p.placement === 'popover' ? {} : { backTitle: getT()('files.terminal.title'), onBack: back }),
-    itemHead: (p.state || p.buttons) && <ItemHead buttons={p.buttons}>{p.state}</ItemHead>
+    ...(p.placement === 'popover' ? {} : { aside: null }),
+    itemHead: !cover && (p.state || p.buttons) && <ItemHead end={p.state} buttons={p.buttons} />
   }
 }
 
-function wideHead(p: TermItemShellProps, title: ReactNode, listPlacement: 'full' | 'bottom' | null, listOff: boolean) {
+function wideHead(p: TermItemShellProps, title: ReactNode, listOff: boolean) {
   return {
-    title: (
+    title,
+    actions: (p.state || p.buttons) && (
       <>
-        {listPlacement && listOff && <TermListToggle placement={listPlacement} />}
-        {title}
-        {p.state}
-      </>
-    ),
-    actions: p.buttons && (
-      <>
-        <span className="ih-acts">{p.buttons}</span>
+        <span className="ih-acts">
+          {p.state}
+          {p.buttons}
+        </span>
         <span className="ih-fw" />
       </>
     ),
-    aside: listOff ? undefined : p.aside
+    aside: listOff ? null : p.aside
   }
 }

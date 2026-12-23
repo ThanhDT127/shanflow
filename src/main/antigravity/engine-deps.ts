@@ -2,9 +2,11 @@
 import type { AppSettings } from '@shared/protocol'
 import type { AnsweredQuestionEntry, AppToolHost } from '../ports'
 import type { ProcessTable } from '../platform/process-table'
+import type { LimitHistoryStore } from '../stats/weekly-limit-history'
 import type { AgyProfile } from './acp/agy-profile'
 import type { AcpAuthDeps } from './acp/auth'
 import type { FileExists } from './acp/locate'
+import type { McpWaitTimings } from './acp/mcp-wait'
 import type { SpawnAgy } from './acp/process'
 import type { AcpRemoteDeps } from './acp/remote'
 import type { AcpRunDeps } from './acp/run'
@@ -18,6 +20,8 @@ export interface AcpOverrides {
   run?: Partial<AcpRunDeps> | undefined
   auth?: Partial<AcpAuthDeps> | undefined
   remote?: Pick<AcpRemoteDeps, 'commandMs'> | undefined
+  updateIdleMs?: number | undefined
+  mcpWait?: McpWaitTimings | undefined
 }
 
 export interface AntigravityEngineDeps {
@@ -27,6 +31,7 @@ export interface AntigravityEngineDeps {
   env: NodeJS.ProcessEnv
   appTools?: AppToolHost | undefined
   answeredQuestions?: ((agentSessionId: string) => AnsweredQuestionEntry[]) | undefined
+  limitHistory?: LimitHistoryStore | undefined
   processTable?: ProcessTable | undefined
   platformName?: NodeJS.Platform | undefined
   overrides?: AcpOverrides | undefined

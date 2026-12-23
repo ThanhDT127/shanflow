@@ -3,19 +3,22 @@ import { useEffect, useState } from 'react'
 
 export const NARROW_READER = 560
 
-export function useNarrow(): [(el: HTMLElement | null) => void, boolean, HTMLElement | null] {
+export function useNarrow(): [(el: HTMLElement | null) => void, boolean, HTMLElement | null, boolean] {
   const [el, setEl] = useState<HTMLElement | null>(null)
   const [narrow, setNarrow] = useState(false)
+  const [stacked, setStacked] = useState(false)
   useEffect(() => {
     if (!el) return
     const measure = (): void => {
       const w = el.clientWidth
       setNarrow(w > 0 && w < NARROW_READER)
+      const r2 = el.querySelector('.bar .r2')
+      setStacked(!!r2 && getComputedStyle(r2).flexDirection === 'column')
     }
     measure()
     const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()
   }, [el])
-  return [setEl, narrow, el]
+  return [setEl, narrow, el, stacked]
 }

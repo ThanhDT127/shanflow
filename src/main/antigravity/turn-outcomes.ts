@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { AgentEvent, ChangeType, FileChange, ModelId } from '@shared/protocol'
-import { pathInProject } from '../platform/project-path'
-import type { TurnChangeFile, TurnChangePoint, TurnEnd } from '../ports'
+import type { AgentEvent, ModelId } from '@shared/protocol'
+import { TurnChangeSet } from '../changes/turn-change-set'
+import type { TurnEnd } from '../ports'
 import { failureNotice, type AgyTurnEnd } from './errors'
 import type { AgyNormalizer } from './normalize'
 import type { AgyTurnRecord } from './turn-record'
@@ -22,36 +22,9 @@ export interface TerminalCtx {
   sessionTokens: number
 }
 
-const BORN: ReadonlySet<ChangeType> = new Set(['A', 'R'])
-
-export class TurnChanges {
-  private readonly files = new Map<string, TurnChangeFile>()
-
-  public constructor(private readonly cwd: string) {}
-
+export class TurnChanges extends TurnChangeSet {
   public observe(e: AgentEvent): void {
-    if (e.type === 'diff.ready') this.record(e.change)
-  }
-
-  public take(anchor: string, prompt: string): TurnChangePoint | undefined {
-    if (this.files.size === 0) return undefined
-    const files = [...this.files.values()]
-    this.files.clear()
-    return { checkpointUuid: anchor, prompt, files }
-  }
-
-  private record(change: FileChange): void {
-    const path = pathInProject(this.cwd, change.path)
-    const prev = this.files.get(path)
-    if (!prev) {
-      this.files.set(path, { path, changeType: change.changeType, additions: change.additions, deletions: change.deletions, hunks: [...change.hunks] })
-      return
-    }
-    if (change.changeType === 'D' && BORN.has(prev.changeType)) return void this.files.delete(path)
-    prev.changeType = change.changeType === 'D' ? 'D' : prev.changeType === 'D' ? 'M' : prev.changeType
-    prev.additions += change.additions
-    prev.deletions += change.deletions
-    prev.hunks.push(...change.hunks)
+    if (e.type === 'diff.ready') this.add(e.change)
   }
 }
 
@@ -69,6 +42,7 @@ export function terminalEvents(end: AgyTurnEnd, ctx: TerminalCtx): AgentEvent[] 
             turnId,
             message: end.copy.message,
             failure: end.copy.failure,
+            authReason: end.copy.authReason,
             itemId: `${anchor}:error`,
             ...checkpoint,
             ...(end.copy.planLimit ? { planLimit: true as const } : {})
@@ -89,7 +63,7 @@ export function terminalEvents(end: AgyTurnEnd, ctx: TerminalCtx): AgentEvent[] 
 }
 
 export function turnEndOf(end: AgyTurnEnd): TurnEnd {
-  return end.end === 'completed' || end.end === 'interrupted' ? { end: end.end } : { end: end.end, message: end.copy.message }
+  return end.end === 'completed' || end.end === 'interrupted' ? { end: end.end } : { end: end.end, message: end.copy.message, authReason: end.copy.authReason }
 }
 
 export interface RecordCtx extends TerminalCtx {

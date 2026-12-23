@@ -65,6 +65,7 @@ export const browserNote = {
   popup: (pageId: string, url: string) =>
     `Note: ${pageId} tried to open a new page at ${clipPageUrl(url)} (an address from the page); it wasn't opened. If your task needs it, open it with tabs_create.`,
   dialog: (pageId: string, type: string, message: string) => {
+    if (type === 'filechooser') return `Note: ${pageId} tried to open a file dialog; it was kept shut. To give the page files, use file_upload with the ref of the file field or of the button that opens the dialog.`
     const said = message ? `, "${clip(message, DIALOG_CHARS)}"` : ''
     const what = type === 'beforeunload' ? '"Leave this page?" dialog' : type
     return `Note: ${pageId} showed a ${what}${said}; it was dismissed. If the step needs it, ask the user to do it in the page.`
@@ -149,5 +150,9 @@ export const browserError = {
   noTurn: () => fail('no_turn', 'The browser can only be used while a turn is running.'),
   stopped: () => fail('stopped', 'Stopped.'),
   captureFailed: () => fail('capture_failed', "The page couldn't be captured (is the app window minimized?)."),
-  badInput: (text: string) => fail('bad_input', text)
+  badInput: (text: string) => fail('bad_input', text),
+  dropDown: (label: string, undone: string) =>
+    fail('bad_input', `${label} is a drop-down, and its menu opens outside the page, where you can't see or use it. ${undone} Set it with form_input, by the ref from read_page or find.`),
+  fileField: (label: string) =>
+    fail('bad_input', `${label} is a file field, and its dialog opens outside the page, where you can't see or use it. Nothing was clicked. Give it files with file_upload, by the ref from read_page or find.`)
 }

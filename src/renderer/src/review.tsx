@@ -7,6 +7,7 @@ import { trace } from './components/lib/trace'
 import { initI18n } from './i18n'
 import { loadKeyboardLayout } from './components/lib/chords'
 import { runMenuCommands } from './shortcuts/window-bindings'
+import { restoreToolWidths } from './components/lib/placement/widths'
 import '@fontsource-variable/instrument-sans'
 import '@fontsource-variable/jetbrains-mono'
 import './index.css'
@@ -18,6 +19,7 @@ await initI18n()
 
 trace('app')('boot', { window: 'review' })
 loadKeyboardLayout()
+restoreToolWidths()
 runMenuCommands()
 document.documentElement.dataset.platform = window.api.platform
 

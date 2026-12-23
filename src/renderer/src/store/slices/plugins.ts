@@ -1,13 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentEngine, PluginRoster } from '@shared/protocol'
 import type { EventHandlers, Slice } from './kit'
-import type { SettingsTab } from '../surface-types'
 
 export interface PluginsTarget {
   engine: AgentEngine
   sessionId?: string
   focus?: string
-  back?: SettingsTab
 }
 
 export type PluginChange = { was: boolean; now: boolean } | { fresh: true }
@@ -15,25 +13,31 @@ export type PluginChange = { was: boolean; now: boolean } | { fresh: true }
 export type PluginRead = PluginRoster | { failed: string }
 
 export interface PluginsSlice {
-  pluginsOpen: PluginsTarget | null
+  pluginsFocus: string | null
   pluginChanges: Record<string, PluginChange>
   pluginReads: Record<string, PluginRead>
   pluginsAtStart: Record<string, number>
   openPlugins(target: PluginsTarget): void
-  closePlugins(): void
+  setPluginsFocus(focus: string | null): void
   notePluginChange(engine: AgentEngine, id: string, change: PluginChange): void
   notePluginRead(engine: AgentEngine, projectId: string, read: PluginRead): void
 }
 
 export const pluginKey = (engine: AgentEngine, id: string): string => `${engine}:${id}`
 
-export const createPluginsSlice: Slice<PluginsSlice> = (set) => ({
-  pluginsOpen: null,
+export const createPluginsSlice: Slice<PluginsSlice> = (set, get) => ({
+  pluginsFocus: null,
   pluginChanges: {},
   pluginReads: {},
   pluginsAtStart: {},
-  openPlugins: (target) => set({ settingsOpen: false, mcpOpen: false, mcpInitial: null, pluginsOpen: target }),
-  closePlugins: () => set({ pluginsOpen: null }),
+  openPlugins: ({ engine, sessionId, focus }) => {
+    const s = get()
+    const own = s.sessions.find((x) => x.id === sessionId)?.projectId
+    const project = own ?? s.selectedProjectId
+    s.openSettings(project ? 'pluginsproj' : 'pluginsapp', engine, own)
+    set({ pluginsFocus: focus ?? null })
+  },
+  setPluginsFocus: (pluginsFocus) => set({ pluginsFocus }),
   notePluginChange: (engine, id, change) =>
     set((s) => {
       const key = pluginKey(engine, id)
@@ -50,9 +54,6 @@ export const pluginsEvents: EventHandlers<'session.plugins'> = {
 }
 
 export const changedSinceOpen = (change: PluginChange | undefined): boolean => !!change && ('fresh' in change || change.was !== change.now)
-
-export const engineChanged = (changes: Record<string, PluginChange>, engine: AgentEngine): boolean =>
-  Object.entries(changes).some(([key, change]) => key.startsWith(`${engine}:`) && changedSinceOpen(change))
 
 export const rosterOf = (read: PluginRead | undefined): PluginRoster | undefined => (read && 'marketplaces' in read ? read : undefined)
 

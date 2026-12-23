@@ -3,27 +3,25 @@ import { agyThoughtLevel, agyWireModel } from '@shared/antigravity'
 import type { ActionCard, TaskEndStatus } from '@shared/protocol'
 import { logger } from '../../platform/logger'
 import type { CrossAgentOutcome, CrossAgentRunner, CrossAgentSink, CrossAgentSpec } from '../../ports'
-import { AGY_CROSS_AGENT_FRAME } from '../../prompts/antigravity-cross-agent'
+import { AGY_CROSS_AGENT_FRAME, writingFrame } from '../../prompts/antigravity-cross-agent'
 import { completionEvents } from '../normalize-events'
 import { historyFromSteps } from '../replay'
 import type { ToolOutcome } from '../step-cards'
 import { viewOf } from '../steps'
 import type { AcpPayload, AcpStep, AcpStepUpdate } from './acp-step'
-import { withCapabilities, type AgyProfile } from './agy-profile'
-import { AcpOneShots, type OneShot, type OneShotDeps } from './one-shots'
+import type { AgyProfile } from './agy-profile'
+import { AcpOneShots, sendPrompt, type OneShotDeps } from './one-shots'
 import { outcomeFor, payloadOf } from './permissions'
 import { promptBlocks } from './prompt'
+import { WriteFence } from './write-fence'
 import { ReadFence } from './read-fence'
 import { answerEnd, endOf, failureOf } from './run-end'
-import { openAcpSession, type OpenRequest } from './session-open'
 import { AcpAccumulator, type AccumulatorOut } from './updates'
 import type { AcpReverseRequest } from './wire/connection'
+import { codeOf, messageOf } from './wire/rpc-error'
 import type { PermissionOutcome, PermissionRequest, PromptResult, SessionUpdate } from './wire/types'
 
-export interface AcpCrossAgentDeps extends OneShotDeps {
-  profile: AgyProfile
-  where: OpenRequest['where']
-}
+export type AcpCrossAgentDeps = OneShotDeps
 
 const log = logger('antigravity/acp-cross-agent')
 const ALIVE_MS = 10_000
@@ -41,27 +39,17 @@ export class AcpCrossAgents implements CrossAgentRunner {
 
   public async runCrossAgent(spec: CrossAgentSpec, sink: CrossAgentSink): Promise<CrossAgentOutcome> {
     const run = new CrossRun(spec, sink, this.deps.profile.toolNames, this.deps.where.home)
-    let shot: OneShot | undefined
     try {
-      shot = this.shots.start(spec.cwd, spec.signal)
-      const proc = await shot.ready
-      if (spec.signal.aborted) return run.end('stopped')
-      const { conn } = proc
-      const profile = withCapabilities(this.deps.profile, conn.caps)
-      conn.onUpdate((_, update) => run.update(update))
-      conn.onRequest((req) => run.request(req))
       const settings = { model: agyWireModel(spec.model), thoughtLevel: agyThoughtLevel(spec.effort) }
-      const { acpSessionId } = await openAcpSession(conn, profile, undefined, { cwd: spec.cwd, dirs: [], specs: [], where: this.deps.where, settings, mode: 'plan' })
-      this.deps.own?.(acpSessionId)
-      shot.opened(() => conn.notify('session/cancel', { sessionId: acpSessionId }))
-      const { blocks } = promptBlocks({ text: spec.prompt, images: [], carry: AGY_CROSS_AGENT_FRAME, takesImages: false })
-      return run.answered(await conn.request<PromptResult>('session/prompt', { sessionId: acpSessionId, prompt: blocks }, spec.signal))
+      return await this.shots.prompt({ cwd: spec.cwd, dirs: [], settings, mode: spec.writes ? 'acceptEdits' : 'plan' }, spec.signal, async (wire) => {
+        wire.listen({ update: (u) => run.update(u), request: (req) => run.request(req) })
+        const { blocks } = promptBlocks({ text: spec.prompt, images: [], carry: spec.writes ? writingFrame(spec.bypass) : AGY_CROSS_AGENT_FRAME, takesImages: false })
+        return run.answered(await sendPrompt(wire, blocks, spec.signal))
+      })
     } catch (err) {
       if (spec.signal.aborted) return run.end('stopped')
-      log.warn(`[${spec.parentSessionId.slice(0, 8)}] cross agent ${spec.taskId} failed: ${err instanceof Error ? err.message : String(err)}`)
+      log.warn(`[${spec.parentSessionId.slice(0, 8)}] cross agent ${spec.taskId} failed (${codeOf(err)})`, messageOf(err))
       return run.end('failed', failureOf(err, true).message)
-    } finally {
-      shot?.close()
     }
   }
 
@@ -91,7 +79,7 @@ class CrossRun {
     toolNames: AgyProfile['toolNames'],
     home: string
   ) {
-    this.fence = new ReadFence([spec.cwd], toolNames, home)
+    this.fence = spec.writes ? new WriteFence(spec.cwd, toolNames, home, !!spec.bypass) : new ReadFence([spec.cwd], toolNames, home)
     this.acc = new AcpAccumulator({ cid: spec.taskId, nextIndex: 0, toolNames, persist: (step) => this.steps.set(step.id, step) })
   }
 
@@ -180,7 +168,7 @@ class CrossRun {
 
   private noReply(): string {
     if (!this.refused) return 'It ended without a reply.'
-    return `It ended without a reply: it asked for "${this.refused}", which a read-only sub-agent can't do, and Antigravity stops its run when a tool is turned down.`
+    return `It ended without a reply: it asked for "${this.refused}", which a ${this.spec.writes ? 'writing' : 'read-only'} sub-agent can't do, and Antigravity stops its run when a tool is turned down.`
   }
 
   private usage(): CrossAgentOutcome['usage'] {

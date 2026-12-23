@@ -10,6 +10,10 @@ import { keyText, keyTip } from './lib/chords'
 import { Copy, QuoteMark, AskAside } from './icons'
 import { trace } from './lib/trace'
 import { selectedText } from './thread/prose/webCopy'
+import { copySelection, selectionFormats, type CopyFormat } from './thread/prose/selection-copy'
+import { codeAlone } from './thread/prose/selection-model'
+import { CopyAs } from './thread/prose/CopyAs'
+import { followSelectAll, noteCaret, selectWhole } from './thread/prose/select-turn'
 import type { MessageKey } from '@shared/i18n'
 import { useT } from '../i18n'
 
@@ -17,7 +21,7 @@ const log = trace('app')
 
 type SelSurface = 'thread' | 'file' | 'changes' | 'aside'
 type Verb = 'copy' | 'quote' | 'ask'
-type Sel = { text: string; rect: DOMRect; surface: SelSurface; done?: Verb; message?: AsideMessageRef }
+type Sel = { text: string; range: Range; rich: boolean; rect: DOMRect; surface: SelSurface; done?: Verb; message?: AsideMessageRef }
 
 const DONE: Record<Verb, MessageKey> = { copy: 'common.copied', quote: 'chrome.sel.quoted', ask: 'chrome.sel.opened' }
 
@@ -55,12 +59,27 @@ export function threadSelection(): Sel | null {
   if (surface !== 'aside' && a.closest('[contenteditable="true"], .asides-panel, .composer-wrap')) return null
   const turnEl = surface === 'thread' ? a.closest<HTMLElement>('.turn') : null
   const message = turnMessage(turnEl)
+  const range = sel.getRangeAt(0).cloneRange()
   return {
     text,
-    rect: sel.getRangeAt(0).getBoundingClientRect(),
+    range,
+    rich: (surface === 'thread' || surface === 'aside') && !codeAlone(range),
+    rect: range.getBoundingClientRect(),
     surface,
     ...(message ? { message } : {})
   }
+}
+
+const copySel = (s: Sel, format: CopyFormat): Promise<boolean> =>
+  s.rich ? copySelection(s.range, format, s.text) : copyText(s.text)
+
+function onCopyEvent(e: ClipboardEvent): void {
+  const s = threadSelection()
+  if (!s || !e.clipboardData || (s.surface !== 'thread' && s.surface !== 'aside')) return
+  const f = s.rich ? selectionFormats(s.range) : null
+  e.clipboardData.setData('text/plain', f ? f.markdown : s.text)
+  if (f) e.clipboardData.setData('text/html', f.html)
+  e.preventDefault()
 }
 
 export function placeSelMenu(
@@ -110,15 +129,28 @@ export function SelectionToolbar() {
   useEffect(() => {
     const reposition = () => setSel((cur) => (cur && !held.current ? threadSelection() : cur))
     const inMenu = (e: MouseEvent): boolean =>
-      e.target instanceof Element && !!e.target.closest('.sel-menu')
+      e.target instanceof Element && !!e.target.closest('.sel-menu, .sel-formats')
+    let pressed = false
+    const onMenu = (): void => {
+      pressed = false
+    }
     const onMouseUp = (e: MouseEvent) => {
+      pressed = false
+      noteCaret(true)
       if (inMenu(e)) return
       setTimeout(() => setSel(threadSelection()), 0)
     }
     const onMouseDown = (e: MouseEvent) => {
+      pressed = true
       if (!inMenu(e)) setSel(null)
     }
-    const onSelChange = () => setSel((cur) => (cur && !held.current && !threadSelection() ? null : cur))
+    const onSelChange = () => {
+      if (followSelectAll(pressed)) {
+        setSel(threadSelection())
+        return
+      }
+      setSel((cur) => (cur && !held.current && !threadSelection() ? null : cur))
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || isComposing(e)) return
       if (e.key === 'Escape') {
@@ -128,28 +160,37 @@ export function SelectionToolbar() {
         setSel(null)
         return
       }
-      if (isCmdOrCtrl(e) && !e.shiftKey && !e.altKey && keyLetter(e) === 'c') {
+      if (!isCmdOrCtrl(e) || e.shiftKey || e.altKey) return
+      if (keyLetter(e) === 'c') {
         const s = threadSelection()
         if (s) {
           e.preventDefault()
-          copyText(s.text)
+          void copySel(s, 'formatted')
           setSel(null)
         }
+      }
+      if (keyLetter(e) === 'a' && selectWhole(e.target)) {
+        e.preventDefault()
+        setSel(threadSelection())
       }
     }
     document.addEventListener('mouseup', onMouseUp)
     document.addEventListener('mousedown', onMouseDown)
+    document.addEventListener('contextmenu', onMenu)
     document.addEventListener('scroll', reposition, true)
     window.addEventListener('resize', reposition)
     document.addEventListener('selectionchange', onSelChange)
     document.addEventListener('keydown', onKey)
+    document.addEventListener('copy', onCopyEvent)
     return () => {
       document.removeEventListener('mouseup', onMouseUp)
       document.removeEventListener('mousedown', onMouseDown)
+      document.removeEventListener('contextmenu', onMenu)
       document.removeEventListener('scroll', reposition, true)
       window.removeEventListener('resize', reposition)
       document.removeEventListener('selectionchange', onSelChange)
       document.removeEventListener('keydown', onKey)
+      document.removeEventListener('copy', onCopyEvent)
     }
   }, [])
 
@@ -185,11 +226,12 @@ export function SelectionToolbar() {
         className={cls('copy')}
         data-tip={t('common.copy')}
         data-key={keyText({ code: 'KeyC', accel: true })}
-        onClick={verb('copy', () => copyText(sel.text))}
+        onClick={verb('copy', () => void copySel(sel, 'formatted'))}
       >
         <Copy />
         {label('copy', t('common.copy'))}
       </button>
+      {sel.rich && !sel.done && <CopyAs pick={(format) => verb('copy', () => void copySel(sel, format))()} />}
       <button
         type="button"
         className={cls('quote')}

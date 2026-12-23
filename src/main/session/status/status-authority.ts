@@ -22,7 +22,7 @@ export interface StatusFacts {
 
 export class StatusAuthority implements StatusFacts {
   private readonly machines = new Map<string, StatusMachine>()
-  private readonly lastEmittedStatus = new Map<string, SessionStatus>()
+  private readonly lastEmittedStatus = new Map<string, { status: SessionStatus; atRest: boolean }>()
 
   public constructor(
     private readonly emit: (event: AgentEvent) => void,
@@ -35,6 +35,10 @@ export class StatusAuthority implements StatusFacts {
 
   public turnSettled(sessionId: string, terminal: 'idle' | 'stopped'): void {
     this.applyFact(sessionId, `settle(${terminal})`, (machine) => machine.turnSettled(terminal))
+  }
+
+  public current(sessionId: string): SessionStatus | undefined {
+    return this.lastEmittedStatus.get(sessionId)?.status
   }
 
   public isRunning(sessionId: string): boolean {
@@ -73,11 +77,13 @@ export class StatusAuthority implements StatusFacts {
       this.stampStatus(sessionId, machine.base)
     }
     const projected = machine.projectedStatus()
-    if (projected === (this.lastEmittedStatus.get(sessionId) ?? SESSION_CREATED_STATUS)) return
-    this.lastEmittedStatus.set(sessionId, projected)
-    slog.debug(`[${sessionId.slice(0, 8)}] ${factLabel} → ${projected}`)
+    const atRest = machine.atRest()
+    const last = this.lastEmittedStatus.get(sessionId) ?? { status: SESSION_CREATED_STATUS, atRest: false }
+    if (projected === last.status && atRest === last.atRest) return
+    this.lastEmittedStatus.set(sessionId, { status: projected, atRest })
+    slog.debug(`[${sessionId.slice(0, 8)}] ${factLabel} → ${projected}${atRest ? ' (at rest)' : ''}`)
     const ask = projected === 'awaiting-permission' ? machine.ask() : undefined
-    this.emit({ type: 'status', sessionId, status: projected, ...(ask ? { ask } : {}) })
+    this.emit({ type: 'status', sessionId, status: projected, ...(ask ? { ask } : {}), ...(atRest ? { atRest } : {}) })
   }
 
   private machineFor(sessionId: string): StatusMachine {

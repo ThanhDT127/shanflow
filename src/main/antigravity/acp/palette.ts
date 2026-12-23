@@ -20,7 +20,10 @@ export class AcpPalette implements EnginePalette {
   private readonly lists = new Map<string, SlashCommand[]>()
   private readonly skillRows = new Map<string, SlashCommand[]>()
 
-  public constructor(private readonly pluginSkills: (cwd: string, quick: boolean) => Promise<EngineSkill[]> = () => Promise.resolve([])) {}
+  public constructor(
+    private readonly pluginSkills: (cwd: string, quick: boolean) => Promise<EngineSkill[]> = () => Promise.resolve([]),
+    private readonly globalSkills: () => Promise<EngineSkill[]> = () => Promise.resolve([])
+  ) {}
 
   public observe(sessionId: string, update: SessionUpdate): void {
     if (isCommands(update)) this.lists.set(sessionId, update.availableCommands.map(slashCommandOf).filter((c) => c.name !== REMOTE_COMMAND))
@@ -48,9 +51,12 @@ export class AcpPalette implements EnginePalette {
   }
 
   public async skills(cwd: string, quick = false): Promise<EngineSkill[]> {
-    const [own, plugins] = await Promise.all([workspaceSkills(cwd), this.pluginSkills(cwd, quick).catch((): EngineSkill[] => [])])
-    const names = new Set(own.map((s) => s.name))
-    return [...own, ...plugins.filter((s) => !names.has(s.name))]
+    const none = (): EngineSkill[] => []
+    const [own, global, plugins] = await Promise.all([workspaceSkills(cwd), this.globalSkills().catch(none), this.pluginSkills(cwd, quick).catch(none)])
+    const globalPaths = new Set(global.map((s) => s.path))
+    const byName = new Map<string, EngineSkill>()
+    for (const s of [...own.filter((s) => !globalPaths.has(s.path)), ...global, ...plugins]) if (!byName.has(s.name)) byName.set(s.name, s)
+    return [...byName.values()]
   }
 
   public setSkillEnabled(): Promise<void> {

@@ -37,6 +37,7 @@ export interface WorktreeApi {
   moveToWorktree(sessionId: string, name: string): Promise<MoveToWorktreeResult>
   getWorktreeFacts(projectId: string, path: string): Promise<WorktreeFacts>
   removeWorktree(projectId: string, path: string): Promise<void>
+  deletableWorktrees(sessionIds: string[]): Promise<string[]>
 }
 
 export type WorktreeEvent = { type: 'worktrees.changed'; projectId: string; worktrees: ProjectWorktree[] }

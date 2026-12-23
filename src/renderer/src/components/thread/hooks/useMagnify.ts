@@ -4,7 +4,10 @@ import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react'
 import { useStore, type ThreadItem } from '../../../store'
 import { assistantText, group } from '../blocks'
 import { isComposing } from '../../lib/keyboard'
-import { useThreadSession } from '../thread-engine'
+import { useThreadEngine, useThreadSession } from '../thread-engine'
+import { shownThreadItems } from './useThreadBlocks'
+import { ANSWER_LABEL } from '../../engines/engine-copy'
+import { useT } from '../../../i18n'
 
 const INTERACTIVE = 'button, a, input, textarea, select, summary, [role="button"]'
 const HOLD_MS = 500
@@ -40,15 +43,24 @@ export function magnifyStep(
 }
 
 export function useMagnify(who: 'user' | 'assistant', getText: () => string, getId: () => string) {
-  const openMagnify = useStore((s) => s.openMagnify)
+  const glanceMessages = useStore((s) => s.glanceMessages)
   const sessionId = useThreadSession()
+  const engine = useThreadEngine()
+  const t = useT()
   const timer = useRef<number | null>(null)
   const origin = useRef({ x: 0, y: 0 })
   const rcAt = useRef(0)
 
   const open = () => {
-    const text = getText()
-    if (text.trim()) openMagnify({ sessionId, who, text, id: getId() })
+    const here: MagMessage = { who, text: getText(), id: getId() }
+    if (!here.text.trim()) return
+    const s = useStore.getState()
+    const thread = magnifiableMessages(shownThreadItems(s.threads[sessionId] ?? [], s.tasks[sessionId]))
+    const byId = thread.findIndex((m) => m.id === here.id)
+    const at = byId >= 0 ? byId : thread.findIndex((m) => m.who === here.who && m.text === here.text)
+    const list = at < 0 ? [here] : thread
+    const label = (m: MagMessage) => `${m.who === 'user' ? t('thread.magnify.yourPrompt') : ANSWER_LABEL[engine]}.md`
+    glanceMessages(list.map((m) => ({ id: m.id, text: m.text, label: label(m) })), Math.max(at, 0))
   }
   const cancel = () => {
     if (timer.current != null) {

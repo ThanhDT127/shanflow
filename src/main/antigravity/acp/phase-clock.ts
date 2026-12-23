@@ -4,6 +4,7 @@ import type { Logger } from '../../platform/logger'
 export class PhaseClock {
   private readonly at = Date.now()
   private readonly marks = new Map<string, number>()
+  private tail = ''
 
   public constructor(
     private readonly label: string,
@@ -14,8 +15,12 @@ export class PhaseClock {
     if (!this.marks.has(phase)) this.marks.set(phase, Date.now() - this.at)
   }
 
+  public note(text: string): void {
+    this.tail = `; ${text}`
+  }
+
   public report(sessionId: string): void {
     const marks = [...this.marks].map(([phase, ms]) => `${phase} ${ms} ms`)
-    this.log.info(`[${sessionId.slice(0, 8)}] ${this.label}: ${[...marks, `ended ${Date.now() - this.at} ms`].join(', ')}`)
+    this.log.info(`[${sessionId.slice(0, 8)}] ${this.label}: ${[...marks, `ended ${Date.now() - this.at} ms`].join(', ')}${this.tail}`)
   }
 }

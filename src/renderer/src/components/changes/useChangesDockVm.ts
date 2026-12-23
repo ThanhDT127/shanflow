@@ -1,14 +1,16 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { HistoryVM } from '../../review/history/historyModel'
 import { useStoreHistory } from '../review/useHistoryVm'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import type { ChangesSummary, FileChange, VcsState } from '@shared/protocol'
 import { useStore } from '../../store'
+import { vcsOf } from '../../store/slices/review-vcs'
 import { sessionStatus } from '../../store/session-status'
 import type { ReviewOpenIntent } from '../../store/types'
 import type { DockHeadVM } from '../review/reviewVm'
 import { useCompareScope } from './useCompareScope'
 import { offBranch } from '../review/reviewLogic'
+import { useListStop } from '../lib/placement/ListStop'
 import { usePushFlow, type PushFlow } from './push/usePushFlow'
 
 export interface ChangesDockVM extends DockHeadVM {
@@ -25,15 +27,13 @@ export function useChangesDockVm(activeId: string | null): ChangesDockVM {
   const worktree = useStore((s) => s.sessions.find((x) => x.id === activeId)?.worktree ?? null)
   const turnRunning = useStore((s) => (activeId ? sessionStatus(s, activeId) === 'running' : false))
   const openReview = useStore((s) => s.openReview)
+  const beside = !!useListStop()?.beside
   const openReviewWindow = useStore((s) => s.openReviewWindow)
   const enterTm = useStore((s) => s.enterTm)
+  const vcs = useStore((s) => vcsOf(s, activeId))
+  const probe = useStore((s) => s.probeReviewVcs)
 
   const { revScope, setRevScope, branchChanges } = useCompareScope(activeId)
-  const [vcs, setVcs] = useState<VcsState | null>(null)
-
-  useEffect(() => {
-    setVcs(null)
-  }, [activeId])
 
   const workingSig = useMemo(
     () => (changes?.files ?? []).map((f) => `${f.path}\0${f.additions}\0${f.deletions}`).join('\n'),
@@ -42,15 +42,8 @@ export function useChangesDockVm(activeId: string | null): ChangesDockVM {
   const known = vcs != null
   useEffect(() => {
     if (!activeId || (turnRunning && known)) return
-    let live = true
-    window.api
-      .probeVcsCapabilities(activeId)
-      .then((v) => live && setVcs(v))
-      .catch(() => {})
-    return () => {
-      live = false
-    }
-  }, [activeId, turnRunning, workingSig, known])
+    void probe(activeId)
+  }, [activeId, turnRunning, workingSig, known, probe])
 
   const branchScoped = revScope.kind === 'branch'
   const readOnly = offBranch(revScope) != null
@@ -60,12 +53,8 @@ export function useChangesDockVm(activeId: string | null): ChangesDockVM {
   const files: FileChange[] = activeSummary?.files ?? []
 
   const reprobe = useCallback((): void => {
-    if (!activeId) return
-    window.api
-      .probeVcsCapabilities(activeId)
-      .then(setVcs)
-      .catch(() => {})
-  }, [activeId])
+    if (activeId) void probe(activeId)
+  }, [activeId, probe])
   const push = usePushFlow(activeId, reprobe)
 
   const history = useStoreHistory(activeId)
@@ -83,7 +72,7 @@ export function useChangesDockVm(activeId: string | null): ChangesDockVM {
     branchScoped,
     readOnly,
     vcs,
-    openReview,
+    openReview: (intent?: ReviewOpenIntent) => void openReview(intent, beside),
     openReviewWindow,
     push
   }

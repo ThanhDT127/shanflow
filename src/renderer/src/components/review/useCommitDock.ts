@@ -49,8 +49,8 @@ export function useCommitDock(activeId: string | null): CommitVM {
     pushOpen,
     push,
     included: rv.included,
-    leftOutChanges: rv.leftOutChanges,
     dockOpen,
+    prOpen: rv.prOpen,
     newSinceCommitOpen: rv.newSinceCommitOpen,
     message: rv.message,
     draftBusy: rv.draftBusy,
@@ -71,6 +71,7 @@ export function useCommitDock(activeId: string | null): CommitVM {
       if (open) run((s, id) => s.snapshotCommitBaseline(id))
       useStore.getState().setReviewCommitOpen(open)
     },
+    setPrOpen: (pr) => useStore.getState().setReviewCommitOpen(true, pr),
     refreshCommitDock: () => run((s, id) => s.snapshotCommitBaseline(id)),
     onDraft: () => run((s, id) => void s.draftReviewCommit(id)),
     onCommit: async (thenPush) => {

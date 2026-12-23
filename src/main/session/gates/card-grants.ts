@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ApprovalKind, PermissionRequest } from '@shared/protocol'
+import { isComputerApproval, type ApprovalKind, type PermissionRequest } from '@shared/protocol'
 import { commandPrefix } from '../../command-prefix'
 import { SANDBOX_NETWORK } from './claude-card'
 
@@ -7,15 +7,12 @@ export type GrantScope = 'turn' | 'session'
 
 export const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 
-const UNGRANTED: ReadonlySet<ApprovalKind | undefined> = new Set<ApprovalKind>(['computerEnable', 'computerApps', 'computerAccess'])
-
-const COMMAND_TOOLS = new Set(['Bash', 'codex:command'])
-
 const record = (v: unknown): Record<string, unknown> =>
   v !== null && typeof v === 'object' ? (v as Record<string, unknown>) : {}
 const text = (v: unknown): string => (typeof v === 'string' ? v : '')
 
-export const isCommandTool = (toolName: string): boolean => COMMAND_TOOLS.has(toolName)
+export const isCommandTool = (toolName: string, kind: ApprovalKind | undefined): boolean =>
+  kind === 'command' || (kind === undefined && toolName === 'Bash')
 
 function commandKeys(command: string): string[] {
   const prefix = commandPrefix(command)
@@ -26,7 +23,7 @@ function grantKeys(request: PermissionRequest): string[] {
   const input = record(request.input)
   const tool = request.toolName
   if (request.stdin) return [`stdin\n${text(input.command)}`]
-  if (isCommandTool(tool)) return commandKeys(text(input.command)).map((k) => `${tool}\n${k}`)
+  if (isCommandTool(tool, request.approvalKind)) return commandKeys(text(input.command)).map((k) => `${tool}\n${k}`)
   if (EDIT_TOOLS.has(tool)) return ['edits']
   switch (request.approvalKind) {
     case 'fileChange':
@@ -39,8 +36,11 @@ function grantKeys(request: PermissionRequest): string[] {
       return [`mcp\n${text(input.server)}\n${text(input.tool)}`]
     case 'browserScript':
     case 'browserUpload':
+      return [`${request.approvalKind}\n${tool}`]
     case 'terminal':
       return [request.approvalKind]
+    case 'browserProfile':
+      return []
     default:
       return tool === SANDBOX_NETWORK ? [`host\n${text(input.host)}`] : [`tool\n${tool}`]
   }
@@ -48,7 +48,7 @@ function grantKeys(request: PermissionRequest): string[] {
 
 function covered(request: PermissionRequest, held: Set<string>): boolean {
   const tool = request.toolName
-  if (!isCommandTool(tool) || request.stdin) {
+  if (!isCommandTool(tool, request.approvalKind) || request.stdin) {
     const keys = grantKeys(request)
     return keys.length > 0 && keys.every((k) => held.has(k))
   }
@@ -66,7 +66,7 @@ export class CardGrants {
   private readonly session = new Map<string, Set<string>>()
 
   public grant(sessionId: string, scope: GrantScope, request: PermissionRequest): void {
-    if (UNGRANTED.has(request.approvalKind)) return
+    if (isComputerApproval(request.approvalKind)) return
     this.add(scope, sessionId, grantKeys(request))
   }
 
@@ -75,6 +75,7 @@ export class CardGrants {
   }
 
   public allows(sessionId: string, request: PermissionRequest): boolean {
+    if (isComputerApproval(request.approvalKind)) return false
     const held = new Set([...(this.turn.get(sessionId) ?? []), ...(this.session.get(sessionId) ?? [])])
     return held.size > 0 && covered(request, held)
   }
@@ -86,6 +87,11 @@ export class CardGrants {
   public revoke(sessionId: string): void {
     this.turn.delete(sessionId)
     this.session.delete(sessionId)
+  }
+
+  public revokeServer(sessionId: string, server: string): void {
+    for (const held of [this.turn.get(sessionId), this.session.get(sessionId)])
+      for (const key of held ?? []) if (key.includes(`\nmcp__${server}__`)) held!.delete(key)
   }
 
   private add(scope: GrantScope, sessionId: string, keys: string[]): void {

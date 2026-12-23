@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { basename } from 'path'
-import { sessionEngine } from '@shared/codex'
+import { codexSkillOn, sessionEngine } from '@shared/codex'
 import type { AgentEngine, AgentSummary, DirEntry, EngineScope, EngineSkill, FileRef, PaletteItem, SkillDoctorFacts, SlashCommand } from '@shared/protocol'
 import { sessionRoot } from '@shared/protocol'
 import type { AgentRun, EnginePalette, Ports } from '../ports'
@@ -22,10 +22,10 @@ const slashSkill = (s: EngineSkill): SlashCommand => ({
   ...(s.scope === 'repo' ? { source: 'project' } : s.scope === 'user' ? { source: 'user' } : {})
 })
 
-async function paletteItems(port: EnginePalette, root: string): Promise<PaletteItem[]> {
+async function paletteItems(port: EnginePalette, root: string, off: readonly string[]): Promise<PaletteItem[]> {
   const [skills, agents] = await Promise.all([port.skills(root).catch(() => []), port.agents(root).catch(() => [])])
   return [
-    ...skills.filter((s) => s.enabled).map(slashSkill).map(
+    ...skills.filter((s) => codexSkillOn(s, off)).map(slashSkill).map(
       (c): PaletteItem => ({ kind: c.kind ?? 'command', name: c.name, description: c.description, source: c.source ?? 'builtin' })
     ),
     ...agents.map((a): PaletteItem => ({ kind: 'agent', name: a.name, description: a.description, source: 'builtin' }))
@@ -90,7 +90,7 @@ export class ComposerReads {
     const project = this.ports.projectStore.getProject(projectId)
     if (!project) return []
     const port = engine && this.ports.enginePalette?.[engine]
-    return port ? paletteItems(port, project.path) : this.ports.files.listPalette(project.path)
+    return port ? paletteItems(port, project.path, this.skillsOff(engine, projectId)) : this.ports.files.listPalette(project.path)
   }
 
   public listProjectFiles(projectId: string, query: string, dirs?: string[]): Promise<FileRef[]> {
@@ -113,7 +113,7 @@ export class ComposerReads {
   public async listCommands(sessionId: string): Promise<SlashCommand[]> {
     const own = this.palette(sessionId)
     if (own) {
-      const rows = (await own.port.skills(own.root, true).catch((): EngineSkill[] => [])).filter((s) => s.enabled).map(slashSkill)
+      const rows = (await own.port.skills(own.root, true).catch((): EngineSkill[] => [])).filter((s) => codexSkillOn(s, own.off)).map(slashSkill)
       return own.port.commands ? own.port.commands(sessionId, rows) : rows
     }
     const warm = this.engine.liveRun(sessionId) ?? this.engine.parkedRun(sessionId)
@@ -144,14 +144,19 @@ export class ComposerReads {
       .map((c) => ({ name: c.name, description: c.description }))
   }
 
-  private palette(scope: EngineScope): { port: EnginePalette; root: string } | undefined {
+  private palette(scope: EngineScope): { port: EnginePalette; root: string; off: readonly string[] } | undefined {
     if (typeof scope !== 'string') {
       const port = this.ports.enginePalette?.[scope.engine]
       const project = this.ports.projectStore.getProject(scope.projectId)
-      return port && project ? { port, root: project.path } : undefined
+      return port && project ? { port, root: project.path, off: this.skillsOff(scope.engine, scope.projectId) } : undefined
     }
     const session = requireSession(this.ports, scope)
-    const port = this.ports.enginePalette?.[sessionEngine(session)]
-    return port ? { port, root: sessionRoot(session) } : undefined
+    const engine = sessionEngine(session)
+    const port = this.ports.enginePalette?.[engine]
+    return port ? { port, root: sessionRoot(session), off: this.skillsOff(engine, session.projectId) } : undefined
+  }
+
+  private skillsOff(engine: AgentEngine, projectId: string): readonly string[] {
+    return (engine === 'codex' && this.ports.projectStore.getProject(projectId)?.settings?.codexSkillsOff) || []
   }
 }

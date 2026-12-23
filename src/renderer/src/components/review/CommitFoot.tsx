@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { VcsState } from '@shared/protocol'
 import { CommitDock } from '../../review/CommitDock'
-import { leftOutCount } from './reviewLogic'
 import type { CommitVM } from './reviewVm'
 
 export function CommitFoot({ cv, vcs }: { cv: CommitVM; vcs: VcsState }): React.JSX.Element {
@@ -9,9 +8,9 @@ export function CommitFoot({ cv, vcs }: { cv: CommitVM; vcs: VcsState }): React.
     <CommitDock
       fileCount={cv.workingFiles.length}
       includedCount={cv.selectedPaths.length}
-      leftOut={leftOutCount(cv.leftOutChanges, cv.included)}
       hasRemote={vcs.remote}
       gh={vcs.gh}
+      gitlab={vcs.gitlab}
       branch={vcs.branch}
       branches={cv.branches}
       participants={cv.participants}
@@ -20,6 +19,8 @@ export function CommitFoot({ cv, vcs }: { cv: CommitVM; vcs: VcsState }): React.
       turnRunning={cv.turnRunning}
       open={cv.dockOpen}
       setOpen={cv.openDock}
+      prOpen={cv.prOpen}
+      setPrOpen={cv.setPrOpen}
       message={cv.message}
       setMessage={cv.setMessage}
       onDraft={cv.onDraft}

@@ -1,9 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { basename } from 'node:path'
 import { parseAttachedFilesMarker, unnamedFiles } from '@shared/attachments'
-import { stripPageNotes } from '@shared/page-notes'
-import { splitTerminalOutput } from '@shared/terminal-output'
-import { stripConversationRefs } from '@shared/conversation-ref'
+import { splitSentText } from '@shared/page-notes'
 import type { HistoryItem, QuestionAnswer } from '@shared/protocol'
 import { parseInjectPrompt } from './inject-frame'
 import { reportItemId } from './item-ids'
@@ -42,11 +40,19 @@ export function userItem(text: string, images: readonly string[], at: { at?: num
       text: peer.text,
       from: { title: peer.name, project: peer.project ?? '' },
       ...(peer.title ? { title: peer.title } : {}),
-      ...(peer.needsResponse !== undefined ? { needsResponse: peer.needsResponse } : {})
+      ...(peer.needsResponse !== undefined ? { needsResponse: peer.needsResponse } : {}),
+      ...(peer.delivery ? { delivery: peer.delivery } : {}),
+      ...(peer.board ? { board: peer.board } : {})
     }
   }
+  const { namedPaths: _paths, ...own } = decodeOwnText(text)
+  return { ...base, ...own }
+}
+
+export function decodeOwnText(text: string) {
   const { paths, strippedText } = parseAttachedFilesMarker(text)
   const attachedFiles = unnamedFiles(strippedText, paths.map((p) => basename(p)))
-  const typed = splitTerminalOutput(stripConversationRefs(stripPageNotes(typedForm(paths.length ? strippedText : text))))
-  return { ...base, ...typed, ...(attachedFiles.length ? { attachedFiles } : {}) }
+  const typed = splitSentText(typedForm(paths.length ? strippedText : text))
+  const namedPaths = paths.filter((p) => strippedText.includes(`[${basename(p)}]`))
+  return { ...typed, ...(attachedFiles.length ? { attachedFiles } : {}), namedPaths }
 }

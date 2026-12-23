@@ -3,11 +3,12 @@ import { useState } from 'react'
 
 export function useCopyFeedback(
   getText: () => string,
-  resetMs = 1800
+  resetMs = 1800,
+  write: (text: string) => Promise<boolean> = copyText
 ): { copied: boolean; copy: () => void } {
   const [copied, setCopied] = useState(false)
   const copy = (): void => {
-    void copyText(getText()).then((ok) => {
+    void write(getText()).then((ok) => {
       if (!ok) return
       setCopied(true)
       setTimeout(() => setCopied(false), resetMs)

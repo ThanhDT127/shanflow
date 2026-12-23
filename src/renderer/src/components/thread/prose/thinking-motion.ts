@@ -23,10 +23,13 @@ function useSettleMorph(streaming: boolean, enabled: boolean): { morphing: boole
   return { morphing: phase !== 'idle', showLive: phase === 'dip' }
 }
 
+const drawn = new Set<string>()
+
 function useBornSweep(item: ThinkingItem): boolean {
-  const [born, setBorn] = useState(() => item.streaming === true || wasSwept(item.id))
+  const [born, setBorn] = useState(() => (item.streaming === true && !drawn.has(item.id)) || wasSwept(item.id))
   useEffect(() => {
     clearSwept(item.id)
+    drawn.add(item.id)
     if (!born) return
     const t = setTimeout(() => setBorn(false), 650)
     return () => clearTimeout(t)
@@ -114,11 +117,10 @@ export interface RibbonState {
   item: ThinkingItem
   hidden: boolean
   claim: boolean | undefined
-  live: boolean | undefined
   departure: Departure | undefined
 }
 
-export function useRibbonMotion({ item, hidden, claim, live, departure }: RibbonState): RibbonMotion {
+export function useRibbonMotion({ item, hidden, claim, departure }: RibbonState): RibbonMotion {
   const rowRef = useRef<HTMLDivElement>(null)
   const departing = hidden && !item.streaming && claim !== true && departure !== 'park'
   const byHand = claim === false
@@ -128,7 +130,7 @@ export function useRibbonMotion({ item, hidden, claim, live, departure }: Ribbon
   const gone = useGapClose(rowRef, departing && !swapping, byHand)
   usePinnedSwap(rowRef, swapping)
   return {
-    alive: !!(live || item.streaming || showLive),
+    alive: !!(item.streaming || showLive),
     morphing,
     showLive,
     born,

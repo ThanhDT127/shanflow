@@ -6,11 +6,12 @@ import { CommandOutputs } from './command-output'
 import type { RequestsPort, SteerPort, SubAgentsPort } from './features'
 import type { TurnUsageMeterPort } from './m3-seams'
 import { LiveNormalizer } from './normalize'
-import { requestsHost, steerHost, stopHost, subAgentsHost, type RunCore } from './run-hosts'
+import { guarded, requestsHost, steerHost, stopHost, subAgentsHost, type RunCore } from './run-hosts'
 import { runStartKind, startRun } from './run-start'
 import { StopController } from './stop'
 import { ThreadOpener } from './thread-open'
-import type { CodexRunDeps } from './turn'
+import type { CodexRunDeps } from './run-deps'
+import type { TurnAgents } from './turn-agents'
 import { TurnFrames, type TurnFramesHost } from './turn-frames'
 import { TurnOutcomes } from './codex-turn-outcomes'
 import type { StartHost } from './turn-request'
@@ -26,11 +27,11 @@ export interface RunParts {
   readonly opener: ThreadOpener
   readonly stopper: StopController
   readonly meter: TurnUsageMeterPort
-  readonly changes: CodexChangePoints
+  keepChanges(): void
   start(host: StartHost): Promise<string | undefined | null>
 }
 
-export type RunHooks = Pick<TurnFramesHost, 'onTurnEnd'>
+export type RunHooks = Pick<TurnFramesHost, 'onTurnEnd'> & { agents: Pick<TurnAgents, 'reported' | 'ended'> }
 
 export function buildRunParts(deps: CodexRunDeps, params: StartTurnParams, core: RunCore, hooks: RunHooks): RunParts {
   const { sessionId, cwd, status } = params
@@ -38,9 +39,12 @@ export function buildRunParts(deps: CodexRunDeps, params: StartTurnParams, core:
   const requests = deps.features.requests(requestsHost(core))
   const steer = deps.features.steer(steerHost(core))
   const subAgents = deps.features.subAgents(
-    subAgentsHost(core, (threads, turns) => {
-      requests.cancelThreads(threads)
-      return stopper.stopSubtree(threads, turns)
+    subAgentsHost(core, {
+      stopSubtree: (threads, turns) => {
+        requests.cancelThreads(threads)
+        return stopper.stopSubtree(threads, turns)
+      },
+      reported: (report) => hooks.agents.reported(report)
     })
   )
   const learnWindow = (slug: string, window: number): void => deps.catalog.learnWindow(slug, window)
@@ -59,10 +63,7 @@ export function buildRunParts(deps: CodexRunDeps, params: StartTurnParams, core:
     childTurnStarted: (turn) => stopper.childTurnStarted(turn),
     onTurnEnd: (turn) => hooks.onTurnEnd(turn),
     seedUsage: (usage, threadId) => meter.seed(usage, threadId).forEach((e) => core.emit(e)),
-    handOff: () => {
-      subAgents.handOff()
-      core.emit({ type: 'turn.handoff', sessionId, turnId })
-    }
+    agentsEnded: () => hooks.agents.ended()
   })
   const outcomes = new TurnOutcomes({
     ...shared,
@@ -70,7 +71,6 @@ export function buildRunParts(deps: CodexRunDeps, params: StartTurnParams, core:
     turnId,
     status,
     account: deps.account,
-    serverVersion: () => opener.serverVersion(),
     onInterruptedPartial: (itemId, text) => params.onInterruptedPartial?.(itemId, text)
   })
   const opener = new ThreadOpener(deps, params)
@@ -78,5 +78,9 @@ export function buildRunParts(deps: CodexRunDeps, params: StartTurnParams, core:
   const changes = new CodexChangePoints(cwd, params.prompt)
   const start = (host: StartHost): ReturnType<RunParts['start']> =>
     startRun({ params, opener, outcomes, activeTurns: deps.activeTurns, emit: (e) => core.emit(e) }, host)
-  return { requests, steer, subAgents, normalizer, frames, outcomes, opener, stopper, meter, changes, start }
+  const keepChanges = (): void => {
+    const point = changes.take(outcomes.anchor)
+    if (point && !core.flags().silent) guarded(sessionId, 'onChangePoint', () => params.onChangePoint?.(point))
+  }
+  return { requests, steer, subAgents, normalizer, frames, outcomes, opener, stopper, meter, keepChanges, start }
 }

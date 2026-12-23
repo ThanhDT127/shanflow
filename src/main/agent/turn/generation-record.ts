@@ -5,6 +5,7 @@ export interface Generation {
   readonly tid: string
   streamed: boolean
   started: boolean
+  taken: boolean
   produced: boolean
   compacted: boolean
   lastText: string
@@ -17,6 +18,7 @@ export const generation = (tid: string): Generation => ({
   tid,
   streamed: false,
   started: false,
+  taken: false,
   produced: false,
   compacted: false,
   lastText: '',

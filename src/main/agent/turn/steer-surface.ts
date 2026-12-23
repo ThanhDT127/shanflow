@@ -39,14 +39,15 @@ export class SteerSurface {
 
   public async pushPrompt(p: PushPromptParams): Promise<void> {
     const uuid = randomUUID()
-    const m = buildUserMessage(p.prompt, p.images, this.deps.agentSessionId(), uuid)
+    const built = buildUserMessage(p.prompt, p.images, this.deps.agentSessionId(), uuid)
+    const m: SDKUserMessage = p.now ? sentNow(built) : built
     const tid = this.deps.generations.enqueueSteer(uuid, m, p)
     this.deps.emit({ type: 'turn.started', sessionId: this.deps.sessionId, turnId: tid, ...(p.wake ? { wake: p.wake } : {}) })
     this.deps.status.turnAnnounced('steer')
     const flagged = this.deps.settings.applyFlags(p)
+    const live = this.deps.settings.applyLive(p)
     this.deps.input.enqueue(m)
-    await this.deps.settings.applyLive(p)
-    await flagged
+    await Promise.all([live, flagged])
   }
 
   public applyLiveMode(mode: PermissionMode): Promise<void> {
@@ -76,7 +77,7 @@ export class SteerSurface {
 
   private resendNow(s: LiveSteer): void {
     const uuid = randomUUID()
-    const m: SDKUserMessage = { ...s.message, uuid, priority: 'now', origin: { kind: 'human' } }
+    const m = sentNow({ ...s.message, uuid })
     if (this.deps.generations.resend(s.clientMsgId, uuid, m)) this.deps.input.enqueue(m)
   }
 
@@ -97,9 +98,9 @@ export class SteerSurface {
   }
 }
 
-class SdkSteering implements SteerControl {
-  public readonly lands = 'settle'
+const sentNow = (m: SDKUserMessage): SDKUserMessage => ({ ...m, priority: 'now', origin: { kind: 'human' } })
 
+class SdkSteering implements SteerControl {
   public constructor(private readonly surface: SteerSurface) {}
 
   public push(p: PushPromptParams): Promise<void> {

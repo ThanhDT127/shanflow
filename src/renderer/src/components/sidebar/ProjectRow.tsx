@@ -10,10 +10,13 @@ import {
 } from '../../store'
 import type { Project, Session } from '@shared/protocol'
 import { enginesMixed } from '@shared/codex'
+import { lastKnownAuth } from '../../store/engine-ready'
 import { nestedIds } from '../../store/nesting'
 import { Plus, Folder, FolderOpen, Viewfinder } from '../icons'
 import type { MenuPos } from './RailMenu'
 import { ProjectMenu } from './ProjectMenu'
+import { ProjectReading } from './ProjectReading'
+import { useProjectRequests } from '../requests/useProjectRequests'
 import { LinkProjectsSheet, ProjectLinkChain } from './ProjectLinks'
 import { RenameInput } from './RenameInput'
 import { SessionFamily } from './SessionFamily'
@@ -57,6 +60,7 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
   const [editing, setEditing] = useState(false)
   const [menu, setMenu] = useState<MenuPos | null>(null)
   const [linkSheet, setLinkSheet] = useState(false)
+  const requests = useProjectRequests(project.id)
   const editGroupId = useStore((s) => s.namingGroupId)
   const setEditGroupId = useStore((s) => s.setNamingGroup)
   const allWorktrees = useStore((s) => s.worktrees[project.id] ?? NO_WORKTREES)
@@ -87,7 +91,7 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
   const top = topLevel(bands, ungrouped, project.groupOrder, manual)
   const topIds = manual ? topLevel(bandsAll, ungroupedAll, project.groupOrder, true).map((t) => t.id) : bandsAll.map((b) => b.id)
   const needsYou = useStore((s) => needsYouCount(s, project.id))
-  const mixed = useStore((s) => enginesMixed(s.engineAuth))
+  const mixed = useStore((s) => enginesMixed(lastKnownAuth(s)))
   const activeId = useStore((s) => s.activeId)
   const nestFolded = useStore((s) => s.nestFolded)
   const t = useT()
@@ -143,6 +147,7 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
           toggleProject(project.id)
           selectProject(project.id)
         }}
+        onPointerEnter={requests.readHome}
         onContextMenu={(e) => {
           e.preventDefault()
           if (!editing) setMenu({ x: e.clientX, y: e.clientY })
@@ -170,6 +175,7 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
             )}
             <div className="proj-actions">
               <ProjectLinkChain project={project} onManage={() => setLinkSheet(true)} />
+              {requests.button}
               {}
               <button
                 className="proj-action-btn proj-focus"
@@ -202,6 +208,7 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
             </div>
             {linkSheet && <LinkProjectsSheet project={project} onClose={() => setLinkSheet(false)} />}
             {removal.sheet}
+            {requests.popover}
             {menu && (
               <ProjectMenu
                 project={project}
@@ -209,6 +216,7 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
                 onClose={() => setMenu(null)}
                 onRename={() => setEditing(true)}
                 onNewGroup={() => void newGroup()}
+                onRequests={() => requests.openAt(menu)}
                 onLink={() => setLinkSheet(true)}
                 onRemove={removal.remove}
               />
@@ -224,21 +232,7 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
         onDrop={ungroupZoneDnd.onDrop}
       >
         {scanning ? (
-          <>
-            <div className="scan-note">
-              <svg fill="none" stroke="currentColor" strokeWidth={1.9} viewBox="0 0 24 24">
-                <circle cx="11" cy="11" r="7" />
-                <path d="m20 20-3.5-3.5" />
-              </svg>
-              {t('chrome.project.reading')}
-            </div>
-            {[60, 74, 46].map((w) => (
-              <div className="s-skel" key={w}>
-                <span className="sk-dot skeleton" />
-                <span className="sk-bar skeleton" style={{ width: `${w}%` }} />
-              </div>
-            ))}
-          </>
+          <ProjectReading />
         ) : open ? (
           <>
             {making && <WorktreeMakingRow name={making.name} branch={making.branch} />}

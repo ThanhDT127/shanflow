@@ -12,6 +12,7 @@ export type CodexWay = CodexSignInStart['way']
 export type CodexStep =
   | { at: 'before' }
   | { at: 'browser' }
+  | { at: 'loading' }
   | { at: 'code'; url: string; code: string }
   | { at: 'sending' }
   | { at: 'unavailable' }
@@ -25,7 +26,7 @@ export interface CodexSignIn {
   cancel(): void
 }
 
-const WAITING_AT: Record<CodexWay, CodexStep> = { chatgpt: { at: 'browser' }, device: { at: 'browser' }, apiKey: { at: 'sending' } }
+const WAITING_AT: Record<CodexWay, CodexStep> = { chatgpt: { at: 'browser' }, device: { at: 'loading' }, apiKey: { at: 'sending' } }
 
 const USAGE_WAY: Record<CodexSignInStart['way'], UsageDimValue<'way'>> = { chatgpt: 'chatgpt', device: 'device-code', apiKey: 'api-key' }
 

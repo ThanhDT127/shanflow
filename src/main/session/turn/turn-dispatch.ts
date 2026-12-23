@@ -26,7 +26,7 @@ import type { TurnRunner } from './turn-runner'
 import { liveOptions } from './live-options'
 import { liveSteering } from './live-steering'
 import type { TurnSeams } from './turn-seams'
-import type { RecoveredSteer } from './turn-events'
+import { returnRefusedSteer } from './steer-recovery'
 import { requireSession } from '../session-lookup'
 import { runLoopCommand } from '../schedule/loop-command'
 import { logger } from '../../platform/logger'
@@ -48,14 +48,15 @@ export interface SendExtras {
   clientMsgId?: string | undefined
   delivery?: 'steer' | 'fresh' | 'auto' | 'queue' | undefined
   origin?: 'remote' | undefined
+  auto?: true | undefined
+  now?: boolean | undefined
 }
 
-export interface SteerPush {
+export interface SteerPush extends Pick<SendExtras, 'clientMsgId' | 'now'> {
   sessionId: string
   prompt: string
   images?: PromptImage[] | undefined
   overrides?: OptionOverrides | undefined
-  clientMsgId?: string | undefined
 }
 
 interface SteerArgs {
@@ -98,6 +99,13 @@ export class TurnDispatcher {
     overrides: OptionOverrides = {},
     extras: SendExtras = {}
   ): Promise<SendReceipt> {
+    const receipt = await this.route(sessionId, prompt, overrides, extras)
+    if (extras.clientMsgId && receipt.kind !== 'command')
+      this.seams.emit({ type: 'prompt.sent', sessionId, clientMsgId: extras.clientMsgId, text: prompt, receipt: receipt.kind })
+    return receipt
+  }
+
+  private async route(sessionId: string, prompt: string, overrides: OptionOverrides, extras: SendExtras): Promise<SendReceipt> {
     const loop = this.loopCommand(sessionId, prompt)
     if (loop) return loop
     const command = bareCommand(prompt)
@@ -153,7 +161,7 @@ export class TurnDispatcher {
     const images = withNoteImages(extras)
     countAttachments(this.ports.usage, extras.attachments)
     const steering = extras.delivery === 'fresh' ? undefined : liveSteering(this.registry, sessionId)
-    this.seams.events.publish('userPrompted', sessionId)
+    this.seams.events.publish('userPrompted', sessionId, extras.auto)
     this.seams.gates.dropHeldGates(sessionId)
     if (mention?.id) this.registry.setTarget(sessionId, mention.id)
     const attachMarker = buildAttachedFilesMarker(
@@ -179,7 +187,8 @@ export class TurnDispatcher {
         prompt: report ? `${text}\n\n${report}` : text,
         perCall: overrides,
         images,
-        clientMsgId
+        clientMsgId,
+        now: extras.now
       })
     } finally {
       this.starting.delete(sessionId)
@@ -201,9 +210,9 @@ export class TurnDispatcher {
     const { sessionId, extras, images } = a
     const { clientMsgId } = extras
     try {
-      await this.pushSteer(steering, { sessionId, prompt: a.text, images, overrides: a.overrides, clientMsgId })
+      await this.pushSteer(steering, { sessionId, prompt: a.text, images, overrides: a.overrides, clientMsgId, now: extras.now })
     } catch (err) {
-      this.returnRefusedSteer(sessionId, {
+      returnRefusedSteer(this.seams, sessionId, {
         clientMsgId: clientMsgId ?? randomUUID(),
         text: a.prompt,
         images: extras.attachments?.images,
@@ -229,14 +238,9 @@ export class TurnDispatcher {
       images: steer.images,
       ...liveOptions(opts, session),
       autoCompactWindow: this.parts.compaction.liveWindowFor(sessionId),
-      clientMsgId: steer.clientMsgId
+      clientMsgId: steer.clientMsgId,
+      now: steer.now
     })
-  }
-
-  private returnRefusedSteer(sessionId: string, steer: RecoveredSteer, err: unknown): void {
-    dlog.warn(`[${sessionId.slice(0, 8)}] steer refused (${err instanceof Error ? err.message : String(err)}) — returned to the queue`)
-    this.seams.emit({ type: 'steer.returned', sessionId, clientMsgId: steer.clientMsgId })
-    this.seams.events.publish('steerRecovered', sessionId, steer)
   }
 
   public async retractSteer(sessionId: string, clientMsgId: string): Promise<SteerRetractResult> {

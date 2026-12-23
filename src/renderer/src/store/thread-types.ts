@@ -3,6 +3,7 @@ import type {
   ActionCard,
   AgentEngine,
   AgentQuestion,
+  BoardReviewNote,
   AutoDenialApproval,
   CarriedEntry,
   CompactFacts,
@@ -11,6 +12,7 @@ import type {
   FileChange,
   GateCancelReason,
   IdentifiedNote,
+  InboundDelivery,
   McpElicitation,
   MessageProvenance,
   MsgCandidate,
@@ -24,7 +26,10 @@ import type {
   QuestionAnswer,
   ScheduleProposal,
   SendCheckIn,
+  SendDelivery,
+  SendOutcome,
   SentMark,
+  SentPageNote,
   StartProposal,
   StartRecord,
   TerminalOutputPart,
@@ -51,10 +56,12 @@ export type ThreadItem =
       from?: MessageProvenance | undefined
       title?: string | undefined
       needsResponse?: boolean | undefined
+      delivery?: InboundDelivery | undefined
       images?: string[] | undefined
       attachedFiles?: string[] | undefined
       pastedSizes?: Record<string, number> | undefined
       terminalOutput?: TerminalOutputPart[] | undefined
+      pageNotes?: SentPageNote[] | undefined
       at?: number | undefined
       steer?: 'steering' | 'folding' | undefined
       failed?: boolean | undefined
@@ -63,6 +70,7 @@ export type ThreadItem =
       promptId?: string | undefined
       doc?: ComposerDoc | undefined
       nest?: UserNest | undefined
+      board?: BoardReviewNote | undefined
       answer?: QuestionAnswer | undefined
     }
   | {
@@ -89,7 +97,7 @@ export type ThreadItem =
         | {
             sendId: string
             targetTitle: string
-            queued: boolean
+            outcome: SendOutcome
             at: number
             trusted?: boolean | undefined
             relation?: FamilyRelation | undefined
@@ -145,7 +153,7 @@ export type ThreadItem =
       id: string
       role: 'sent'
       targetTitle: string
-      queued: boolean
+      outcome: SendOutcome
       sendId: string
       at: number
       title?: string | undefined
@@ -177,6 +185,7 @@ export type ThreadItem =
       needsResponse?: boolean | undefined
       checkIn?: SendCheckIn | undefined
       mentioned?: string | undefined
+      delivery: SendDelivery
       status: 'pending' | 'sent' | 'cancelled'
     }
   | {

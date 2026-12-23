@@ -257,6 +257,9 @@ export function fixtureTmApi(): TmApi {
     async readTimelinePointDiff(_sessionId, pointId) {
       return diffs[pointId] ?? { pointId, files: [] }
     },
+    async readTimelineFile() {
+      return null
+    },
     async requestPointGloss(sessionId, pointId) {
       setTimeout(() => {
         const text = glosses[pointId]

@@ -76,11 +76,11 @@ export class AgentBrowser implements BrowserAgent {
     })
   }
 
-  public pages(sessionId: string): AgentPageSet {
+  public pages(sessionId: string, bypass = false): AgentPageSet {
     const front = this.deps.model.front(sessionId)
     const pages = this.deps.model.pages(sessionId)
     const current = pages.find((p) => p.id === front)
-    const view = (page: BrowserPage): AgentPage => this.gate.view(page, this.memory.owns(page.id))
+    const view = (page: BrowserPage): AgentPage => this.gate.view(page, this.memory.owns(page.id), bypass)
     return { current: current ? view(current) : null, others: pages.filter((p) => p !== current).map(view) }
   }
 
@@ -196,7 +196,7 @@ export class AgentBrowser implements BrowserAgent {
   }
 
   public dialogDismissed(pageId: string, type: string, message: string): void {
-    this.memory.note(pageId, browserNote.dialog(pageId, type, message))
+    if (!this.memory.of(pageId).uploading) this.memory.note(pageId, browserNote.dialog(pageId, type, message))
   }
 
   public notes(sessionId: string): string[] {
@@ -238,6 +238,7 @@ export class AgentBrowser implements BrowserAgent {
       throw browserError.userTookControl(now.id)
     }
     const hold = this.control.hold(now, handle)
+    if (hold.fresh) this.deps.model.emit({ type: 'browser.reveal', sessionId: now.sessionId, pageId: now.id })
     const op = this.pageOp(now, handle, AbortSignal.any([signal, hold.signal]))
     if (hold.fresh) await op.cursor(op.memo.point ?? centreOf(await currentViewport(op.cdp, op.memo.navSeq)), false)
     return op

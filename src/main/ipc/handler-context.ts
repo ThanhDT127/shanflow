@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { BrowserWindow, WebContents } from 'electron'
 import type { ToolImages } from '../history/tool-images'
+import type { ExtensionBrowserNames } from '../browser/chrome/browser-names'
 import type {
   AccountFacts,
   AgentEvent,
@@ -32,10 +33,12 @@ import type {
   CodexEnginePort,
   ExternalEnginePort,
   BrowserPort,
+  ChromeExtension,
   ComputerDesktop
 } from '../ports'
 import type { TerminalManager } from '../terminal/terminal-manager'
 import type { PtyCommand } from '../ports'
+import type { ChangesService } from '../ports/changes-service'
 import type { SmartRunManager } from '../smart-run/smart-run-manager'
 import type { AppUpdates } from '../boot/update-wiring'
 import type { AnalyticsService } from '../analytics/analytics-service'
@@ -44,9 +47,14 @@ import type { TimelineConsumers } from '../platform/push-consumers'
 import type { LocalHistoryCapture } from '../history/local-history'
 import type { QuitGate } from '../boot/app-lifecycle'
 import type { ScheduleService } from '../schedule/schedule-service'
+import type { BoardService } from '../board/board-service'
+import type { RequestWiring } from '../boot/request-wiring'
+import type { ShownSession } from '../windows/shown-session'
 import type { ToolWindowRegistry } from '../windows/tool-windows'
 import type { ProviderManager } from '../provider/manager'
 import type { LocaleService } from '../i18n/locale-service'
+import type { PhoneService } from '../phone-service'
+import type { Dictation } from '../dictation/wiring'
 
 export interface ScheduleIpc
   extends Pick<ScheduleService, 'list' | 'save' | 'delete' | 'setEnabled' | 'runNow' | 'removeForProjects'> {
@@ -74,6 +82,10 @@ export interface HandlerContext {
   terminalManager: TerminalManager
   smartRuns: SmartRunManager
   schedules: ScheduleIpc
+  board: Pick<BoardService, 'get' | 'history' | 'apply'>
+  changes: Pick<ChangesService, 'listBranches' | 'commitsNamed'>
+  requests: Omit<RequestWiring, 'tap'>
+  shownSession: ShownSession
   remoteSync: Pick<RemoteSyncRouter, 'start' | 'stop' | 'status'>
   updates: AppUpdates
   analytics: AnalyticsService
@@ -86,19 +98,23 @@ export interface HandlerContext {
   antigravityEngine?: ExternalEnginePort | undefined
   browser: BrowserPort
   computer?: ComputerDesktop | undefined
+  chromeExtension?: ChromeExtension | undefined
   toolWindows: ToolWindowRegistry
+  dictation: Dictation
   providers: ProviderManager
+  phone: Pick<PhoneService, 'status' | 'setEnabled' | 'startPairing' | 'cancelPairing' | 'approvePairing' | 'denyPairing' | 'removeDevice' | 'setDeviceAlerts' | 'setSharing' | 'observe'>
   locales: Pick<LocaleService, 'locale' | 'languageSaved'>
   preWarmEnabled: boolean
   emit(event: AgentEvent): void
   getMainWindow(): BrowserWindow | null
   readImageData(path: string): string | null
   toolImages: ToolImages
-  readReviewFile(sessionId: string, relPath: string): FileContent
+  extBrowsers: ExtensionBrowserNames
+  readReviewFile(sessionId: string, relPath: string): Promise<FileContent>
   detectAccount(): Promise<AccountFacts>
   reconcileLocalHistory(): void
   supportedModels(): Promise<SupportedModel[]>
-  recheckClaudeModels(): Promise<SupportedModel[]>
+  recheckClaudeModels(only?: 'outdated'): Promise<SupportedModel[]>
   claudeAuth(): Promise<ClaudeLogin>
   claudeSignIn: ClaudeSignInPort
   contextStats(filters?: ContextFilters): Promise<ContextStats>

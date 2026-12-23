@@ -2,12 +2,6 @@
 import type { HookNotePatch, IdentifiedNote, SysNote } from '@shared/protocol'
 import type { StartTurnParams } from '../types'
 
-/** A hook's printed output, or '' when it printed only an empty JSON reply such as `{}`. */
-export function hookText(m: { output?: string | undefined; stdout?: string | undefined }): string {
-  const text = m.output || m.stdout || ''
-  return /^\s*(\{\s*\}|\[\s*\])?\s*$/.test(text) ? '' : text
-}
-
 interface MemoryRecallFrame {
   mode: 'select' | 'synthesize'
   memories?: { path: string; scope: 'personal' | 'team' | 'organization'; content?: string }[]
@@ -51,6 +45,11 @@ const HOOK_OUTCOME: Record<HookResponseFrame['outcome'], 'ok' | 'blocked' | 'fai
   cancelled: 'blocked',
   error: 'failed'
 }
+
+const EMPTY_JSON = /^\s*(\{\}|\[\])\s*$/
+
+const hookText = (m: { output?: string; stdout?: string }): string | undefined =>
+  [m.output, m.stdout].find((text) => text && !EMPTY_JSON.test(text))
 
 const SYS_NOTE_SUBTYPES = new Set([
   'memory_recall',

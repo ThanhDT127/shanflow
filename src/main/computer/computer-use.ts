@@ -70,7 +70,7 @@ export class ComputerUse {
     const running = await this.desktop.apps()
     const asked = unique(names).map((name) => resolve(running, name))
     const own = asked.filter((app) => this.deps.host.isOwn(app))
-    const fresh = asked.filter((app) => !this.deps.host.isOwn(app) && !this.approvals.allows(sessionId, app))
+    const fresh = asked.filter((app) => !this.deps.host.isOwn(app) && !this.allowed(sessionId, app))
     const lines = own.length ? ["ShanFlow itself can't be allowed: it is the app you are running in."] : []
     if (fresh.length) {
       const apps = fresh.map((app) => this.cardApp(app))
@@ -78,21 +78,22 @@ export class ComputerUse {
       if (answer !== 'allow') throw computerError.declinedApps(appNames(fresh))
       this.approvals.allow(sessionId, fresh)
     }
-    const allowed = asked.filter((app) => this.approvals.allows(sessionId, app))
+    const allowed = asked.filter((app) => !this.deps.host.isOwn(app) && this.allowed(sessionId, app))
     if (allowed.length) lines.unshift(`Allowed for this conversation: ${appNames(allowed)}.`)
     return lines.join('\n')
   }
 
   public async apps(sessionId: string): Promise<{ app: RunningApp; allowed: boolean }[]> {
     const running = await this.desktop.apps()
-    return running.filter((app) => !this.deps.host.isOwn(app)).map((app) => ({ app, allowed: this.approvals.allows(sessionId, app) }))
+    return running.filter((app) => !this.deps.host.isOwn(app)).map((app) => ({ app, allowed: this.allowed(sessionId, app) }))
   }
 
   public async openApp(sessionId: string, name: string): Promise<RunningApp> {
-    if (!this.approvals.allowsName(sessionId, name)) throw computerError.notAllowedName(name)
+    if (!this.allowed(sessionId, { id: name, name, pid: 0 })) throw computerError.notAllowedName(name)
     const app = await this.desktop.openApp(name)
     if (!app) throw computerError.noSuchApp(name)
     if (this.deps.host.isOwn(app)) throw computerError.ownApp()
+    if (this.deps.sessions.modeOf(sessionId) === 'auto' && !this.allowed(sessionId, app)) throw computerError.notAllowedName(name)
     this.approvals.allow(sessionId, [app])
     return app
   }
@@ -101,14 +102,14 @@ export class ComputerUse {
     const app = await this.desktop.appAt(point)
     if (!app) throw computerError.noAppAt(point.x, point.y)
     if (this.deps.host.isOwn(app)) throw computerError.ownApp()
-    if (!this.approvals.allows(sessionId, app)) throw computerError.notAllowedAt(app, point.x, point.y)
+    if (!this.allowed(sessionId, app)) throw computerError.notAllowedAt(app, point.x, point.y)
     return app
   }
 
   public async front(sessionId: string): Promise<RunningApp> {
     const app = await this.desktop.frontmost()
     if (app && this.deps.host.isOwn(app)) throw computerError.ownApp()
-    if (!app || !this.approvals.allows(sessionId, app)) throw computerError.notAllowedFront(app)
+    if (!app || !this.allowed(sessionId, app)) throw computerError.notAllowedFront(app)
     return app
   }
 
@@ -131,6 +132,12 @@ export class ComputerUse {
   public forget(sessionId: string): void {
     this.hold.release(sessionId)
     this.approvals.forget(sessionId)
+  }
+
+  private allowed(sessionId: string, app: RunningApp): boolean {
+    const mode = this.deps.sessions.modeOf(sessionId)
+    if (mode === 'bypass' || (mode === 'auto' && !this.desktop.warningOf(app))) return true
+    return this.approvals.allows(sessionId, app)
   }
 
   private once(key: string, ask: () => Promise<void>): Promise<void> {

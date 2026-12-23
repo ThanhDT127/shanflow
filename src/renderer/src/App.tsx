@@ -10,7 +10,6 @@ import { Thread } from './components/thread'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { RightDock } from './components/RightDock'
 import { BrowserHost } from './components/browser/BrowserHost'
-import { AgentDrillIn } from './components/agents/AgentDrillIn'
 import { FocusedConversation } from './components/FocusedConversation'
 import { MagnifySheet } from './components/thread/prose/MagnifySheet'
 import { AsidesView } from './components/AsidesView'
@@ -19,8 +18,8 @@ import { CommandPalette } from './components/CommandPalette'
 import { Glance } from './components/Glance'
 import { ExitSheet } from './components/ExitSheet'
 import { UpdateSheet } from './components/titlebar/UpdateSheet'
-import { HistorySyncSheet } from './components/history-sync/HistorySyncSheet'
 import { SignInSheet } from './components/signin/SignInSheet'
+import { KeySheet } from './components/signin/KeySheet'
 import { NearLimitSheet } from './components/near-limit/NearLimitSheet'
 import { useGlobalShortcuts } from './keymap'
 import { useFocusAfterSwitch } from './session-nav'
@@ -31,14 +30,13 @@ import { HouseTooltip } from './components/lib/overlay/HouseTooltip'
 import { TurnNotices } from './components/titlebar/TurnNotices'
 import { trace } from './components/lib/trace'
 import { Facts } from './components/lib/FactDot'
+import { useT } from './i18n'
 
 const InsightsView = lazy(() => import('./components/insights/InsightsView').then((m) => ({ default: m.InsightsView })))
 const UsageDetail = lazy(() => import('./components/UsageDetail').then((m) => ({ default: m.UsageDetail })))
 const SchedulesView = lazy(() => import('./components/schedules/SchedulesView').then((m) => ({ default: m.SchedulesView })))
 const FilesView = lazy(() => import('./components/FilesView').then((m) => ({ default: m.FilesView })))
 const Settings = lazy(() => import('./components/Settings').then((m) => ({ default: m.Settings })))
-const McpModal = lazy(() => import('./components/McpModal').then((m) => ({ default: m.McpModal })))
-const PluginsModal = lazy(() => import('./components/plugins/PluginsModal').then((m) => ({ default: m.PluginsModal })))
 const ScheduleForm = lazy(() => import('./components/schedules/ScheduleForm').then((m) => ({ default: m.ScheduleForm })))
 const NewWorktreeForm = lazy(() => import('./components/worktree/NewWorktreeForm').then((m) => ({ default: m.NewWorktreeForm })))
 const SignOutSheet = lazy(() => import('./components/signin/SignOutSheet').then((m) => ({ default: m.SignOutSheet })))
@@ -56,6 +54,7 @@ export default function App() {
   const browserAway = useStore((s) => s.toolWindows.find((w) => w.tool === 'browser')?.scope.sessionId)
   const activeId = useStore((s) => s.activeId)
   const sidebarOpen = useStore((s) => s.sidebarOpen)
+  const { locale } = useT()
 
   useEffect(() => {
     log('init')
@@ -92,6 +91,7 @@ export default function App() {
     >
       <Titlebar />
       <div
+        key={locale}
         className={`body${dockShown ? ' dock-static' : ''}`}
         style={{ gridTemplateColumns: cols } as React.CSSProperties}
       >
@@ -112,7 +112,6 @@ export default function App() {
               <Thread sessionId={activeId} />
             </ErrorBoundary>
           )}
-          {view === 'session' && <AgentDrillIn />}
           {view === 'session' && <FocusedConversation />}
           {view === 'session' && <MagnifySheet />}
           {view === 'session' && <SelectionToolbar />}
@@ -125,8 +124,6 @@ export default function App() {
       <BrowserHost away={browserAway} />
       <Suspense fallback={null}>
         <Settings />
-        <McpModal />
-        <PluginsModal />
       </Suspense>
       <CommandPalette />
       <Glance />
@@ -138,13 +135,13 @@ export default function App() {
       <NearLimitSheet />
       <TurnNotices />
       <SignInSheet />
+      <KeySheet />
       <Suspense fallback={null}>
         <CodexSignInSheet />
         <AntigravitySetUpSheet />
         <SignOutSheet />
       </Suspense>
       <UpdateSheet />
-      <HistorySyncSheet />
       <ExitSheet />
       <HintToast />
       <HouseTooltip />

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { Point } from '../cursorMotion'
+import type { Point } from '@shared/cursor-motion'
 
 export class HoverProbe<T> {
   private busy = false

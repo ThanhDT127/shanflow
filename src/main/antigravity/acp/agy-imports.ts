@@ -3,16 +3,19 @@ import { AGY_ACP_ID_PREFIX, AGY_DEFAULT_MODEL, agyAgentSessionId } from '@shared
 import type { ExternalSession } from '../../ports'
 import { AGY_IMPORTED_TURN, isUserStep, type LedgerEntry } from '../item-ids'
 import type { PromptLedgers } from '../ledger'
-import { changeStamp, findConversationFile } from '../local/agy-data'
+import { changeStamp, conversationFile } from '../local/agy-data'
 import { readAgySteps } from '../local/steps'
 import type { AgySummaries } from '../local/summaries'
 import { watchConversations } from '../local/watch'
+import { historyFromSteps } from '../replay'
 import type { AcpStep } from './acp-step'
+import { renderHandoff } from './handoff-frame'
 import type { AgyOwnSessions } from './own-sessions'
+import type { SourceConversation } from './handoff-copy'
 import type { AcpRecordStore } from './record'
 
 export interface AgyImportsDeps {
-  dataDirs: () => readonly string[]
+  dataDir: () => string
   summaries: AgySummaries
   own: AgyOwnSessions
   record: AcpRecordStore
@@ -20,6 +23,7 @@ export interface AgyImportsDeps {
 }
 
 const HEX_ID = /^[0-9a-f]{32}$/
+const AGY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 const KEPT_READS = 4
 
@@ -30,9 +34,6 @@ function agyIdOf(cid: string): string | undefined {
   if (!cid.startsWith(AGY_ACP_ID_PREFIX) || !HEX_ID.test(hex)) return undefined
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
-
-/** The id agy itself uses for a conversation: ShanFlow's acp_<hex> ids are its uuid without dashes. */
-export const agyNativeId = (cid: string): string => agyIdOf(cid) ?? cid
 
 export const importedEntries = (steps: readonly AcpStep[]): LedgerEntry[] =>
   steps.filter(isUserStep).map((s) => ({ anchor: s.id, kind: 'prompt', turnId: AGY_IMPORTED_TURN }))
@@ -60,7 +61,12 @@ export class AgyImports {
   public pending(cid: string): string | undefined {
     const agyId = agyIdOf(cid)
     if (!agyId || this.deps.record.has(cid)) return undefined
-    return findConversationFile(this.deps.dataDirs(), agyId) ? agyId : undefined
+    return this.deps.summaries.byId(agyId) ? agyId : undefined
+  }
+
+  public isWorkflowAgent(cid: string): boolean {
+    const agyId = agyIdOf(cid)
+    return !!agyId && !this.deps.record.has(cid) && this.deps.summaries.isWorkflowAgent(agyId)
   }
 
   public folderOf(agyId: string): string | undefined {
@@ -68,8 +74,15 @@ export class AgyImports {
   }
 
   public steps(cid: string, agyId: string): AcpStep[] | undefined {
-    const file = findConversationFile(this.deps.dataDirs(), agyId)
-    if (!file) return undefined
+    const file = this.deps.summaries.byId(agyId)?.file
+    return file ? this.readCached(cid, file) : undefined
+  }
+
+  public agentSteps(agentId: string): AcpStep[] | undefined {
+    return AGY_ID.test(agentId) ? this.readCached(importedCid(agentId), conversationFile(this.deps.dataDir(), agentId)) : undefined
+  }
+
+  private readCached(cid: string, file: string): AcpStep[] | undefined {
     const stamp = changeStamp(file)
     const last = this.read.get(cid)
     if (last?.stamp === stamp) return last.steps
@@ -84,25 +97,38 @@ export class AgyImports {
   public adopt(cid: string): void {
     const agyId = this.pending(cid)
     if (!agyId) return
+    const steps = this.readable(cid, agyId)
+    this.read.delete(cid)
+    const summary = this.deps.summaries.byId(agyId)
+    const cwd = summary?.folder ?? ''
+    const entries = importedEntries(steps)
+    const carry = summary?.elsewhere ? renderHandoff(historyFromSteps(steps, { cwd, entries, records: [] }))?.text : undefined
+    const session = summary?.elsewhere ? { acpSessionId: '', pendingCarry: carry } : { acpSessionId: agyId }
+    if (summary?.elsewhere) this.deps.own.add(agyId)
+    this.deps.record.meta(cid, { ...session, cwd, dirs: [], nextIndex: steps.length })
+    for (const step of steps) this.deps.record.step(cid, step)
+    this.deps.ledgers.of(cid).adopt(entries, cwd)
+  }
+
+  public source(cid: string): SourceConversation | undefined {
+    const agyId = this.pending(cid)
+    if (!agyId) return undefined
+    const steps = this.readable(cid, agyId)
+    const meta = { k: 'meta' as const, acpSessionId: '', cwd: this.folderOf(agyId) ?? '', dirs: [], nextIndex: steps.length }
+    return { conv: { steps, meta, nextIndex: steps.length }, entries: importedEntries(steps) }
+  }
+
+  private readable(cid: string, agyId: string): AcpStep[] {
     const steps = this.steps(cid, agyId)
     if (!steps) throw new Error('its history file can’t be read right now. Try again in a moment.')
-    this.read.delete(cid)
-    const cwd = this.folderOf(agyId) ?? ''
-    this.deps.record.meta(cid, { acpSessionId: agyId, cwd, dirs: [], nextIndex: steps.length })
-    for (const step of steps) this.deps.record.step(cid, step)
-    this.deps.ledgers.of(cid).adopt(importedEntries(steps), cwd)
+    return steps
   }
 
   public watch(onSession: (agentSessionId: string, cwd: string) => void): () => void {
-    const stops = this.deps.dataDirs().map((dir) =>
-      watchConversations(dir, (agyId) => {
-        if (this.deps.own.has(agyId)) return
-        const folder = this.folderOf(agyId)
-        if (folder) onSession(agyAgentSessionId(importedCid(agyId)), folder)
-      })
-    )
-    return () => {
-      for (const stop of stops) stop()
-    }
+    return watchConversations(this.deps.dataDir(), (agyId) => {
+      if (this.deps.own.has(agyId)) return
+      const folder = this.folderOf(agyId)
+      if (folder) onSession(agyAgentSessionId(importedCid(agyId)), folder)
+    })
   }
 }

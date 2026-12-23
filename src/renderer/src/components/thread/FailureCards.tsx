@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { CODEX_DEFAULT_MODEL } from '@shared/codex'
+import { ENGINES } from '@shared/engines'
 import { DEFAULT_MODEL, modelLabelFromRaw, type AgentEngine, type ModelId } from '@shared/protocol'
 import { useStore } from '../../store'
 import { liveSignInCard } from '../../store/sign-in-state'
@@ -24,17 +24,15 @@ const MODEL_GONE: Record<AgentEngine, MessageKey> = {
 }
 
 export function otherModel(engine: AgentEngine, failure: SwitchFailure, current: ModelId): ModelId {
-  if (engine === 'codex') return CODEX_DEFAULT_MODEL
+  if (engine !== 'claude') return ENGINES[engine].defaultModel
   if (failure === 'model') return DEFAULT_MODEL
   return /opus|default/.test(current) ? 'sonnet' : 'opus'
 }
 
-const modelName = (m: ModelId): string =>
-  m === CODEX_DEFAULT_MODEL
-    ? getT()('thread.fail.codexDefault')
-    : m === DEFAULT_MODEL
-      ? getT()('thread.fail.defaultModel')
-      : modelLabelFromRaw(m)
+function modelName(engine: AgentEngine, model: ModelId): string {
+  if (engine !== 'claude') return getT()('thread.fail.engineDefault', { name: ENGINES[engine].name })
+  return model === DEFAULT_MODEL ? getT()('thread.fail.defaultModel') : modelLabelFromRaw(model)
+}
 
 export function ModelSwitchCard({ id, failure, message }: { id: string; failure: SwitchFailure; message: string }) {
   const t = useT()
@@ -63,7 +61,7 @@ export function ModelSwitchCard({ id, failure, message }: { id: string; failure:
               retry()
             }}
           >
-            {t('thread.fail.retryWith', { model: modelName(other) })}
+            {t('thread.fail.retryWith', { model: modelName(engine, other) })}
           </Button>
         )}
         {retry && (

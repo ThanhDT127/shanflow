@@ -4,7 +4,7 @@ import { UPDATE_PLAN_TOOL } from '@shared/tool-kind'
 import type { TranscriptFrame } from '../history/transcript-frame'
 import { extractText } from '../tool-format'
 import { applyPlanUpdate } from './plan-update'
-import { transcriptFrames } from './read'
+import { dedupeTranscriptFrames, pruneDeadBranches, transcriptFrames } from './read'
 import { yieldToEventLoop } from './stream'
 
 export type TaskMap = Map<string, PlanStep>
@@ -209,11 +209,12 @@ export interface PlanSeed {
 
 const SEED_YIELD_FRAMES = 256
 
-export async function seedPlanFromTranscript(raw: string): Promise<PlanSeed> {
+export async function seedPlanFromTranscript(raw: string, deadRoots: string[] = []): Promise<PlanSeed> {
   const taskMap: TaskMap = new Map()
   const plan = new TaskPlanAccumulator(taskMap)
   let n = 0
-  for (const frame of transcriptFrames(raw)) {
+  const frames = deadRoots.length ? pruneDeadBranches(dedupeTranscriptFrames(raw), deadRoots) : transcriptFrames(raw)
+  for (const frame of frames) {
     feedFrame(plan, frame)
     if (++n % SEED_YIELD_FRAMES === 0) await yieldToEventLoop()
   }

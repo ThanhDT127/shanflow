@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useState } from 'react'
+import { useRef } from 'react'
 import type { BranchInfo, PrDraft, PrParticipant, UnpushedCommit } from '@shared/protocol'
-import type { CommitReceipt } from '../components/review/reviewLogic'
+import { prHost, type CommitReceipt } from '../components/review/reviewLogic'
 import { ChevronDown } from '../components/icons'
 import { isComposing } from '../components/lib/keyboard'
 import { Facts } from '../components/lib/FactDot'
@@ -12,11 +12,6 @@ import { VcsOutput } from './VcsOutput'
 import { useT, type T } from '../i18n'
 import { richT } from '../i18n/rich'
 
-const CloseX = (): React.JSX.Element => (
-  <svg fill="none" stroke="currentColor" strokeWidth={1.6} viewBox="0 0 16 16">
-    <path d="M4 4l8 8M12 4l-8 8" />
-  </svg>
-)
 const Clock = (): React.JSX.Element => (
   <svg fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 16 16">
     <path d="M8 5v3l2 1.5" />
@@ -28,9 +23,9 @@ const Clock = (): React.JSX.Element => (
 export function CommitDock({
   fileCount,
   includedCount,
-  leftOut = 0,
   hasRemote,
   gh,
+  gitlab,
   branch,
   branches,
   participants,
@@ -38,6 +33,8 @@ export function CommitDock({
   turnRunning,
   open,
   setOpen,
+  prOpen,
+  setPrOpen,
   message,
   setMessage,
   onDraft,
@@ -63,9 +60,9 @@ export function CommitDock({
 }: {
   fileCount: number
   includedCount: number
-  leftOut?: number
   hasRemote: boolean
   gh: boolean
+  gitlab?: boolean | undefined
   branch: string | null
   branches: BranchInfo[] | null
   participants: PrParticipant[] | null
@@ -73,6 +70,8 @@ export function CommitDock({
   turnRunning: boolean
   open: boolean
   setOpen: (open: boolean) => void
+  prOpen: boolean
+  setPrOpen: (open: boolean) => void
   message: string
   setMessage: (v: string) => void
   onDraft: () => void
@@ -97,52 +96,39 @@ export function CommitDock({
   buildNote?: { kept: string; leftOut: string } | null
 }): React.JSX.Element {
   const t = useT()
-  const [prOpen, setPrOpen] = useState(false)
 
-  const onDockKey = (e: React.KeyboardEvent): void => {
-    if (!prOpen || e.key !== 'Escape' || e.defaultPrevented || isComposing(e)) return
+  const toggleRef = useRef<HTMLButtonElement>(null)
+  const close = (): void => {
+    setOpen(false)
+    toggleRef.current?.focus()
+  }
+  const onDockKey = (e: React.KeyboardEvent<HTMLDivElement>): void => {
+    if (!open || e.key !== 'Escape' || e.defaultPrevented || isComposing(e)) return
+    if (e.currentTarget.querySelector('.commit-body [aria-expanded="true"]')) return
     e.preventDefault()
-    setPrOpen(false)
+    e.stopPropagation()
+    if (prOpen) setPrOpen(false)
+    else close()
   }
 
-  const toggleDock = (next: boolean): void => {
-    if (!next) setPrOpen(false)
-    setOpen(next)
-  }
-
-  const head = headLine({ flash, shipping: lastCommit != null, included: includedCount, files: fileCount, leftOut }, t)
+  const head = headLine({ flash, shipping: lastCommit != null, included: includedCount, files: fileCount }, t)
   return (
     <div className={`rw-commit${open ? ' open' : ''}${prOpen ? ' pr-open' : ''}`} onKeyDown={onDockKey}>
       <button
+        ref={toggleRef}
         className="commit-toggle"
         aria-expanded={open}
         aria-controls="commit-body"
-        onClick={() => toggleDock(!open)}
+        onClick={() => setOpen(!open)}
       >
         <b className="ct-commit">{t('review.commit.button.tip')}</b>
         <span className={`ct-sum${flash ? ' ok' : ''}`}>
           {head != null && <Facts text={head} />}
         </span>
-        <b className="ct-pr">{t('review.pr.open')}</b>
+        <b className="ct-pr">{t('review.pr.open', prHost(gitlab))}</b>
         <ChevronDown className="chev" />
       </button>
-      {open && (
-        <button
-          className="commit-close"
-          aria-label={t('review.commitDock.close')}
-          data-tip={t('common.close')}
-          onClick={() => toggleDock(false)}
-        >
-          <CloseX />
-        </button>
-      )}
       <div className="commit-body" id="commit-body" role="region" aria-label={t('review.commit.button.tip')}>
-        {!prOpen && turnRunning && (
-          <div className="cmt-hold" role="status">
-            <span className="dot" />
-            <span>{t('review.commitDock.turnHold')}</span>
-          </div>
-        )}
         {!prOpen && (newSinceOpen ?? 0) > 0 && (
           <div className="commit-nudge" role="status">
             <Clock />
@@ -155,6 +141,7 @@ export function CommitDock({
         {error && <CommitError error={error} />}
         {prOpen ? (
           <PrForm
+            gitlab={gitlab}
             branch={branch}
             branches={branches}
             participants={participants}
@@ -173,6 +160,7 @@ export function CommitDock({
             includedCount={includedCount}
             hasRemote={hasRemote}
             gh={gh}
+            gitlab={gitlab}
             branch={branch}
             unpushed={unpushed}
             unpushedCount={unpushedCount}
@@ -182,6 +170,7 @@ export function CommitDock({
             onDraft={onDraft}
             onCommit={onCommit}
             onOpenPr={() => setPrOpen(true)}
+            onClose={close}
             draftBusy={draftBusy}
             commitBusy={commitBusy}
             prBusy={prBusy}
@@ -196,13 +185,11 @@ export function CommitDock({
   )
 }
 
-function headLine(o: { flash: string | null; shipping: boolean; included: number; files: number; leftOut: number }, t: T): string | null {
+function headLine(o: { flash: string | null; shipping: boolean; included: number; files: number }, t: T): string | null {
   if (o.flash) return o.flash
   if (o.shipping) return null
   if (o.files === 0) return t('review.commitDock.nothing')
-  return o.leftOut > 0
-    ? t('review.commitDock.countHeld', { included: o.included, files: o.files, leftOut: o.leftOut })
-    : t('review.commitDock.count', { included: o.included, files: o.files })
+  return t('review.commitDock.count', { included: o.included, files: o.files })
 }
 
 function CommitError({ error }: { error: string }): React.JSX.Element {

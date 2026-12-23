@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0. */
 .crc-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 .panel-recap .recap-tools + .crc-row {

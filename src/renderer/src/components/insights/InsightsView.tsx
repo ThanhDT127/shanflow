@@ -40,7 +40,7 @@ export function InsightsView(): React.JSX.Element {
     !!stats && stats.sessionCount === 0 && Object.keys(stats.rhythm.promptsByDay).length === 0
 
   return (
-    <div className="ins-view">
+    <div className="ins-view" data-region="main" tabIndex={-1}>
       <div className="ins-col">
         <InsightsHead
           seg={mixed && <EngineSeg current={engine} onPick={pickEngine} />}

@@ -4,7 +4,7 @@ import type { SandboxSources } from '../ports'
 import { editLocalSettings } from './local-settings'
 
 export function sandboxStateOf({ effective: box = {}, pinned }: SandboxSources): SandboxState {
-  const mode: SandboxMode = !box.enabled ? 'disabled' : box.autoAllowBashIfSandboxed === false ? 'regular' : 'auto-allow'
+  const mode: SandboxMode = !box.enabled ? 'disabled' : box.autoAllowBashIfSandboxed === true ? 'auto-allow' : 'regular'
   return { mode, fallback: box.allowUnsandboxedCommands !== false, excluded: box.excludedCommands ?? [], locked: pinned }
 }
 

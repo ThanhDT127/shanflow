@@ -4,7 +4,8 @@ import type { RunRegistry } from './run-registry'
 import type { ThreadRouter } from './thread-router'
 import { ThreadUnsubscriber, type ThreadUnsubscribeParts } from './thread-unsubscribe'
 
-export const IDLE_THREAD_MS = 2 * 60_000
+export const IDLE_THREAD_MS = 30 * 60_000
+export const MAX_IDLE_THREADS = 4
 
 export interface IdleThreadsParts extends ThreadUnsubscribeParts {
   registry: Pick<RunRegistry, 'busy'>
@@ -19,7 +20,8 @@ export class IdleThreads {
 
   public constructor(
     private readonly parts: IdleThreadsParts,
-    private readonly delayMs: number = IDLE_THREAD_MS
+    private readonly delayMs: number = IDLE_THREAD_MS,
+    private readonly maxIdle: number = MAX_IDLE_THREADS
   ) {
     this.unsubscriber = new ThreadUnsubscriber(parts)
   }
@@ -29,6 +31,7 @@ export class IdleThreads {
     const timer = setTimeout(() => void this.unsubscribe(threadId), this.delayMs)
     timer.unref?.()
     this.timers.set(threadId, timer)
+    this.evictOverCap()
   }
 
   public bound(threadId: string): void {
@@ -50,9 +53,21 @@ export class IdleThreads {
     this.timers.delete(threadId)
     const handle = this.unsubscriber.loadedOn(threadId)
     if (!handle) return
-    const family = [threadId, ...this.parts.router.childrenOf(threadId)]
-    if (family.some((id) => this.held(id))) return this.released(threadId)
-    await this.unsubscriber.release(handle, threadId, family)
+    if (this.familyHeld(threadId)) return this.released(threadId)
+    await this.unsubscriber.release(handle, threadId, [threadId, ...this.parts.router.childrenOf(threadId)])
+  }
+
+  private evictOverCap(): void {
+    const waiting = [...this.timers.keys()].filter((id) => this.unsubscriber.loadedOn(id))
+    if (waiting.length <= this.maxIdle) return
+    const oldest = waiting.find((id) => !this.familyHeld(id))
+    if (oldest === undefined) return
+    this.bound(oldest)
+    void this.unsubscribe(oldest)
+  }
+
+  private familyHeld(threadId: string): boolean {
+    return [threadId, ...this.parts.router.childrenOf(threadId)].some((id) => this.held(id))
   }
 
   private held(threadId: string): boolean {

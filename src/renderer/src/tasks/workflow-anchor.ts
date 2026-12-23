@@ -92,7 +92,7 @@ function anchorStateOf(task: SessionTask): WfAnchorState {
 function spawnShape(plan: WorkflowPlan | undefined, n: number): string {
   if (!plan) return ''
   if (!plan.declared) return getT()('files.workflow.spawn.undeclared')
-  return n > 0 ? getT()('files.workflow.spawn.phases', { n: String(n) }) : getT()('files.workflow.spawn.runtime')
+  return n > 0 ? getT()('files.workflow.spawn.phases', { n }) : getT()('files.workflow.spawn.runtime')
 }
 
 function anchorTail(
@@ -111,7 +111,7 @@ function anchorTail(
     case 'stopped':
       return { tail: reading ? getT()('files.workflow.tail.stoppedAt', { reading }) : getT()('files.workflow.tail.stopped'), tailSynth: true }
     case 'done':
-      return { tail: n > 0 ? getT()('files.workflow.tail.donePhases', { n: String(n) }) : getT()('files.workflow.tail.done'), tailSynth: true }
+      return { tail: n > 0 ? getT()('files.workflow.tail.donePhases', { n }) : getT()('files.workflow.tail.done'), tailSynth: true }
     default:
       return { tail: reading ?? getT()('files.workflow.tail.running'), tailSynth: true }
   }

@@ -3,33 +3,14 @@ import { ENGINE_NAME } from '@shared/codex'
 import type {
   AgentEngine,
   AuthWithoutConnectors,
-  ClaudeAuthWithoutConnectors,
   McpCapabilities,
   McpRoster,
   McpServerState,
-  McpServerView,
   McpSource
 } from '@shared/protocol'
 import type { MessageKey } from '@shared/i18n'
 import { getT } from '../../i18n'
 import { textRecord } from '../../i18n/lazy'
-
-export interface McpGroup {
-  source: McpSource
-  title: string
-  gloss?: string
-}
-
-const group = (source: McpSource, keys: { title: MessageKey; gloss?: MessageKey }): McpGroup =>
-  Object.defineProperty(textRecord(keys), 'source', { value: source, enumerable: true }) as McpGroup
-
-export const GROUPS: McpGroup[] = [
-  group('project', { title: 'settings.skills.scope.repo', gloss: 'settings.mcp.group.projectGloss' }),
-  group('local', { title: 'settings.mcp.group.local', gloss: 'settings.mcp.group.localGloss' }),
-  group('user', { title: 'settings.mcp.group.user', gloss: 'settings.mcp.group.userGloss' }),
-  group('plugin', { title: 'settings.mcp.group.plugin' }),
-  group('managed', { title: 'settings.skills.scope.admin' })
-]
 
 export type ConnectorKind = NonNullable<McpCapabilities['connectorKind']>
 
@@ -50,10 +31,6 @@ export const USER_FILE: Record<AgentEngine, string> = Object.assign(textRecord({
   claude: '~/.claude.json',
   codex: '~/.codex/config.toml'
 })
-
-const ENGINE_CLI: Record<AgentEngine, string> = { claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' }
-
-export const CODEX_INTRO = 'Model Context Protocol servers give Codex extra tools and data sources. Codex reads them from your Codex config.'
 
 export function everywhereReach({ engine, capabilities }: Pick<McpRoster, 'engine' | 'capabilities'>): string | undefined {
   if (!capabilities.disableTiers.includes('everywhere')) return undefined
@@ -89,28 +66,6 @@ export const MARK: Record<McpServerState, McpMark> = {
   rejected: 'rej'
 }
 
-export const CONFIG_FACT: ReadonlySet<McpServerState> = new Set(['disabled', 'pending-approval', 'rejected'])
-
-export const NEXT_TURN: Record<McpCapabilities['toggleApplies'], string> = textRecord({
-  live: 'settings.mcp.nextTurn.live',
-  nextOpen: 'settings.mcp.nextTurn.nextOpen'
-})
-
-export const OFF_TIMING: Partial<Record<McpCapabilities['toggleApplies'], string>> = textRecord({ nextOpen: 'settings.mcp.offTiming' })
-
-export const unknownWhy = (engine: AgentEngine): string => getT()('settings.mcp.unknownWhy', { cli: ENGINE_CLI[engine] })
-
-export const APPROVED_BY_ALL: Partial<Record<NonNullable<McpServerView['approvedBy']>, string>> = textRecord({
-  'user-setting': 'settings.mcp.approvedBy.user',
-  organization: 'settings.mcp.approvedBy.org'
-})
-
-export const SIGNING_IN_WHY: Record<AgentEngine, string> = textRecord({
-  claude: 'settings.mcp.signingIn.claude',
-  codex: 'settings.mcp.signingIn.codex',
-  antigravity: 'settings.mcp.signingIn.agy'
-})
-
 export const SIGN_IN: Record<AgentEngine, string> = textRecord({ claude: 'settings.mcp.signIn', codex: 'settings.connectOut', antigravity: 'settings.mcp.signIn' })
 
 export const READ_ONLY: Partial<Record<McpSource, string>> = textRecord({ managed: 'settings.mcp.readOnlyManaged' })
@@ -131,12 +86,6 @@ const ABSENT: Record<ConnectorKind, MessageKey> = {
 export function connectorsAbsentWhy(kind: ConnectorKind, why: AuthWithoutConnectors | 'unreadable'): string {
   const t = getT()
   return why === 'unreadable' ? t('settings.mcp.unreadable', { what: CONNECTORS[kind].title }) : t(ABSENT[kind], { via: t(VIA[why]) })
-}
-
-export const chromeAbsentWhy = (auth: ClaudeAuthWithoutConnectors): string => getT()('settings.mcp.chromeAbsent', { via: getT()(VIA[auth]) })
-
-export function approvalWhy(remote: boolean): string {
-  return getT()(remote ? 'settings.mcp.approval.remote' : 'settings.mcp.approval.local')
 }
 
 export function checkedAgo(at: number, now: number): string {

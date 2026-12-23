@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { ProjectWorktree, Session, WorktreeFacts } from '@shared/protocol'
 import { useStore } from '../../store'
 import { ChevronRight, IsoMark } from '../icons'
-import { RemoveWorktreeSheet, wtFacts } from '../worktree/RemoveWorktreeSheet'
+import { RemoveWorktreeSheet, worktreeSessions, wtFacts } from '../worktree/RemoveWorktreeSheet'
 import { RailMenu, type MenuPos } from './RailMenu'
 import { HeaderAdd, MoveItems, NewSessionItem } from './GroupRow'
 import { FolderItems } from './ProjectMenu'
@@ -43,7 +43,7 @@ function WorktreeMenu({ worktree, order, pos, onClose, onNew, onRemove }: {
 
 const NOTHING_LOST: WorktreeFacts = { uncommittedFiles: 0, untrackedFiles: 0, branchOnlyCommits: 0, files: 0, additions: 0, deletions: 0 }
 
-function useRemove(worktree: ProjectWorktree, sessions: number): {
+function useRemove(worktree: ProjectWorktree): {
   ask: WorktreeFacts | null
   remove: () => void
   done: () => void
@@ -56,8 +56,8 @@ function useRemove(worktree: ProjectWorktree, sessions: number): {
     if (worktree.outside) return setAsk(NOTHING_LOST)
     const facts = await window.api.getWorktreeFacts(worktree.projectId, worktree.path).catch(fail)
     if (!facts) return
-    if (sessions > 0 || wtFacts(facts).length > 0) return setAsk(facts)
-    log('worktree-remove', { sessions: 0, running: 0 })
+    if (worktreeSessions(useStore.getState(), worktree).sessions > 0 || wtFacts(facts).length > 0) return setAsk(facts)
+    log('worktree-remove', { sessions: 0, elsewhere: 0, running: 0 })
     await removeWorktree(worktree.projectId, worktree.path).catch(fail)
   }
   return { ask, remove: () => void remove(), done: () => setAsk(null) }
@@ -80,7 +80,7 @@ export function WorktreeRow({
   const toggleCollapsed = useStore((s) => s.toggleGroupCollapsed)
   const openNewIn = useStore((s) => s.openNewIn)
   const [menu, setMenu] = useState<MenuPos | null>(null)
-  const removal = useRemove(worktree, sessions.length)
+  const removal = useRemove(worktree)
   const own = branchNamesWorktree(worktree.branch, worktree.name)
   const t = useT()
   const newHere = (): void => {

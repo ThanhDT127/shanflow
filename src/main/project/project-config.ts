@@ -5,6 +5,10 @@ import { homedir } from 'os'
 import { dirname, join, relative, sep } from 'path'
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'fs'
 import type {
+  ConfigEntry,
+  ConfigHook,
+  ConfigOrigin,
+  HooksAndCommands,
   InstructionFileKey,
   McpConfigScope,
   McpServerConfig,
@@ -12,12 +16,11 @@ import type {
   McpServerInfo,
   MemoryFileInfo,
   MemoryInfo,
-  ProjectAutomation,
-  ProjectConfigEntry,
-  ProjectHookInfo,
   ProjectVcs,
+  ScaffoldKind,
   SkillUse
 } from '@shared/protocol'
+import { hookRows } from '@shared/config-hooks'
 import { isGitRepo, gitBranch } from '../changes/git-exec'
 import { atomicWriteSync } from '../platform/atomic-write'
 import { logger } from '../platform/logger'
@@ -26,7 +29,7 @@ import { assertGit } from '../vcs/git-available'
 const exec = promisify(execFile)
 const pclog = logger('project-config')
 
-const USER_CONFIG_FILE = join(homedir(), '.claude.json')
+const userConfigFile = (): string => join(process.env.CLAUDE_CONFIG_DIR ?? homedir(), '.claude.json')
 
 export function getClaudeMd(projectPath: string): { path: string; content: string; exists: boolean } {
   const path = join(projectPath, 'CLAUDE.md')
@@ -140,7 +143,7 @@ function toConfig(cfg: RawMcpEntry): McpServerConfig {
   }
 }
 
-export function readSkillUsage(file: string = USER_CONFIG_FILE): Record<string, SkillUse> {
+export function readSkillUsage(file: string = userConfigFile()): Record<string, SkillUse> {
   return readJson<{ skillUsage?: Record<string, SkillUse> }>(file)?.skillUsage ?? {}
 }
 
@@ -156,11 +159,11 @@ export function readMcpOverrides(projectPath: string): string[] {
   }
 }
 
-export function readEngineDisabledMcp(projectPath: string, file: string = USER_CONFIG_FILE): string[] {
+export function readEngineDisabledMcp(projectPath: string, file: string = userConfigFile()): string[] {
   return [...scopedServers(projectPath, file).off]
 }
 
-export function listMcpServers(projectPath: string, userFile: string = USER_CONFIG_FILE): McpServerInfo[] {
+export function listMcpServers(projectPath: string, userFile: string = userConfigFile()): McpServerInfo[] {
   const { all, off } = scopedServers(projectPath, userFile)
   return all.flatMap(({ scope, servers }) =>
     Object.entries(servers).map(([name, cfg]) => ({
@@ -173,7 +176,7 @@ export function listMcpServers(projectPath: string, userFile: string = USER_CONF
   )
 }
 
-export function listMcpServerConfigs(projectPath: string, userFile: string = USER_CONFIG_FILE): McpServerFull[] {
+export function listMcpServerConfigs(projectPath: string, userFile: string = userConfigFile()): McpServerFull[] {
   const { all, off } = scopedServers(projectPath, userFile)
   return all.flatMap(({ scope, servers, declaredIn }) =>
     Object.entries(servers).map(([name, cfg]) => ({
@@ -186,7 +189,7 @@ export function listMcpServerConfigs(projectPath: string, userFile: string = USE
   )
 }
 
-export function userMcpServers(file: string = USER_CONFIG_FILE): Record<string, McpServerConfig> {
+export function userMcpServers(file: string = userConfigFile()): Record<string, McpServerConfig> {
   const out: Record<string, McpServerConfig> = {}
   for (const [name, cfg] of Object.entries(readJson<ClaudeJson>(file)?.mcpServers ?? {})) {
     const config = toConfig(cfg)
@@ -200,7 +203,7 @@ export function storedMcpEntry(
   projectPath: string,
   scope: Exclude<McpConfigScope, 'project'>,
   name: string,
-  userFile: string = USER_CONFIG_FILE
+  userFile: string = userConfigFile()
 ): unknown {
   const claude = readJson<ClaudeJson>(userFile)
   return (scope === 'user' ? claude?.mcpServers : claude?.projects?.[claudeProjectKey(projectPath)]?.mcpServers)?.[name]
@@ -249,28 +252,10 @@ export function removeProjectMcpServer(projectPath: string, name: string): void 
   atomicWriteSync(file, JSON.stringify(json, null, 2))
 }
 
-interface HookGroup {
-  matcher?: unknown
-  hooks?: { command?: unknown }[]
-}
-
-function readHooks(file: string): ProjectHookInfo[] {
+function readHooks(file: string, origin: ConfigOrigin): ConfigHook[] {
   if (!existsSync(file)) return []
   try {
-    const hooks = (JSON.parse(readFileSync(file, 'utf8')) as { hooks?: unknown }).hooks
-    if (!hooks || typeof hooks !== 'object') return []
-    const out: ProjectHookInfo[] = []
-    for (const [event, groups] of Object.entries(hooks as Record<string, unknown>)) {
-      if (!Array.isArray(groups)) continue
-      for (const group of groups as HookGroup[]) {
-        const matcher = typeof group?.matcher === 'string' ? group.matcher : ''
-        for (const hook of Array.isArray(group?.hooks) ? group.hooks : []) {
-          if (typeof hook?.command !== 'string') continue
-          out.push({ event, matcher, command: hook.command, source: file })
-        }
-      }
-    }
-    return out
+    return hookRows(JSON.parse(readFileSync(file, 'utf8')), origin, file)
   } catch (e) {
     pclog.warn(`failed to parse ${file}: ${e instanceof Error ? e.message : e}`)
     return []
@@ -304,9 +289,9 @@ function walkMdFiles(dir: string): string[] {
 
 const CONFIG_DIRS = { command: 'commands', agent: 'agents' } as const
 
-function listConfigEntries(projectPath: string, kind: 'command' | 'agent'): ProjectConfigEntry[] {
-  const dir = join(projectPath, '.claude', CONFIG_DIRS[kind])
-  const entries: ProjectConfigEntry[] = []
+export function configEntries(claudeDir: string, kind: 'command' | 'agent', origin: ConfigOrigin, plugin?: string): ConfigEntry[] {
+  const dir = join(claudeDir, CONFIG_DIRS[kind])
+  const entries: ConfigEntry[] = []
   for (const path of walkMdFiles(dir)) {
     const segments = relative(dir, path).slice(0, -'.md'.length).split(sep)
     let front: Record<string, string> = {}
@@ -314,26 +299,26 @@ function listConfigEntries(projectPath: string, kind: 'command' | 'agent'): Proj
       front = parseFrontmatter(readFileSync(path, 'utf8'))
     } catch {
     }
-    const name = kind === 'command' ? `/${segments.join(':')}` : (front.name ?? segments.at(-1)!)
-    entries.push({
-      kind,
-      name,
-      description: front.description ?? '',
-      path,
-      relPath: relative(projectPath, path)
-    })
+    const name = kind === 'command' ? `/${segments.join(':')}` : (front.name || segments.at(-1)!)
+    entries.push({ name, description: front.description ?? '', origin, file: path, ...(plugin ? { plugin } : {}) })
   }
   return entries.sort((a, b) => a.name.localeCompare(b.name))
 }
 
-export function getProjectAutomation(projectPath: string): ProjectAutomation {
+export function claudeHooksAndCommands(projectPath: string | null, home: string = homedir()): HooksAndCommands {
+  const user = join(home, '.claude')
+  const repo = projectPath ? join(projectPath, '.claude') : null
+  const both = (kind: 'command' | 'agent'): ConfigEntry[] => [
+    ...(repo ? configEntries(repo, kind, 'project') : []),
+    ...configEntries(user, kind, 'user')
+  ]
   return {
     hooks: [
-      ...readHooks(join(projectPath, '.claude', 'settings.json')),
-      ...readHooks(join(projectPath, '.claude', 'settings.local.json'))
+      ...(repo ? [...readHooks(join(repo, 'settings.json'), 'project'), ...readHooks(join(repo, 'settings.local.json'), 'local')] : []),
+      ...readHooks(join(user, 'settings.json'), 'user')
     ],
-    commands: listConfigEntries(projectPath, 'command'),
-    agents: listConfigEntries(projectPath, 'agent')
+    commands: both('command'),
+    agents: both('agent')
   }
 }
 
@@ -353,8 +338,18 @@ System prompt for the agent — its role, what it must do, and what it returns.
 `
 } as const
 
-export function scaffoldConfigEntry(projectPath: string, kind: 'command' | 'agent'): string {
-  const dir = join(projectPath, '.claude', CONFIG_DIRS[kind])
+function settingsFile(root: string): string {
+  const file = join(root, '.claude', 'settings.json')
+  if (!existsSync(file)) {
+    mkdirSync(dirname(file), { recursive: true })
+    atomicWriteSync(file, '{}\n')
+  }
+  return file
+}
+
+export function scaffoldConfigEntry(root: string, kind: ScaffoldKind): string {
+  if (kind === 'hook') return settingsFile(root)
+  const dir = join(root, '.claude', CONFIG_DIRS[kind])
   mkdirSync(dir, { recursive: true })
   const base = kind === 'command' ? 'new-command' : 'new-agent'
   let name = base

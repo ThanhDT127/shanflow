@@ -10,6 +10,11 @@ const log = logger('analytics/store')
 const isStoredUsage = (v: unknown): v is StoredUsage =>
   typeof v === 'object' && v !== null && Array.isArray((v as StoredUsage).tally?.events)
 
+function withoutReplies({ replyFree, ...state }: StoredUsage & { replyFree?: true }): StoredUsage {
+  if (!replyFree) delete state.tally.errors
+  return state
+}
+
 export class JsonUsageStore implements UsageStore {
   public constructor(private readonly file: string) {}
 
@@ -17,7 +22,7 @@ export class JsonUsageStore implements UsageStore {
     try {
       if (!existsSync(this.file)) return emptyUsage()
       const parsed: unknown = JSON.parse(readFileSync(this.file, 'utf8'))
-      if (isStoredUsage(parsed)) return parsed
+      if (isStoredUsage(parsed)) return withoutReplies(parsed)
     } catch (e) {
       log.warn(`usage ledger unreadable, starting empty: ${String(e)}`)
     }
@@ -26,7 +31,7 @@ export class JsonUsageStore implements UsageStore {
 
   public save(state: StoredUsage): void {
     try {
-      atomicWriteSync(this.file, JSON.stringify(state))
+      atomicWriteSync(this.file, JSON.stringify({ ...state, replyFree: true }))
     } catch (e) {
       log.error(`usage ledger write failed: ${String(e)}`)
     }

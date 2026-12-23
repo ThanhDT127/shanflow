@@ -2,7 +2,7 @@
 import type { StartTurnParams } from '../../ports'
 import type { AgyTurnEnd } from '../errors'
 import { terminalEvents, turnRecord, type TerminalCtx } from '../turn-outcomes'
-import { AGY_DEFAULT_MODEL, agyModelId, isAgyVerifyReply } from '@shared/antigravity'
+import { AGY_DEFAULT_MODEL, agyModelId } from '@shared/antigravity'
 import type { AgentEvent, ModelId } from '@shared/protocol'
 import { agyFireAt, type AcpCompaction } from './compact'
 import type { AcpNormalizer } from './normalize'
@@ -37,7 +37,7 @@ export function recordTurn(f: CloseFacts, end: AgyTurnEnd, ctx = terminalCtx(f, 
 }
 
 function applyEffect(f: CloseFacts, end: Extract<AgyTurnEnd, { copy: unknown }>): void {
-  if (end.copy.failure === 'auth' && !isAgyVerifyReply(end.copy.message)) f.deps.signedOut()
+  if (end.copy.authReason === 'signed-out') f.deps.signedOut()
   if (end.copy.effect?.reopen) void f.deps.sessions.drop(f.params.sessionId, 'lost')
   if (f.startedAt === undefined) f.params.onStartFailed?.()
 }

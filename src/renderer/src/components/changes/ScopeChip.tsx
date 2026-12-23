@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react'
 import { useDismiss } from '../lib/overlay/useDismiss'
 import { trace } from '../lib/trace'
+import { usage } from '../../usage'
 import type { HistoryVM } from '../../review/history/historyModel'
 import { BackRow, BranchesView, CommitsView, ModesView, type Answer } from './ScopeMenu'
 import { useT, type T } from '../../i18n'
@@ -86,6 +87,7 @@ export function ScopeChip({
     const panel = wrapRef.current?.closest('.dock-head')?.clientWidth
     setCap(panel ? panel - 16 : undefined)
     setView('commits')
+    usage.count('gitHistory.opened')
     history?.list()
   }
   useDismiss(open, wrapRef, close)
@@ -126,7 +128,10 @@ export function ScopeChip({
             <div className={view === 'commits' ? 'sp-commits' : 'sp-branches'}>
               <BackRow onBack={() => setView('modes')} />
               {view === 'commits' && history ? (
-                <CommitsView history={history} onPick={(c) => pick(() => history.show(c))()} />
+                <CommitsView history={history} onPick={(c) => {
+                  usage.count('gitHistory.commitOpened')
+                  pick(() => history.show(c))()
+                }} />
               ) : (
                 <BranchesView sessionId={sessionId} scope={scope} onPick={pickBranch} />
               )}

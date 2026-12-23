@@ -4,19 +4,14 @@ import { sessionStatus } from '../store/session-status'
 import type { UsageCaps, UsageFilters, UsageProjectRollup, UsageSessionRow } from '@shared/protocol'
 import { FilterMenu, WINDOW_LABEL } from './insights/filters'
 import { FactDot, Facts } from './lib/FactDot'
+import { dotClass } from './lib/presence'
 import { useT } from '../i18n'
 import { NODE, withNodes } from '../i18n/rich'
+import { tokensLabel } from './titlebar/context-readout'
 
 function SessionRow({ row, caps }: { row: UsageSessionRow; caps: UsageCaps }): React.JSX.Element {
   const status = useStore((s) => (row.sessionId ? sessionStatus(s, row.sessionId) : undefined))
-  const dot =
-    status === 'running'
-      ? 'run'
-      : status === 'awaiting-permission' || status === 'awaiting-input' || status === 'stopped'
-        ? 'wait'
-        : status === 'error'
-          ? 'error'
-          : 'idle'
+  const dot = dotClass(status ?? 'idle')
   const t = useT()
   const recency = t(row.archived ? 'chrome.usage.closedAgo' : 'chrome.time.ago', { time: relTime(row.lastActiveAt) })
   return (
@@ -55,7 +50,7 @@ function ProjectUsage({ project, caps }: { project: UsageProjectRollup; caps: Us
           </div>
           <div className="m-value">{formatTokens(project.tokens)}</div>
           <div className="m-sub">
-            {withNodes(t('chrome.usage.across', { n: NODE[0] }), <b>{project.sessions}</b>)}
+            {withNodes(t('chrome.usage.across', { count: project.sessions, n: NODE[0] }), <b>{project.sessions}</b>)}
             <FactDot />
             {active}
             <FactDot />
@@ -219,7 +214,7 @@ export function UsageDetail(): React.JSX.Element {
             <span className="df-pop">
               {t('chrome.search.nSessions', { n: project.sessions })}
               <FactDot />
-              {t('chrome.ctx.tokens', { n: formatTokens(project.tokens) })}
+              {tokensLabel(t, project.tokens, formatTokens)}
             </span>
           )}
         </div>

@@ -3,7 +3,9 @@ import { codexThreadId } from '@shared/codex'
 import type { AsideLookup, AsideQuestion, PromptImage } from '@shared/protocol'
 import { logger } from '../platform/logger'
 import { lookupsOf } from './aside-lookups'
-import type { AsideAnswer, AsideStream, CodexAsideSource } from '../ports'
+import { closeEphemeral } from './cross-agent'
+import { errorCode } from './errors'
+import type { AsideAnswer, AsideStream, AsideUsage, CodexAsideSource } from '../ports'
 import { ASIDE_SIDE_BOUNDARY, asideSideQuestion, cleanAside } from '../prompts/aside'
 import type { ThreadAppTools } from './mcp/thread-app-tools'
 import { threadConfig, userInput } from './options'
@@ -13,7 +15,7 @@ import type { ServerRequest } from './server/protocol/ServerRequest'
 import type { JsonValue } from './server/protocol/serde_json/JsonValue'
 import type { Thread } from './server/protocol/v2/Thread'
 import type { ThreadItem } from './server/protocol/v2/ThreadItem'
-import type { TokenUsageBreakdown } from './server/protocol/v2/TokenUsageBreakdown'
+import type { ThreadTokenUsage } from './server/protocol/v2/ThreadTokenUsage'
 import type { RpcConnection, ServerRequestReply } from './server/rpc'
 import type { ThreadListener, ThreadRouter } from './thread-router'
 
@@ -31,9 +33,19 @@ interface Side {
   id: string
   of: string
   effort?: Thread['reasoningEffort'] | undefined
+  model?: string | undefined
 }
 
-const message = (role: Role, text: string, images: PromptImage[] = []): JsonValue => ({
+interface TurnSpend {
+  inputTotal: number
+  cacheRead: number
+  cacheWrite: number
+  output: number
+  promptTokens: number
+  model?: string | undefined
+}
+
+const message =(role: Role, text: string, images: PromptImage[] = []): JsonValue => ({
   type: 'message',
   role,
   content: [
@@ -50,7 +62,7 @@ export class CodexSideFork {
     try {
       const rpc = await this.deps.rpc()
       const open = 'thread' in source ? await forkOf(rpc, source.thread) : freshIn(rpc, source.cwd)
-      const tools = await this.deps.appTools.open(sessionId, source.nextStepsOff)
+      const tools = await this.deps.appTools.open(sessionId, { nextStepsOff: source.nextStepsOff })
       try {
         if (signal.aborted) return null
         return await this.askOn(rpc, await open(tools.config), ask, stream)
@@ -58,7 +70,7 @@ export class CodexSideFork {
         tools.discard()
       }
     } catch (err) {
-      if (!signal.aborted) log.warn(`[${sessionId.slice(0, 8)}] side fork failed: ${errorText(err)}`)
+      if (!signal.aborted) log.warn(`[${sessionId.slice(0, 8)}] side fork failed (${errorCode(err)})`, errorText(err))
       return null
     }
   }
@@ -79,30 +91,27 @@ export class CodexSideFork {
       const input = userInput(question, ask.images)
       running = (await rpc.request('turn/start', { threadId: side.id, input, ...effort, summary: 'auto' })).turn.id
       const text = await reply.done
-      const u = reply.usage
-      if (u) log.info(`aside on ${side.of}: last request ${u.inputTokens} in (${u.cachedInputTokens} cached), ${u.outputTokens} out`)
-      return text === null ? null : answer(text)
+      const usage = reply.usage(running, side.model)
+      if (usage) log.info(`aside on ${side.of}: ${usage.inputTotal} in (${usage.cacheRead} cached), ${usage.output} out`)
+      return text === null ? null : answer(text, usage)
     } finally {
       signal.removeEventListener('abort', cancel)
-      void this.close(rpc, side.id, reply.ended ? undefined : running).finally(() => {
+      void closeEphemeral(rpc, side.id, reply.ended ? undefined : running).finally(() => {
         detach()
         this.deps.router.forget(side.id)
       })
     }
   }
-
-  private async close(rpc: RpcConnection, forkId: string, running: string | undefined): Promise<void> {
-    if (running !== undefined) await rpc.request('turn/interrupt', { threadId: forkId, turnId: running }).catch((err: unknown) => log.debug(`side fork ${forkId}: interrupt failed: ${errorText(err)}`))
-    await rpc.request('thread/unsubscribe', { threadId: forkId }).catch((err: unknown) => log.debug(`side fork ${forkId}: unsubscribe failed: ${errorText(err)}`))
-  }
 }
 
 type OpenSide = (tools: Record<string, JsonValue>) => Promise<Side>
 
+const NO_WEB = { web_search: 'disabled' }
+
 async function forkOf(rpc: RpcConnection, agentSessionId: string): Promise<OpenSide> {
   const { thread } = await rpc.request('thread/read', { threadId: codexThreadId(agentSessionId), includeTurns: false })
   return async (tools) => {
-    const { thread: fork } = await rpc.request('thread/fork', {
+    const { thread: fork, model } = await rpc.request('thread/fork', {
       threadId: thread.id,
       ephemeral: true,
       excludeTurns: true,
@@ -111,33 +120,34 @@ async function forkOf(rpc: RpcConnection, agentSessionId: string): Promise<OpenS
       sandbox: 'read-only',
       config: { ...threadConfig(thread.cwd, []), ...tools }
     })
-    return { id: fork.id, of: thread.id, effort: thread.reasoningEffort }
+    return { id: fork.id, of: thread.id, effort: thread.reasoningEffort, model }
   }
 }
 
 function freshIn(rpc: RpcConnection, cwd: string): OpenSide {
   return async (tools) => {
-    const { thread } = await rpc.request('thread/start', {
+    const { thread, model } = await rpc.request('thread/start', {
       cwd,
       ephemeral: true,
       approvalPolicy: 'never',
       sandbox: 'read-only',
-      config: { ...threadConfig(cwd, []), ...tools }
+      config: { ...threadConfig(cwd, []), ...tools, ...NO_WEB }
     })
-    return { id: thread.id, of: thread.id }
+    return { id: thread.id, of: thread.id, model }
   }
 }
 
 const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
-function answer(text: string): AsideAnswer | null {
+function answer(text: string, usage: AsideUsage | undefined): AsideAnswer | null {
   const cleaned = cleanAside(text)
-  return cleaned === null ? null : { text: cleaned, tokens: 0 }
+  return cleaned === null ? null : { text: cleaned, tokens: 0, ...(usage ? { usage } : {}) }
 }
 
 class ForkReply implements ThreadListener {
   public ended = false
-  public usage: TokenUsageBreakdown | undefined
+  private readonly spends = new Map<string, TurnSpend>()
+  private lastTotal: number | undefined
   private settle: (text: string | null) => void = () => undefined
   public readonly done = new Promise<string | null>((resolve) => (this.settle = resolve))
   private readonly messages: Array<{ text: string; final: boolean }> = []
@@ -159,12 +169,37 @@ class ForkReply implements ThreadListener {
         if (n.params.item.type === 'agentMessage') this.messages.push({ text: n.params.item.text, final: n.params.item.phase === 'final_answer' })
         return this.look(n.params.item, 'done')
       case 'thread/tokenUsage/updated':
-        this.usage = n.params.tokenUsage.last
+        return this.spent(n.params.turnId, n.params.tokenUsage)
+      case 'model/rerouted':
+        this.turn(n.params.turnId).model = n.params.toModel
         return
       case 'turn/completed':
         this.ended = true
         return this.settle(n.params.turn.status === 'completed' ? this.text() : null)
     }
+  }
+
+  public usage(turnId: string, opened: string | undefined): AsideUsage | undefined {
+    const spend = this.spends.get(turnId)
+    if (!spend?.inputTotal) return undefined
+    const { model, ...tokens } = spend
+    return { ...tokens, model: model ?? opened }
+  }
+
+  private turn(turnId: string): TurnSpend {
+    const spend = this.spends.get(turnId) ?? { inputTotal: 0, cacheRead: 0, cacheWrite: 0, output: 0, promptTokens: 0 }
+    this.spends.set(turnId, spend)
+    return spend
+  }
+
+  private spent(turnId: string, { total, last }: ThreadTokenUsage): void {
+    if (total.totalTokens === this.lastTotal) return
+    this.lastTotal = total.totalTokens
+    const spend = this.turn(turnId)
+    spend.inputTotal += last.inputTokens
+    spend.cacheRead += last.cachedInputTokens
+    spend.output += last.outputTokens
+    spend.promptTokens = Math.max(spend.promptTokens, last.inputTokens)
   }
 
   public onServerRequest(req: ServerRequest): Promise<ServerRequestReply> {

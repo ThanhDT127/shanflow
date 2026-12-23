@@ -13,12 +13,15 @@ import type {
   NavOutcome
 } from '../guest-driver'
 import type { NetworkLog, TrafficRow } from '../net/network-log'
+import { withTimeout } from '../abort'
+import { logger } from '../../platform/logger'
 
 const MAX_SHOT_EDGE = 1568
 const JPEG_QUALITY = 80
 const SYNTHETIC_TAIL_MS = 100
 const ERR_ABORTED = -3
 const FIND_MS = 1000
+const CAPTURE_MS = 15_000
 const ANNOTATE_WORLD = 1001
 
 export class ElectronGuestHandle implements GuestHandle {
@@ -77,6 +80,14 @@ export class ElectronGuestHandle implements GuestHandle {
     this.wc.print({ silent: false, printBackground: true }, () => {})
   }
 
+  public muteNativeDialogs(): () => void {
+    const native = this.wc.listeners('-run-dialog') as Array<() => void>
+    this.wc.removeAllListeners('-run-dialog')
+    return () => {
+      for (const listener of native) this.wc.on('-run-dialog' as 'destroyed', listener)
+    }
+  }
+
   public inWorld(code: string): Promise<unknown> {
     return this.wc.executeJavaScriptInIsolatedWorld(ANNOTATE_WORLD, [{ code }])
   }
@@ -94,8 +105,9 @@ export class ElectronGuestHandle implements GuestHandle {
   }
 
   public async capture(rect?: CaptureRect, maxEdge?: number): Promise<CapturedImage | undefined> {
-    const image = await (rect ? this.wc.capturePage(rect) : this.wc.capturePage())
-    if (image.isEmpty()) return undefined
+    const shot = rect ? this.wc.capturePage(rect) : this.wc.capturePage()
+    const image = await withTimeout<NativeImage | undefined>(shot, CAPTURE_MS, () => this.noFrame())
+    if (!image || image.isEmpty()) return undefined
     const sized = fitImage(image, maxEdge ?? MAX_SHOT_EDGE, rect || maxEdge ? 1 : this.pixelRatio())
     const { width, height } = sized.getSize()
     return { jpeg: sized.toJPEG(JPEG_QUALITY).toString('base64'), width, height }
@@ -120,6 +132,11 @@ export class ElectronGuestHandle implements GuestHandle {
 
   public setBackgroundThrottling(allowed: boolean): void {
     if (!this.wc.isDestroyed()) this.wc.setBackgroundThrottling(allowed)
+  }
+
+  private noFrame(): undefined {
+    logger('browser').warn(noFrameLine(this.window()))
+    return undefined
   }
 
   public visible(): boolean {
@@ -205,4 +222,8 @@ function debuggerChannel(wc: WebContents): CdpChannel {
       }
     }
   }
+}
+
+function noFrameLine(win: BrowserWindow | null): string {
+  return `capture: no frame in ${CAPTURE_MS} ms (window shown ${win?.isVisible()}, minimized ${win?.isMinimized()})`
 }

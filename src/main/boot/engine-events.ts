@@ -40,9 +40,13 @@ export function wireEngineEvents(
 
 export function countEngineAuth(engine: AuthFeed, usage: UsageCounter, signedIn: SignedIn, id: ExternalEngine = 'codex'): void {
   let last: EngineAuth['state'] | undefined
+  let newer = false
   engine.onAuthChanged((auth) => {
     if (auth.state === 'cant-start' && last !== 'cant-start') usage.count('engine.startFailed', { engine: id })
     if (auth.state === 'ready') signedIn(id)
+    const untested = (auth.binary?.skew ?? 0) > 0 && auth.state !== 'unsupported'
+    if (untested && !newer) usage.count('engine.newerThanTested', { engine: id })
+    newer = untested
     last = auth.state
   })
 }

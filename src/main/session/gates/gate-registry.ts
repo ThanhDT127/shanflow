@@ -21,11 +21,12 @@ import type {
   ToolPermissionRequest
 } from '../../ports'
 import { ElicitationBroker } from './elicitation-broker'
+import { ExtensionAskGate } from './extension-ask'
 import type { StatusFacts } from '../status/status-authority'
 import type { CardGrants } from './card-grants'
 import { PermissionBroker, type PlanGateResolution } from './permission-broker'
 import type { HeldAnswer } from './held-cards'
-import { AsyncQuestions } from './async-questions'
+import { AsyncQuestions, type AnsweredQuestion } from './async-questions'
 import { MessagingBroker } from '../messaging/messaging'
 import { StartGateBroker } from '../lineage/start-gate'
 import { ScheduleGate } from '../schedule/schedule-gate'
@@ -46,22 +47,13 @@ import { SendTrustRegistry } from '../messaging/send-trust'
 import type { PolicyStore, SessionStore, UsageCounter } from '../../ports'
 import { permissionArgs } from './permission-decision'
 import { logger } from '../../platform/logger'
+import type { GateRegistryExtras } from './gate-registry-extras'
 
 const glog = logger('gate-registry')
 
 const answersOf = (reply: QuestionReply): string[][] | null =>
   reply === QUESTION_HELD || reply === QUESTION_DISMISSED ? null : reply
 
-export interface GateRegistryExtras {
-  onGateSettled?: (sessionId: string, requestId: string) => void
-  urlOpener?: ExternalUrlOpener | undefined
-  nestRecords?: NestRecordStore | undefined
-  answeredQuestions?: AnsweredQuestionStore | undefined
-  usage?: UsageCounter | undefined
-  deadlineMs?: number | undefined
-  sendPrompt: (sessionId: string, prompt: string) => Promise<unknown>
-  sendOwnPrompt: (sessionId: string, text: string, answer: QuestionAnswer) => void
-}
 
 export class GateRegistry {
   private readonly broker: PermissionBroker
@@ -73,6 +65,7 @@ export class GateRegistry {
   private readonly questions: QuestionBroker
   public readonly asyncQuestions: AsyncQuestions
   private readonly elicitations: ElicitationBroker
+  public readonly extensionAsks: ExtensionAskGate
   private readonly sendTrust: SendTrustRegistry
 
   private readonly onGateSettled: (sessionId: string, requestId: string) => void
@@ -92,7 +85,7 @@ export class GateRegistry {
         this.note(sessionId, { kind: 'expired', card, label, ...(immediate ? { immediate } : {}) })
     }
     this.sendTrust = new SendTrustRegistry(emit, sessions)
-    this.broker = new PermissionBroker(emit, status, policies, sessions, expiry)
+    this.broker = new PermissionBroker(emit, status, policies, sessions, { expiry, acceptEdits: extras.acceptEdits })
     this.cardGrants = this.broker.grants
     this.messaging = new MessagingBroker(emit, status, expiry)
     this.starts = new StartGateBroker(emit, status, expiry)
@@ -104,6 +97,8 @@ export class GateRegistry {
       count: (kind) => extras.usage?.count(kind)
     })
     this.elicitations = new ElicitationBroker(emit, status, extras.urlOpener, expiry)
+    const { usage } = extras
+    this.extensionAsks = new ExtensionAskGate({ emit, status, usage, onSettled: this.onGateSettled, deadlines: this.unattended })
   }
 
   public hasOpenGate(sessionId: string): boolean {
@@ -113,7 +108,8 @@ export class GateRegistry {
       this.elicitations.has(sessionId) ||
       this.messaging.has(sessionId) ||
       this.starts.has(sessionId) ||
-      this.schedules.has(sessionId)
+      this.schedules.has(sessionId) ||
+      this.extensionAsks.has(sessionId)
     )
   }
 
@@ -125,6 +121,7 @@ export class GateRegistry {
     this.schedules.cancel(sessionId)
     this.questions.cancel(sessionId)
     this.elicitations.cancel(sessionId)
+    this.extensionAsks.cancel(sessionId)
   }
 
   public note(sessionId: string, note: ScheduleNote): void {
@@ -214,13 +211,13 @@ export class GateRegistry {
     return true
   }
 
-  public async answerQuestion(requestId: string, answers: string[][] | null, sessionId?: string): Promise<void> {
-    const sid = this.questions.answer(requestId, answers)
-    const held = sid ? undefined : this.questions.answerHeld(requestId, answers)
-    if (sid || held) this.extras.usage?.count(answers ? 'question.answered' : 'question.dismissed')
-    if (sid) return this.onGateSettled(sid, requestId)
-    if (held) return this.tellAgent(held)
-    if (sessionId) this.asyncQuestions.answer(sessionId, requestId, answers)
+  public async answerQuestion(requestId: string, answers: string[][] | null, sessionId?: string): Promise<AnsweredQuestion | undefined> {
+    const now = this.questions.answer(requestId, answers)
+    const held = now ? undefined : this.questions.answerHeld(requestId, answers)
+    if (now || held) this.extras.usage?.count(answers ? 'question.answered' : 'question.dismissed')
+    if (now) this.onGateSettled(now.sessionId, requestId)
+    else if (held?.prompt) await this.tellAgent({ sessionId: held.sessionId, prompt: held.prompt })
+    return now ?? held ?? (sessionId ? this.asyncQuestions.answer(sessionId, requestId, answers) : undefined)
   }
 
   private async tellAgent(held: HeldAnswer | undefined): Promise<void> {

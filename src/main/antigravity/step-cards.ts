@@ -2,13 +2,15 @@
 import { basename, dirname, isAbsolute, relative } from 'node:path'
 import type { ActionCard, ActionStatus, ChangeType, FileChange, SentMark } from '@shared/protocol'
 import { lineDiff } from '@shared/line-diff'
-import { appToolName, browserCard, busCard, codeReviewCard, computerCard, crossAgentCard, isBrowserCall, isBusCodeReview, isBusCrossAgent, isBusSend, isBusWrapUp, isComputerCall, isTerminalCall, terminalCard, wrapUpCard, type AppMcpCall } from '../app-mcp-cards'
-import { BROWSER_SERVER, CODEX_BUS_SERVER, COMPUTER_SERVER, DIAGRAM_APP_SERVER, OWN_BUS_SERVER, TERMINAL_SERVER } from '../app-mcp-names'
-import { classify, label, summarize } from '../tool-format'
+import { toolSeat, AGY_PLAN_HANDBACK_TOOL, AGY_PLAN_HANDOFF_TOOL } from '@shared/tool-kind'
+import { appToolName, boardCard, browserCard, busCard, chromeExtCard, codeReviewCard, computerCard, busTaskCard, isBrowserCall, isBusCodeReview, isBusTask, isBusSend, isBusWrapUp, isBoardCall, isChromeExtCall, isComputerCall, isTerminalCall, terminalCard, wrapUpCard, type AppMcpCall } from '../app-mcp-cards'
+import { BOARD_SERVER, BROWSER_SERVER, CHROME_EXT_SERVER, CODEX_BUS_SERVER, COMPUTER_SERVER, DIAGRAM_APP_SERVER, OWN_BUS_SERVER, TERMINAL_SERVER } from '../app-mcp-names'
+import { classify, detailFor, label, summarize } from '../tool-format'
 import { isShellEgress, needsConfirm, shellDanger } from '../tool-danger'
 import type { ToolRef } from './step-types'
+import { AGY_FINISH_TOOL, AGY_WORKFLOW_TOOL } from './workflows'
 
-const APP_SERVERS: ReadonlySet<string> = new Set([CODEX_BUS_SERVER, OWN_BUS_SERVER, BROWSER_SERVER, TERMINAL_SERVER, DIAGRAM_APP_SERVER, COMPUTER_SERVER])
+const APP_SERVERS: ReadonlySet<string> = new Set([CODEX_BUS_SERVER, OWN_BUS_SERVER, BROWSER_SERVER, TERMINAL_SERVER, DIAGRAM_APP_SERVER, COMPUTER_SERVER, CHROME_EXT_SERVER, BOARD_SERVER])
 const PROMPT_CHARS = 160
 
 export interface ToolOutcome {
@@ -46,7 +48,7 @@ const clip = (text: string): string => {
 }
 
 function named(id: string, tool: string, subtitle: string, extra: Partial<ActionCard> = {}): ActionCard {
-  return { id, kind: classify(tool), name: label(tool), tool, subtitle, destructive: false, status: 'running', ...extra }
+  return { id, kind: classify(tool), name: label(tool), tool, ...toolSeat(tool), subtitle, destructive: false, status: 'running', ...extra }
 }
 
 export function toolCard(id: string, tool: ToolRef, text = ''): ActionCard {
@@ -86,8 +88,47 @@ function otherCard(id: string, tool: ToolRef, text: string): ActionCard {
     case 'lookup_skill':
       return named(id, 'Skill', skillNames(skillArg(tool.args)))
     default:
+      return taskCard(id, tool, text)
+  }
+}
+
+function taskCard(id: string, tool: ToolRef, text: string): ActionCard {
+  switch (tool.name) {
+    case 'manage_task':
+      return manageTaskCard(id, tool)
+    case AGY_WORKFLOW_TOOL:
+      return named(id, 'Workflow', clip(typeof tool.args.Description === 'string' ? tool.args.Description : '') || 'run a workflow')
+    case AGY_PLAN_HANDOFF_TOOL:
+    case AGY_PLAN_HANDBACK_TOOL:
+      return handOffCard(id, tool)
+    case AGY_FINISH_TOOL: {
+      const detail = finishedResult(tool.args.result)
+      return named(id, 'StructuredOutput', '', detail !== undefined ? { detail } : {})
+    }
+    default:
       return { id, kind: 'other', name: tool.name, tool: tool.name, subtitle: text, destructive: false, status: 'running' }
   }
+}
+
+function manageTaskCard(id: string, tool: ToolRef): ActionCard {
+  return tool.args.Action === 'kill' ? named(id, 'TaskStop', 'stop background command') : named(id, 'TaskOutput', '')
+}
+
+function finishedResult(result: unknown): string | undefined {
+  if (typeof result === 'object' && result !== null && !Array.isArray(result)) return detailFor('StructuredOutput', result as Record<string, unknown>)
+  return result === undefined ? undefined : typeof result === 'string' ? result : JSON.stringify(result, null, 2)
+}
+
+const HAND_OFF_ARG: Record<string, string> = { [AGY_PLAN_HANDOFF_TOOL]: 'plan', [AGY_PLAN_HANDBACK_TOOL]: 'reason' }
+
+export function handOffText(tool: ToolRef): string {
+  const v = tool.args[HAND_OFF_ARG[tool.name] ?? '']
+  return typeof v === 'string' ? v : ''
+}
+
+function handOffCard(id: string, tool: ToolRef): ActionCard {
+  const head = clip(handOffText(tool).split('\n', 1)[0]?.replace(/^#+\s*/, '') ?? '')
+  return { id, kind: 'other', name: tool.name, tool: tool.name, ...toolSeat(tool.name), subtitle: head, destructive: false, status: 'running' }
 }
 
 const skillArg = (a: Record<string, unknown>): unknown =>
@@ -118,13 +159,15 @@ function mcpCard(id: string, tool: ToolRef): ActionCard {
   if (isBusSend(call)) return busCard(call)
   if (isBusWrapUp(call)) return wrapUpCard(call)
   if (isBusCodeReview(call)) return codeReviewCard(call)
-  if (isBusCrossAgent(call)) return crossAgentCard(call)
+  if (isBusTask(call)) return busTaskCard(call)
   if (isBrowserCall(call)) return browserCard(call)
   if (isTerminalCall(call)) return terminalCard(call)
   if (isComputerCall(call)) return computerCard(call)
+  if (isChromeExtCall(call)) return chromeExtCard(call)
+  if (isBoardCall(call)) return boardCard(call)
   if (server === DIAGRAM_APP_SERVER) return named(id, `mcp__diagram__${tool.name}`, 'mermaid')
   const name = APP_SERVERS.has(server) ? appToolName(call) : `mcp__${server}__${tool.name}`
-  return { id, kind: 'other', name: tool.name, tool: name, subtitle: `${server} · ${tool.name}`, destructive: false, status: 'running' }
+  return { id, kind: 'other', name: tool.name, tool: name, ...toolSeat(name), subtitle: `${server} · ${tool.name}`, destructive: false, status: 'running' }
 }
 
 export const isAppServer = (server: string | undefined): boolean => !!server && APP_SERVERS.has(server)

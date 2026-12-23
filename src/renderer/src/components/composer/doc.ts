@@ -1,18 +1,21 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ComposerBlock, DocSeg } from '../../store/types'
-import { buildAgentChip, buildConvRef, buildFileRef, buildHashChip, buildRef, buildTermRef, convTagOf, termTagOf } from './tokens'
+export { showLiveWords, type LiveWords } from './dictation/live-words'
+import { buildAgentChip, buildFileRef, buildHashChip, buildRef, buildTermRef, termTagOf } from './tokens'
+import { boardRefTagOf, buildBoardRef, keepBoardRef, type BoardRefResolver } from './board-ref'
+
+const SEG_OF: [selector: string, seg: (el: HTMLElement) => DocSeg][] = [
+  ['.hash', (el) => ({ k: 'hash', name: el.dataset.name ?? '', id: el.dataset.id || undefined, typed: el.classList.contains('typed') || undefined })],
+  ['.at.agent', (el) => ({ k: 'agent', name: el.dataset.name ?? '' })],
+  ['.fref', ({ dataset: d }) => ({ k: 'fref', path: d.path ?? '', kind: d.kind === 'folder' ? 'folder' : 'file', root: d.root })],
+  ['.iref', (el) => ({ k: 'ref', id: el.dataset.refId ?? '' })],
+  ['.tref', (el) => ({ k: 'term', ...termTagOf(el) })],
+  ['.bref', (el) => ({ k: 'board', ...boardRefTagOf(el) })]
+]
 
 function segOf(el: HTMLElement): DocSeg {
-  const d = el.dataset
-  if (el.classList.contains('hash')) {
-    return { k: 'hash', name: d.name ?? '', id: d.id || undefined, typed: el.classList.contains('typed') || undefined }
-  }
-  if (el.classList.contains('at') && el.classList.contains('agent')) return { k: 'agent', name: d.name ?? '' }
-  if (el.classList.contains('fref')) return { k: 'fref', path: d.path ?? '', kind: d.kind === 'folder' ? 'folder' : 'file', root: d.root }
-  if (el.classList.contains('iref')) return { k: 'ref', id: d.refId ?? '' }
-  if (el.classList.contains('tref')) return { k: 'term', ...termTagOf(el) }
-  if (el.classList.contains('cref')) return { k: 'conv', ...convTagOf(el) }
-  return { k: 'text', text: el.textContent ?? '' }
+  const seg = SEG_OF.find(([selector]) => el.matches(selector))?.[1]
+  return seg ? seg(el) : { k: 'text', text: el.textContent ?? '' }
 }
 
 export function snapshotDoc(root: HTMLElement): DocSeg[] {
@@ -33,7 +36,7 @@ export function snapshotDoc(root: HTMLElement): DocSeg[] {
   return segs
 }
 
-function nodeOf(seg: DocSeg, byId: Map<string, ComposerBlock>): Node | null {
+function nodeOf(seg: DocSeg, byId: Map<string, ComposerBlock>, resolveBoard: BoardRefResolver): Node | null {
   switch (seg.k) {
     case 'text':
       return document.createTextNode(seg.text)
@@ -49,8 +52,10 @@ function nodeOf(seg: DocSeg, byId: Map<string, ComposerBlock>): Node | null {
     }
     case 'term':
       return buildTermRef(seg)
-    case 'conv':
-      return buildConvRef(seg)
+    case 'board': {
+      const look = resolveBoard(seg)
+      return look ? buildBoardRef(look) : document.createTextNode('#' + String(seg.number))
+    }
   }
 }
 
@@ -113,30 +118,41 @@ export function focusEditor(el: HTMLElement): void {
   if (!inside) caretToEnd(el)
 }
 
-function appendDoc(parent: Node, segs: DocSeg[], blocks: ComposerBlock[]): void {
+function appendDoc(parent: Node, segs: DocSeg[], blocks: ComposerBlock[], resolveBoard: BoardRefResolver): void {
   const byId = new Map(blocks.map((b) => [b.id, b]))
   for (const seg of segs) {
-    const n = nodeOf(seg, byId)
+    const n = nodeOf(seg, byId, resolveBoard)
     if (n) parent.appendChild(n)
   }
 }
 
-export function fillDoc(root: HTMLElement, segs: DocSeg[], blocks: ComposerBlock[]): void {
+export function fillDoc(
+  root: HTMLElement,
+  segs: DocSeg[],
+  blocks: ComposerBlock[],
+  resolveBoard: BoardRefResolver = keepBoardRef
+): void {
   root.textContent = ''
-  appendDoc(root, segs, blocks)
+  appendDoc(root, segs, blocks, resolveBoard)
   caretToEnd(root)
 }
 
-export function prependDoc(root: HTMLElement, segs: DocSeg[], blocks: ComposerBlock[], takeFocus = false): HTMLElement {
-  const wrapper = landDoc(root, segs, blocks)
+export interface DocLanding {
+  readonly takeFocus?: boolean | undefined
+  readonly resolveBoard?: BoardRefResolver | undefined
+}
+
+export function prependDoc(root: HTMLElement, segs: DocSeg[], blocks: ComposerBlock[], landing: DocLanding = {}): HTMLElement {
+  const { takeFocus = false, resolveBoard = keepBoardRef } = landing
+  const wrapper = landDoc(root, segs, blocks, resolveBoard)
   if (takeFocus) focusEditor(root)
   return wrapper
 }
 
-function landDoc(root: HTMLElement, segs: DocSeg[], blocks: ComposerBlock[]): HTMLElement {
+function landDoc(root: HTMLElement, segs: DocSeg[], blocks: ComposerBlock[], resolveBoard: BoardRefResolver): HTMLElement {
   const wrapper = document.createElement('span')
   wrapper.className = 'restored'
-  appendDoc(wrapper, segs, blocks)
+  appendDoc(wrapper, segs, blocks, resolveBoard)
   if (!(root.textContent ?? '').trim()) {
     const caret = selectionIn(root)
     root.textContent = ''

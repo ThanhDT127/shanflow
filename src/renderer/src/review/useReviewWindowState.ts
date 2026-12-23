@@ -6,15 +6,11 @@ import type { BranchChanges, BranchInfo, FileChange, PrDraft, PrParticipant, Rev
 import { type ReviewScope } from '../components/changes/ScopeChip'
 import type { ReviewVM } from '../components/review/reviewVm'
 import {
-  changePicks,
-  changeSig,
   commitReceipt,
   computeBuildNote,
-  pruneChangeCuration,
   receiptLine,
   reconcileIncluded,
-  reviewEmptyLine,
-  toggleChangeState
+  reviewEmptyLine
 } from '../components/review/reviewLogic'
 import { reconcileSummary } from '../components/changes/reconcileSummary'
 import { useKeyRouter } from '../shortcuts/useKeyRouter'
@@ -41,12 +37,11 @@ export function useReviewWindowState(): ReviewVM {
   const [pushOpen, setPushOpen] = useState(false)
   const [included, setIncluded] = useState<Set<string>>(new Set())
   const [knownPaths, setKnownPaths] = useState<Set<string>>(new Set())
-  const [leftOutChanges, setLeftOutChanges] = useState<Record<string, number[]>>({})
-  const [changeSigs, setChangeSigs] = useState<Record<string, string>>({})
   const [receiptCount, setReceiptCount] = useState<number | null>(null)
-  const curationRef = useRef({ leftOutChanges, changeSigs, included, knownPaths })
-  curationRef.current = { leftOutChanges, changeSigs, included, knownPaths }
+  const curationRef = useRef({ included, knownPaths })
+  curationRef.current = { included, knownPaths }
   const [dockOpen, setDockOpen] = useState(false)
+  const [prOpen, setPrOpen] = useState(false)
   const [message, setMessage] = useState('')
   const [draftBusy, setDraftBusy] = useState(false)
   const [commitBusy, setCommitBusy] = useState(false)
@@ -118,8 +113,6 @@ export function useReviewWindowState(): ReviewVM {
   const setIgnorePersist = (i: ReviewVM['ignore']): void => {
     log('ignore.toggle', { ignore: i })
     setIgnore(i)
-    setLeftOutChanges({})
-    setChangeSigs({})
     void window.api.saveReviewViewPrefs({ ignore: i })
   }
   const saveRecapMode = (mode: Parameters<ReviewVM['saveRecapMode']>[0]): void =>
@@ -192,13 +185,10 @@ export function useReviewWindowState(): ReviewVM {
 
   useEffect(() => {
     const files = summary?.files ?? []
-    const { leftOutChanges: lo, changeSigs: sigs, included: inc, knownPaths: known } = curationRef.current
+    const { included: inc, knownPaths: known } = curationRef.current
     const rec = reconcileIncluded(known, inc, files.map((f) => f.path))
     setKnownPaths(rec.knownPaths)
     setIncluded(rec.included)
-    const pruned = pruneChangeCuration(lo, sigs, files)
-    setLeftOutChanges(pruned.leftOutChanges)
-    setChangeSigs(pruned.changeSigs)
   }, [summary])
 
   useEffect(() => {
@@ -211,8 +201,6 @@ export function useReviewWindowState(): ReviewVM {
 
   const setAllIncluded = (all: boolean): void => {
     setIncluded(all ? new Set(workingFiles.map((f) => f.path)) : new Set())
-    setLeftOutChanges({})
-    setChangeSigs({})
   }
   const toggleInclude = (path: string): void => {
     setIncluded((prev) => {
@@ -220,33 +208,10 @@ export function useReviewWindowState(): ReviewVM {
       next.has(path) ? next.delete(path) : next.add(path)
       return next
     })
-    const drop = <T,>(m: Record<string, T>): Record<string, T> => {
-      if (m[path] === undefined) return m
-      const next = { ...m }
-      delete next[path]
-      return next
-    }
-    setLeftOutChanges(drop)
-    setChangeSigs(drop)
   }
   const excludeFiles = (paths: string[]): void => {
     const out = new Set(paths)
     setIncluded((prev) => new Set([...prev].filter((p) => !out.has(p))))
-    const drop = <T,>(m: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(m).filter(([p]) => !out.has(p)))
-    setLeftOutChanges(drop)
-    setChangeSigs(drop)
-  }
-  const toggleChange = (path: string, index: number, total: number): void => {
-    const next = toggleChangeState({ included, leftOutChanges }, path, index, total)
-    setIncluded(next.included)
-    setLeftOutChanges(next.leftOutChanges)
-    const file = workingFiles.find((f) => f.path === path)
-    setChangeSigs((prev) => {
-      const sigs = { ...prev }
-      if (next.leftOutChanges[path] && file) sigs[path] = changeSig(file)
-      else delete sigs[path]
-      return sigs
-    })
   }
   const trackFiles = async (paths: string[]): Promise<void> => {
     if (!sessionId || paths.length === 0) return
@@ -261,6 +226,7 @@ export function useReviewWindowState(): ReviewVM {
       setLastCommitCount(null)
     }
     setDockOpen(open)
+    setPrOpen(false)
   }
   const refreshCommitDock = (): void => {
     setCommitBaseline(new Set(workingFiles.map((f) => f.path)))
@@ -283,19 +249,14 @@ export function useReviewWindowState(): ReviewVM {
 
   const onCommit = async (thenPush: boolean): Promise<void> => {
     if (!sessionId || selectedPaths.length === 0 || !message.trim()) return
-    const { picks, partial } = changePicks(workingFiles, selectedPaths, leftOutChanges, ignore)
     setCommitBusy(true)
     setCommitError(null)
-    vcsLog('commit', { files: selectedPaths.length, msgLen: message.trim().length, thenPush, partial })
+    vcsLog('commit', { files: selectedPaths.length, msgLen: message.trim().length, thenPush })
     try {
-      const res = partial
-        ? await window.api.commitPicks(sessionId, picks, message.trim())
-        : await window.api.commitChanges(sessionId, selectedPaths, message.trim())
+      const res = await window.api.commitChanges(sessionId, selectedPaths, message.trim())
       if (res.kind === 'ok') {
         vcsLog('commit.result', { kind: res.kind, thenPush })
         setMessage('')
-        setLeftOutChanges({})
-        setChangeSigs({})
         setReceiptCount(selectedPaths.length)
         window.setTimeout(() => setReceiptCount(null), 4000)
         setCommittedCount(selectedPaths.length)
@@ -395,8 +356,8 @@ export function useReviewWindowState(): ReviewVM {
     pushOpen,
     push,
     included,
-    leftOutChanges,
     dockOpen,
+    prOpen,
     newSinceCommitOpen,
     message,
     draftBusy,
@@ -434,9 +395,12 @@ export function useReviewWindowState(): ReviewVM {
     setAllIncluded,
     toggleInclude,
     excludeFiles,
-    toggleChange,
     trackFiles,
     openDock,
+    setPrOpen: (pr: boolean) => {
+      setDockOpen(true)
+      setPrOpen(pr)
+    },
     refreshCommitDock,
     onDraft,
     onCommit,

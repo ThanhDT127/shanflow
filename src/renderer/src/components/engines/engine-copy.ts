@@ -1,5 +1,4 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { newerThanTestedNote } from '@shared/codex'
 import { getT } from '../../i18n'
 import type { AgentEngine, EngineAuth, EngineBinaryInfo, EngineBinarySource, EngineDownload, EngineState, ExternalEngine } from '@shared/protocol'
 import { textRecord } from '../../i18n/lazy'
@@ -107,10 +106,12 @@ export function loginCmd(auth: EngineAuth): { cmd: string; shown: string } {
 export interface EngineBanner {
   word: string
   message: string
-  action: 'check' | 'settings' | 'signIn' | 'newKey'
+  action: 'check' | 'update' | 'settings' | 'signIn' | 'newKey'
 }
 
 export const SIGNED_OUT_BANNER = textRecord({ word: 'chrome.engine.banner.signedOut', message: 'chrome.engine.banner.signInToContinue' })
+export const TERMS_BANNER = textRecord({ word: 'chrome.engine.banner.termsChanged', message: 'chrome.engine.banner.acceptTermsToContinue' })
+export const ORG_ENDED_BANNER = textRecord({ word: 'chrome.engine.banner.signInEnded', message: 'chrome.engine.banner.signInToContinue' })
 
 export const KEY_REJECTED_BANNER: EngineBanner = Object.assign(
   textRecord({ word: 'chrome.engine.banner.keyRejected', message: 'chrome.engine.banner.keyRejectedMessage' }),
@@ -172,12 +173,6 @@ export function bannerFor(auth: EngineAuth): EngineBanner | undefined {
 
 export function binaryLine(binary: EngineBinaryInfo): string {
   return [binary.version, SOURCE_LABEL[binary.source]].filter(Boolean).join(' · ')
-}
-
-export function newerThanTestedLine(auth: EngineAuth): string | undefined {
-  const { binary } = auth
-  if (!binary?.testedMax || !binary.skew || binary.skew < 1 || auth.state === 'unsupported') return undefined
-  return getT()('chrome.engine.newerThanTested', { note: newerThanTestedNote(binary.version, binary.testedMax) })
 }
 
 export function checkKindFor(state: EngineState | undefined, engine: ExternalEngine): 'read' | 'restart' {

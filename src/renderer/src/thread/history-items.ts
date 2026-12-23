@@ -12,13 +12,16 @@ const userItem = (h: Extract<HistoryItem, { kind: 'user' }>, id: string): Thread
   from: h.from,
   title: h.title,
   needsResponse: h.needsResponse,
+  ...(h.delivery ? { delivery: h.delivery } : {}),
   images: h.images,
   attachedFiles: h.attachedFiles,
   ...(h.pastedSizes ? { pastedSizes: h.pastedSizes } : {}),
   ...(h.terminalOutput ? { terminalOutput: h.terminalOutput } : {}),
+  ...(h.pageNotes ? { pageNotes: h.pageNotes } : {}),
   at: h.at,
   checkpointUuid: h.checkpointUuid,
   ...(h.nest ? { nest: h.nest } : {}),
+  ...(h.board ? { board: h.board } : {}),
   ...(h.answer ? { answer: h.answer } : {})
 })
 
@@ -81,6 +84,8 @@ export function historyToThreadItems(history: HistoryItem[], idOf: HistoryIdSour
         return { id, role: 'thinking', text: h.text, durationMs: h.durationMs }
       case 'question':
         return questionItem(h)
+      case 'denied':
+        return { id, role: 'permission', request: h.request, status: 'denied' }
     }
   })
 }

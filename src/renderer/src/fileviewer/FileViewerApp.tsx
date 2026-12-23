@@ -22,6 +22,7 @@ import { useKeyRouter } from '../shortcuts/useKeyRouter'
 import { VIEWER_BINDINGS, viewerEscape } from '../shortcuts/window-bindings'
 import { MaximizeButton } from '../components/lib/placement/MaximizeButton'
 import { WindowSplit } from './WindowSplit'
+import { useListSplit } from '../components/lib/placement/ListStop'
 import { FacesPair } from './FacesPair'
 import { BranchCompare } from './BranchCompare'
 import { CompareGlyph } from '../components/sidebar/menu-glyphs'
@@ -49,7 +50,7 @@ export function FileViewerApp(): React.JSX.Element {
   const [tabs, setTabs] = useState<Tab[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
   const [project, setProject] = useState<ViewerProject | null>(null)
-  const [maximized, setMaximized] = useState(false)
+  const { stop, probe } = useListSplit('files', 'window', true)
   const bodyRef = useRef<HTMLDivElement>(null)
   const stripRef = useRef<HTMLDivElement>(null)
 
@@ -190,8 +191,8 @@ export function FileViewerApp(): React.JSX.Element {
       resetZoom: picture ? image.toFit : resetZoom,
       stepZoom: picture ? image.step : stepZoom,
       closeTab: () => closeTab(activeId),
-      maximized,
-      restore: () => setMaximized(false)
+      maximized: stop.solo,
+      restore: () => stop.setSolo(false)
     },
     viewerEscape
   )
@@ -221,7 +222,8 @@ export function FileViewerApp(): React.JSX.Element {
     >
       <WindowSplit
         project={project}
-        maximized={maximized}
+        stop={stop}
+        probe={probe}
         openPath={active?.path ?? null}
         onOpen={(path) => void openTab({ path })}
         onCompare={openCompare}
@@ -279,10 +281,10 @@ export function FileViewerApp(): React.JSX.Element {
                     iconOnly
                   />
                 )}
-                {project && (
+                {project && (stop.beside || stop.solo) && (
                   <>
                     {!comparing && <span className="qv-rule" aria-hidden="true" />}
-                    <MaximizeButton maximized={maximized} onToggle={() => setMaximized((m) => !m)} />
+                    <MaximizeButton maximized={stop.solo} onToggle={() => stop.setSolo(!stop.solo)} />
                   </>
                 )}
               </div>

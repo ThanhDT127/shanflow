@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { DiffLine, InlineDoc } from '@shared/protocol'
 
-export type PanelFacet = 'details' | 'changes' | 'tasks' | 'terminal' | 'files' | 'browser' | 'asides'
+export type PanelFacet = 'details' | 'changes' | 'tasks' | 'terminal' | 'files' | 'browser' | 'asides' | 'board'
 
 export interface GlanceTarget {
   path: string
@@ -9,6 +9,13 @@ export interface GlanceTarget {
   inline?: InlineDoc | undefined
   diff?: DiffLine[] | undefined
   walk?: { pics: GlancePic[]; at: number } | undefined
+  messages?: { list: GlanceMessage[]; at: number } | undefined
+}
+
+export interface GlanceMessage {
+  id: string
+  label: string
+  text: string
 }
 
 export interface GlancePic {
@@ -23,7 +30,7 @@ export interface FilesFile {
   compare?: string | undefined
 }
 
-export type ReviewOpenIntent = 'commit' | { file: string; change?: number }
+export type ReviewOpenIntent = 'commit' | 'pr' | { file: string; change?: number }
 
 export type SettingsTab =
   | 'general'
@@ -32,15 +39,24 @@ export type SettingsTab =
   | 'codex'
   | 'antigravity'
   | 'permissions'
+  | 'phone'
   | 'skillsapp'
+  | 'mcpapp'
+  | 'pluginsapp'
+  | 'hooksapp'
+  | 'connapp'
+  | 'browserapp'
   | 'shortcuts'
   | 'privacy'
   | 'project'
   | 'projpermissions'
   | 'projinstructions'
-  | 'projtools'
   | 'skillsproj'
+  | 'mcpproj'
+  | 'pluginsproj'
+  | 'hooksproj'
   | 'browserproj'
+  | 'boardproj'
   | 'archivedproj'
 
 export type SettingsScope = 'app' | 'project'

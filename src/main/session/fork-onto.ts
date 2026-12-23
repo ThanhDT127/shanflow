@@ -6,7 +6,7 @@ import { ENGINE_IDS, ENGINE_NAME, sessionEngine } from '@shared/engines'
 
 const FORK_MARK = ' (fork)'
 const ANY_FORK_MARK = new RegExp(` \\((?:(?:${ENGINE_IDS.map((e) => ENGINE_NAME[e]).join('|')}) )?fork\\)$`)
-const ENGINE_OWN_OPTIONS = ['model', 'fallbackModel', 'thinking', 'fastMode', 'outputStyle', 'skills'] as const
+const ENGINE_OWN_OPTIONS = ['model', 'fallbackModel', 'thinking', 'fastMode', 'outputStyle', 'skills', 'skillsOff', 'mcpOff'] as const
 
 export function forkOnto(source: Session, target: AgentEngine, now: number): Session {
   const same = target === sessionEngine(source)

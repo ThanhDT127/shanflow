@@ -21,15 +21,14 @@ export const promptId = (obj: TranscriptFrame): string => obj.attachment?.source
 type UserItem = Extract<HistoryItem, { kind: 'user' }>
 
 export function promptItem(frame: ClassifiedUserFrame, at: number | undefined, id: string): UserItem {
-  const item: UserItem = { kind: 'user', id, text: frame.text, ...(at !== undefined ? { at } : {}) }
-  if (frame.images.length) item.images = frame.images
-  if (frame.attachedFiles.length) item.attachedFiles = frame.attachedFiles
-  const sizes = namedSizes(frame.namedPaths ?? [])
-  if (sizes) item.pastedSizes = sizes
-  if (frame.terminalOutput) item.terminalOutput = frame.terminalOutput
-  if (frame.from) item.from = frame.from
-  if (frame.title) item.title = frame.title
-  if (frame.needsResponse !== undefined) item.needsResponse = frame.needsResponse
-  if (frame.nest) item.nest = frame.nest
-  return item
+  const { kind: _kind, onlyImages: _only, toolResults: _results, framed: _framed, carried: _carried,
+    wake: _wake, carry: _carry, images, attachedFiles, namedPaths, ...prompt } = frame
+  const sizes = namedSizes(namedPaths ?? [])
+  return {
+    kind: 'user', id, ...prompt,
+    ...(at !== undefined ? { at } : {}),
+    ...(images.length ? { images } : {}),
+    ...(attachedFiles.length ? { attachedFiles } : {}),
+    ...(sizes ? { pastedSizes: sizes } : {})
+  }
 }

@@ -1,4 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { ENGINE_NAME } from '@shared/engines'
+import { sessionEngineOf } from '../../store/context-window'
 import type { AsideLookup, AsideLookupAnswer } from '@shared/protocol'
 import { useStore } from '../../store'
 import type { AsideEntry } from '../../store/types'
@@ -60,6 +62,7 @@ export function AsideTrail({ lookups }: { lookups: AsideLookup[] }) {
 
 export function AsideWebCard({ sessionId, lookup }: { sessionId: string; lookup: AsideLookup }) {
   const t = useT()
+  const engine = useStore((s) => ENGINE_NAME[sessionEngineOf(s, sessionId)])
   const answer = useStore((s) => s.answerAsideLookup)
   const pick = (a: AsideLookupAnswer) => () => answer(sessionId, lookup.id, a)
   if (lookup.kind === 'search')
@@ -96,7 +99,7 @@ export function AsideWebCard({ sessionId, lookup }: { sessionId: string; lookup:
   }
   return (
     <DecisionCard className="aside-card">
-      <DcHead kind="shield">{t('thread.approval.title.useWebsite', { engine: 'Claude' })}</DcHead>
+      <DcHead kind="shield">{t('thread.approval.title.useWebsite', { engine })}</DcHead>
       <SiteWell url={lookup.target} />
       <div className="dc-acts">
         <AllowSplit primary={primary} items={items} primaryAttrs={ownKeyTip(ENTER)} />
@@ -113,7 +116,7 @@ export function AsideStatus({ entry }: { entry: AsideEntry }) {
   const card = entry.lookups.find((l) => l.state === 'asking')
   const now = useNow(!card)
   const secs = fmtDuration(Math.max(0, Math.floor((now - entry.askedAt!) / 1000)))
-  const meta = entry.spent ? `${t('thread.thinking.tokens', { tokens: fmtAsideCost(entry.spent) })} · ${secs}` : secs
+  const meta = entry.spent ? `${t('thread.thinking.tokens', { count: entry.spent, tokens: fmtAsideCost(entry.spent) })} · ${secs}` : secs
   if (card) {
     const why = t('thread.band.why.permissionFor', { command: card.kind === 'search' ? t('thread.aside.webSearch') : card.label })
     return <Band state="awaiting" word={null} meta={meta} held={{ what: t('thread.band.waitingOnYou'), why }} />

@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { leafName } from './uniqueSuffix'
 export type FileGlyph =
   | 'letters'
   | 'react'
@@ -117,7 +118,7 @@ const BY_NAME: Record<string, FileKind> = {
 }
 
 export function fileKind(name: string): FileKind {
-  const base = (name.split('/').pop() ?? name).toLowerCase()
+  const base = leafName(name).toLowerCase()
   const named = BY_NAME[base]
   if (named) return named
   if (base.startsWith('.env')) return CONFIG

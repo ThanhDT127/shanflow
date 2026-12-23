@@ -22,9 +22,7 @@ type PermItem = Extract<ThreadItem, { role: 'permission' }>
 export function EngineApproval({ item }: { item: PermItem }) {
   const t = useT()
   const answerStore = useStore((s) => s.answer)
-  const sessionId = useStore((s) => s.activeId)
   const engine = useStore((s) => sessionEngineOf(s, s.activeId))
-  const setSessionOption = useStore((s) => s.setSessionOption)
   const { request } = item
   const answer = (decision: PermissionDecision): void => {
     log('permission-answer', { id: request.id, decision, kind: request.approvalKind })
@@ -35,10 +33,7 @@ export function EngineApproval({ item }: { item: PermItem }) {
     label: s.label,
     line: s.line,
     apart: s.apart,
-    pick: () => {
-      if (s.mode && sessionId) setSessionOption(sessionId, { permissionMode: s.mode })
-      answer(s.decision)
-    }
+    pick: () => answer(s.decision)
   })
   const choices = allowChoices(request)
 

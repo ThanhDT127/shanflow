@@ -27,7 +27,7 @@ export const createThreadDisplaySlice: Slice<ThreadDisplaySlice> = (set) => ({
   thinkingClaims: {},
   workedSections: 'collapsed',
   statusMark: 'animated',
-  sessionEngineIcons: 'always',
+  sessionEngineIcons: 'hover',
   revealOpenedSession: true,
   showOutsideWorktrees: false,
   setThinkingDisplay: (thinkingDisplay) => {

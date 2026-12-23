@@ -2,7 +2,9 @@
 import type { RemoteSyncStatus } from '@shared/protocol'
 import type { StartTurnParams } from './agent-run'
 
-export type RemoteOpenFacts = Pick<StartTurnParams, 'sessionId' | 'cwd' | 'additionalDirectories' | 'model' | 'thinking' | 'permissionMode' | 'nextStepsOff' | 'compactAt'> & { resume: string }
+export type RemoteOpenFacts = Pick<StartTurnParams, 'sessionId' | 'cwd' | 'additionalDirectories' | 'model' | 'thinking' | 'permissionMode' | 'nextStepsOff' | 'chromeExtension' | 'board' | 'compactAt'> & { resume: string }
+
+export type WarmFacts = Omit<RemoteOpenFacts, 'resume'> & Pick<StartTurnParams, 'codexSkillsOff' | 'network'> & { resume?: string | undefined }
 
 export interface ForeignSessionTurn {
   sessionId: string

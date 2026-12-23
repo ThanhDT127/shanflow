@@ -8,6 +8,9 @@ export type UserMessage = Extract<ThreadItem, { type: 'userMessage' }>
 
 const NOTIFICATION_ENVELOPE = '<subagent_notification>'
 
+export const promptImages = (content: UserInput[]): string[] =>
+  content.flatMap((c) => (c.type === 'image' && 'url' in c ? [c.url] : []))
+
 export const textOf = (content: UserInput[]): string => content.flatMap((c) => (c.type === 'text' ? [c.text] : [])).join('\n')
 
 export function isContinuation(turn: Turn): boolean {

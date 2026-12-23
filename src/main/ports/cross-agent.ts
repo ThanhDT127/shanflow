@@ -5,10 +5,15 @@ export interface CrossAgentSpec {
   parentSessionId: string
   taskId: string
   cwd: string
+  writes?: boolean
+  gitRoots?: string[]
+  network?: boolean
+  bypass?: boolean
   prompt: string
   model: ModelId
   effort: ThinkingMode
   signal: AbortSignal
+  spawnEnv?: Record<string, string>
 }
 
 export interface CrossAgentSink {

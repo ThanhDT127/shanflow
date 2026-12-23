@@ -7,9 +7,10 @@ import {
   type Query,
   type SDKMessage,
   type SDKPartialAssistantMessage,
+  type SDKResultSuccess,
   type SDKUserMessage
 } from '@anthropic-ai/claude-agent-sdk'
-import { asideImages, type AsideQuestion } from '@shared/protocol'
+import { asideImages, modelLabelFromRaw, type AsideQuestion } from '@shared/protocol'
 import type { AsideFork, AsideForkParams, AsideStream } from '../ports/aside-fork'
 import type { AsideAnswer, StartTurnParams } from '../ports/agent-run'
 import { createInputQueue } from '../input-queue'
@@ -22,8 +23,11 @@ import { loginShellEnvReady } from './env'
 import { createMessageBus } from './message-bus'
 import { buildUserMessage } from './messages'
 import { STUCK_MCP_SERVERS, mcpGateNeeded, waitForMcpReady } from './mcp-ready'
+import { sdkErrorCode } from './sdk-error-code'
 import { createTerminalServer } from './terminal-tools'
 import { createComputerServer } from './computer-tools'
+import { createChromeExtServer } from './chrome-ext-tools'
+import { createBoardServer } from './board-tools'
 import { buildTurnOptions, turnSpawnEnv } from './turn/options'
 
 const log = logger('agent/aside-fork')
@@ -72,6 +76,8 @@ export function inertSessionOptions(
       browser: createBrowserServer(params.appTools, params.sessionId),
       terminal: createTerminalServer(params.appTools, params.sessionId),
       computer: createComputerServer(params.appTools, params.sessionId),
+      chromeExt: params.chromeExtension ? createChromeExtServer(params.appTools, params.sessionId) : undefined,
+      board: params.board ? createBoardServer(params.appTools, params.sessionId) : undefined,
       abort,
       onStderr,
       onCompactSummary: () => undefined
@@ -101,6 +107,8 @@ interface OpenAsk {
   texts: string[]
   streamed: boolean
   spent: number
+  model?: string | undefined
+  prompt: number
   settle(answer: AsideAnswer | null): void
 }
 
@@ -123,7 +131,7 @@ export class SdkAsideFork implements AsideFork {
     this.policy = new AsideToolPolicy(folders, () => this.open?.stream)
     this.ready = this.start()
     this.ready.catch((e: unknown) => {
-      if (!this.shut) log.warn(`${this.tag} aside fork did not come up: ${errorText(e)}`, this.stderrTail.trim())
+      if (!this.shut) log.warn(`${this.tag} aside fork did not come up (${sdkErrorCode(e)})`, errorText(e), this.stderrTail.trim())
       this.close()
     })
   }
@@ -154,7 +162,7 @@ export class SdkAsideFork implements AsideFork {
         if (this.open === pending) this.open = undefined
         resolve(a)
       }
-      const pending: OpenAsk = { stream, texts: [], streamed: false, spent: 0, settle }
+      const pending: OpenAsk = { stream, texts: [], streamed: false, spent: 0, prompt: 0, settle }
       this.open = pending
       stream.signal.addEventListener('abort', onAbort, { once: true })
       this.input.enqueue(buildUserMessage(message, images, ''))
@@ -198,7 +206,7 @@ export class SdkAsideFork implements AsideFork {
     try {
       for await (const m of handle) this.route(m)
     } catch (e) {
-      if (!this.shut) log.warn(`${this.tag} aside fork ended: ${errorText(e)}`, this.stderrTail.trim())
+      if (!this.shut) log.warn(`${this.tag} aside fork ended (${sdkErrorCode(e)})`, errorText(e), this.stderrTail.trim())
     } finally {
       this.close()
     }
@@ -209,13 +217,16 @@ export class SdkAsideFork implements AsideFork {
     if (!open) return
     if (m.type === 'stream_event' && m.parent_tool_use_id === null) streamText(open, m.event)
     else if (m.type === 'assistant' && m.parent_tool_use_id === null) collectTexts(open, m.message.content)
-    else if (m.type === 'result') open.settle(m.subtype === 'success' ? answerOf(open.texts, m.usage.cache_creation_input_tokens) : null)
+    else if (m.type === 'result') open.settle(m.subtype === 'success' ? answerOf(open, m.usage) : null)
   }
 }
 
 function streamText(open: OpenAsk, event: SDKPartialAssistantMessage['event']): void {
   if (event.type === 'message_start') {
-    open.spent += event.message.usage.cache_creation_input_tokens ?? 0
+    const u = event.message.usage
+    open.model ??= event.message.model
+    open.prompt = Math.max(open.prompt, (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0))
+    open.spent += u.cache_creation_input_tokens ?? 0
     if (open.spent) open.stream.onTokens(open.spent)
   }
   if (event.type === 'content_block_start' && event.content_block.type === 'text' && open.streamed) open.stream.onDelta('\n\n')
@@ -229,9 +240,19 @@ function collectTexts(open: OpenAsk, content: ReadonlyArray<{ type: string; text
   else open.texts.push(...content.flatMap((c) => (c.type === 'text' && c.text ? [c.text] : [])))
 }
 
-function answerOf(texts: string[], cacheWrite: number): AsideAnswer | null {
-  const text = cleanAside(texts.join('\n\n'))
-  return text === null ? null : { text, tokens: cacheWrite }
+function answerOf(open: OpenAsk, u: SDKResultSuccess['usage']): AsideAnswer | null {
+  const text = cleanAside(open.texts.join('\n\n'))
+  if (text === null) return null
+  const [cacheRead, cacheWrite] = [u.cache_read_input_tokens, u.cache_creation_input_tokens]
+  const usage = {
+    model: open.model && modelLabelFromRaw(open.model),
+    inputTotal: u.input_tokens + cacheRead + cacheWrite,
+    cacheRead,
+    cacheWrite,
+    output: u.output_tokens,
+    ...(open.prompt ? { promptTokens: open.prompt } : {})
+  }
+  return { text, tokens: cacheWrite, usage }
 }
 
 const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e))

@@ -8,7 +8,7 @@ import { runCommand } from '../../shortcuts/router'
 import { openPlanBox } from '../sidebar/EngineUsageBox'
 import { listedModel } from '../lib/model-label'
 import { THEMES } from '../settings/options'
-import { copyText } from '../lib/clipboard'
+import { copyMarkdown } from '../thread/prose/richCopy'
 import { assistantText } from '../thread/blocks'
 import { changesShownAt } from '../../store/slices/changes-place'
 import { activeRemoteOffered } from '../../store/remote-status'
@@ -19,7 +19,7 @@ import { engineModels, optionPatch, pillModel, upSwitchBurns } from './engine-mo
 import { rankByRelevance } from './mention'
 import type { SlashRow } from './MenuPopover'
 import { applyOption } from './useOptionCascade'
-import { pickRuns } from './slash-pick'
+import { isWorkflowTool } from '../../tasks/task-kind'
 
 type AppState = ReturnType<typeof useStore.getState>
 
@@ -40,8 +40,6 @@ export interface AppCommand {
   when?: (s: AppState) => boolean
   run?: (ctx: AppCommandCtx, arg: string) => void
   argToEngine?: readonly AgentEngine[]
-  /** Picking the row from the menu fills in `/name ` so the argument can be typed. */
-  pickCompletes?: boolean
 }
 
 const ALL: readonly AgentEngine[] = ENGINE_IDS
@@ -110,14 +108,12 @@ function pickStyle({ s, sessionId }: AppCommandCtx, arg: string): void {
 const toggleFastMode = ({ s }: AppCommandCtx): void => (fastOffered(s) ? toggleFast(s) : void runCommand('model'))
 
 const openSkills = ({ s, engine, sessionId }: AppCommandCtx): void =>
-  s.openSettings(engine === 'claude' && sessionId ? 'skillsproj' : 'skillsapp')
-
-const LIVE = new Set(['running', 'pending', 'paused'])
+  s.openSettings(engine === 'claude' && sessionId ? 'skillsproj' : 'skillsapp', engine, s.sessions.find((x) => x.id === sessionId)?.projectId)
 
 export function currentWorkflow(s: AppState, sessionId: string): string | undefined {
-  const cards = (s.threads[sessionId] ?? []).flatMap((it) => (it.role === 'action' && it.card.tool === 'Workflow' ? [it.card.id] : []))
-  const tasks = Object.values(s.tasks[sessionId] ?? {})
-  return cards.findLast((id) => tasks.some((t) => t.toolUseId === id && LIVE.has(t.status))) ?? cards.at(-1)
+  const cards = (s.threads[sessionId] ?? []).flatMap((it) => (it.role === 'action' && isWorkflowTool(it.card.tool) ? [it.card.id] : []))
+  const live = Object.values(s.tasks[sessionId] ?? {}).filter((t) => ['running', 'pending', 'paused'].includes(t.status))
+  return cards.findLast((id) => live.some((t) => t.toolUseId === id)) ?? cards.at(-1)
 }
 
 export function openWorkflow(s: AppState, sessionId: string): void {
@@ -143,7 +139,7 @@ export function lastAnswer(s: AppState, sessionId: string): string {
 function copyLastAnswer({ s, sessionId }: AppCommandCtx): void {
   const text = lastAnswer(s, sessionId!)
   if (!text) return s.flashHint(getT()('composer.hint.noAnswer'), 2500)
-  void copyText(text).then((ok) => ok && s.flashHint(getT()('composer.hint.answerCopied'), 2000))
+  void copyMarkdown(text).then((ok) => ok && s.flashHint(getT()('composer.hint.answerCopied'), 2000))
 }
 
 function rewindLast({ s, sessionId }: AppCommandCtx): void {
@@ -182,13 +178,13 @@ const ROWS: AppCommandRow[] = [
   { name: 'status', description: 'composer.cmd.status', engines: ALL, newView: false, run: command('rail.details') },
   { name: 'config', aliases: ['settings'], description: 'composer.cmd.config', engines: ALL, newView: true, run: command('settings') },
   { name: 'rename', aliases: ['name'], description: 'composer.cmd.rename', argumentHint: '[title]', engines: ALL, newView: false, run: rename },
-  { name: 'fork', aliases: ['branch'], description: 'composer.cmd.fork', argumentHint: '[claude|codex|antigravity]', example: '/fork codex', engines: ALL, newView: false, pickCompletes: true, run: fork },
+  { name: 'fork', aliases: ['branch'], description: 'composer.cmd.fork', argumentHint: '[claude|codex|antigravity]', example: '/fork codex', engines: ALL, newView: false, run: fork },
   { name: 'add-dir', description: 'composer.cmd.addDir', argumentHint: '[path]', engines: ALL, newView: false, run: ({ s, sessionId }, arg) => void s.addSessionDir(sessionId!, arg || undefined) },
   { name: 'rewind', aliases: ['undo', 'checkpoint'], description: 'composer.cmd.rewind', engines: ALL, newView: false, run: rewindLast },
   { name: 'export', description: 'composer.cmd.export', engines: ALL, newView: false, run: ({ s, sessionId }) => void s.exportSession(sessionId!) },
   { name: 'resume', aliases: ['continue'], description: 'composer.cmd.resume', engines: ALL, newView: true, run: ({ s }) => s.openHistory() },
   { name: 'skills', description: 'composer.cmd.skills', engines: ALL, newView: true, run: openSkills, argToEngine: ['antigravity'] },
-  { name: 'agents', aliases: ['hooks'], description: 'composer.cmd.agents', engines: CLAUDE, newView: true, run: settings('projtools') },
+  { name: 'agents', aliases: ['hooks'], description: 'composer.cmd.agents', engines: CLAUDE, newView: true, run: settings('hooksproj') },
   { name: 'memory', description: 'composer.cmd.memory', engines: ALL, newView: true, run: settings('projinstructions') },
   { name: 'diff', description: 'composer.cmd.diff', engines: ALL, newView: false, run: showChanges },
   { name: 'review', description: 'composer.cmd.review', engines: ALL, newView: false, run: ({ s }) => s.requestComposer('review') },
@@ -247,7 +243,7 @@ function runApp(app: AppCommand, engine: AgentEngine, arg: string): void {
 
 export function runPicked(row: SlashRow, engine: AgentEngine, clear: () => void, complete?: boolean): boolean {
   const app = row.kind === 'command' ? row.app : undefined
-  if (!app || !pickRuns(app, complete)) return false
+  if (!app?.run || (complete && app.argumentHint)) return false
   clear()
   runApp(app, engine, '')
   return true

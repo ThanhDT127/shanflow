@@ -1,6 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { sessionRoot, type FilesWorktree } from '@shared/protocol'
+import { sessionRoot, type FilesWorktree, type ProjectId } from '@shared/protocol'
 import type { State } from './types'
+
+export function filesProjectOf(s: Pick<State, 'sessions' | 'projects' | 'activeId' | 'selectedProjectId'>): ProjectId | null {
+  return s.sessions.find((x) => x.id === s.activeId)?.projectId ?? s.selectedProjectId ?? s.projects[0]?.id ?? null
+}
 
 export function filesRoot(s: Pick<State, 'sessions' | 'projects' | 'activeId'>, projectId: string | null | undefined): string | undefined {
   const sess = s.sessions.find((x) => x.id === s.activeId)

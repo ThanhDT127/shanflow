@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ModelId, SmartRunAgentTool, SmartRunAnswerOption, SmartRunGate, SmartRunType } from '@shared/protocol'
+import type { SmartRunAgentTool, SmartRunAnswerOption, SmartRunGate, SmartRunType } from '@shared/protocol'
+import type { HelperRun } from '../ports/provider-port'
 
 export interface SmartRunAnalysis {
   name?: string
@@ -36,22 +37,22 @@ export interface SmartRunAssist {
 export interface SmartRunAdvisor {
   analyze: (
     projectPath: string,
-    model: ModelId,
+    run: HelperRun | null,
     brief: { name: string; description: string },
     onFrame: (frame: AgentFrame) => void,
     signal: AbortSignal
   ) => Promise<SmartRunAnalysis | null>
   steer: (
     projectPath: string,
-    model: ModelId,
+    run: HelperRun | null,
     contract: SmartRunContract,
     text: string,
     at: { live: boolean; hooks: SmartRunAgentHooks },
     onFrame: (frame: AgentFrame) => void
   ) => Promise<SmartRunAnalysis | null>
-  proposeAnswers: (model: ModelId, prompt: string, outputTail: string) => Promise<SmartRunAssist | null>
+  proposeAnswers: (run: HelperRun | null, prompt: string, outputTail: string) => Promise<SmartRunAssist | null>
   diagnose: (
-    model: ModelId,
+    run: HelperRun | null,
     contract: SmartRunContract,
     exitCode: number | null,
     outputTail: string,

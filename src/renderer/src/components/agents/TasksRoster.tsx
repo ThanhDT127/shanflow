@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import type { SessionTask } from '../../store/types'
+import type { StopTasks } from '../../tasks/stop-tasks'
 import { userTurnCount } from '../../tasks/task-fold'
 import { deriveRoster, type CarriedRows, type RosterFilter, type RosterRow, type RosterSource, type Species } from '../../tasks/roster-view'
 import { GroupChev } from './bgGlyphs'
@@ -71,7 +72,7 @@ function BackgroundSpend({ rows }: { rows: RosterRow[] }) {
     0
   )
   const count = rows.length
-  const text = tokens > 0 ? t('schedules.bg.spendTokens', { count, tokens: tokensShort(tokens) }) : t('schedules.bg.spend', { count })
+  const text = tokens > 0 ? t('schedules.bg.spendTokens', { count, tokenCount: tokens, tokens: tokensShort(tokens) }) : t('schedules.bg.spend', { count })
   return (
     <span className="spend">
       <Facts text={text} />
@@ -93,19 +94,25 @@ export function TasksRoster({
   data: RosterData
   head?: ReactNode
   onOpen: (taskId: string) => void
-  onStopAll: () => void
+  onStopAll: StopTasks
   currentId?: string | undefined
 }) {
   const t = useT()
   const { items, tasks, localRunning } = data
   const [active, setActive] = useState<Set<Species>>(() => new Set())
   const [previousCollapsed, setPreviousCollapsed] = useState(true)
+  const [openedFor, setOpenedFor] = useState<string | undefined>()
   const [held, setHeld] = useState<readonly string[]>()
   const [carried, setCarried] = useState<CarriedRows>(() => ({ turn: userTurnCount(items), ids: new Set() }))
 
   const roster = deriveRoster(data, { held, filter: active, carried })
   if (roster.carried !== carried) setCarried(roster.carried)
   const { rows, groups } = roster
+  const inPrevious = groups.previous.some((r) => r.info.taskId === currentId)
+  if (inPrevious && currentId !== openedFor) {
+    setOpenedFor(currentId)
+    setPreviousCollapsed(false)
+  } else if (!inPrevious && openedFor !== undefined) setOpenedFor(undefined)
   const now = useNow(roster.running > 0)
   const acts: RowActs = { onOpen, currentId }
 
@@ -159,7 +166,7 @@ export function TasksRoster({
       </div>
 
       {stopBackgroundShown(tasks, localRunning) ? (
-        <StopAllControl tasks={tasks} where="roster" onStopAll={onStopAll}>
+        <StopAllControl tasks={tasks} onStopAll={onStopAll}>
           <BackgroundSpend rows={rows} />
         </StopAllControl>
       ) : (

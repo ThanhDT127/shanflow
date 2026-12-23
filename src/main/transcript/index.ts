@@ -10,9 +10,13 @@ export {
   resumeLeafAfterRewind,
   resumeLeafFromFrames,
   rewoundBranchRoots,
+  bufferFrames,
   readTrailing,
+  readTrailingBytes,
   readTranscript,
-  transcriptFrames
+  readTranscriptAsync,
+  transcriptFrames,
+  type TrailingBytes
 } from './read'
 export {
   COMPACT_CONTINUATION_PREFIX,
@@ -24,12 +28,14 @@ export {
 } from './classify'
 export {
   FAMILY_REPLY_HINT,
+  buildBoardReviewPrompt,
   buildInjectPrompt,
   messageTitle,
   parseInjectPrompt,
   type PeerFrame
 } from './inject-frame'
 export {
+  FRESH_CHECKOUT,
   buildBriefPrompt,
   buildReportPrompt,
   outcomeWord,
@@ -58,12 +64,13 @@ export {
   type TaskMap
 } from './task-plan'
 export { applyPlanUpdate, planItems, shownPlans, stoppedSteps, stopPlanItem, MAX_PLAN_STEPS, type PlanUpdate } from './plan-update'
-export { buildTaskNotification, isTaskNotification, wakeTask, wakeTasksFromText, type CrossAgentEnd } from './wake'
+export { buildTaskNotification, buildWorkflowNotification, isTaskNotification, wakeTask, wakeTasksFromText, type AgentEnd, type WorkflowEnd } from './wake'
 export { capScript, parseWorkflowMeta } from './workflow-meta'
 export { imageDataUrls } from './image-blocks'
 export { carryBudget, cutBeforePrompt, parseCarryFrame, renderCarry, type CarryFrame, type CarryText } from './carry-frame'
-export { claudeFailure, isAuthError, isContextError } from './failure'
+export { claudeAuthReason, claudeFailure, claudeFailureWords, isAuthError, isContextError } from './failure'
 export { blockItemId, reportItemId } from './item-ids'
+export { MessageBlocks, type MessageBlock } from './message-blocks'
 export { TurnWorkTally, frameAt } from './turn-work'
 export { restoredSpend, totalTokensFromModelUsage, type ModelUsageEntry } from './cost-state'
 export type {

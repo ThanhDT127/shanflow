@@ -44,14 +44,10 @@
     transition: none;
   }
 }
-.thread.reading {
+.thread[data-parked] {
   overflow-anchor: auto;
 }
-.thread.reading .turn.assist.streaming,
-.thread.reading .workband,
-.thread.reading .plan-card,
-.thread.reading .steer-float,
-.thread.reading .queue-tail {
+.thread[data-parked] :is(.turn.assist.streaming, .workband, .plan-card, .steer-float, .queue-tail) {
   overflow-anchor: none;
 }
 .col {
@@ -379,18 +375,15 @@ button.compact-mark:is(:hover, .is-open) .cm-chev {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.turn + .compact-mark.is-live {
-  margin-top: -4px;
-}
-.workband + .compact-mark.is-live {
-  margin-top: -2px;
-}
 .cm-row {
   display: flex;
   align-items: center;
   gap: 12px;
   margin: 4px 0 14px;
   color: var(--text-3);
+}
+.turn-foot ~ :is(.cm-row, .compact-mark:not(.is-carried)) {
+  margin-top: 12px;
 }
 .cm-row::before,
 .cm-row::after {
@@ -535,6 +528,29 @@ button.compact-mark:is(:hover, .is-open) .cm-chev {
   font: var(--fs-label) / 1.5 var(--font-mono);
   color: var(--text-3);
 }
+.compact-sum .ct .tl pre {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  color: var(--text-2);
+}
+.compact-sum .ct .more {
+  align-self: flex-start;
+  height: 24px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--r-2);
+  background: none;
+  cursor: pointer;
+  font: var(--fw-medium) var(--fs-label) / 1 var(--font-ui);
+  color: var(--text-2);
+}
+.compact-sum .ct .more:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
 .compact-sum .ct :is(.sum, .gap) {
   font-size: var(--fs-label);
   color: var(--text-3);
@@ -549,6 +565,63 @@ button.compact-mark:is(:hover, .is-open) .cm-chev {
   align-items: center;
   gap: 8px;
   margin-top: 12px;
+}
+.go-others.after-box {
+  margin-top: 18px;
+}
+.limit-auto {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 8px;
+  height: 20px;
+  margin-top: 8px;
+  font-size: var(--fs-ui);
+  color: var(--text-2);
+  cursor: pointer;
+  user-select: none;
+}
+.limit-auto:hover {
+  color: var(--text);
+}
+.limit-auto input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.limit-box {
+  display: grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  flex: none;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+}
+.limit-box svg {
+  display: none;
+  width: 9px;
+  height: 9px;
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.limit-auto input:checked + .limit-box {
+  border-color: var(--text-2);
+}
+.limit-auto input:checked + .limit-box svg {
+  display: block;
+}
+.limit-auto input:focus-visible + .limit-box {
+  box-shadow: var(--ring);
+}
+.limit-continued {
+  margin: 10px 0 0;
+  font-size: var(--fs-ui);
+  color: var(--text-3);
 }
 .go-others .lead {
   margin-right: 2px;
@@ -624,12 +697,15 @@ button.compact-mark:is(:hover, .is-open) .cm-chev {
 .turn.assist:is(:has(~ .turn), .col:has(> .queue-tail) > .col-flow > .turn):not(:has(.content > :not(.turn-outcome))) {
   display: none;
 }
-.scroll-latest {
+.jump-seat {
   position: sticky;
   bottom: 0;
   z-index: 7;
   width: max-content;
   margin: -20px auto 0;
+  pointer-events: none;
+}
+.scroll-latest {
   display: flex;
   align-items: center;
   padding: 7px;
@@ -656,8 +732,25 @@ button.compact-mark:is(:hover, .is-open) .cm-chev {
   background: color-mix(in srgb, var(--card) 92%, transparent);
 }
 .scroll-latest svg {
+  flex: none;
   width: 19px;
   height: 19px;
+}
+.jump-word {
+  interpolate-size: allow-keywords;
+  width: 0;
+  overflow: hidden;
+  opacity: 0;
+  white-space: nowrap;
+  font-size: var(--fs-label);
+  line-height: 19px;
+  color: var(--text);
+  transition: width var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease), padding var(--t-fast) var(--ease);
+}
+.said > .jump-word {
+  width: max-content;
+  padding: 0 5px 0 6px;
+  opacity: 1;
 }
 .load-earlier {
   display: block;
@@ -756,7 +849,7 @@ button.compact-mark:is(:hover, .is-open) .cm-chev {
   overflow-clip-margin: var(--sp-3);
   scroll-margin-top: 52px;
 }
-.turn:not(:has(~ .turn)) {
+.turn:not(:has(~ .turn ~ .turn ~ .turn ~ .turn)) {
   content-visibility: visible;
 }
 .turn ~ .turn.woken {
@@ -825,43 +918,4 @@ button.compact-mark:is(:hover, .is-open) .cm-chev {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 6px;
-}
-
-.fork-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  margin: 4px 0 14px;
-  color: var(--text-3);
-  font: var(--fw-regular) var(--fs-label) / 1.4 var(--font-ui);
-}
-.fork-links .fl-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  padding: 4px 8px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: none;
-  color: var(--text-2);
-  font: inherit;
-  cursor: pointer;
-}
-.fork-links .fl-item:hover {
-  color: var(--text-1);
-}
-.fork-links .fl-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.fork-links .fl-when {
-  color: var(--text-3);
-}
-.fork-links .eng-mark {
-  width: 14px;
-  height: 14px;
-  flex: none;
 }

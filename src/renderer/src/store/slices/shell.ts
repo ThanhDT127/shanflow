@@ -1,23 +1,21 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { asWorkspaceId, type QuitFacts } from '@shared/protocol'
+import { asWorkspaceId, type AgentEngine, type ProjectId, type QuitFacts } from '@shared/protocol'
 import { MAGNIFY_SIZES, type PanelFacet, type SettingsTab } from '../types'
 import { panelOpen, reviewDockShown } from '../helpers'
+import { sessionEngineOf } from '../context-window'
 import { filesGiveWay } from './files-place'
 import { cmdWBlocked, topCmdWSurface } from '../surface-ladder'
 import { trace } from '../../components/lib/trace'
 import { chordLabel } from '../../components/lib/chords'
 import { runCommand } from '../../shortcuts/router'
 import type { EventHandlers, Slice, StoreGet, StoreSet } from './kit'
+import { openMcpSettings, type McpInitial } from './mcp-open'
 import { getT } from '../../i18n'
 
 const api = window.api
 const log = trace('store')
 
 export type PaletteScope = 'all' | 'sessions' | 'actions' | 'files'
-
-export type McpInitial =
-  | { mode: 'add' | 'catalog' | 'edit'; name?: string }
-  | { mode: 'roster'; sessionId?: string; focus?: string }
 
 export interface Magnified {
   sessionId: string
@@ -29,7 +27,6 @@ export interface Magnified {
 interface ProjectDockPrefs {
   collapsed?: boolean
   facet?: PanelFacet
-  width?: number
 }
 
 function readDockPrefs(projectId: string): ProjectDockPrefs {
@@ -56,12 +53,12 @@ export interface ShellSlice {
   settingsOpen: boolean
   settingsTab: SettingsTab | null
   settingsRequest: number
+  settingsEngine: AgentEngine | null
   commandPalette: boolean
   paletteScope: PaletteScope
   msgList: boolean
   hint: string | null
   escStopFor: string | null
-  mcpOpen: boolean
   mcpInitial: McpInitial | null
   quitSheet: QuitFacts | null
 
@@ -71,18 +68,17 @@ export interface ShellSlice {
   revealFacet(f: PanelFacet): void
   toggleDockCollapsed(): void
   applyProjectDockPrefs(projectId: string): void
-  saveDockWidth(width: number): void
   openMagnify(m: Magnified): void
   closeMagnify(): void
   stepMagnify(delta: number): void
-  openSettings(tab?: SettingsTab): void
+  openSettings(tab?: SettingsTab, engine?: AgentEngine, projectId?: ProjectId): void
   closeSettings(): void
+  setSettingsEngine(engine: AgentEngine): void
   openCommandPalette(scope?: PaletteScope): void
   closeCommandPalette(): void
   setPaletteScope(scope: PaletteScope): void
   setMsgList(open: boolean): void
   openMcp(initial?: McpInitial): void
-  closeMcp(): void
   closeTopSurface(): void
   flashHint(hint: string, ms: number): void
   armEscStop(sessionId: string): void
@@ -128,12 +124,12 @@ export const createShellSlice: Slice<ShellSlice> = (set, get) => ({
   settingsOpen: false,
   settingsTab: null,
   settingsRequest: 0,
+  settingsEngine: null,
   commandPalette: false,
   paletteScope: 'all',
   msgList: false,
   hint: null,
   escStopFor: null,
-  mcpOpen: false,
   mcpInitial: null,
   quitSheet: null,
 
@@ -154,7 +150,9 @@ export const createShellSlice: Slice<ShellSlice> = (set, get) => ({
       ...(panelFacet !== 'changes' ? { reviewFull: false, reviewFloat: false } : {}),
       ...(s.browserFull && panelFacet !== 'browser' ? { browserFull: false } : {}),
       ...(s.termAt === 'full' && panelFacet !== 'terminal' ? { termAt: null } : {}),
-      ...(s.detailsAt === 'full' && panelFacet !== 'details' ? { detailsAt: null } : {})
+      ...(s.detailsAt === 'full' && panelFacet !== 'details' ? { detailsAt: null } : {}),
+      ...(s.tasksAt === 'full' && panelFacet !== 'tasks' ? { tasksAt: null } : {}),
+      ...(s.boardAt === 'full' && panelFacet !== 'board' ? { boardAt: null } : {})
     })
   },
   showFacet: (id) => {
@@ -182,18 +180,10 @@ export const createShellSlice: Slice<ShellSlice> = (set, get) => ({
 
   applyProjectDockPrefs: (projectId) => {
     const prefs = readDockPrefs(projectId)
-    if (prefs.width && prefs.width > 0)
-      document.documentElement.style.setProperty('--panel-w', `${prefs.width}px`)
     const patch: Partial<ShellSlice> = {}
     if (prefs.collapsed !== undefined) patch.dockCollapsed = prefs.collapsed
     if (prefs.facet !== undefined && !get().reviewFull) patch.panelFacet = prefs.facet
     if (Object.keys(patch).length) set(patch)
-  },
-
-  saveDockWidth: (width) => {
-    if (!width) return
-    localStorage.setItem('panelWidth', `${width}px`)
-    writeDockPrefs(activeProjectId(get), { width })
   },
 
   openMagnify: (m) => set({ magnify: m }),
@@ -203,8 +193,15 @@ export const createShellSlice: Slice<ShellSlice> = (set, get) => ({
       magnifySizeIdx: Math.max(0, Math.min(MAGNIFY_SIZES.length - 1, s.magnifySizeIdx + delta))
     })),
 
-  openSettings: (tab) => set((s) => ({ settingsOpen: true, settingsTab: tab ?? null, settingsRequest: s.settingsRequest + 1 })),
+  openSettings: (tab, engine, projectId) =>
+    set((s) => ({
+      settingsOpen: true, ...(projectId ? { selectedProjectId: projectId } : {}),
+      settingsTab: tab ?? null,
+      settingsRequest: s.settingsRequest + 1,
+      settingsEngine: engine ?? sessionEngineOf(s, s.activeId)
+    })),
   closeSettings: () => set({ settingsOpen: false }),
+  setSettingsEngine: (settingsEngine) => set({ settingsEngine }),
 
   openCommandPalette: (scope = 'all') => {
     const pid = get().sessions.find((x) => x.id === get().activeId)?.projectId ?? get().selectedProjectId
@@ -215,8 +212,7 @@ export const createShellSlice: Slice<ShellSlice> = (set, get) => ({
   setPaletteScope: (paletteScope) => set({ paletteScope }),
   setMsgList: (msgList) => set({ msgList }),
 
-  openMcp: (initial) => set({ settingsOpen: false, mcpOpen: true, mcpInitial: initial ?? null }),
-  closeMcp: () => set({ mcpOpen: false, mcpInitial: null }),
+  openMcp: (initial) => openMcpSettings(set, get, initial),
 
   closeTopSurface() {
     const s = get()

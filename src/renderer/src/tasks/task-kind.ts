@@ -1,13 +1,16 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { SessionTask } from '@shared/protocol'
+import { START_WORKFLOW_TOOL } from '@shared/tool-kind'
 import { assertNever } from '../components/lib/assertNever'
 import { getT } from '../i18n'
 
 export type TaskKind = 'subagent' | 'command' | 'monitor' | 'workflow' | 'remote'
 
+export const isWorkflowTool = (tool: string | undefined): boolean => tool === 'Workflow' || tool === START_WORKFLOW_TOOL
+
 export function taskKind(task?: SessionTask, spawningTool?: string): TaskKind {
   if (spawningTool === 'Monitor') return 'monitor'
-  if (spawningTool === 'Workflow' || task?.workflowName) return 'workflow'
+  if (isWorkflowTool(spawningTool) || task?.workflowName) return 'workflow'
   if (task?.taskType === undefined) return 'subagent'
   switch (task.taskType) {
     case 'local_workflow':

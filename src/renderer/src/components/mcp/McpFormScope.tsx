@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useState } from 'react'
-import type { McpConfigScope } from '@shared/protocol'
+import type { AgentEngine, McpConfigScope } from '@shared/protocol'
 import { useT } from '../../i18n'
 import { richT } from '../../i18n/rich'
 import { WHO } from './mcp-form-config'
@@ -65,7 +65,30 @@ export function McpScopeField({
   )
 }
 
-export function McpFormRemove({ name, scope, onRemove }: { name: string; scope: McpConfigScope; onRemove: () => Promise<void> }) {
+export function EngineScopeField({ engine }: { engine: AgentEngine }) {
+  const t = useT()
+  return (
+    <div className="mcp-field">
+      <span className="mcp-flabel">{t('settings.mcp.form.who')}</span>
+      <div className="mcp-fixed-scope">
+        {t('settings.mcp.group.user')}
+        <span>{t(engine === 'codex' ? 'settings.mcp.form.codexScope' : 'settings.mcp.form.agyScope')}</span>
+      </div>
+    </div>
+  )
+}
+
+export function McpFormRemove({
+  name,
+  scope,
+  engine,
+  onRemove
+}: {
+  name: string
+  scope: McpConfigScope
+  engine: AgentEngine
+  onRemove: () => Promise<void>
+}) {
   const [confirming, setConfirming] = useState(false)
   const [failed, setFailed] = useState(false)
   const t = useT()
@@ -84,7 +107,7 @@ export function McpFormRemove({ name, scope, onRemove }: { name: string; scope: 
         {t('settings.project.remove.button')}
       </Button>
       {confirming && (
-        <McpRemoveSheet name={name} scope={scope} onRemove={remove} onClose={() => setConfirming(false)} />
+        <McpRemoveSheet name={name} scope={scope} engine={engine} onRemove={remove} onClose={() => setConfirming(false)} />
       )}
     </>
   )

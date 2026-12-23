@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { closeSync, fstatSync, openSync, readFileSync, readSync } from 'fs'
+import { closeSync, fstatSync, openSync, read, readFileSync, readSync } from 'fs'
+import { open } from 'fs/promises'
+import { promisify } from 'util'
 import type { TranscriptFrame } from '../history/transcript-frame'
 
 export const MAX_READ_BYTES = 8 * 1024 * 1024
@@ -26,8 +28,72 @@ export function readTrailing(file: string, maxBytes: number): TrailingRead {
   }
 }
 
+export interface TrailingBytes {
+  buf: Buffer
+  start: number
+  truncatedBytes: number
+}
+
+export async function readTrailingBytes(file: string, maxBytes: number): Promise<TrailingBytes> {
+  const fd = openSync(file, 'r')
+  try {
+    const size = fstatSync(fd).size
+    const length = Math.min(size, maxBytes)
+    const buf = Buffer.allocUnsafe(length)
+    const got = await readFully(fd, buf, size - length, length > MAX_READ_BYTES)
+    const bytes = buf.subarray(0, got)
+    const truncatedBytes = size - length
+    return { buf: bytes, start: truncatedBytes ? bytes.indexOf(0x0a) + 1 : 0, truncatedBytes }
+  } finally {
+    closeSync(fd)
+  }
+}
+
+const readAsync = promisify(read)
+
+async function readFully(fd: number, buf: Buffer, position: number, offMain: boolean): Promise<number> {
+  let got = 0
+  while (got < buf.length) {
+    const n = offMain
+      ? (await readAsync(fd, buf, got, buf.length - got, position + got)).bytesRead
+      : readSync(fd, buf, got, buf.length - got, position + got)
+    if (n === 0) break
+    got += n
+  }
+  return got
+}
+
+export function* bufferFrames({ buf, start }: Pick<TrailingBytes, 'buf' | 'start'>): Generator<TranscriptFrame> {
+  let at = start
+  while (at < buf.length) {
+    const nl = buf.indexOf(0x0a, at)
+    const end = nl < 0 ? buf.length : nl
+    const line = buf.toString('utf8', at, end)
+    at = end + 1
+    if (!line.trim()) continue
+    const frame = parseFrameLine(line)
+    if (frame) yield frame
+  }
+}
+
 export function readTranscript(file: string): string {
   return readTrailing(file, MAX_READ_BYTES).raw
+}
+
+export async function readTranscriptAsync(file: string): Promise<string> {
+  const handle = await open(file, 'r')
+  try {
+    const size = (await handle.stat()).size
+    const length = Math.min(size, MAX_READ_BYTES)
+    const buf = Buffer.allocUnsafe(length)
+    const { bytesRead } = await handle.read(buf, 0, length, size - length)
+    const text = buf.toString('utf8', 0, bytesRead)
+    if (size <= MAX_READ_BYTES) return text
+    const nl = text.indexOf('\n')
+    return nl >= 0 ? text.slice(nl + 1) : text
+  } finally {
+    await handle.close()
+  }
 }
 
 export function parseFrameLine(line: string): TranscriptFrame | undefined {

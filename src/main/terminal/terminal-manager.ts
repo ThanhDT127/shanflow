@@ -44,13 +44,13 @@ export class TerminalManager {
     return res
   }
 
-  public runCommand(
-    owner: string,
-    cwd: string,
-    grid: { cols: number; rows: number },
-    run: { command: PtyCommand; onEnd?: (end: CommandEnd) => void }
-  ): OpenTerminalResult {
+  public runCommand(owner: string, cwd: string, grid: { cols: number; rows: number }, run: { command: PtyCommand; onEnd?: (end: CommandEnd) => void }): OpenTerminalResult {
     return this.spawn({ projectId: owner, sessionId: owner, cwd }, grid, { command: run.command, onEnd: run.onEnd })
+  }
+  public runListed(home: TerminalHome, sessionId: string, command: PtyCommand, name: string): OpenTerminalResult {
+    const res = this.spawn({ ...home, sessionId }, AGENT_GRID, { command, onEnd: undefined })
+    if ('terminalId' in res) this.rename(res.terminalId, name)
+    return res
   }
 
   private spawn(

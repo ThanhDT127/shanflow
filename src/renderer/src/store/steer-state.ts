@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { unnamedFiles } from '@shared/attachments'
+import { sentNotes } from '@shared/page-notes'
 import type { QueuedPrompt, State, ThreadItem } from './types'
 import { trace } from '../components/lib/trace'
-import { landsAtFold } from './steer-tail'
 import { mapThread } from './thread-ops'
 import { requestRise } from './slices/thread-snap'
 
@@ -26,6 +26,7 @@ export function userBubble(id: string, prompt: BubblePrompt, inFlight: boolean):
   const { text, files, doc, terminalOutput } = prompt
   const images = [...(prompt.images ?? []), ...(prompt.pageNotes?.images ?? [])]
   const named = unnamedFiles(text, files?.map((f) => f.name) ?? [])
+  const notes = prompt.pageNotes ? sentNotes(prompt.pageNotes) : []
   return {
     id,
     role: 'user',
@@ -35,6 +36,7 @@ export function userBubble(id: string, prompt: BubblePrompt, inFlight: boolean):
     at: Date.now(),
     ...(doc ? { doc } : {}),
     ...(terminalOutput?.length ? { terminalOutput } : {}),
+    ...(notes.length ? { pageNotes: notes } : {}),
     ...(inFlight ? { steer: 'steering' as const } : {})
   }
 }
@@ -61,11 +63,9 @@ export function settleSteers(s: State, sid: string): Partial<State> {
   return { steerPayloads, threads: nextThreads }
 }
 
-function settleRow(s: State, sid: string, idx: number, live: Extract<ThreadItem, { role: 'user' }>): ThreadItem[] {
-  const items = s.threads[sid] ?? []
+function settleRow(items: ThreadItem[], idx: number, live: UserItem): ThreadItem[] {
   const settled = { ...live, steer: undefined, steeredIn: true }
-  const inPlace = live.steer === 'folding' && landsAtFold(s, sid)
-  return inPlace ? replaceAt(items, idx, settled) : moveToEnd(items, idx, settled)
+  return live.steer === 'folding' ? replaceAt(items, idx, settled) : moveToEnd(items, idx, settled)
 }
 
 export function settleSteerRow(s: State, sid: string, clientMsgId: string): Partial<State> {
@@ -80,7 +80,7 @@ export function settleSteerRow(s: State, sid: string, clientMsgId: string): Part
   log('settleSteerRow', { sid, clientMsgId, moved: !!live })
   const { [clientMsgId]: _pay, ...payloads } = s.steerPayloads[sid] ?? {}
   return {
-    threads: live ? { ...s.threads, [sid]: settleRow(s, sid, idx, live) } : s.threads,
+    threads: live ? { ...s.threads, [sid]: settleRow(items, idx, live) } : s.threads,
     steerPayloads: { ...s.steerPayloads, [sid]: payloads },
     ...(live ? requestRise(s, sid, clientMsgId) : {})
   }
@@ -125,9 +125,8 @@ export function beginSteerFold(s: State, sid: string, clientMsgId: string): Part
   log('beginSteerFold', { sid, clientMsgId })
   const { [clientMsgId]: _pay, ...payloads } = s.steerPayloads[sid] ?? {}
   const folding = { ...row, steer: 'folding' as const }
-  const move = landsAtFold(s, sid)
   return {
-    threads: { ...s.threads, [sid]: move ? moveToEnd(items, idx, folding) : replaceAt(items, idx, folding) },
+    threads: { ...s.threads, [sid]: moveToEnd(items, idx, folding) },
     steerPayloads: { ...s.steerPayloads, [sid]: payloads }
   }
 }

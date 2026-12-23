@@ -18,6 +18,14 @@ const FORCE_PUSH = String.raw`push\b${REST}\s(?:--force(?:-with-lease|-if-includ
 const METHOD = String.raw`(?:-X\s*|--request[=\s]\s*|--method[=\s]\s*)['"]?(?:POST|PUT|DELETE|PATCH|post|put|delete|patch)\b`
 const BODY = String.raw`(?:-d|--data\S*|-F|--form|-T|--upload-file|--post-data|--post-file)\b`
 
+const HOME = String.raw`(?:~|\$\{?HOME\}?|(?:/\w|\w:)?/(?:Users|home)/[^/\s]+|/root)["']?`
+const NOT_PRIVATE = String.raw`known_hosts|authorized_keys|allowed_signers|config\b|[^\s"']*\.pub${END}`
+const NOT_READ = String.raw`(?<!(?:(?<![\w.])(?:ssh|scp)(?=\s)[^;&|\n]*\s-i|>)\s{0,3}["']?)`
+const SECRET = String.raw`(?<=[\s"'<])(?=${HOME}/\.)${NOT_READ}${HOME}/(?:\.ssh(?:/(?!${NOT_PRIVATE})|${END})|\.aws(?:/(?:credentials|\*)|/?${END}))`
+const PATTERN_ARG = String.raw`(?:[ \t]+-\S+(?:[ \t]+[^-\s;&|]\S*)?)*[ \t]+(?:'[^']*'|"[^"]*"|[^-\s"']\S*)`
+const COPIED_TO = String.raw`[^\s;&|)]*[ \t]+(?!\d?>|#)[^\s;&|]`
+const EXTRACTS = String.raw`\s+-?\w*x|${REST}\s(?:-\w*x|--extract\b)`
+
 const SHELL_RULES: ReadonlyArray<readonly [RegExp, DangerKind]> = [
   [at(String.raw`dd|mkfs(?:\.\w+)?`), 'overwrites-disk'],
   [at('curl|wget', `${PIPE}${LEAD}(?:\\S*/)?(?:sh|bash|zsh)${END}`), 'runs-downloaded-code'],
@@ -32,10 +40,17 @@ const SHELL_RULES: ReadonlyArray<readonly [RegExp, DangerKind]> = [
   [at('kill'), 'stops-processes'],
   [at('chmod', String.raw`${REST}\s(?:-[a-zA-Z]*R[a-zA-Z]*|--recursive)\b`), 'changes-permissions'],
   [at('sudo|doas'), 'runs-as-root'],
+  [at('security', String.raw`${OPTS}\s+(?:find-(?:generic|internet)-password|dump-keychain)\b`), 'reads-secrets'],
+  [at('cat|bat|less|more|head|tail|strings|base64|xxd|pbcopy|nc|zip', `${REST}${SECRET}`), 'reads-secrets'],
+  [at('tar', `(?!${EXTRACTS})${REST}${SECRET}`), 'reads-secrets'],
+  [at('grep|rg|sed|awk', `${PATTERN_ARG}${REST}${SECRET}`), 'reads-secrets'],
+  [at('cp|scp|rsync', `${REST}${SECRET}${COPIED_TO}`), 'reads-secrets'],
   [FETCH, 'egress']
 ]
 
 const flatten = (command: string): string => command.replace(/\\\r?\n/g, ' ')
+
+export const shellCommand = { at, flatten, opts: OPTS, rest: REST, gitOpts: GIT }
 
 export function shellDanger(command: string): DangerKind | undefined {
   const flat = flatten(command)

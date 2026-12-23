@@ -41,7 +41,7 @@ export type ModelId = string
 
 export const DEFAULT_MODEL: ModelId = 'default'
 
-export type EffortLevel = 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra'
+export type EffortLevel = 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | 'persistent'
 
 export interface SupportedModel {
   value: ModelId
@@ -49,6 +49,8 @@ export interface SupportedModel {
   displayName: string
   description: string
   displayVersion?: string
+  shortLabel?: string
+  isDefault?: boolean
   supportsEffort?: boolean
   supportedEffortLevels?: EffortLevel[]
   supportsAdaptiveThinking?: boolean
@@ -86,11 +88,13 @@ export function modelLabelFromRaw(raw: string): string {
   const base = raw.replace('[1m]', '').replace(/-\d{8}$/, '')
   const suffix = raw.includes('[1m]') ? ' (1M context)' : ''
   const FAMILY: Record<string, string> = {
+    'claude-opus-5-6': 'Opus 5.6',
     'claude-opus-5-5': 'Opus 5.5',
     'claude-opus-5': 'Opus 5',
     'claude-opus-4-8': 'Opus 4.8',
     'claude-opus-4-7': 'Opus 4.7',
     'claude-opus-4-6': 'Opus 4.6',
+    'claude-sonnet-5-6': 'Sonnet 5.6',
     'claude-sonnet-5-5': 'Sonnet 5.5',
     'claude-sonnet-5': 'Sonnet 5',
     'claude-sonnet-4-6': 'Sonnet 4.6',
@@ -112,4 +116,6 @@ export function modelLabelFromRaw(raw: string): string {
   return label ? label + suffix : raw
 }
 
-export type ThinkingMode = 'low' | 'medium' | 'high' | 'extra' | 'max' | 'ultra'
+export type ThinkingMode = 'low' | 'medium' | 'high' | 'extra' | 'max' | 'ultra' | 'persistent'
+export type RunOnlyEffort = Extract<ThinkingMode, 'max' | 'ultra' | 'persistent'>
+export const isRunOnlyEffort = (t: string | null | undefined): t is RunOnlyEffort => t === 'max' || t === 'ultra' || t === 'persistent'

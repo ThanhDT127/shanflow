@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { join } from 'path'
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, rmSync, statSync } from 'fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'fs'
 import type { FileChange, TimelineGloss, TimelinePoint, TimelinePointFile } from '@shared/protocol'
 import { atomicWriteSync } from '../platform/atomic-write'
 import { logger } from '../platform/logger'
+import { readRange, readStoredPoints, summarize, type StoredPoint } from './timeline-file'
 
 const tmlog = logger('timeline-store')
 
@@ -21,12 +22,6 @@ export interface TimelinePointSummary extends Omit<TimelinePointRecord, 'files'>
   files: Array<Omit<FileChange, 'hunks'>>
 }
 
-interface StoredPoint {
-  point: TimelinePointSummary
-  offset: number
-  length: number
-}
-
 const EMPTY_GLOSS: TimelineGloss = { state: 'none' }
 
 const GLOSS_FLUSH_MS = 100
@@ -35,13 +30,18 @@ const RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 
 const REPRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000
 
-const NEWLINE = 0x0a
+const MAX_FILE_BYTES = 50 * 1024 * 1024
+
+const TRIM_TO_BYTES = 30 * 1024 * 1024
+
+const CAP_RETRY_MS = 60_000
 
 export class TimelineStore {
   private readonly points = new Map<string, StoredPoint[]>()
   private readonly glosses = new Map<string, Record<string, TimelineGloss>>()
   private readonly glossFlushTimers = new Map<string, NodeJS.Timeout>()
   private readonly prunedAt = new Map<string, number>()
+  private readonly capRetryAt = new Map<string, number>()
 
   public constructor(private readonly dir: string) {}
 
@@ -55,7 +55,9 @@ export class TimelineStore {
       const path = this.pointsPath(projectId)
       const offset = existsSync(path) ? statSync(path).size : 0
       appendFileSync(path, line + '\n', 'utf8')
-      points.push({ point: summarize(record), offset, length: Buffer.byteLength(line) })
+      const length = Buffer.byteLength(line)
+      points.push({ point: summarize(record), offset, length })
+      this.capSize(projectId, points, offset + length + 1)
     } catch (err) {
       tmlog.error(`append failed for project ${projectId}:`, err)
     }
@@ -163,28 +165,28 @@ export class TimelineStore {
     if (cached) return cached
     cached = this.readPoints(projectId)
     this.prune(projectId, cached)
+    this.capSize(projectId, cached, this.fileSize(projectId))
     this.points.set(projectId, cached)
     return cached
   }
 
-  private readPoints(projectId: string): StoredPoint[] {
-    const out: StoredPoint[] = []
-    let buf: Buffer
+    private readPoints(projectId: string): StoredPoint[] {
+    const path = this.pointsPath(projectId)
     try {
-      if (!existsSync(this.pointsPath(projectId))) return out
-      buf = readFileSync(this.pointsPath(projectId))
+      return existsSync(path) ? readStoredPoints(path, MAX_FILE_BYTES, TRIM_TO_BYTES) : []
     } catch (err) {
       tmlog.error(`read failed for project ${projectId}:`, err)
-      return out
+      return []
     }
-    for (let start = 0; start < buf.length; ) {
-      const nl = buf.indexOf(NEWLINE, start)
-      const end = nl < 0 ? buf.length : nl
-      const stored = parseLine(buf, start, end)
-      if (stored) out.push(stored)
-      start = end + 1
+  }
+
+
+  private fileSize(projectId: string): number {
+    try {
+      return statSync(this.pointsPath(projectId)).size
+    } catch {
+      return 0
     }
-    return out
   }
 
   private prune(projectId: string, points: StoredPoint[]): void {
@@ -192,12 +194,27 @@ export class TimelineStore {
     const cutoff = Date.now() - RETENTION_MS
     const firstKept = points.findIndex((p) => p.point.at >= cutoff)
     const pruned = firstKept < 0 ? points.length : firstKept
-    if (pruned === 0) return
-    const start = points[pruned]?.offset ?? Infinity
-    points.splice(0, pruned)
-    tmlog.debug(`pruned ${pruned} aged points for project ${projectId}`)
-    if (this.rewriteTail(projectId, start)) for (const p of points) p.offset -= start
+    if (pruned > 0 && this.dropFront(projectId, points, pruned))
+      tmlog.debug(`pruned ${pruned} aged points for project ${projectId}`)
+  }
+
+  private capSize(projectId: string, points: StoredPoint[], size: number): void {
+    if (size <= MAX_FILE_BYTES || Date.now() < (this.capRetryAt.get(projectId) ?? 0)) return
+    const keep = points.findIndex((p) => size - p.offset <= TRIM_TO_BYTES)
+    const drop = keep < 0 ? Math.max(points.length - 1, 0) : keep
+    if (this.dropFront(projectId, points, drop)) {
+      this.capRetryAt.delete(projectId)
+      tmlog.warn(`timeline for ${projectId} over ${MAX_FILE_BYTES} bytes: dropped its ${drop} oldest points`)
+    } else this.capRetryAt.set(projectId, Date.now() + CAP_RETRY_MS)
+  }
+
+  private dropFront(projectId: string, points: StoredPoint[], count: number): boolean {
+    const start = points[count]?.offset ?? Infinity
+    if (start === 0 || !this.rewriteTail(projectId, start)) return false
+    points.splice(0, count)
+    for (const p of points) p.offset -= start
     this.pruneGlosses(projectId, points)
+    return true
   }
 
   private rewriteTail(projectId: string, start: number): boolean {
@@ -238,29 +255,4 @@ export class TimelineStore {
     this.glosses.set(projectId, cached)
     return cached
   }
-}
-
-function summarize(record: TimelinePointRecord): TimelinePointSummary {
-  return { ...record, files: record.files.map(({ hunks: _hunks, ...file }) => file) }
-}
-
-function parseLine(buf: Buffer, start: number, end: number): StoredPoint | undefined {
-  const line = buf.toString('utf8', start, end)
-  if (!line.trim()) return undefined
-  try {
-    return { point: summarize(JSON.parse(line) as TimelinePointRecord), offset: start, length: end - start }
-  } catch {
-    return undefined
-  }
-}
-
-function readRange(path: string, offset: number, length: number): Buffer {
-  const buf = Buffer.alloc(length)
-  const fd = openSync(path, 'r')
-  try {
-    readSync(fd, buf, 0, length, offset)
-  } finally {
-    closeSync(fd)
-  }
-  return buf
 }

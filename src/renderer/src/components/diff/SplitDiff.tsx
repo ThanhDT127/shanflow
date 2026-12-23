@@ -7,7 +7,6 @@ import { useVirtualRows } from '../lib/useRowWindow'
 import { selectSplitSide } from './splitSelect'
 import { useHighlightReady } from '../../fileviewer/highlight'
 import type { LineRange } from '../../fileviewer/fileFind'
-import { HunkKeepBox, hunkOrdinals, type HunkKeep } from './HunkKeepBox'
 import { intralineRanges } from './intraline'
 
 export interface SplitFind {
@@ -53,7 +52,6 @@ export function SplitDiff({
   lang = 'plain',
   scrollRef,
   flashRow,
-  hunkKeep,
   find,
   intraline = false,
   wrap = false,
@@ -64,7 +62,6 @@ export function SplitDiff({
   lang?: string | undefined
   scrollRef?: RefObject<HTMLElement | null> | undefined
   flashRow?: number | undefined
-  hunkKeep?: HunkKeep | undefined
   find?: SplitFind | undefined
   intraline?: boolean
   wrap?: boolean
@@ -73,10 +70,6 @@ export function SplitDiff({
   const highlightReady = useHighlightReady()
   const rows = useMemo(() => splitRows ?? toSplitRows(hunks), [splitRows, hunks])
   const tok = useMemo(() => makeLineTokenizer(lang, highlightReady), [lang, highlightReady])
-  const hunkOrd = useMemo(
-    () => (hunkKeep ? hunkOrdinals(rows, (r) => r.kind === 'hunk') : []),
-    [rows, hunkKeep]
-  )
   const emph = useMemo(() => {
     if (!intraline) return undefined
     const m = new Map<number, { del: LineRange[]; add: LineRange[] }>()
@@ -122,7 +115,7 @@ export function SplitDiff({
     return (
       <div className="diff split" onMouseDown={selectSplitSide}>
         {rows.map((r, i) => (
-          <WrapRow key={i} r={r} i={i} flashRow={flashRow} hunkKeep={hunkKeep} hunkOrd={hunkOrd} tok={tok} find={find} emph={emph} />
+          <WrapRow key={i} r={r} i={i} flashRow={flashRow} tok={tok} find={find} emph={emph} />
         ))}
       </div>
     )
@@ -138,16 +131,10 @@ export function SplitDiff({
           const i = lo + k
           const flash = i === flashRow ? ' chg-flash' : ''
           if (r.kind === 'hunk') {
-            const out = hunkKeep?.isOut(hunkOrd[i]!) ?? false
             return (
-              <div className={`ln hh${flash}${hunkKeep && out ? ' out' : ''}`} key={i} data-row={i}>
+              <div className={`ln hh${flash}`} key={i} data-row={i}>
                 {col === 'l' ? (
-                  <div className="txt full">
-                    {hunkKeep && (
-                      <HunkKeepBox out={out} onToggle={() => hunkKeep.toggle(hunkOrd[i]!)} />
-                    )}
-                    {r.text}
-                  </div>
+                  <div className="txt full">{r.text}</div>
                 ) : (
                   <div className="txt full">{' '}</div>
                 )}
@@ -197,8 +184,6 @@ function WrapRow({
   r,
   i,
   flashRow,
-  hunkKeep,
-  hunkOrd,
   tok,
   find,
   emph
@@ -206,21 +191,15 @@ function WrapRow({
   r: SplitRow
   i: number
   flashRow?: number | undefined
-  hunkKeep?: HunkKeep | undefined
-  hunkOrd: number[]
   tok: (text: string) => Line
   find?: SplitFind | undefined
   emph?: Map<number, { del: LineRange[]; add: LineRange[] }> | undefined
 }): React.JSX.Element {
   const flash = i === flashRow ? ' chg-flash' : ''
   if (r.kind === 'hunk') {
-    const out = hunkKeep?.isOut(hunkOrd[i]!) ?? false
     return (
-      <div className={`ln hh${flash}${hunkKeep && out ? ' out' : ''}`} data-row={i}>
-        <div className="txt full">
-          {hunkKeep && <HunkKeepBox out={out} onToggle={() => hunkKeep.toggle(hunkOrd[i]!)} />}
-          {r.text}
-        </div>
+      <div className={`ln hh${flash}`} data-row={i}>
+        <div className="txt full">{r.text}</div>
       </div>
     )
   }

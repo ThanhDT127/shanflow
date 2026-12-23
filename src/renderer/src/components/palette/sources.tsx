@@ -34,14 +34,15 @@ export function sessionSources(s: AppState, now: number): { waiting: Row[]; rece
       since: s.localStatusAt[x.id] ?? x.lastActiveAt,
       ask: asks[x.id]
     }))
+  const projectName = new Map<string, string>(s.projects.map((p) => [p.id, p.name]))
+  const projectOf = new Map<string, string>(s.sessions.map((x) => [x.id, x.projectId]))
   const toRow = (r: RecentRow): Row => {
     const need = NEED[r.status]
-    const session = s.sessions.find((x) => x.id === r.id)!
     return {
       id: `sess-${r.id}`,
       label: r.title,
       glyph: rosterGlyph(r.status, r.unseen, r.offline),
-      also: s.projects.find((p) => p.id === session.projectId)?.name,
+      also: projectName.get(projectOf.get(r.id)!),
       tip: need ? getT()('chrome.palette.needsYou', { need: getT()(need), age: recentAge(r.since, now) }) : recentTip(r),
       run: () => openRevealed(r.id)
     }

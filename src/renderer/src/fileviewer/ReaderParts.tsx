@@ -52,7 +52,7 @@ export function ReaderBody({
   imageTools?: boolean | undefined
   onOpenWindow: () => void
 }): React.JSX.Element {
-  const { content, path, raw, preview, rk, bodyRef, find, isCode, wrap, toggleWrap, canWrap, stale } = reader
+  const { content, path, raw, preview, rk, bodyRef, find, canFind, lineFind, wrap, toggleWrap, canWrap, stale } = reader
   const t = useT()
   const [menu, setMenu] = useState<MenuPos | null>(null)
   const git = useGitLines(path, stale ? undefined : content)
@@ -62,7 +62,7 @@ export function ReaderBody({
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
     if (picture && image.key(e)) return
-    if (isCode) readerFindKey(e, find)
+    if (canFind) readerFindKey(e, find)
     if (e.defaultPrevented || zoom === 1 || !isActualSize(e)) return
     e.preventDefault()
     resetZoom()
@@ -94,14 +94,16 @@ export function ReaderBody({
         }}
       >
         {find.open && (
-          <FileFindBar
-            query={find.query}
-            count={find.count}
-            onQuery={find.setQuery}
-            onNext={find.next}
-            onPrev={find.prev}
-            onClose={find.close}
-          />
+          <div className="glance-find-pin">
+            <FileFindBar
+              query={find.query}
+              count={find.count}
+              onQuery={find.setQuery}
+              onNext={find.next}
+              onPrev={find.prev}
+              onClose={find.close}
+            />
+          </div>
         )}
         <div className="glance-zoom" style={zoomStyle}>
           <FileBody
@@ -111,7 +113,7 @@ export function ReaderBody({
             preview={preview}
             wrap={wrap}
             scrollRef={bodyRef}
-            find={isCode ? { byLine: find.byLine, activeLine: find.activeLine } : undefined}
+            find={lineFind ? { byLine: find.byLine, activeLine: find.activeLine } : undefined}
             onOpenWindow={onOpenWindow}
             noVirtual={zoom !== 1}
             git={git}

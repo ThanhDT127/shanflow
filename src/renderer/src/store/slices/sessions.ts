@@ -1,5 +1,4 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ConversationTag } from '@shared/conversation-ref'
 import type {
   AgentEngine,
   AtRiskEntry,
@@ -10,13 +9,13 @@ import type {
   Session,
   SessionStatus,
   SubAgentMeta,
-  TimelineGloss,
-  WorktreeCloseAction
+  TimelineGloss
 } from '@shared/protocol'
 import type { ComposerDoc, HeldFile, State, ThreadItem, View } from '../types'
 import type { StoreApi } from 'zustand'
 import type { HistoryGap } from '../thread-reconcile'
 import { forgetSessions } from '../forget-sessions'
+import { nestedUnder } from '../nesting'
 import { trace } from '../../components/lib/trace'
 import type { Slice, StoreSet } from './kit'
 import { historyActions, type HistoryState } from './session-history'
@@ -35,7 +34,7 @@ const log = trace('store')
 
 export interface NewCaps {
   projectId: string
-  skills?: string[] | undefined
+  skillsOff?: string[] | undefined
   mcpOff: string[]
 }
 
@@ -73,7 +72,7 @@ export interface SessionsSlice {
   exportSession(id: string): Promise<void>
   archiveSession(id: string): Promise<void>
   restoreSession(id: string): Promise<void>
-  deleteSession(id: string, worktree?: WorktreeCloseAction): Promise<void>
+  deleteSessions(ids: string[], withWorktrees?: boolean): Promise<void>
   repairSession(id: string): Promise<number>
   openNew(): void
   openHistory(): void
@@ -96,7 +95,6 @@ export interface SessionsSlice {
       held?: HeldFile[] | undefined
       doc?: ComposerDoc | undefined
       engine?: AgentEngine | undefined
-      conversations?: ConversationTag[] | undefined
     }
   ): Promise<void>
   warmNewSession(projectId: string): void
@@ -181,7 +179,7 @@ export const createSessionsSlice: Slice<SessionsSlice> = (set, get, store) => ({
     await api.archiveSession(id)
     const archivedAt = Date.now()
     forgetSessions(set, get, ids, (s) => ({
-      archivedSessions: [...s.archivedSessions, ...family.map((x) => ({ ...x, archived: true, archivedAt }))]
+      archivedSessions: [...s.archivedSessions.filter((x) => !ids.has(x.id)), ...family.map((x) => ({ ...x, archived: true, archivedAt }))]
     }))
   },
 
@@ -200,11 +198,10 @@ export const createSessionsSlice: Slice<SessionsSlice> = (set, get, store) => ({
     })
   },
 
-  async deleteSession(id, worktree) {
-    await api.deleteSession(id, worktree)
-    forgetSessions(set, get, new Set([id]), (s) => ({
-      archivedSessions: s.archivedSessions.filter((x) => x.id !== id)
-    }))
+  async deleteSessions(ids, withWorktrees = false) {
+    const gone = new Set<string>([...ids, ...nestedUnder(get(), ids).map((x) => x.id)])
+    await api.deleteSessions(ids, withWorktrees)
+    forgetSessions(set, get, gone, (s) => ({ archivedSessions: s.archivedSessions.filter((x) => !gone.has(x.id)) }))
   },
 
   openNew() {
@@ -227,7 +224,7 @@ export const createSessionsSlice: Slice<SessionsSlice> = (set, get, store) => ({
   applyBurnRoster: (roster) => applyBurnRosterImpl(set, roster),
   applyWarmth: (warmSessionIds) => applyWarmthImpl(set, get, warmSessionIds),
   refreshSessions: () => refreshSessionsImpl(set, get),
-  warmNewSession: (projectId) => warmNewSessionImpl(projectId, get().newOpts),
+  warmNewSession: (projectId) => warmNewSessionImpl(projectId, get),
   adoptTitleFromPrompt: (id, text) => adoptTitleFromPromptImpl(set, id, text),
   startSession: (projectId, prompt, opts) => startSessionImpl(set, get, { projectId, prompt, opts }),
   forkBefore: (sessionId, itemId, engine) => forkBeforeImpl(set, get, { id: sessionId, itemId }, engine),

@@ -43,6 +43,61 @@ const RULES: WarningRule[] = [
     namePrefixes: ['1password']
   },
   {
+    warning: 'moves-money',
+    ids: [
+      'com.ledger.live',
+      'io.trezor.trezorsuite',
+      'io.atomicwallet',
+      'org.bitcoinfoundation.bitcoin-qt',
+      'com.sparrowwallet.sparrow',
+      'org.monero-project.monero-wallet-gui',
+      'com.binance.binancedesktop',
+      'exodus.exe',
+      'ledger live.exe',
+      'ledger wallet.exe',
+      'trezor suite.exe',
+      'atomic wallet.exe',
+      'bitcoin-qt.exe',
+      'sparrow.exe',
+      'monero-wallet-gui.exe',
+      'binance.exe',
+      'okx.exe'
+    ],
+    idPrefixes: ['electrum-'],
+    names: ['exodus', 'ledger live', 'ledger wallet', 'trezor suite', 'atomic wallet', 'bitcoin core', 'bitcoin-qt', 'sparrow', 'electrum', 'monero-wallet-gui', 'binance', 'coinbase', 'okx', 'kraken', 'kraken desktop']
+  },
+  {
+    warning: 'sign-in-codes',
+    ids: ['io.ente.auth.mac', 'com.yubico.yubioath', 'ente auth.exe', 'ente_auth.exe', 'yubico authenticator.exe', 'authy desktop.exe'],
+    names: ['ente auth', 'yubico authenticator', 'authy', 'authy desktop', 'google authenticator', 'microsoft authenticator', 'proton authenticator', 'step two']
+  },
+  {
+    warning: 'signed-in-sites',
+    ids: [
+      'company.thebrowser.browser',
+      'company.thebrowser.dia',
+      'org.chromium.chromium',
+      'app.zen-browser.zen',
+      'com.kagi.kagimacos',
+      'com.duckduckgo.macos.browser',
+      'ai.perplexity.comet',
+      'com.openai.atlas',
+      'chrome.exe',
+      'msedge.exe',
+      'brave.exe',
+      'firefox.exe',
+      'arc.exe',
+      'opera.exe',
+      'vivaldi.exe',
+      'zen.exe',
+      'duckduckgo.exe',
+      'comet.exe'
+    ],
+    idPrefixes: ['com.apple.safari', 'com.google.chrome', 'com.microsoft.edgemac', 'com.brave.browser', 'org.mozilla.firefox', 'com.operasoftware.opera', 'com.vivaldi.vivaldi'],
+    names: ['safari', 'chromium', 'firefox', 'arc', 'dia', 'opera', 'vivaldi', 'zen', 'zen browser', 'orion', 'duckduckgo', 'comet', 'chatgpt atlas'],
+    namePrefixes: ['google chrome', 'microsoft edge', 'brave browser']
+  },
+  {
     warning: 'system-settings',
     ids: ['com.apple.systempreferences', 'systemsettings.exe', 'control.exe', 'regedit.exe'],
     names: ['system settings', 'system preferences', 'settings', 'control panel', 'registry editor']

@@ -11,6 +11,7 @@ export const organizationCommands: { [K in keyof (WorktreeApi & GroupApi & Works
   changedFileCount: command('changedFileCount'),
   moveToWorktree: command('moveToWorktree'),
   removeWorktree: command('removeWorktree'),
+  deletableWorktrees: command('deletableWorktrees'),
 
   listGroups: command('listGroups'),
   createGroup: command('createGroup'),

@@ -9,7 +9,7 @@ import { useT } from '../../i18n'
 import { trace } from '../lib/trace'
 import { THEMES } from './options'
 import { LanguageRow } from './LanguageRow'
-import { HistorySyncRow } from './HistorySyncRow'
+import { DictationRows } from './DictationRows'
 import { richT } from '../../i18n/rich'
 import { CascadeNote, ContrastSlider, PxField, SettingRow, TsizeSlider } from './controls'
 import { Segmented, Switch } from '../controls'
@@ -48,6 +48,10 @@ export function GeneralPanel() {
   const setShowOutsideWorktrees = useStore((s) => s.setShowOutsideWorktrees)
   const suggestNextSteps = useStore((s) => s.suggestNextSteps)
   const setSuggestNextSteps = useStore((s) => s.setSuggestNextSteps)
+  const autoContinueAtReset = useStore((s) => s.autoContinueAtReset)
+  const setAutoContinueAtReset = useStore((s) => s.setAutoContinueAtReset)
+  const updateAutomatically = useStore((s) => s.updateAutomatically)
+  const setUpdateAutomatically = useStore((s) => s.setUpdateAutomatically)
 
   const write = <T,>(key: string, value: T, apply: (v: T) => void): void => {
     log('write', { scope: 'app', key, value })
@@ -57,8 +61,6 @@ export function GeneralPanel() {
   return (
     <>
       <LanguageRow />
-
-      <HistorySyncRow />
 
       <SettingRow label={t('settings.general.theme.label')} teach={t('settings.general.theme.teach')}>
         <Segmented
@@ -209,7 +211,16 @@ export function GeneralPanel() {
         />
       </SettingRow>
 
+      <SettingRow label={t('settings.general.autoContinue.label')} teach={t('settings.general.autoContinue.teach')}>
+        <Switch
+          ariaLabel={t('settings.general.autoContinue.label')}
+          on={autoContinueAtReset}
+          onChange={(v) => write('autoContinueAtReset', v, setAutoContinueAtReset)}
+        />
+      </SettingRow>
+
       <SettingRow label={t('settings.general.notifyNeeds.label')} teach={t('settings.general.notifyNeeds.teach')}>
+
         <Switch
           ariaLabel={t('settings.general.notifyNeeds.label')}
           on={notifyOnNeedsYou}
@@ -224,6 +235,16 @@ export function GeneralPanel() {
           onChange={(v) => write('notifyOnTurnEnd', v, setNotifyOnTurnEnd)}
         />
       </SettingRow>
+
+      <SettingRow label={t('settings.general.autoUpdate.label')} teach={t('settings.general.autoUpdate.teach')}>
+        <Switch
+          ariaLabel={t('settings.general.autoUpdate.label')}
+          on={updateAutomatically}
+          onChange={(v) => write('updateAutomatically', v, setUpdateAutomatically)}
+        />
+      </SettingRow>
+
+      <DictationRows />
 
       <CascadeNote>
         {richT(t, 'settings.general.cascade.body', { head: <b>{t('settings.general.cascade.head')}</b> })}

@@ -1,10 +1,13 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ScheduleCoreRef } from '../schedule/schedule-core'
+import type { BoardCoreRef } from '../board/board-core'
 import type { ScheduleGate } from '../schedule/schedule-gate'
 import type { AgentEvent, AgentQuestion, ElicitationAnswer, ScheduleNote } from '@shared/protocol'
 import type { McpElicitationRequest, PermissionOutcome, ToolPermissionRequest, UserInputAsk } from '../../ports'
 import type { StatusFacts } from '../status/status-authority'
 import type { AsyncQuestions } from '../gates/async-questions'
+import type { CardGrants } from '../gates/card-grants'
+import type { ExtensionAskGate } from '../gates/extension-ask'
 import type { CrossSessionSends } from '../messaging/cross-session-tools'
 import type { OwnQueued } from '../messaging/queue-view'
 import type { TurnEvents } from './turn-events'
@@ -27,6 +30,8 @@ export interface TurnGates {
   dropHeldGates(sessionId: string): void
   readonly schedules: Pick<ScheduleGate, 'open'>
   note(sessionId: string, note: ScheduleNote): void
+  readonly cardGrants?: Pick<CardGrants, 'revokeServer'>
+  readonly extensionAsks?: Pick<ExtensionAskGate, 'ask' | 'connected' | 'dismiss' | 'forget'>
 }
 
 export interface AgentMessaging extends CrossSessionSends {
@@ -40,6 +45,7 @@ export interface AgentMessaging extends CrossSessionSends {
 export interface TurnSeams {
   emit(event: AgentEvent): void
   schedules?: ScheduleCoreRef
+  board?: BoardCoreRef
   gates: TurnGates
   messaging: AgentMessaging
   events: TurnEvents

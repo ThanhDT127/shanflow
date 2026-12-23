@@ -44,7 +44,7 @@ function AnswerFoot({ sessionId, asideId, entry }: { sessionId: string; asideId:
   const openMagnify = useStore((s) => s.openMagnify)
   const said = [
     entry.stopped && t('thread.notice.stopped'),
-    entry.tokens && t('thread.thinking.tokens', { tokens: fmtAsideCost(entry.tokens) })
+    entry.tokens && t('thread.thinking.tokens', { count: entry.tokens, tokens: fmtAsideCost(entry.tokens) })
   ]
     .filter(Boolean)
     .join(' · ')
@@ -57,7 +57,7 @@ function AnswerFoot({ sessionId, asideId, entry }: { sessionId: string; asideId:
       )}
       {entry.answer && (
         <span className="tail-acts">
-          <IconCopyButton className="tail-act" label={t('thread.question.copyAnswer')} tip={t('thread.question.copyAnswer')} getText={() => entry.answer!} />
+          <IconCopyButton className="tail-act" label={t('thread.question.copyAnswer')} tip={t('thread.question.copyAnswer')} getText={() => entry.answer!} markdown />
         </span>
       )}
       {entry.answer && (
@@ -86,7 +86,11 @@ function Settled({ sessionId, aside, entry, last }: { sessionId: string; aside: 
   if (entry.failed)
     return (
       <div className="aside-err">
-        {t('thread.aside.couldntAnswer')}
+        {entry.reason === 'refused'
+          ? t('thread.aside.refused', { tools: entry.refused?.join(', ') ?? '' })
+          : entry.reason && entry.reason !== 'no-answer'
+            ? t(`thread.aside.${entry.reason}`)
+            : t('thread.aside.couldntAnswer')}
         {last && (
           <button type="button" className="retry" onClick={() => retry(sessionId, aside.id)}>
             {t('thread.computer.button.tryAgain')}

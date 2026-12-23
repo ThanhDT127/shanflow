@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { NearLimitWarning, PlanUsage, PlanUsageBucket } from '@shared/protocol'
+import type { NearLimitWarning, PlanUsage } from '@shared/protocol'
+import { planWindows, type PlanWindow } from '@shared/plan-windows'
 import type { PlanAccount } from '../../ports/near-limit-ledger'
 import { logger } from '../../platform/logger'
 import { resetIso } from './near-limit-walls'
@@ -8,28 +9,6 @@ import type { LimitReading, LimitReadingBatch, PlanWall } from './limit-reading'
 const nlog = logger('near-limit')
 
 const WALL_WINDOWS: ReadonlySet<string> = new Set(['five_hour', 'seven_day', 'seven_day_opus', 'seven_day_sonnet'])
-
-interface PlanWindow {
-  windowId: string
-  modelLabel?: string
-  bucket: PlanUsageBucket
-}
-
-function windowsOf(usage: PlanUsage): PlanWindow[] {
-  const accountWide: Array<[string, PlanUsageBucket | null]> = [['five_hour', usage.fiveHour], ['seven_day', usage.sevenDay]]
-  const perModel = [
-    ...(usage.sevenDayOpus ? [{ label: 'Opus', ...usage.sevenDayOpus }] : []),
-    ...(usage.sevenDaySonnet ? [{ label: 'Sonnet', ...usage.sevenDaySonnet }] : []),
-    ...(usage.modelScoped ?? [])
-  ]
-  const byModel = new Map<string, PlanWindow>()
-  for (const { label, ...bucket } of perModel) {
-    const windowId = `seven_day_${label.toLowerCase()}`
-    byModel.set(windowId, { windowId, modelLabel: label, bucket })
-  }
-  const windows = accountWide.flatMap(([windowId, bucket]) => (bucket ? [{ windowId, bucket }] : []))
-  return [...windows, ...byModel.values()]
-}
 
 function readingOf(w: PlanWindow, account: PlanAccount): LimitReading {
   const verified = w.modelLabel === undefined ? account.extraUsage : undefined
@@ -44,7 +23,7 @@ function readingOf(w: PlanWindow, account: PlanAccount): LimitReading {
 }
 
 export function claudeBatch(usage: PlanUsage, account: PlanAccount): LimitReadingBatch {
-  return { engine: 'claude', plan: account.plan, readings: windowsOf(usage).map((w) => readingOf(w, account)) }
+  return { engine: 'claude', plan: account.plan, readings: planWindows(usage).map((w) => readingOf(w, account)) }
 }
 
 export function claudeWall(

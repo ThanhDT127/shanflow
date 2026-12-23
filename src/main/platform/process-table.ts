@@ -18,7 +18,7 @@ export interface ProcessTable {
 const PS_ARGS = ['-A', '-o', 'pid=,ppid=,pgid=,lstart=,command=']
 const PS_ROW = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\w{3}\s+\w{3}\s+\d{1,2}\s+\d{1,2}:\d{2}:\d{2}\s+\d{4})\s+(.*)$/
 const CIM_SCRIPT =
-  "Get-CimInstance Win32_Process | Where-Object CreationDate | ForEach-Object { \"$($_.ProcessId)`t$($_.ParentProcessId)`t$($_.CreationDate.ToUniversalTime().ToString('o'))`t$($_.CommandLine)\" }"
+  "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process | Where-Object CreationDate | ForEach-Object { \"$($_.ProcessId)`t$($_.ParentProcessId)`t$($_.CreationDate.ToUniversalTime().ToString('o'))`t$($_.CommandLine -replace '\\s+', ' ')\" }"
 const MAX_BUFFER = 16 * 1024 * 1024
 
 const execFileAsync = promisify(execFile)

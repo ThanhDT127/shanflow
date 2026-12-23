@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { clipboard, nativeImage } from 'electron'
-import type { AgentEngine, ContextFilters, IsolationSetup, OptionOverrides, SessionSetup, UsageFilters, WorktreeCloseAction } from '@shared/protocol'
+import type { AgentEngine, ContextFilters, IsolationSetup, OptionOverrides, SessionSetup, UsageFilters } from '@shared/protocol'
 import type { HandlerContext, HandlersFor } from '../handler-context'
 import { nearLimitRoster } from '../../session/plan/near-limit-roster'
 
@@ -15,6 +15,8 @@ export function sessionHandlers(
   | 'rewindSession'
   | 'previewRewindFiles'
   | 'warmNewSession'
+  | 'warmSession'
+  | 'warmNewThread'
   | 'getHistory'
   | 'getSubAgentRuns'
   | 'getSubAgentMeta'
@@ -40,11 +42,11 @@ export function sessionHandlers(
   | 'archiveSession'
   | 'unarchiveSession'
   | 'listArchivedSessions'
-  | 'deleteSession'
+  | 'deleteSessions'
   | 'moveSession'
 > {
   return {
-    listSessions: () => ctx.manager.listSessions(),
+    listSessions: (open?: string) => ctx.manager.listSessions(open),
     listRunning: () => ctx.manager.listRunning(),
     createSession: (projectId: string, title?: string, isolation?: IsolationSetup, setup?: SessionSetup) =>
       ctx.manager.createSession(projectId, title, isolation, setup),
@@ -62,8 +64,12 @@ export function sessionHandlers(
     warmNewSession: (projectId: string, options?: OptionOverrides) => {
       if (ctx.preWarmEnabled) ctx.manager.engine.preWarmNew(projectId, options)
     },
+    warmSession: (sessionId: string) => {
+      if (ctx.preWarmEnabled) ctx.manager.warmSession(sessionId)
+    },
+    warmNewThread: (projectId: string, setup: SessionSetup) => void (ctx.preWarmEnabled && ctx.manager.engine.newThreads.warm(projectId, setup)),
     getHistory: async (sessionId: string, opts?: { all?: boolean; tail?: boolean }) =>
-      ctx.toolImages.page(await ctx.manager.reads.getHistory(sessionId, opts)),
+      ctx.toolImages.page(ctx.extBrowsers.page(sessionId, await ctx.manager.reads.getHistory(sessionId, opts))),
     getSubAgentRuns: async (sessionId: string) => {
       const runs = Object.entries(await ctx.manager.reads.getSubAgentRuns(sessionId))
       return Object.fromEntries(await Promise.all(runs.map(async ([id, items]) => [id, await ctx.toolImages.items(items)] as const)))
@@ -74,7 +80,7 @@ export function sessionHandlers(
     getSubAgentEffort: (sessionId: string, agentId: string) => ctx.manager.reads.getSubAgentEffort(sessionId, agentId),
     getUsage: (sessionId: string) => ctx.manager.reads.getUsage(sessionId),
     getSupportedModels: () => ctx.supportedModels(),
-    recheckClaudeModels: () => ctx.recheckClaudeModels(),
+    recheckClaudeModels: (only?: 'outdated') => ctx.recheckClaudeModels(only),
     repairSession: (sessionId: string) => ctx.manager.reads.repairSession(sessionId),
     getPlanUsage: () => ctx.manager.planUsageReader.read(),
     getSavedPlanUsage: async () => ctx.manager.planUsageReader.saved(),
@@ -94,7 +100,7 @@ export function sessionHandlers(
     archiveSession: (sessionId: string) => ctx.manager.archiveSession(sessionId),
     unarchiveSession: (sessionId: string) => ctx.manager.unarchiveSession(sessionId),
     listArchivedSessions: () => ctx.manager.listArchivedSessions(),
-    deleteSession: (sessionId: string, worktree?: WorktreeCloseAction) => ctx.manager.deleteSession(sessionId, worktree),
+    deleteSessions: (sessionIds: string[], withWorktrees: boolean) => ctx.manager.deleteSessions(sessionIds, withWorktrees),
     moveSession: (sessionId: string, targetProjectId: string) => ctx.manager.moveSession(sessionId, targetProjectId)
   }
 }

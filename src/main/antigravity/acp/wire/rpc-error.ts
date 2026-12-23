@@ -14,5 +14,8 @@ export class AcpRpcError extends Error {
 
 export const ACP_LOCAL = { internal: -32603, gone: -32099, aborted: -32097, badVersion: -32096 } as const
 
-export const isAuthRequired = (err: unknown): boolean => err instanceof AcpRpcError && err.code === ACP_ERROR.authRequired
+export const codeOf = (err: unknown): string => String((err as { code?: unknown } | null)?.code ?? 'no code')
+export const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err))
+
+export const isAuthRequired =(err: unknown): boolean => err instanceof AcpRpcError && err.code === ACP_ERROR.authRequired
 export const isResourceNotFound = (err: unknown): boolean => err instanceof AcpRpcError && err.code === ACP_ERROR.resourceNotFound

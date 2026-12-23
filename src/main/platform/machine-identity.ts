@@ -6,6 +6,10 @@ import { join } from 'path'
 import { promisify } from 'util'
 import type { MachineIdentity } from '../ports'
 import { atomicWriteSync, loadJsonFileSync } from './atomic-write'
+import { bestEffort } from './best-effort'
+import { logger } from './logger'
+
+const log = logger('machine-id')
 
 type Exec = (file: string, args: string[]) => Promise<string>
 
@@ -49,28 +53,48 @@ export async function readRawMachineId(
   }
 }
 
-type Fallback = { fallbackMachineId?: string }
+const FILE = 'machine-id.json'
+
+type Saved = { fallbackMachineId?: string; machineId?: string }
 
 export class PlatformMachineIdentity implements MachineIdentity {
   private cached: Promise<string> | null = null
 
   public constructor(
     private readonly userData: string,
-    private readonly readRaw: () => Promise<string | null> = () => readRawMachineId()
+    private readonly readRaw: () => Promise<string | null> = () => readRawMachineId(),
+    private readonly platform: NodeJS.Platform = process.platform
   ) {}
 
   public id(): Promise<string> {
-    this.cached ??= this.readRaw().then((raw) => hashMachineId(raw ?? this.fallbackId()))
+    this.cached ??= this.platform === 'win32' ? this.firstId() : this.readId()
     return this.cached
   }
 
+  private async readId(): Promise<string> {
+    return hashMachineId((await this.readRaw()) ?? this.fallbackId())
+  }
+
+  private async firstId(): Promise<string> {
+    const saved = this.saved(FILE).machineId
+    if (saved) return saved
+    const machineId = await this.readId()
+    await bestEffort(log, 'save-machine-id', () => this.save({ ...this.saved(FILE), machineId }))
+    return machineId
+  }
+
   private fallbackId(): string {
-    const stored = (name: string): string | undefined => {
-      const file = loadJsonFileSync<Fallback>(join(this.userData, name))
-      return file.present ? file.value.fallbackMachineId : undefined
-    }
-    const id = stored('machine-id.json') ?? stored('licensing.json') ?? randomUUID()
-    atomicWriteSync(join(this.userData, 'machine-id.json'), JSON.stringify({ fallbackMachineId: id }))
+    const id = this.saved(FILE).fallbackMachineId ?? this.saved('licensing.json').fallbackMachineId ?? randomUUID()
+    this.save({ fallbackMachineId: id })
     return id
+  }
+
+  private saved(name: string): Saved {
+    const file = loadJsonFileSync<Saved>(join(this.userData, name))
+    return file.present ? file.value : {}
+  }
+
+  private save(value: Saved): void {
+    atomicWriteSync(join(this.userData, FILE), JSON.stringify(value))
   }
 }

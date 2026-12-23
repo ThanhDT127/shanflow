@@ -33,7 +33,7 @@ export function EngineWall({ sessionId, engine }: { sessionId: string; engine: E
 
 function useWallAction(engine: ExternalEngine): (action: EngineBanner['action']) => BannerAction {
   const t = useT()
-  const checking = useStore((s) => s.engineChecking)
+  const checking = useStore((s) => !!s.engineChecking[engine])
   const openSettings = useStore((s) => s.openSettings)
   const openSignIn = useStore((s) => s.openSignIn)
   const missing = useStore((s) => s.engineAuth[engine]?.state === 'missing')
@@ -44,6 +44,8 @@ function useWallAction(engine: ExternalEngine): (action: EngineBanner['action'])
         return { label: BUTTON.settings, onClick: () => openSettings(engine) }
       case 'check':
         return { label: checking ? BUTTON.checking : BUTTON.check, onClick: checkAgain }
+      case 'update':
+        return { label: t(checking ? 'chrome.engine.agy.updating' : 'chrome.engine.agy.update'), onClick: checkAgain }
       case 'signIn':
         return { label: t(missing ? 'thread.wall.setUp' : 'thread.report.signIn'), onClick: () => openSignIn('thread', { engine }) }
       case 'newKey':

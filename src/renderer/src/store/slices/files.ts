@@ -3,8 +3,8 @@ import type { ProjectId } from '@shared/protocol'
 import type { Slice } from './kit'
 import { trace } from '../../components/lib/trace'
 import { filesGiveWay } from './files-place'
-import { filesRoot } from '../files-root'
-import { resolveViewerPath } from '../../components/lib/viewerPath'
+import { filesProjectOf, filesRoot } from '../files-root'
+import { relativeTo, resolveViewerPath } from '../../components/lib/viewerPath'
 
 const log = trace('store')
 const api = window.api
@@ -37,10 +37,8 @@ async function folderPaths(root: string | undefined, saved: RecentFile[]): Promi
   return new Set(saved.filter((_, i) => kinds[i] === 'dir').map((r) => r.path))
 }
 function toProjectRelative(projectPath: string | undefined, p: string): string {
-  if (!projectPath) return p
-  const root = projectPath.replace(/\/+$/, '')
-  if (p === root) return p
-  return p.startsWith(`${root}/`) ? p.slice(root.length + 1) : p
+  const rel = projectPath ? relativeTo(projectPath, p) : undefined
+  return rel || p
 }
 
 export interface FilesSlice {
@@ -63,12 +61,7 @@ export const createFilesSlice: Slice<FilesSlice> = (set, get) => ({
 
   openFiles(projectId, path) {
     const s = get()
-    const pid =
-      projectId ??
-      s.selectedProjectId ??
-      s.sessions.find((x) => x.id === s.activeId)?.projectId ??
-      s.projects[0]?.id ??
-      null
+    const pid = projectId ?? filesProjectOf(s)
     log('openFiles', { pid, path: path ?? null })
     set({
       view: 'files',
@@ -76,7 +69,8 @@ export const createFilesSlice: Slice<FilesSlice> = (set, get) => ({
       filesPath: path ?? null,
       selectedProjectId: pid ?? s.selectedProjectId,
       ...(s.glance ? { glance: null } : {}),
-      ...filesGiveWay(s)
+      ...filesGiveWay(s),
+      filesFile: null
     })
   },
 

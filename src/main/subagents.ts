@@ -6,7 +6,7 @@ import { appendFile, readdir, stat } from 'fs/promises'
 import type { HistoryItem, SubAgentMeta } from '@shared/protocol'
 import { MAX_READ_BYTES, readTrailing } from './transcript'
 import { atomicWriteSync } from './platform/atomic-write'
-import { SubAgentSidecarParser, type SubAgentSidecar } from './history/subagent-transcripts'
+import { SubAgentSidecarParser } from './history/subagent-transcripts'
 
 let dirReady = false
 
@@ -70,7 +70,8 @@ export async function trimSubAgentSidecars(): Promise<void> {
   }
 }
 
-interface CachedSidecar extends SubAgentSidecar {
+interface CachedSidecar {
+  meta: Record<string, SubAgentMeta>
   end: number
   ino: number
   parser: SubAgentSidecarParser
@@ -99,15 +100,15 @@ function refreshed(f: string, st: Stats, entry: CachedSidecar | undefined): Cach
     if (st.size === entry.end) return entry
     void trimIfLarge(f, st.size)
     const { text, end } = readLines(f, entry.end, st.size)
-    return end > entry.end ? { ...entry.parser.append(text), end, ino: st.ino, parser: entry.parser } : entry
+    return end > entry.end ? { meta: entry.parser.append(text), end, ino: st.ino, parser: entry.parser } : entry
   }
   void trimIfLarge(f, st.size)
   const parser = entry?.parser ?? new SubAgentSidecarParser()
   const { text, end } = readLines(f, 0, st.size)
-  return { ...parser.parse(text), end, ino: st.ino, parser }
+  return { meta: parser.parse(text), end, ino: st.ino, parser }
 }
 
-function readSidecar(agentSessionId: string): SubAgentSidecar | undefined {
+function readSidecar(agentSessionId: string): CachedSidecar | undefined {
   if (!agentSessionId) return undefined
   const f = file(agentSessionId)
   try {
@@ -127,7 +128,7 @@ function readSidecar(agentSessionId: string): SubAgentSidecar | undefined {
 }
 
 export function getSubAgentRuns(agentSessionId: string): Record<string, HistoryItem[]> {
-  return readSidecar(agentSessionId)?.runs ?? {}
+  return readSidecar(agentSessionId)?.parser.runs() ?? {}
 }
 
 export function getSubAgentMeta(agentSessionId: string): Record<string, SubAgentMeta> {

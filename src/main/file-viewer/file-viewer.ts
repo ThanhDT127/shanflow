@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { existsSync, statSync, openSync, readSync, closeSync, readFileSync } from 'fs'
+import { open, readFile, stat } from 'fs/promises'
 import { resolve, sep } from 'path'
 import { langFromExt, imageMime } from '@shared/file-lang'
 import type { FileContent } from '@shared/protocol'
@@ -13,12 +13,10 @@ export function resolveWithin(root: string, relPath: string): string | null {
   return abs === r || abs.startsWith(r + sep) ? abs : null
 }
 
-export function readFileForViewer(path: string, line?: number): FileContent {
-  if (!existsSync(path)) return { kind: 'missing', path }
-
+export async function readFileForViewer(path: string, line?: number): Promise<FileContent> {
   let size = 0
   try {
-    size = statSync(path).size
+    size = (await stat(path)).size
   } catch {
     return { kind: 'missing', path }
   }
@@ -30,7 +28,7 @@ export function readFileForViewer(path: string, line?: number): FileContent {
       return {
         kind: 'image',
         path,
-        dataUrl: `data:${mime};base64,${readFileSync(path).toString('base64')}`,
+        dataUrl: `data:${mime};base64,${(await readFile(path)).toString('base64')}`,
         size
       }
     } catch {
@@ -40,13 +38,13 @@ export function readFileForViewer(path: string, line?: number): FileContent {
 
   let buf: Buffer
   try {
-    const fd = openSync(path, 'r')
+    const fh = await open(path, 'r')
     try {
       const cap = Math.min(size, MAX_BYTES)
       buf = Buffer.alloc(cap)
-      readSync(fd, buf, 0, cap, 0)
+      await fh.read(buf, 0, cap, 0)
     } finally {
-      closeSync(fd)
+      await fh.close()
     }
   } catch {
     return { kind: 'missing', path }

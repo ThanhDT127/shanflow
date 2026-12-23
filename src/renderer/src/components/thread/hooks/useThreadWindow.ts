@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { startTransition, useLayoutEffect, useRef, type RefObject } from 'react'
+import { startTransition, useInsertionEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { prefersReducedMotion } from '../../lib/reducedMotion'
 import { trace } from '../../lib/trace'
 import type { Follow } from './useFollow'
@@ -44,17 +44,24 @@ export function useThreadWindow(scrollRef: RefObject<HTMLDivElement | null>, fol
     const el = scrollRef.current!.querySelector<HTMLElement>(itemSelector(want.id))
     if (!el) return
     log('reveal', { id: want.id })
+    const above = el.previousElementSibling as HTMLElement | null
+    above?.style.setProperty('content-visibility', 'visible')
     follow.revealElement(el, { block: 'start', behavior: want.smooth && !prefersReducedMotion() ? 'smooth' : 'auto' })
     if (!want.flash) return
     el.classList.add('open-at-flash')
     setTimeout(() => el.classList.remove('open-at-flash'), FLASH_MS)
   }
 
+  useInsertionEffect(() => {
+    if (anchor.current) scrollRef.current!.style.overflowAnchor = 'none'
+  }, [limit])
+
   useLayoutEffect(() => {
     const el = scrollRef.current!
     const at = anchor.current
     if (at) {
       el.scrollTop = at.turn?.isConnected ? el.scrollTop + contentY(el, at.turn) - at.y : el.scrollHeight - at.height + at.top
+      el.style.overflowAnchor = ''
       log('anchor-restore', { limit, top: el.scrollTop })
       anchor.current = null
     }

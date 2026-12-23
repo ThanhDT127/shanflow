@@ -13,9 +13,11 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
+const RETIRED_NOTE = 'repeat-refused'
+
 function isRecord(value: unknown): value is StoredNestRecord {
   if (!isObject(value) || typeof value.at !== 'number') return false
-  if (value.kind === 'schedule') return isObject(value.note) && typeof value.note.kind === 'string'
+  if (value.kind === 'schedule') return isObject(value.note) && typeof value.note.kind === 'string' && value.note.kind !== RETIRED_NOTE
   return typeof value.kind === 'string' && PEER_KINDS.has(value.kind) && typeof value.peerId === 'string' && typeof value.peerTitle === 'string'
 }
 

@@ -16,7 +16,6 @@ const NO_NAME = 'A task needs a name.'
 const LOOP_PROMPT = "The prompt can't be a /loop: a schedule repeats already."
 const SESSION_GONE = 'That session is gone.'
 const PROJECT_GONE = 'That project is gone.'
-const REPEAT_IN_BYPASS = 'Only the user can set up a repeat here (/loop).'
 const SESSION_MADE = 'That schedule has made its session since you opened it. Open it again to edit it.'
 const ENDS_FIRST = "A schedule in a session ends after 7 days, and this one wouldn't run before then."
 
@@ -71,9 +70,14 @@ function commonFields(draft: ScheduleDraft, source: SaveSource, ctx: PlanContext
 function repeatTask(common: ScheduledTask, sessionId: string, source: SaveSource, ctx: PlanContext): ScheduledTask {
   const session = ctx.launcher.repeatSession(sessionId)
   if (!session) throw new ScheduleError(SESSION_GONE, 'not-found')
-  if (source === 'agent' && session.permissionMode === 'bypass')
-    throw new ScheduleError(REPEAT_IN_BYPASS, 'bypass-session')
-  return { ...common, projectId: session.projectId, name: '', expiresAt: ctx.before?.expiresAt ?? ctx.now + REPEAT_LIFETIME_MS }
+  const bypassApproved = source === 'agent' && session.permissionMode === 'bypass'
+  return {
+    ...common,
+    projectId: session.projectId,
+    name: '',
+    expiresAt: ctx.before?.expiresAt ?? ctx.now + REPEAT_LIFETIME_MS,
+    ...(bypassApproved ? { bypassApproved } : {})
+  }
 }
 
 function runsBeforeEnd(task: ScheduledTask): boolean {

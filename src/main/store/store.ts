@@ -15,6 +15,7 @@ import {
 } from '@shared/protocol'
 import type { CachedPlanUsage } from '../ports/plan-usage-cache-store'
 import { migrateStore, withoutEphemeralWorkflowTier } from './store-migration'
+import { logger } from '../platform/logger'
 import { SettingsStore } from './settings-store'
 import { SessionsStore } from './sessions'
 import { ProjectsStore } from './projects'
@@ -29,9 +30,8 @@ import { PlanUsageCacheStore } from './plan-usage-cache'
 import { EngineLimitHistoryStore } from './engine-limit-history-store'
 import { NearLimitLedgerStore } from './near-limit-ledger'
 import { GuidedCodexThreadsStore } from './guided-codex-threads'
-import { HistorySyncStore, type PersistedHistorySync } from './history-sync-store'
 import type { NearLimitWarned } from '../ports/near-limit-ledger'
-import { atomicWriteSync, loadJsonFileSync } from '../platform/atomic-write'
+import { atomicWriteSync, loadJsonFileSync, stageAtomicWrite } from '../platform/atomic-write'
 
 export type { PermissionPolicy } from './policies'
 export type { PersistedWorktree } from './worktrees-meta'
@@ -53,7 +53,6 @@ export interface StoreShape {
   engineLimitHistory?: Partial<Record<ExternalEngine, PlanUsageSample[]>>
   nearLimitWarned?: NearLimitWarned[]
   guidedCodexThreads?: string[]
-  historySync?: PersistedHistorySync
 }
 
 export interface Persistence {
@@ -77,20 +76,26 @@ const EMPTY: StoreShape = {
 }
 
 const FLUSH_DELAY_MS = 250
+const RETRY_MS = 5_000
+const RETRY_LATER_MS = 30_000
+const slog = logger('store')
 
 class JsonFileStore implements Persistence {
   private readonly path: string
   public readonly data: StoreShape
-  private dirty = false
+  private version = 0
+  private savedVersion = 0
+  private writing = false
   private timer: ReturnType<typeof setTimeout> | undefined
   private batchDepth = 0
+  private failing = false
 
   public constructor() {
     const dir = app.getPath('userData')
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
     this.path = join(dir, 'app.json')
     this.data = this.load()
-    this.dirty = migrateStore(this.data)
+    if (migrateStore(this.data)) this.version++
     this.flushNow()
     process.on('exit', () => this.flushNow())
   }
@@ -102,8 +107,8 @@ class JsonFileStore implements Persistence {
   }
 
   public flush(): void {
-    this.dirty = true
-    if (this.batchDepth === 0) this.timer ??= setTimeout(() => this.flushNow(), FLUSH_DELAY_MS)
+    this.version++
+    if (this.batchDepth === 0) this.timer ??= setTimeout(() => void this.flushInBackground(), FLUSH_DELAY_MS)
   }
 
   public withBatch<T>(fn: () => T): T {
@@ -119,9 +124,53 @@ class JsonFileStore implements Persistence {
   private flushNow(): void {
     clearTimeout(this.timer)
     this.timer = undefined
-    if (!this.dirty) return
-    atomicWriteSync(this.path, JSON.stringify(withoutEphemeralWorkflowTier(this.data)))
-    this.dirty = false
+    if (this.version === this.savedVersion) return
+    const version = this.version
+    try {
+      atomicWriteSync(this.path, this.serialize())
+      this.saved(version)
+    } catch (err) {
+      this.failed(err)
+    }
+  }
+
+  private async flushInBackground(): Promise<void> {
+    this.timer = undefined
+    if (this.writing || this.version === this.savedVersion) return
+    this.writing = true
+    const version = this.version
+    try {
+      const staged = await stageAtomicWrite(this.path, this.serialize())
+      if (this.savedVersion >= version) staged.discard()
+      else {
+        staged.commit()
+        this.saved(version)
+      }
+    } catch (err) {
+      this.failed(err)
+    } finally {
+      this.writing = false
+    }
+    if (this.version !== this.savedVersion && this.batchDepth === 0)
+      this.timer ??= setTimeout(() => void this.flushInBackground(), FLUSH_DELAY_MS)
+  }
+
+  private serialize(): string {
+    return JSON.stringify(withoutEphemeralWorkflowTier(this.data))
+  }
+
+  private saved(version: number): void {
+    this.savedVersion = Math.max(this.savedVersion, version)
+    if (this.failing) slog.info('app.json saved again')
+    this.failing = false
+  }
+
+  private failed(err: unknown): void {
+    if (!this.failing) slog.error('app.json not saved; retrying', err)
+    clearTimeout(this.timer)
+    this.timer = setTimeout(() => this.flushNow(), this.failing ? RETRY_LATER_MS : RETRY_MS)
+    this.timer.unref?.()
+    this.failing = true
   }
 }
 
@@ -140,15 +189,16 @@ export interface Stores {
   engineLimitHistory: EngineLimitHistoryStore
   nearLimitLedger: NearLimitLedgerStore
   guidedCodexThreads: GuidedCodexThreadsStore
-  historySync: HistorySyncStore
 }
 
 export function createStores(): Stores {
   const persist = new JsonFileStore()
   const settings = new SettingsStore(persist)
+  const sessions = new SessionsStore(persist, (id) => settings.dropEphemeralEffort(id), () => settings.getSettings())
+  sessions.stampUnstamped()
   return {
     settings,
-    sessions: new SessionsStore(persist, (id) => settings.dropEphemeralEffort(id)),
+    sessions,
     projects: new ProjectsStore(persist),
     projectLinks: new ProjectLinksStore(persist),
     workspaces: new WorkspacesStore(persist),
@@ -160,7 +210,6 @@ export function createStores(): Stores {
     planUsageCache: new PlanUsageCacheStore(persist),
     engineLimitHistory: new EngineLimitHistoryStore(persist),
     nearLimitLedger: new NearLimitLedgerStore(persist),
-    guidedCodexThreads: new GuidedCodexThreadsStore(persist),
-    historySync: new HistorySyncStore(persist)
+    guidedCodexThreads: new GuidedCodexThreadsStore(persist)
   }
 }

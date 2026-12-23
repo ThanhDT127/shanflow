@@ -5,8 +5,7 @@ import type { HandlerContext } from '../ipc/handler-context'
 
 export interface CatalogReads {
   claude(): Promise<SupportedModel[]>
-  recheckClaude(): Promise<SupportedModel[]>
-  providers(): SupportedModel[]
+  recheckClaude(only?: 'outdated'): Promise<SupportedModel[]>
 }
 
 export function modelCatalog(
@@ -16,11 +15,11 @@ export function modelCatalog(
   const supportedModels = async (claudeModels: Promise<SupportedModel[]>): Promise<SupportedModel[]> => {
     const others = externalEngines(ports).map((e) => e.modelEntries().catch(() => []))
     const [claude, ...rest] = await Promise.all([claudeModels, ...others])
-    return [...claude, ...read.providers(), ...rest.flat()]
+    return [...claude, ...rest.flat()]
   }
   return {
     supportedModels: () => supportedModels(read.claude()),
-    recheckClaudeModels: () => supportedModels(read.recheckClaude()),
+    recheckClaudeModels: (only) => supportedModels(read.recheckClaude(only)),
     claudeAuth: () => read.claude().then(() => (ports.agent.claudeLogin ? ports.agent.claudeLogin() : 'unread'))
   }
 }

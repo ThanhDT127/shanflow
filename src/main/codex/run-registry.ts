@@ -2,7 +2,8 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { AgentEvent } from '@shared/protocol'
 import { logger } from '../platform/logger'
-import type { AgentRun } from '../ports'
+import type { AgentReport, AgentRun } from '../ports'
+import { BackgroundAgents } from './background-agents'
 import type { CommandLedger } from './command-ledger'
 import { lateCompletionEvents } from './normalize-events'
 import type { ServerNotification } from './server/protocol/ServerNotification'
@@ -29,6 +30,7 @@ export class RunRegistry {
   private readonly lateSinks = new Map<string, LateSink>()
   private readonly stopFlows = new Map<string, Promise<void>>()
   private lifecycle: RunLifecycle | undefined
+  public readonly agents = new BackgroundAgents(() => this.settled())
 
   public constructor(
     private readonly ledger: CommandLedger,
@@ -88,7 +90,17 @@ export class RunRegistry {
   }
 
   public idle(): boolean {
-    return this.runs.size === 0 && this.unsettled.size === 0 && this.stopFlows.size === 0 && this.ledger.openOutside([]).length === 0
+    return this.runs.size === 0 && this.agents.count() === 0 && this.unsettled.size === 0 && this.stopFlows.size === 0 && this.ledger.openOutside([]).length === 0
+  }
+
+  public running(threadId: string): boolean {
+    return this.runs.has(threadId)
+  }
+
+  public report(threadId: string, report: AgentReport, tell: (report: AgentReport) => void): void {
+    const run = this.runs.get(threadId)
+    if (run) run.agentReported(report)
+    else tell(report)
   }
 
   public busy(threadId: string): boolean {
@@ -96,7 +108,12 @@ export class RunRegistry {
     return resumed || this.runs.has(threadId) || this.stopFlows.has(threadId) || this.ledger.openIn([threadId]).length > 0
   }
 
+  public sinkOf(threadId: string): LateSink | undefined {
+    return this.lateSinks.get(threadId)
+  }
+
   public dropSession(sessionId: string): string[] {
+    this.agents.drop(sessionId)
     const threads = [...this.lateSinks].filter(([, sink]) => sink.sessionId === sessionId).map(([threadId]) => threadId)
     for (const threadId of threads) this.lateSinks.delete(threadId)
     return threads

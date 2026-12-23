@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { query, type PermissionResult } from '@anthropic-ai/claude-agent-sdk'
 import { tmpdir } from 'os'
-import type { ModelId, RecapMode } from '@shared/protocol'
+import type { RecapMode } from '@shared/protocol'
+import type { HelperRun } from '../../ports/provider-port'
 import { resolveClaudeBinary, sdkSpawnEnv } from '../env'
 import { logger } from '../../platform/logger'
 import { resultIndicatesFailure, type SdkMessage, type SdkResultFrame } from '../messages'
@@ -44,9 +45,8 @@ function clean(text: string): string | null {
 
 export async function recapChanges(
   input: RecapInput,
-  model: ModelId = 'haiku'
+  run: HelperRun = { model: 'haiku' }
 ): Promise<{ text: string; costUsd: number } | null> {
-  const sdkModel = model || 'haiku'
   const abort = new AbortController()
   const timer = setTimeout(() => abort.abort(), 30000)
   try {
@@ -54,7 +54,7 @@ export async function recapChanges(
       prompt: buildRecapPrompt(input),
       options: {
         cwd: tmpdir(),
-        model: sdkModel,
+        model: run.model,
         includePartialMessages: false,
         thinking: { type: 'disabled' },
         persistSession: false,
@@ -64,7 +64,7 @@ export async function recapChanges(
         mcpServers: {},
         abortController: abort,
         pathToClaudeCodeExecutable: resolveClaudeBinary(),
-        env: sdkSpawnEnv(undefined, 'recap'),
+        env: sdkSpawnEnv(run.env, 'recap'),
         canUseTool: async (): Promise<PermissionResult> => ({
           behavior: 'deny',
           message: 'No tools needed for a session recap',

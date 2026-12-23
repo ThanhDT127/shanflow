@@ -5,7 +5,7 @@ import type { Ports, RemoteOpenFacts } from '../../ports'
 import type { TurnConfigResolver } from '../turn/turn-config'
 import type { RemoteSyncCoordinator } from './remote-sync-coordinator'
 
-type RouterPorts = Pick<Ports, 'sessionStore' | 'codexEngine' | 'antigravityEngine' | 'usage'>
+type RouterPorts = Pick<Ports, 'sessionStore' | 'codexEngine' | 'antigravityEngine' | 'usage' | 'providers'>
 type Route = 'claude' | 'codex' | 'session' | 'none'
 
 const UNSUPPORTED: RemoteSyncStatus = { state: 'error', reason: 'engine-unsupported' }
@@ -27,7 +27,7 @@ export class RemoteSyncRouter {
     const codex = this.ports.codexEngine
     switch (this.route(sessionId)) {
       case 'claude':
-        return this.claude.start(sessionId)
+        return this.ports.providers?.hasKey('claude') ? this.claude.status(sessionId) : this.claude.start(sessionId)
       case 'codex': {
         const before = codex!.remote.status().state
         const status = await codex!.remote.setWanted(true)

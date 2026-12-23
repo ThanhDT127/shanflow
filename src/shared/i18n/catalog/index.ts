@@ -10,6 +10,10 @@ import enSchedules from './en/schedules.json'
 import enSettings from './en/settings.json'
 import enShortcuts from './en/shortcuts.json'
 import enThread from './en/thread.json'
+import enBoard from './en/board.json'
+import enBoardItem from './en/board-item.json'
+import enBoardSettings from './en/board-settings.json'
+import enBoardPicker from './en/board-picker.json'
 import viChrome from './vi/chrome.json'
 import viCommon from './vi/common.json'
 import viComposer from './vi/composer.json'
@@ -20,6 +24,10 @@ import viSchedules from './vi/schedules.json'
 import viSettings from './vi/settings.json'
 import viShortcuts from './vi/shortcuts.json'
 import viThread from './vi/thread.json'
+import viBoard from './vi/board.json'
+import viBoardItem from './vi/board-item.json'
+import viBoardSettings from './vi/board-settings.json'
+import viBoardPicker from './vi/board-picker.json'
 
 const EN = {
   common: enCommon,
@@ -31,7 +39,11 @@ const EN = {
   files: enFiles,
   schedules: enSchedules,
   shortcuts: enShortcuts,
-  main: enMain
+  main: enMain,
+  board: enBoard,
+  'board-item': enBoardItem,
+  'board-settings': enBoardSettings,
+  'board-picker': enBoardPicker
 }
 
 const VI: Record<Namespace, Record<string, string>> = {
@@ -44,7 +56,11 @@ const VI: Record<Namespace, Record<string, string>> = {
   files: viFiles,
   schedules: viSchedules,
   shortcuts: viShortcuts,
-  main: viMain
+  main: viMain,
+  board: viBoard,
+  'board-item': viBoardItem,
+  'board-settings': viBoardSettings,
+  'board-picker': viBoardPicker
 }
 
 type EnCatalog = typeof EN

@@ -74,6 +74,7 @@
   "rail.changes": "Thay đổi",
   "rail.terminal": "Terminal",
   "rail.tasks": "Tác vụ nền",
+  "board": "Bảng theo dõi",
   "newInPanel": "Tạo mới trong bảng bên",
   "workflow": "Workflow hiện tại",
   "rail.slot1": "Bảng bên: Mục 1",
@@ -115,5 +116,6 @@
   "appMenu": "Mở menu ứng dụng",
   "devTools": "Công cụ nhà phát triển (bản dev)",
   "hide": "Ẩn ShanFlow",
-  "hideOthers": "Ẩn ứng dụng khác"
+  "hideOthers": "Ẩn ứng dụng khác",
+  "dictate": "Nhập bằng giọng nói"
 }

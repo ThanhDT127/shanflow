@@ -6,7 +6,8 @@ import type { AnsweredQuestionEntry, QuestionAnchor } from '../../ports'
 import type { StatusFacts } from '../status/status-authority'
 import { logger } from '../../platform/logger'
 import { PendingGate } from './pending-gate'
-import { HeldCards, type HeldAnswer } from './held-cards'
+import { HeldCards } from './held-cards'
+import type { AnsweredQuestion } from './async-questions'
 
 const qlog = logger('question-broker')
 
@@ -45,13 +46,18 @@ export class QuestionBroker {
     })
   }
 
-  public answer(requestId: string, answers: string[][] | null): string | undefined {
+  public answer(requestId: string, answers: string[][] | null): AnsweredQuestion | undefined {
     const p = this.gate.take(requestId)
     if (!p) return undefined
     qlog.info(`[${p.sessionId.slice(0, 8)}] question ${answers ? 'answered' : 'dismissed'}`)
     this.status.gateSettled(p.sessionId, requestId)
     p.resolve(answers ?? QUESTION_DISMISSED)
-    return p.sessionId
+    return this.told(requestId, { sessionId: p.sessionId, answers: maskSecretAnswers(p.meta, answers) })
+  }
+
+  private told<A extends AnsweredQuestion>(requestId: string, a: A): A {
+    this.emit({ type: 'gate.answered', sessionId: a.sessionId, requestId, answer: { kind: 'question', answers: a.answers } })
+    return a
   }
 
   public has(sessionId: string): boolean {
@@ -71,11 +77,12 @@ export class QuestionBroker {
     return held > 0
   }
 
-  public answerHeld(requestId: string, answers: string[][] | null): HeldAnswer | undefined {
+  public answerHeld(requestId: string, answers: string[][] | null): (AnsweredQuestion & { prompt?: string }) | undefined {
     const h = this.held.take(requestId)
     if (!h) return undefined
     qlog.info(`[${h.sessionId.slice(0, 8)}] held question ${answers ? 'answered — becomes the next prompt' : 'dismissed'}`)
-    return answers ? { sessionId: h.sessionId, prompt: formatHeldAnswer(h.meta, answers) } : undefined
+    const told = this.told(requestId, { sessionId: h.sessionId, answers: maskSecretAnswers(h.meta, answers) })
+    return answers ? { ...told, prompt: formatHeldAnswer(h.meta, answers) } : told
   }
 
   public hasHeld(sessionId: string): boolean {

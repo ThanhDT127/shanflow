@@ -42,8 +42,8 @@ export function problemText(f: ElicitationField, p: FieldProblem): string | unde
   if (f.kind === 'number') return p === 'whole' ? t('thread.field.error.whole') : p === 'range' ? rangeError(f) : undefined
   if (f.kind !== 'text') return undefined
   if (p === 'format' && f.format) return t(FORMAT_ERROR[f.format])
-  if (p === 'short') return t('thread.field.error.short', { count: String(f.minLength) })
-  return p === 'long' ? t('thread.field.error.long', { count: String(f.maxLength) }) : undefined
+  if (p === 'short') return t('thread.field.error.short', { count: f.minLength ?? 0 })
+  return p === 'long' ? t('thread.field.error.long', { count: f.maxLength ?? 0 }) : undefined
 }
 
 function Entry({ f, value, set, bad }: ControlProps<Kind<'text'> | Kind<'number'>>) {

@@ -23,7 +23,7 @@
 .window.side-hidden .dock-right {
   visibility: hidden;
 }
-.window.side-hidden .dock-right :is(.rev-x-sheet, .ladder-dock.full) {
+.window.side-hidden .dock-right .ladder-dock.full {
   visibility: visible;
 }
 .dock-right .panel {
@@ -151,9 +151,6 @@
 .prail-badge.attn {
   color: var(--danger);
 }
-.prail-badge.inbox {
-  color: var(--msg);
-}
 .prail-badge.dot,
 .window.rail-folded .prail-badge.attn {
   display: block;
@@ -250,6 +247,27 @@
 }
 .rail-guide .rg-ok:hover {
   background: var(--surface-hover);
+}
+.rail-guide.placement-guide {
+  transform: translateY(-6px);
+}
+.rail-guide.placement-guide.in {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail-guide.placement-guide {
+    transform: none;
+  }
+}
+.rail-guide.placement-guide::after {
+  top: -5px;
+  right: var(--caret, 16px);
+  bottom: auto;
+  border-width: 1px 0 0 1px;
+}
+.vm.place-dd.guided .vm-btn {
+  background: var(--card-2);
+  color: var(--text);
 }
 .prail-opts {
   position: relative;
@@ -349,7 +367,7 @@
   top: var(--titlebar-h);
   right: 0;
   bottom: 0;
-  width: 52px;
+  width: calc(64px * var(--ui-k, 1));
   box-shadow: var(--shadow-2);
   animation: prail-peek-in var(--t-fast) var(--ease);
 }

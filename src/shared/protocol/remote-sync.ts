@@ -35,6 +35,7 @@ export interface RemoteSyncStatus {
   readonly url?: string
   readonly scope?: 'machine'
   readonly devices?: readonly RemoteDevice[]
+  readonly desktopOpen?: boolean
 }
 
 export interface CodexPairing {
@@ -66,5 +67,4 @@ export interface RemoteSyncApi {
 
 export type RemoteSyncEvent =
   | (BaseEvent & { type: 'sync.status'; status: RemoteSyncStatus })
-  | (BaseEvent & { type: 'sync.inbound'; text: string; clientMsgId: string })
   | (BaseEvent & { type: 'sync.prompt'; item: Extract<HistoryItem, { kind: 'user' }> })

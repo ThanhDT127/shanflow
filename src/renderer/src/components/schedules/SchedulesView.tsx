@@ -114,7 +114,7 @@ export function SchedulesView() {
   const deleteSchedule = useStore((s) => s.deleteSchedule)
   const [deleting, setDeleting] = useState<ScheduleView | null>(null)
   return (
-    <div className="sch-view">
+    <div className="sch-view" data-region="main" tabIndex={-1}>
       <div className="sch-col">{task ? <TaskPage task={task} onDelete={setDeleting} /> : <ScheduleList onDelete={setDeleting} />}</div>
       {deleting && (
         <DeleteSheet

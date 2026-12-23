@@ -16,6 +16,7 @@ import { CompactionTotals } from './compaction-totals'
 import { mapWorkflowAgents, workflowShape } from './workflow-agents'
 import {
   asTaskFrame,
+  isTerminalTaskStatus,
   type TaskFrameMsg,
   type TaskStartedMsg,
   type TaskUpdatedMsg,
@@ -99,7 +100,7 @@ export class TaskEventMapper {
     const frame = asTaskFrame(msg)
     if (!frame) return false
     if (frame.subtype === 'task_notification') this.settleNotification(frame, live)
-    else if (live) this.emitFrame(frame)
+    else if (live || (frame.subtype === 'task_updated' && isTerminalTaskStatus(frame.patch?.status))) this.emitFrame(frame)
     return true
   }
 
@@ -123,8 +124,11 @@ export class TaskEventMapper {
       this.spawnByToolUse.set(toolUseId, { command, parentToolUseId })
   }
 
-  public forgetToolUse(toolUseId: string): void {
+  public onToolResult(toolUseId: string, toolUseResult: unknown, own: boolean): void {
     this.spawnByToolUse.delete(toolUseId)
+    const moved = toolUseResult as { backgroundTaskId?: string; backgroundedToDeliverMessage?: boolean } | undefined
+    if (!own || moved?.backgroundedToDeliverMessage !== true || !moved.backgroundTaskId) return
+    this.emit({ type: 'task.updated', sessionId: this.sessionId, taskId: moved.backgroundTaskId, patch: { movedBySteer: true } })
   }
 
   private recordOf(taskId: string): TaskRecord {
@@ -212,7 +216,7 @@ export class TaskEventMapper {
 
   private settleNotification(m: TaskNotificationMsg, live: boolean): void {
     const wake = this.wakeFromNotification(m)
-    if (wake) this.onWake(wake)
+    if (wake) this.onWake(live ? wake : { ...wake, outputFile: m.output_file })
     if (!live) return
     this.emit({
       type: 'task.notification',

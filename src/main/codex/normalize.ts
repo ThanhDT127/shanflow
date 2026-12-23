@@ -76,6 +76,13 @@ export class LiveNormalizer {
     return this.cards.unsettledCards()
   }
 
+  public keepPartial(save: ((itemId: string, text: string) => void) | undefined): void {
+    const partial = this.streamingPartial()
+    if (!save || !partial?.text.trim()) return
+    save(partial.itemId, partial.text)
+    this.streaming = undefined
+  }
+
   public streamingPartial(): { itemId: string; text: string } | undefined {
     const answer = this.streaming
     const text = answer ? (this.streamed.get(answer.itemId) ?? '') : ''

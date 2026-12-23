@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { AUTO_COMPACT_DEFAULT_AT, type ModelId, type Project, type ThinkingMode } from '@shared/protocol'
 import { useT } from '../../i18n'
 import { useStore } from '../../store'
-import { claudeNeedsSetUp, claudeSignedOut } from '../../store/sign-in-state'
+import { claudeKeySaved, claudeNeedsSetUp, claudeSignedOut } from '../../store/sign-in-state'
 import { trace } from '../lib/trace'
 import { engineModels } from '../composer/engine-models'
 import { listedModel } from '../lib/model-label'
@@ -24,46 +24,65 @@ function write<T>(key: string, value: T, apply: (v: T) => void): void {
   apply(value)
 }
 
-function AccountRows() {
+function AccountRow() {
   const claude = useStore((s) => s.account.claude)
+  const onKey = useStore(claudeKeySaved)
+  const keyEnd = useStore((s) => s.providers.find((p) => p.id === 'claude')?.keyEnd)
   const signedOut = useStore(claudeSignedOut)
   const setUp = useStore(claudeNeedsSetUp)
   const openSignIn = useStore((s) => s.openSignIn)
+  const openKeyForm = useStore((s) => s.openKeyForm)
+  const t = useT()
+  if (signedOut && !onKey)
+    return (
+      <SettingRow label={t('settings.account.label')} teach={t('settings.claude.account.signInTeach')}>
+        <Button small onClick={() => openSignIn('settings')}>
+          {setUp ? t('settings.account.setUp') : t('settings.account.signIn')}
+        </Button>
+      </SettingRow>
+    )
+  const change = onKey ? () => openSignIn('settings', { engine: 'claude', toPlan: true }) : () => openKeyForm('settings')
+  return (
+    <Row
+      label={t('settings.account.label')}
+      teach={onKey ? undefined : t('settings.claude.account.teach')}
+      under={
+        <button type="button" className="si-link" onClick={change}>
+          {t(onKey ? 'settings.key.toPlan' : 'settings.key.toKey')}
+        </button>
+      }
+      ctl={
+        <>
+          {onKey ? keyEnd && <span className="prov-state key-end">{`…${keyEnd}`}</span> : <span className="prov-state">{claude?.email ?? '—'}</span>}
+          {onKey && (
+            <Button small onClick={() => openKeyForm('settings')}>
+              {t('settings.key.replace')}
+            </Button>
+          )}
+          <Button small onClick={() => openSignIn('settings', { engine: 'claude', signOut: true })}>
+            {t('settings.account.signOut')}
+          </Button>
+        </>
+      }
+    />
+  )
+}
+
+function VersionRow() {
+  const version = useStore((s) => s.account.claude?.version)
   const t = useT()
   return (
-    <>
-      {signedOut ? (
-        <SettingRow label={t('settings.account.label')} teach={t('settings.claude.account.signInTeach')}>
-          <Button small onClick={() => openSignIn('settings')}>
-            {setUp ? t('settings.account.setUp') : t('settings.account.signIn')}
-          </Button>
-        </SettingRow>
-      ) : (
-        <Row
-          label={t('settings.account.label')}
-          teach={t('settings.claude.account.teach')}
-          ctl={
-            <>
-              <span className="prov-state">{claude?.email ?? '—'}</span>
-              <Button small onClick={() => openSignIn('settings', { engine: 'claude', signOut: true })}>
-                {t('settings.account.signOut')}
-              </Button>
-            </>
-          }
-        />
-      )}
-      <SettingRow label={t('settings.version.label')} teach={t('settings.claude.version.teach')}>
-        <span className="prov-state">
-          {t('settings.claude.version.bundled')}
-          {claude?.version && (
-            <>
-              <FactDot />
-              {claude.version}
-            </>
-          )}
-        </span>
-      </SettingRow>
-    </>
+    <SettingRow label={t('settings.version.label')} teach={t('settings.claude.version.teach')}>
+      <span className="prov-state">
+        {t('settings.claude.version.bundled')}
+        {version && (
+          <>
+            <FactDot />
+            {version}
+          </>
+        )}
+      </span>
+    </SettingRow>
   )
 }
 
@@ -131,25 +150,22 @@ function CompactionRows() {
   )
 }
 
-export function ClaudePanel({ project, active }: { project?: Project | undefined; active: boolean }) {
+export function ClaudePanel({ active }: { project?: Project | undefined; active: boolean }) {
   const t = useT()
   useClaudeAccount(active)
-  const setSupportedModels = useStore((s) => s.setSupportedModels)
+  const recheckClaudeModels = useStore((s) => s.recheckClaudeModels)
   useEffect(() => {
-    if (active)
-      window.api
-        .recheckClaudeModels()
-        .then((m) => m.length > 0 && setSupportedModels(m))
-        .catch(() => {})
-  }, [active, setSupportedModels])
+    if (active) void recheckClaudeModels()
+  }, [active, recheckClaudeModels])
   return (
     <>
       <EngineHead engine="claude" />
-      <AccountRows />
+      <AccountRow />
+      <VersionRow />
       <NewSessionRows />
       <CompactionRows />
       <SetGroup label={t('settings.tab.tools')}>
-        <ClaudeTools project={project} />
+        <ClaudeTools />
       </SetGroup>
     </>
   )

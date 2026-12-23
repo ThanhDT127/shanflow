@@ -1,18 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AsideQuestion, AutoDenialApproval, EngineAuth, EngineLimits, EngineLimitWindow } from '@shared/protocol'
+import type { BackgroundCommands } from './background-commands'
 import type { EngineRecheck, PlanUsageSample, SupportedModel } from '@shared/protocol'
 import { logger } from '../platform/logger'
-import type {
-  AgentRun,
-  AsideAnswer,
-  AsideStream,
-  CodexAsideSource,
-  CodexEnginePort,
-  CrossAgentOutcome,
-  CrossAgentSink,
-  CrossAgentSpec,
-  StartTurnParams
-} from '../ports'
+import type { AgentRun, AsideAnswer, AsideStream, CodexAsideSource, CodexEnginePort } from '../ports'
+import type { CrossAgentOutcome, CrossAgentSink, CrossAgentSpec, StartTurnParams, WarmFacts } from '../ports'
 import { AdoptedThreads } from './adopted-threads'
 import { CommandLedger } from './command-ledger'
 import { CommandReaper, psProcessTable } from './command-reaper'
@@ -24,9 +16,6 @@ import type { CodexEngineDeps } from './engine-deps'
 import { EngineUpkeep } from './engine-upkeep'
 import { CodexInstalls } from './download/installs'
 import { launchVersionPolicy } from './env'
-import { codexSessionsDir } from './rollout-watch'
-import { codexThreadId, isCodexAgentSessionId } from '@shared/codex'
-import { findCodexRollout, type NativeHome } from '../session/native-home'
 import { CodexTranscripts, type CodexThreadsAccess } from './history'
 import { ItemIndex } from './item-index'
 import { KnownChildren } from './known-children'
@@ -35,6 +24,7 @@ import { LoadedThreads, unloadedThreadOf } from './loaded-threads'
 import { ThreadAppTools } from './mcp/thread-app-tools'
 import { ThreadConfigLayers } from './mcp/thread-config-layers'
 import { CodexModelCatalog } from './models'
+import type { CodexRunDeps } from './run-deps'
 import { RunRegistry } from './run-registry'
 import { SavedCodexModels } from './saved-models'
 import type { ServerNotification } from './server/protocol/ServerNotification'
@@ -46,9 +36,10 @@ import { CodexSideFork } from './side-fork'
 import { interruptTurn } from './stop'
 import { CodexThreadCatalog } from './thread-catalog'
 import { resumeThreadOf } from './thread-open'
+import { ThreadWarmer } from './thread-warm'
 import { ThreadRouter } from './thread-router'
 import { CodexSessionTitles } from './session-title'
-import { startCodexTurn, type CodexRunDeps } from './turn'
+import { startCodexTurn } from './turn'
 
 const log = logger('codex/engine')
 
@@ -86,6 +77,7 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
   private readonly saved: SavedCodexModels
   private readonly phone: EngineRemote
   private readonly installs: CodexInstalls
+  private readonly warmer: ThreadWarmer
   private isDisposing = false
 
   public constructor(private readonly deps: CodexEngineDeps) {
@@ -119,14 +111,14 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
       download: deps.downloads?.pkg
     })
     const access = { current: () => supervisor.current(), ensure: () => this.feedServer() }
-    this.phone = new EngineRemote({ access, account: this.feeds.account, store: deps.remoteIntent, upkeep: this.upkeep, loaded, router, feeds: this.feeds })
+    this.phone = new EngineRemote({ access, account: this.feeds.account, store: deps.remoteIntent, upkeep: this.upkeep, loaded, router, feeds: this.feeds, processes: deps.processTable ?? psProcessTable })
     const catalog = new CodexThreadCatalog((mayStart) => (mayStart ? this.rpc() : this.supervisor.current()?.rpc))
     this.transcripts = new CodexTranscripts(this, deps, deps.turnWork, catalog)
     this.appTools = new ThreadAppTools(deps.appTools)
     this.sideFork = new CodexSideFork({ rpc: () => this.rpc(), router: this.router, appTools: this.appTools })
-    this.crossAgents = new CodexCrossAgents({ rpc: () => this.rpc(), router: this.router })
+    this.crossAgents = new CodexCrossAgents({ server: () => this.server(), router, ledger, reaper })
     const titles = new CodexSessionTitles({ rpc: () => this.rpc(), router: this.router, catalog: this.catalog })
-    this.runDeps = {
+    const runDeps: CodexRunDeps = {
       server: () => this.server(),
       disposing: () => this.isDisposing,
       router: this.router,
@@ -146,10 +138,11 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
       turnWork: deps.turnWork,
       usageTotals: this.usageTotals,
       titles,
-      register: (threadId, run, sink) => this.registry.register(threadId, run, sink),
-      trackStop: (threadId, flow) => this.registry.trackStop(threadId, flow),
+      registry: this.registry,
       current: () => this.supervisor.current()
     }
+    this.warmer = new ThreadWarmer(runDeps, (threadId) => this.markUnloaded(threadId))
+    this.runDeps = { ...runDeps, warmed: this.warmer }
     this.phone.boot()
   }
 
@@ -177,21 +170,13 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
 
   public binaryChanged(): Promise<EngineAuth> { return this.feeds.auth.binaryChanged() }
 
-  public nativeHome(agentSessionId: string): NativeHome {
-    if (!isCodexAgentSessionId(agentSessionId)) return {}
-    const threadId = codexThreadId(agentSessionId)
-    const file = findCodexRollout(codexSessionsDir(), threadId)
-    const bin = this.supervisor.current()?.binary
-    return { ...(file ? { file } : {}), ...(bin ? { resume: { bin, args: ['resume', threadId, '--no-daemon'] } } : {}) }
-  }
-
   public releaseManifest(manifest: unknown): void { this.installs.manifestRead(manifest) }
 
   public limits(): Promise<EngineLimits | null> { return this.feeds.limits.read() }
 
   public onLimits(listener: (limits: EngineLimits) => void): () => void { return this.feeds.limits.onChange(listener) }
 
-  public limitHistory(): PlanUsageSample[] { return this.feeds.limits.history() }
+  public weeklyHistory(): PlanUsageSample[] { return this.feeds.limits.history() }
 
   public forget(): void { this.feeds.limits.forget() }
 
@@ -205,15 +190,16 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
     return this.crossAgents.runCrossAgent(spec, sink)
   }
 
-  public askAside(sessionId: string, source: CodexAsideSource, ask: AsideQuestion, stream: AsideStream): Promise<AsideAnswer | null> {
-    return this.sideFork.ask(sessionId, source, ask, stream)
-  }
+  public askAside(sessionId: string, source: CodexAsideSource, ask: AsideQuestion, stream: AsideStream): Promise<AsideAnswer | null> { return this.sideFork.ask(sessionId, source, ask, stream) }
+
+  public preWarm(facts: WarmFacts): void { this.warmer.warm(facts) }
 
   public dropSession(sessionId: string): void {
+    this.warmer.drop(sessionId)
     this.usageTotals.delete(sessionId)
     this.appTools.dropSession(sessionId)
     for (const threadId of this.registry.dropSession(sessionId)) {
-      this.upkeep.dropThread(threadId)
+      this.upkeep.dropThread(threadId, sessionId)
       this.markUnloaded(threadId)
     }
   }
@@ -221,12 +207,14 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
   public get mcp(): EngineFeeds['mcp'] { return this.feeds.mcp }
   public get remote(): CodexEnginePort['remote'] { return this.phone.remote }
   public onForeignTurn(listener: Parameters<CodexEnginePort['onForeignTurn']>[0]): () => void { return this.phone.onForeignTurn(listener) }
+  public stopBackgroundCommand(...stop: Parameters<BackgroundCommands['stop']>): ReturnType<BackgroundCommands['stop']> { return this.registry.agents.stop(stop[0], stop[1]) || this.upkeep.background.stop(...stop) }
+  public backgroundAgents(sessionId?: string): number { return this.registry.agents.count(sessionId) }
+  public endBackgroundAgents(sessionId: string): Promise<void> { return this.registry.agents.stopAll(sessionId) }
   public get signIn(): CodexEnginePort['signIn'] { return this.feeds.signIn }
 
-  public async rpc(): Promise<RpcConnection> {
-    return (await this.server()).rpc
-  }
+  public async rpc(): Promise<RpcConnection> { return (await this.server()).rpc }
 
+  public turnLive(threadId: string): boolean { return this.upkeep.activeTurns.of(threadId) !== undefined }
   public runningVersion(): string | undefined {
     return this.supervisor.current()?.version
   }

@@ -1,46 +1,56 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { lazy, Suspense, useState } from 'react'
+import { useState } from 'react'
 import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import { useCopyFeedback } from '../lib/clipboard'
-import { isMacPlatform } from '../lib/keyboard'
-import { BrowserLink, useTerminalLink } from './BrowserLink'
-import { Cmd } from './Cmd'
+import { KeyForm } from './KeyForm'
+import { PlanActions, PlanBody } from './PlanSignIn'
 import { CloseButton, SheetFrame } from './SheetFrame'
+import { ToPlanSheet } from './ToPlanSheet'
 import { useConsoleSignIn, type ConsoleFailure, type ConsoleSignIn } from './useConsoleSignIn'
-import { usePlanTerminal, type PlanTerminal } from './usePlanTerminal'
+import { usePlanTerminal } from './usePlanTerminal'
 import { textRecord } from '../../i18n/lazy'
 import { Button } from '../controls'
 
-const INSTALL_GUIDE = 'https://code.claude.com/docs/en/setup'
-const installCmd = (): string => (isMacPlatform() ? 'curl -fsSL https://claude.ai/install.sh | bash' : 'irm https://claude.ai/install.ps1 | iex')
-
-type Way = 'plan' | 'console'
-
-const SheetTermViewport = lazy(() => import('../dock/terminal/TermViewport').then((m) => ({ default: m.SheetTermViewport })))
-const TermGridProbe = lazy(() => import('../dock/terminal/TermViewport').then((m) => ({ default: m.TermGridProbe })))
+type Way = 'plan' | 'key'
 
 export function SignInSheet() {
-  const open = useStore((s) => s.signIn?.engine === 'claude' && !s.signIn.signOut)
-  return open ? <Sheet /> : null
+  const target = useStore((s) => s.signIn)
+  if (target?.engine !== 'claude' || target.signOut) return null
+  return target.toPlan ? <ToPlanSheet /> : <Sheet tab={target.tab} />
 }
 
-function Sheet() {
-  const [way, setWay] = useState<Way>('plan')
+function Sheet({ tab }: { tab: 'apiKey' | undefined }) {
+  const [way, setWay] = useState<Way>(() => (tab === 'apiKey' ? 'key' : 'plan'))
   const flow = useConsoleSignIn()
   const plan = usePlanTerminal()
   const installed = useStore((s) => s.claudeCodeInstalled)
-  const inTerminal = way === 'plan' && plan.step.at !== 'before'
-  const running = plan.step.at === 'starting' || plan.step.at === 'installing' || plan.step.at === 'signing-in'
-  const waiting = way === 'console' && flow.step.at !== 'before'
+  const onConsole = flow.step.at !== 'before'
   const t = useT()
+  const title = t(installed ? 'settings.signIn.claude.title' : 'settings.signIn.claude.setUpTitle')
+  if (onConsole)
+    return (
+      <SheetFrame title={title} onClose={flow.cancel}>
+        <div className="si-body">
+          <ConsoleBody flow={flow} />
+        </div>
+        <ConsoleActions flow={flow} />
+      </SheetFrame>
+    )
+  const tabs = <WaySeg way={way} setWay={setWay} />
   return (
-    <SheetFrame title={t(installed ? 'settings.signIn.claude.title' : 'settings.signIn.claude.setUpTitle')} wide={inTerminal} onClose={running ? () => {} : flow.cancel}>
-      <div className="si-body">
-        {!waiting && !inTerminal && <WaySeg way={way} setWay={setWay} />}
-        {way === 'plan' ? <PlanBody plan={plan} /> : <ConsoleBody flow={flow} />}
-      </div>
-      {way === 'plan' ? <PlanActions plan={plan} close={flow.cancel} /> : <ConsoleActions flow={flow} />}
+    <SheetFrame title={title} wide={plan.step.at !== 'before'} onClose={plan.running ? () => {} : flow.cancel}>
+      {way === 'key' ? (
+        <KeyForm signIn={{ tabs, useConsole: flow.begin }} close={flow.cancel} />
+      ) : (
+        <>
+          <div className="si-body">
+            {plan.step.at === 'before' && tabs}
+            <PlanBody plan={plan} />
+          </div>
+          <PlanActions plan={plan} closeLabel={t('common.close')} close={flow.cancel} />
+        </>
+      )}
     </SheetFrame>
   )
 }
@@ -55,105 +65,7 @@ function WaySeg({ way, setWay }: { way: Way; setWay: (w: Way) => void }) {
   return (
     <div className="seg" role="tablist" aria-label={t('settings.signIn.claude.with')}>
       {tab('plan', t('settings.signIn.claude.plan'))}
-      {tab('console', 'API')}
-    </div>
-  )
-}
-
-function OtherWays() {
-  const t = useT()
-  return (
-    <a href={INSTALL_GUIDE} target="_blank" rel="noreferrer" data-tip={t('settings.signIn.claude.otherWaysTip')}>
-      {t('settings.signIn.claude.otherWays')}
-    </a>
-  )
-}
-
-function PlanBody({ plan }: { plan: PlanTerminal }) {
-  const { step } = plan
-  const installed = useStore((s) => s.claudeCodeInstalled)
-  const link = useTerminalLink(step.at === 'signing-in' ? step.terminalId : null)
-  const t = useT()
-  if (step.at === 'before') return <PlanLead open={plan.manual} toggle={plan.toggleManual} />
-  const ended = step.at === 'ended' || step.at === 'install-failed'
-  const installing = step.at === 'installing' || (step.at === 'starting' && !installed)
-  return (
-    <>
-      {step.at === 'ended' && <p className="si-fail">{t('settings.signIn.stillSignedOut')}</p>}
-      {step.at === 'install-failed' && (
-        <p className="si-fail">
-          {t('settings.signIn.claude.installFailed')} <OtherWays />
-        </p>
-      )}
-      {!ended && (
-        <p className="si-wait" role="status">
-          <span className="si-spin" aria-hidden="true" />
-          {installing ? t('settings.signIn.claude.installing') : t('settings.signIn.finishBelow')}
-        </p>
-      )}
-      {link && <BrowserLink link={link} />}
-      <div className={`si-term${ended ? ' ended' : ''}`}>
-        <Suspense fallback={null}>
-          {'terminalId' in step ? <SheetTermViewport terminalId={step.terminalId} grid={step.grid} /> : <TermGridProbe onGrid={plan.run} />}
-        </Suspense>
-      </div>
-    </>
-  )
-}
-
-function PlanLead({ open, toggle }: { open: boolean; toggle: () => void }) {
-  const installed = useStore((s) => s.claudeCodeInstalled)
-  const t = useT()
-  return (
-    <>
-      <p>{t('settings.signIn.claude.lead')}</p>
-      <button type="button" className="si-link si-more" aria-expanded={open} onClick={toggle}>
-        {open ? t('settings.signIn.hideSteps') : t('settings.signIn.manualSteps')}
-      </button>
-      {open && (
-        <ol className="si-steps">
-          {!installed && (
-            <li className="si-step-cmd">
-              <span>{t('settings.signIn.claude.stepInstall')}</span>
-              <Cmd text={installCmd()} />
-            </li>
-          )}
-          <li>
-            <span>{t('settings.signIn.claude.stepRun')}</span>
-            <Cmd text="claude" />
-          </li>
-          <li>
-            <span>{t('settings.signIn.claude.stepSignIn')}</span>
-          </li>
-        </ol>
-      )}
-    </>
-  )
-}
-
-function PlanActions({ plan, close }: { plan: PlanTerminal; close: () => void }) {
-  const { step } = plan
-  const installed = useStore((s) => s.claudeCodeInstalled)
-  const t = useT()
-  if (step.at === 'starting' || step.at === 'installing' || step.at === 'signing-in') {
-    return (
-      <div className="sheet-actions">
-        <Button onClick={plan.cancel}>{t('common.cancel')}</Button>
-      </div>
-    )
-  }
-  const [label, tip] =
-    step.at === 'before'
-      ? installed
-        ? [t('settings.signIn.signIn'), t('settings.signIn.claude.signInTip')]
-        : [t('settings.signIn.claude.startSetup'), t('settings.signIn.claude.startSetupTip')]
-      : [step.at === 'ended' ? t('settings.signIn.startAgain') : t('settings.tryAgain'), undefined]
-  return (
-    <div className="sheet-actions">
-      <Button variant="primary" data-tip={tip} onClick={plan.start}>
-        {label}
-      </Button>
-      <CloseButton label={t('common.close')} onClick={close} />
+      {tab('key', t('settings.account.apiKey'))}
     </div>
   )
 }
@@ -161,7 +73,7 @@ function PlanActions({ plan, close }: { plan: PlanTerminal; close: () => void })
 function ConsoleBody({ flow }: { flow: ConsoleSignIn }) {
   const { step } = flow
   const t = useT()
-  if (step.at === 'before') return <p>{t('settings.signIn.claude.consoleLead')}</p>
+  if (step.at === 'before') return null
   if (step.at === 'failed') return <FailureLine failure={step.failure} />
   return (
     <>
@@ -236,11 +148,6 @@ function ConsoleActions({ flow }: { flow: ConsoleSignIn }) {
   const t = useT()
   return (
     <div className="sheet-actions">
-      {step.at === 'before' && (
-        <Button variant="primary" onClick={flow.begin}>
-          {t('settings.signIn.continueInBrowser')}
-        </Button>
-      )}
       {step.at === 'failed' && (
         <Button variant="primary" onClick={flow.begin}>
           {t('settings.tryAgain')}
@@ -251,7 +158,7 @@ function ConsoleActions({ flow }: { flow: ConsoleSignIn }) {
           {t('settings.signIn.signIn')}
         </Button>
       )}
-      <CloseButton label={step.at === 'before' ? t('common.close') : t('common.cancel')} onClick={flow.cancel} />
+      <CloseButton label={t('common.cancel')} onClick={flow.cancel} />
     </div>
   )
 }

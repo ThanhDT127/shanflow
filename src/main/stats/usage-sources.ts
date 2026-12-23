@@ -6,7 +6,7 @@ import type { ProjectStore, SessionStore, UsageTurnSource } from '../ports'
 
 export type UsageSources = Partial<Record<AgentEngine, UsageTurnSource>>
 export type CapsByEngine = Partial<Record<AgentEngine, UsageCaps>>
-type Stores = readonly [Pick<SessionStore, 'listAllSessions'>, Pick<ProjectStore, 'listProjects'>]
+export type UsageStores = readonly [Pick<SessionStore, 'listAllSessions'>, Pick<ProjectStore, 'listProjects'>]
 
 export const TRANSCRIPT_CAPS: UsageCaps = { cacheReads: true, coldWrites: true, compactions: true, planCard: true }
 
@@ -16,7 +16,7 @@ export interface EngineRecords {
 }
 
 export async function collectEngineRecords(
-  stores: Stores,
+  stores: UsageStores,
   engine: UsageEngine,
   sources: UsageSources,
   includeArchived: boolean

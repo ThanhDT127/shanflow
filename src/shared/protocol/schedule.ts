@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ProjectId, SessionId } from './brand'
 import type { AgentEngine, BaseEvent } from './domain'
+import type { ClaudeRefusal, KeyTrouble } from './notice'
 import type { PermissionMode, ThinkingMode } from './models'
 
 export type ScheduleId = string
@@ -22,7 +23,7 @@ export type RunOutcome = 'running' | 'done' | 'failed' | 'stopped' | 'skipped' |
 
 export type RunWhy =
   | { kind: 'previous-still-running' }
-  | { kind: 'signed-out'; engine: AgentEngine }
+  | { kind: 'signed-out'; engine: AgentEngine; reason?: ClaudeRefusal | KeyTrouble | undefined }
   | { kind: 'usage-limit'; engine: AgentEngine; resetsAt?: number | undefined }
   | { kind: 'engine-unavailable'; engine: AgentEngine }
   | { kind: 'model-unavailable'; model: string }
@@ -57,6 +58,7 @@ export interface ScheduledTask {
   permissionMode?: PermissionMode | undefined
   enabled: boolean
   lastEditedBy: 'user' | 'agent'
+  bypassApproved?: boolean | undefined
   createdAt: number
   enabledAt: number
   lastScheduledFor?: number | undefined
@@ -130,13 +132,13 @@ export type ScheduleNote =
       outcome: 'accepted' | 'declined' | 'no-answer' | 'edit'
       name: string
       summary?: string | undefined
+      when?: ScheduleWhen | undefined
       firstAt?: number | undefined
       taskId?: ScheduleId | undefined
     }
-  | { kind: 'repeating'; taskId: ScheduleId; summary: string; prompt: string; roundedFrom?: number | undefined }
+  | { kind: 'repeating'; taskId: ScheduleId; summary: string; when?: ScheduleWhen | undefined; prompt: string; roundedFrom?: number | undefined }
   | { kind: 'loop-usage' }
   | { kind: 'repeat-ended'; why: 'expired' | 'archived' | 'bypass' | 'agent'; prompt: string; when: ScheduleWhen }
-  | { kind: 'repeat-refused'; prompt: string; when: ScheduleWhen }
   | { kind: 'expired'; card: ExpiredCard; label: string; immediate?: boolean | undefined }
 
 export interface ScheduledRunLink {

@@ -45,6 +45,14 @@ export class HeldCards<M> {
     return card
   }
 
+  public sessionOf(requestId: string): string | undefined {
+    return this.held.get(requestId)?.sessionId
+  }
+
+  public metaOf(requestId: string): M | undefined {
+    return this.held.get(requestId)?.meta
+  }
+
   public has(sessionId: string): boolean {
     for (const card of this.held.values()) if (card.sessionId === sessionId) return true
     return false

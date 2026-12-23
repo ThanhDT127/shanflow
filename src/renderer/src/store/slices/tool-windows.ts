@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { PlaceToolResult, TerminalItemRef, ToolPlaced, ToolWindowState, ToolWindowTool } from '@shared/protocol'
+import type { PlaceToolResult, TerminalItemRef, ToolPlaced, ToolWindowState, ToolWindowTool, ViewerWindow } from '@shared/protocol'
 import { trace } from '../../components/lib/trace'
 import { runToolAct } from '../tool-acts'
 import { seedTasksWindow } from './tasks-surface'
-import { sameScope, toolInWindow, toolScope, windowHolds } from '../tool-scope'
+import { viewerProject } from './glance'
+import { sameScope, toolInWindow, toolScope, viewerOpen, windowHolds } from '../tool-scope'
 import type { EventHandlers, Slice, StoreGet } from './kit'
 import { getT } from '../../i18n'
 
@@ -12,6 +13,7 @@ const log = trace('store')
 
 export interface ToolWindowsSlice {
   toolWindows: ToolWindowState[]
+  viewerWindows: ViewerWindow[]
   hydrateToolWindows(): Promise<void>
   placeToolWindow(tool: ToolWindowTool, focus?: TerminalItemRef): Promise<PlaceToolResult>
   pressHeldTool(tool: ToolWindowTool): boolean
@@ -19,6 +21,7 @@ export interface ToolWindowsSlice {
 
 export const createToolWindowsSlice: Slice<ToolWindowsSlice> = (set, get) => ({
   toolWindows: [],
+  viewerWindows: [],
 
   hydrateToolWindows: async () => {
     const windows = await api.getToolWindows()
@@ -33,6 +36,12 @@ export const createToolWindowsSlice: Slice<ToolWindowsSlice> = (set, get) => ({
   },
   pressHeldTool: (tool) => {
     const s = get()
+    if (!toolInWindow(s, tool) && viewerOpen(s, tool)) {
+      log('raiseViewerWindow', { tool })
+      if (tool === 'files') void api.openFileViewer({ project: viewerProject(s) })
+      else void s.openReviewWindow()
+      return true
+    }
     if (!toolInWindow(s, tool)) return false
     log('pressToolWindow', { tool })
     const back = s.placements[tool]
@@ -52,7 +61,8 @@ async function afterChange(get: StoreGet, placed: ToolPlaced | undefined, termin
   if (placed) await bringBack(get, placed)
 }
 
-export const toolWindowsEvents: EventHandlers<'toolWindows.changed' | 'toolWindows.act'> = {
+export const toolWindowsEvents: EventHandlers<'toolWindows.changed' | 'toolWindows.act' | 'toolWindows.viewers'> = {
+  'toolWindows.viewers': (set, _get, e) => set({ viewerWindows: e.open }),
   'toolWindows.changed': (set, get, e) => {
     const before = get().toolWindows
     set({ toolWindows: e.windows })

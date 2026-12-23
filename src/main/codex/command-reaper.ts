@@ -2,6 +2,7 @@
 import { basename } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { logger } from '../platform/logger'
+import { endWindowsTree } from '../platform/process-group'
 import type { ProcessRow, ProcessTable } from '../platform/process-table'
 import { unwrapShell } from './cards'
 import type { ReapTarget } from './command-ledger'
@@ -28,8 +29,11 @@ const SIGKILL_AFTER_MS = 500
 export const START_TIE_BREAK_MS = 2_000
 const CODE_MODE_HOST = 'codex-code-mode-host'
 const SANDBOX_EXEC = /^(?:\S*\/)?sandbox-exec\s.*?\s--\s(.+)$/
+const POWERSHELL = /^.*?\\(?:powershell|pwsh)\.exe (?:-\w+ )*-Command (?:try \{ \[Console\]::OutputEncoding=\S+ \} catch \{\} )?/i
 const signalGroup: GroupSignal = (pgid, sig) => {
-  process.kill(-pgid, sig)
+  if (process.platform !== 'win32') process.kill(-pgid, sig)
+  else if (sig === 0) process.kill(pgid, 0)
+  else endWindowsTree(pgid)
 }
 
 export class CommandReaper {
@@ -39,17 +43,23 @@ export class CommandReaper {
     private readonly platform: NodeJS.Platform = process.platform
   ) {}
 
+  public get slowScan(): boolean {
+    return this.platform === 'win32'
+  }
+
   public async reap(serverPid: number, targets: ReapTarget[], others: ReapTarget[]): Promise<ReapResult> {
     if (!targets.length) return { killedPgids: [], reaped: [], unmatched: [] }
-    if (this.platform === 'win32') return { killedPgids: [], reaped: [], unmatched: [...targets] }
+    if (this.slowScan) return { killedPgids: [], reaped: [], unmatched: [...targets] }
     return (await this.scan(serverPid)).reap(targets, others)
   }
 
   public async scan(serverPid: number): Promise<ProcessScan> {
-    return this.scanOf(candidateLeaders(await this.rows(), serverPid))
+    const leaders = candidateLeaders(await this.list(), serverPid)
+    return this.scanOf(this.slowScan ? leaders.filter((r) => POWERSHELL.test(normalize(r.command))) : leaders)
   }
 
   public async endAll(serverPid: number): Promise<void> {
+    if (this.slowScan) return
     await (await this.scan(serverPid)).killAll()
   }
 
@@ -58,7 +68,10 @@ export class CommandReaper {
   }
 
   public async rows(): Promise<ProcessRow[]> {
-    if (this.platform === 'win32') return []
+    return this.slowScan ? [] : this.list()
+  }
+
+  private async list(): Promise<ProcessRow[]> {
     try {
       return await this.table.list()
     } catch (err) {
@@ -179,11 +192,11 @@ function commandForms(target: ReapTarget): Set<string> {
 
 function rowCommand(command: string): string {
   const normalized = normalize(command)
-  return SANDBOX_EXEC.exec(normalized)?.[1] ?? normalized
+  return SANDBOX_EXEC.exec(normalized)?.[1] ?? normalized.replace(POWERSHELL, '')
 }
 
 function normalize(command: string): string {
-  return command.replace(/['"]/g, '').replace(/\s+/g, ' ').trim()
+  return command.replace(/\\*["']/g, '').replace(/\s+/g, ' ').trim()
 }
 
 export function runsAnyOf(row: ProcessRow, targets: ReapTarget[]): boolean {

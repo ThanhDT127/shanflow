@@ -49,6 +49,7 @@ export interface StopTarget extends SweepTarget {
   process: Pick<AcpProcess, 'tree' | 'killTree'>
   ended: Promise<void>
   forceEnd(): void
+  onCancel?: (() => void) | undefined
   timings?: StopTimings | undefined
   kill?: KillPid | undefined
 }
@@ -67,6 +68,7 @@ export class AcpStop {
     if (this.cancelled) return
     this.cancelled = true
     this.t.conn.notify('session/cancel', { sessionId: this.t.sessionId })
+    this.t.onCancel?.()
   }
 
   public stop(): Promise<void> {

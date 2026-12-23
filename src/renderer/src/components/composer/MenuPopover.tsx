@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect } from 'react'
-import type { AgentEngine, SessionStatus, SlashCommand, TerminalInfo } from '@shared/protocol'
-import { Mail, AgentDiamond, Chat, ENGINE_MARK, FileText, Folder, Folders, SkillGlyph } from '../icons'
-import { relAgo } from '../lib/rel-time'
+import type { Board, BoardItem, SessionStatus, SlashCommand, TerminalInfo } from '@shared/protocol'
+import { Mail, AgentDiamond, FileText, Folder, Folders, SkillGlyph } from '../icons'
 import { folderName } from './folder-name'
 import { PersonGlyph, CommandGlyph } from '../agents/bgGlyphs'
 import { TerminalMenu } from './TerminalMenu'
+import { BoardMenu } from './BoardMenu'
 import { Facts } from '../lib/FactDot'
 import type { MessageKey } from '@shared/i18n'
 import type { AppCommand } from './app-commands'
@@ -23,8 +23,6 @@ export type AtItem =
   | { type: 'agent'; name: string; description: string; scope?: 'project' | 'global'; model?: string }
   | { type: 'file'; path: string; ignored?: boolean; root?: string }
   | { type: 'folder'; path: string; ignored?: boolean; root?: string }
-  | { type: 'project'; id: string; name: string; path: string }
-  | { type: 'conversation'; id: string; title: string; engine: AgentEngine; project?: string | undefined; at: number }
 
 export type AtAgent = Extract<AtItem, { type: 'agent' }>
 
@@ -33,10 +31,11 @@ export type SlashRow =
   | ({ kind: 'agent' } & AtAgent)
 
 export type Menu =
-  | { kind: 'slash'; query: string; items: SlashRow[]; inline?: boolean }
+  | { kind: 'slash'; query: string; items: SlashRow[] }
   | { kind: 'at'; query: string; items: AtItem[]; capped?: boolean | undefined }
   | { kind: 'session'; query: string; items: SessionOption[] }
   | { kind: 'terminal'; query: string; items: TerminalInfo[] }
+  | { kind: 'board'; query: string; board: Board; items: BoardItem[] }
   | null
 
 export function menuLen(menu: Menu): number {
@@ -44,8 +43,6 @@ export function menuLen(menu: Menu): number {
 }
 
 const AT_GROUPS: { kinds: AtItem['type'][]; label: MessageKey; bounded: boolean }[] = [
-  { kinds: ['conversation'], label: 'composer.at.conversations', bounded: true },
-  { kinds: ['project'], label: 'composer.at.projects', bounded: true },
   { kinds: ['file', 'folder'], label: 'composer.at.files', bounded: false }
 ]
 
@@ -56,17 +53,13 @@ const SOURCE_TAG = { builtin: 'composer.slash.source.builtin', project: 'compose
 const AT_GLYPH: Record<AtItem['type'], { Glyph: typeof AgentDiamond; cls: string }> = {
   agent: { Glyph: AgentDiamond, cls: 'gi-agent' },
   file: { Glyph: FileText, cls: 'gi-file' },
-  folder: { Glyph: Folder, cls: 'gi-folder' },
-  conversation: { Glyph: Chat, cls: 'gi-conv' },
-  project: { Glyph: Folders, cls: 'gi-folder' }
+  folder: { Glyph: Folder, cls: 'gi-folder' }
 }
 
 const AT_FS_CAP = 50
 
 function atName(it: AtItem): string {
   if (it.type === 'agent') return it.name
-  if (it.type === 'conversation') return it.title
-  if (it.type === 'project') return it.name
   const base = it.path.replace(/\/$/, '').split('/').pop() ?? it.path
   return it.type === 'folder' ? base + '/' : base
 }
@@ -170,22 +163,6 @@ function AtRowMeta({ item }: { item: AtItem }) {
       )
     }
     return item.model ? <span className="op">{item.model}</span> : null
-  }
-  if (item.type === 'project') {
-    return (
-      <span className="op" data-tip={item.path}>
-        {item.path}
-      </span>
-    )
-  }
-  if (item.type === 'conversation') {
-    const Mark = ENGINE_MARK[item.engine]
-    return (
-      <>
-        <span className="op">{[item.project, relAgo(item.at)].filter(Boolean).join(' · ')}</span>
-        <Mark className={`eng-mark ${item.engine}`} aria-hidden="true" />
-      </>
-    )
   }
   return (
     <>
@@ -335,6 +312,7 @@ export function MenuPopover({
   }
 
   if (menu.kind === 'terminal') return <TerminalMenu items={menu.items} hi={hi} setHi={setHi} onPick={onPick} />
+  if (menu.kind === 'board') return <BoardMenu board={menu.board} items={menu.items} hi={hi} setHi={setHi} onPick={onPick} />
 
   const atSel = menu.items[hi]
   const atHasPrev = !!atSel && atSel.type === 'agent'

@@ -9,14 +9,14 @@ import { playgroundPath } from '@shared/playground'
 import { logger } from '../../platform/logger'
 import type { HandlerContext, HandlersFor } from '../handler-context'
 import { mainT } from '../../i18n/main-translator'
-import type { HistorySync } from '../../session/history-sync'
 
 const plog = logger('projects')
 
 export async function removeProjects(ctx: HandlerContext, projectIds: readonly string[]): Promise<void> {
   ctx.schedules.removeForProjects([...projectIds])
   const ids = new Set(projectIds)
-  const running = ctx.manager.listSessions().filter((s) => ids.has(s.projectId) && ctx.manager.engine.isRunning(s.id))
+  const sessions = [...ctx.manager.listSessions(), ...ctx.manager.listArchivedSessions()]
+  const running = sessions.filter((s) => ids.has(s.projectId) && ctx.manager.engine.isRunning(s.id))
   const stops = await Promise.allSettled(running.map((s) => ctx.manager.engine.interrupt(s.id)))
   for (const r of stops) if (r.status === 'rejected') plog.warn(`interrupt before removal failed: ${r.reason}`)
   for (const projectId of projectIds) {
@@ -29,6 +29,7 @@ export async function removeProjects(ctx: HandlerContext, projectIds: readonly s
       .discard(projectId)
       .catch((e) => plog.warn(`localHistory.discard(${projectId}) failed: ${e}`))
     ctx.manager.projectAdmin.removeProject(projectId)
+    ctx.requests.forgetProject(projectId)
     ctx.toolWindows.closeForProject(projectId)
   }
 }
@@ -77,17 +78,7 @@ export function projectHandlers(
   | 'removeProject'
   | 'listProjectLinks'
   | 'setProjectLinks'
-  | 'checkHistorySync'
-  | 'scanHistory'
-  | 'applyHistorySync'
-  | 'getHistorySyncMode'
-  | 'setHistorySyncMode'
 > {
-  const history = (): HistorySync => {
-    const h = ctx.manager.projectAdmin.history
-    if (!h) throw new Error('history sync is not available')
-    return h
-  }
   return {
     listProjects: () => ctx.manager.projectAdmin.listProjects(),
     listProjectLinks: () => ctx.projectLinkStore.listLinks(),
@@ -99,11 +90,6 @@ export function projectHandlers(
     ensurePlayground: () => ensurePlayground(ctx),
     isFolderEmpty: async (path: string) => (await readdir(path).catch(() => [])).every((n) => n.startsWith('.')),
     renameProject: (projectId: string, name: string) => ctx.manager.projectAdmin.renameProject(projectId, name),
-    removeProject: (projectId: string) => removeProjects(ctx, [projectId]),
-    checkHistorySync: () => history().check(),
-    scanHistory: () => history().scan(),
-    applyHistorySync: (paths, mode, skipped) => history().apply(paths, mode, skipped),
-    getHistorySyncMode: () => history().mode(),
-    setHistorySyncMode: (mode) => history().setMode(mode)
+    removeProject: (projectId: string) => removeProjects(ctx, [projectId])
   }
 }

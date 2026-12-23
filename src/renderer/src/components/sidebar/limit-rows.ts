@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { getT } from '../../i18n'
-import type { EngineLimits, EngineLimitWindow, PlanUsage, PlanUsageBucket } from '@shared/protocol'
+import type { EngineLimits, EngineLimitWindow, PlanUsage } from '@shared/protocol'
+import { FIVE_HOUR_WINDOW, planWindows } from '@shared/plan-windows'
 import { relTime } from '../lib/rel-time'
 
 export interface LimitRow {
@@ -43,20 +44,14 @@ export function limitRows(limits: EngineLimits | null | undefined, nowMs: number
 
 export function planRows(plan: PlanUsage, nowMs: number): LimitRow[] {
   const t = getT()
-  const buckets: [string, PlanUsageBucket | null][] = [
-    [t('chrome.limits.fiveHour'), plan.fiveHour],
-    [t('chrome.limits.weeklyAll'), plan.sevenDay],
-    [t('chrome.limits.weeklyModel', { model: 'Opus' }), plan.sevenDayOpus],
-    [t('chrome.limits.weeklyModel', { model: 'Sonnet' }), plan.sevenDaySonnet],
-    ...(plan.modelScoped ?? []).map((m): [string, PlanUsageBucket] => [t('chrome.limits.weeklyModel', { model: m.label }), m])
-  ]
-  const rows: LimitRow[] = []
-  for (const [label, b] of buckets) {
-    if (!b || rows.some((r) => r.label === label)) continue
-    const pct = Math.min(100, Math.round(b.utilization))
-    rows.push({ label, pct, reset: resetShort(b.resetsAt, nowMs), hot: pct >= WARN_PCT })
-  }
-  return rows
+  return planWindows(plan).map((w) => {
+    const label =
+      w.modelLabel !== undefined
+        ? t('chrome.limits.weeklyModel', { model: w.modelLabel })
+        : t(w.windowId === FIVE_HOUR_WINDOW ? 'chrome.limits.fiveHour' : 'chrome.limits.weeklyAll')
+    const pct = Math.min(100, Math.round(w.bucket.utilization))
+    return { label, pct, reset: resetShort(w.bucket.resetsAt, nowMs), hot: pct >= WARN_PCT }
+  })
 }
 
 export function reachedNote(limits: EngineLimits | null | undefined, nowMs: number): string | undefined {

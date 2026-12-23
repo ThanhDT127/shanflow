@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type {
-  ChangePick,
   PrDraft,
   PrParticipant,
   PushFixRequest,
@@ -17,10 +16,9 @@ export interface VcsService {
   commit(cwd: string, paths: string[], message: string): Promise<void>
   track(cwd: string, paths: string[]): Promise<void>
   ignore(cwd: string, paths: string[]): Promise<void>
-  commitPicks(cwd: string, picks: ChangePick[], message: string): Promise<void>
   push(cwd: string): Promise<PushOutcome>
   runPushFix(cwd: string, req: PushFixRequest): Promise<PushFixOutcome>
-  createPr(cwd: string, draft: PrDraft): Promise<void>
+  createPr(cwd: string, draft: PrDraft): Promise<string>
   listPrParticipants(cwd: string): Promise<PrParticipant[]>
   draftContext(cwd: string, paths: string[]): Promise<{ diff: string; recentSubjects: string[] }>
   prDraftContext(cwd: string, base?: string): Promise<{ diff: string; recentSubjects: string[] }>

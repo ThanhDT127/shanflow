@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { PluginCatalog, PluginInstalled, PluginMarketplace, PluginOffer, PluginRoster, PluginView } from '@shared/protocol'
+import type { ConfigScope, HooksAndCommands, PluginCatalog, PluginInstalled, PluginMarketplace, PluginOffer, PluginRoster, PluginView } from '@shared/protocol'
 import type { EnginePlugins } from '../../ports'
 import { runClaudePluginCli } from '../plugin-cli'
-import { claudePluginFacts } from './claude-plugin-parts'
+import { claudePluginConfig, claudePluginFacts } from './claude-plugin-parts'
 
 export type ClaudePluginCli = (cwd: string, args: string[]) => Promise<string>
 
@@ -21,6 +21,8 @@ interface ClaudeAvailable {
   description?: string
   marketplaceName: string
 }
+
+const notBuiltin = (p: { id: string }): boolean => !p.id.endsWith('@builtin')
 
 const nameOf = (id: string): { name: string; marketplace: string } => {
   const at = id.lastIndexOf('@')
@@ -49,7 +51,7 @@ export class ClaudePlugins implements EnginePlugins {
     const listed = JSON.parse(await this.cli(cwd, ['list', '--available', '--json'])) as { installed?: ClaudeInstalled[]; available?: ClaudeAvailable[] }
     const offers: PluginOffer[] = [
       ...(listed.available ?? []).map((p) => ({ id: p.pluginId, name: p.name, marketplace: p.marketplaceName, ...(p.description ? { description: p.description } : {}), installed: false })),
-      ...(listed.installed ?? []).map((p) => ({ id: p.id, ...nameOf(p.id), installed: true }))
+      ...(listed.installed ?? []).filter(notBuiltin).map((p) => ({ id: p.id, ...nameOf(p.id), installed: true }))
     ]
     return { engine: 'claude', marketplaces: grouped(offers) }
   }
@@ -76,12 +78,23 @@ export class ClaudePlugins implements EnginePlugins {
     return Promise.reject(new Error('Claude Code has no hook trust step'))
   }
 
+  public async config(cwd: string, scope: ConfigScope): Promise<HooksAndCommands> {
+    const on = (await this.installed(cwd)).filter((p) => p.enabled && p.installPath && (scope === 'project' || !p.scope || p.scope === 'user'))
+    const all = await Promise.all(on.map((p) => claudePluginConfig(p.installPath!, nameOf(p.id).name)))
+    return { hooks: all.flatMap((c) => c.hooks), commands: all.flatMap((c) => c.commands), agents: all.flatMap((c) => c.agents) }
+  }
+
   private async installed(cwd: string): Promise<ClaudeInstalled[]> {
-    return JSON.parse(await this.cli(cwd, ['list', '--json'])) as ClaudeInstalled[]
+    const byId = new Map<string, ClaudeInstalled>()
+    for (const p of (JSON.parse(await this.cli(cwd, ['list', '--json'])) as ClaudeInstalled[]).filter(notBuiltin)) {
+      if (!byId.has(p.id) || p.scope === 'user') byId.set(p.id, p)
+    }
+    return [...byId.values()]
   }
 
   private async view(p: ClaudeInstalled): Promise<PluginView> {
     const facts = p.installPath ? await claudePluginFacts(p.installPath, Object.keys(p.mcpServers ?? {})) : { parts: [] }
-    return { id: p.id, ...nameOf(p.id), ...(p.version ? { version: p.version } : {}), enabled: p.enabled, ...facts }
+    const scope = p.scope === 'project' || p.scope === 'local' ? { scope: p.scope as 'project' | 'local' } : {}
+    return { id: p.id, ...nameOf(p.id), ...(p.version ? { version: p.version } : {}), enabled: p.enabled, ...scope, ...facts }
   }
 }

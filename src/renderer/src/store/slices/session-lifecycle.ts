@@ -1,5 +1,4 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ConversationTag } from '@shared/conversation-ref'
 import type {
   AgentEngine,
   IsolationSetup,
@@ -13,10 +12,10 @@ import type {
   SessionSetup
 } from '@shared/protocol'
 import { isUntitled, placeholderTitle } from '@shared/session-title'
-import { NEW_OPTS, newViewOptions } from '@shared/options'
 import type { ComposerDoc, HeldFile } from '../types'
 import { trace } from '../../components/lib/trace'
 import type { StoreGet, StoreSet } from './kit'
+import { jumpOnNextSend } from './thread-snap'
 import { seedSendTrust } from './messaging'
 import { keptSessions } from '../kept-sessions'
 import { forgetSessions } from '../forget-sessions'
@@ -25,6 +24,8 @@ import { sessionsForProject, shownTopIds } from '../session-sort'
 import { usage } from '../../usage'
 import { PLAYGROUND_ID } from '../playground'
 import { getT } from '../../i18n'
+import { sessionEngineOf } from '../context-window'
+import { newViewOptions } from '@shared/options'
 
 const api = window.api
 const log = trace('store')
@@ -40,7 +41,6 @@ interface StartSessionArgs {
         held?: HeldFile[] | undefined
         doc?: ComposerDoc | undefined
         engine?: AgentEngine | undefined
-        conversations?: ConversationTag[] | undefined
       }
     | undefined
 }
@@ -77,7 +77,6 @@ function giveBack(set: StoreSet, get: StoreGet, args: StartSessionArgs): void {
 interface Created {
   session: Session
   projectId: ProjectId
-  mcpOff: string[] | undefined
 }
 
 async function create(get: StoreGet, args: StartSessionArgs): Promise<Created | null> {
@@ -86,13 +85,13 @@ async function create(get: StoreGet, args: StartSessionArgs): Promise<Created | 
   if (!projectId) return null
   const { groupId, isolation = args.opts?.isolation } = placeOf(get, projectId)
   log('startSession', { projectId, engine, isolated: !!isolation, images: images?.length ?? 0, files: files?.length ?? 0, held: held?.length ?? 0 })
-  const { setup, mcpOff } = newViewSetup(get, projectId, engine)
+  const setup = newViewSetup(get, projectId, engine)
   const listed = get().worktrees[projectId]
   try {
     let session = await api.createSession(projectId, undefined, isolation, setup)
     if (groupId && (await api.assignSessionToGroup(session.id, groupId)).ok) session = { ...session, groupId }
     newWorktreeOnTop(get, projectId, listed, session)
-    return { session, projectId, mcpOff }
+    return { session, projectId }
   } catch (err) {
     log.error('startSession.err', { projectId, err: readable(err) })
     get().flashHint(startFailed(readable(err)), 6000)
@@ -102,20 +101,18 @@ async function create(get: StoreGet, args: StartSessionArgs): Promise<Created | 
 
 async function startOnce(set: StoreSet, get: StoreGet, args: StartSessionArgs): Promise<void> {
   const { prompt, opts } = args
-  const { images, files, held, doc, conversations } = opts ?? {}
+  const { images, files, held, doc } = opts ?? {}
   const created = await create(get, args)
   if (!created) return giveBack(set, get, args)
-  const { session, projectId, mcpOff } = created
-  log('startSession.ok', { sid: session.id, projectId, mcpOff: mcpOff?.length })
-  if (mcpOff) await api.setSessionMcpDisabled(session.id, mcpOff)
+  const { session, projectId } = created
+  log('startSession.ok', { sid: session.id, projectId, mcpOff: session.options?.mcpOff?.length })
   set((s) => ({
     newDirs: [],
     newCaps: null,
-    newOpts: NEW_OPTS,
+    newOpts: {},
     newPlace: null,
     firstRun: false,
     playgroundPicked: false,
-    ...(mcpOff ? { mcpDisabled: { ...s.mcpDisabled, [session.id]: mcpOff } } : {}),
     sessions: [session, ...s.sessions.filter((x) => x.id !== session.id)],
     activeId: session.id,
     view: 'session',
@@ -133,8 +130,7 @@ async function startOnce(set: StoreSet, get: StoreGet, args: StartSessionArgs): 
     text: prompt,
     images,
     files: all.length ? all : undefined,
-    doc: doc && withStaged(doc, staged),
-    conversations
+    doc: doc && withStaged(doc, staged)
   })
   api.gitBranch(session.id).then((b) =>
     set((s) => ({ branches: { ...s.branches, [session.id]: b } }))
@@ -156,13 +152,14 @@ function newWorktreeOnTop(get: StoreGet, projectId: ProjectId, listed: readonly 
   if (path && !listed?.some((w) => w.path === path)) get().putOnTop(projectId, path)
 }
 
-function newViewSetup(get: StoreGet, projectId: string, engine: AgentEngine | undefined): { setup: SessionSetup | undefined; mcpOff: string[] | undefined } {
+function newViewSetup(get: StoreGet, projectId: string, engine: AgentEngine | undefined): SessionSetup | undefined {
   const dirs: SessionSetup | undefined = get().newDirs.length ? { extraDirs: get().newDirs } : undefined
   const options = newViewOptions(engine ?? 'claude', get().newOpts)
-  if (engine && engine !== 'claude') return { setup: { engine, ...dirs, options }, mcpOff: undefined }
+  if (engine && engine !== 'claude') return { engine, ...dirs, options }
   const picks = get().newCaps
   const caps = picks?.projectId === projectId ? picks : undefined
-  return { setup: { ...dirs, options: caps?.skills ? { ...options, skills: caps.skills } : options }, mcpOff: caps?.mcpOff.length ? caps.mcpOff : undefined }
+  const picked = { ...(caps?.skillsOff ? { skillsOff: caps.skillsOff } : {}), ...(caps?.mcpOff.length ? { mcpOff: caps.mcpOff } : {}) }
+  return { ...dirs, options: { ...options, ...picked } }
 }
 
 async function stageHeld(sid: string, held: HeldFile[]): Promise<PromptFile[]> {
@@ -186,8 +183,8 @@ function withStaged(doc: ComposerDoc, staged: PromptFile[]): ComposerDoc {
   return { ...doc, blocks }
 }
 
-export function warmNewSessionImpl(projectId: string, picks: OptionOverrides): void {
-  api.warmNewSession(projectId, newViewOptions('claude', picks)).catch(() => {})
+export function warmNewSessionImpl(projectId: string, get: StoreGet): void {
+  api.warmNewSession(projectId, newViewOptions('claude', get().newOpts)).catch(() => {})
 }
 
 export function adoptTitleFromPromptImpl(set: StoreSet, id: string, text: string): void {
@@ -200,9 +197,11 @@ export function adoptTitleFromPromptImpl(set: StoreSet, id: string, text: string
 
 export async function refreshSessionsImpl(set: StoreSet, get: StoreGet): Promise<void> {
   const before = get().sessions.map((x) => x.id)
-  const fresh = await api.listSessions()
+  const fresh = await api.listSessions(get().activeId ?? undefined)
   const listed = new Set(fresh.map((x) => x.id))
-  forgetSessions(set, get, new Set(before.filter((id) => !listed.has(id))))
+  const gone = new Set(before.filter((id) => !listed.has(id)))
+  forgetSessions(set, get, gone)
+  if (gone.size) set({ archivedSessions: await api.listArchivedSessions() })
   set((s) => {
     const sessions = keptSessions(s.sessions, fresh)
     const sendTrust = seedSendTrust(s.sendTrust, fresh)
@@ -235,7 +234,8 @@ async function forkAndOpen(set: StoreSet, get: StoreGet, id: string, at: ForkAt 
   try {
     session = await api.forkSession(id, checkpointUuid, engine)
   } catch (err) {
-    log.error('fork.err', { sid: id, err: readable(err) })
+    const from = sessionEngineOf(get(), id)
+    log.error(`fork.err from=${from} to=${engine ?? from}`, { sid: id, err: readable(err) })
     if (engine) get().flashHint(readable(err), 6000)
     else get().flashHint(getT()('chrome.session.forkFailed'), 4000)
     return
@@ -243,7 +243,7 @@ async function forkAndOpen(set: StoreSet, get: StoreGet, id: string, at: ForkAt 
     set({ forking: false })
   }
   log('fork.ok', { sid: id, forkId: session.id })
-  set((s) => ({ sessions: [session, ...s.sessions.filter((x) => x.id !== session.id)] }))
+  set((s) => ({ sessions: [session, ...s.sessions.filter((x) => x.id !== session.id)], ...jumpOnNextSend(s, session.id) }))
   forkBelowSource(get, id, session)
   await get().openSession(session.id)
 }

@@ -601,6 +601,10 @@
   background: color-mix(in srgb, var(--danger) 8%, transparent);
   outline: none;
 }
+.bt-frame :is(.stop-task, .stop-all):disabled {
+  opacity: var(--disabled-opacity);
+  pointer-events: none;
+}
 .bt-frame .redirect:hover {
   background: var(--card-2);
   color: var(--text);
@@ -738,14 +742,14 @@
   padding: 2px 6px;
 }
 .bt-stall.parked {
-  border-left-color: var(--accent);
+  border-left-color: var(--need);
 }
 .bt-stall.parked .bt-stall-head .glyph {
-  border-color: var(--accent);
+  border-color: var(--need);
 }
 .bt-stall .blocks-note {
   font-size: var(--fs-label);
-  color: var(--accent-ink);
+  color: var(--need);
 }
 
 .bt-response {
@@ -884,7 +888,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.ladder-float.bt-float > .bt-frame {
+.ladder-float.bt-float > .bt-frame,
+.bt-full > .bt-frame {
   flex: 1;
 }
 .bg-open .bg-win {
@@ -895,20 +900,6 @@
 .bg-open .bg-win svg {
   width: 11px;
   height: 11px;
-}
-.bt-frame.tw-tasks {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  background: var(--surface);
-}
-.bt-frame.tw-tasks > .bt-listing {
-  flex: none;
-  width: 300px;
-  border-right: 1px solid var(--border);
-}
-.bt-frame.tw-tasks > .bt-detail {
-  flex: 1;
 }
 .bt-frame .bt-row[aria-current='true'] {
   background: var(--surface-selected);

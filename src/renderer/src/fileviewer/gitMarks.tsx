@@ -55,17 +55,7 @@ export function lineMarks(f: FileChange, lineCount: number): Pick<GitLines, 'bar
 
 const markTip = (m: LineMark): string => getT()('files.gutter.mark', { kind: m.kind, count: m.lines })
 
-export function GutterMarks({
-  n,
-  git,
-  hot,
-  onHot
-}: {
-  n: number
-  git: GitLines
-  hot: number | null
-  onHot: (change: number | null) => void
-}): React.JSX.Element | null {
+export function GutterMarks({ n, git }: { n: number; git: GitLines }): React.JSX.Element | null {
   const bar = git.bars.get(n)
   const wedge = git.wedges.get(n)
   if (!bar && !wedge) return null
@@ -73,11 +63,12 @@ export function GutterMarks({
     <button
       type="button"
       tabIndex={-1}
-      className={`gm ${m.kind}${m.end ? ' end' : ''}${hot === m.change ? ' hot' : ''}`}
+      className={`gm ${m.kind}${m.end ? ' end' : ''}`}
+      data-change={m.change}
       data-tip={markTip(m)}
       aria-label={markTip(m)}
-      onMouseEnter={() => onHot(m.change)}
-      onMouseLeave={() => onHot(null)}
+      onMouseEnter={(e) => light(e.currentTarget, m.change, true)}
+      onMouseLeave={(e) => light(e.currentTarget, m.change, false)}
       onClick={() => git.open(m.change)}
     />
   )
@@ -87,6 +78,10 @@ export function GutterMarks({
       {wedge && mark(wedge)}
     </>
   )
+}
+
+function light(mark: HTMLElement, change: number, on: boolean): void {
+  for (const el of mark.closest('.fv-code')!.querySelectorAll(`.gm[data-change="${change}"]`)) el.classList.toggle('hot', on)
 }
 
 const MARKER = /^(<{7}|={7}|>{7}|\|{7})(\s|$)/

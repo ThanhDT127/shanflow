@@ -7,6 +7,7 @@ import { frefShown } from '../../composer/folder-name'
 import { activateProps, type ActivateEvent } from '../../lib/activate'
 import { splitName } from '../../lib/uniqueSuffix'
 import { useT } from '../../../i18n'
+import { BoardRefBox } from './BoardRefBox'
 
 export function RefBox({ block, onOpen }: { block: ComposerBlock; onOpen?: ((e: ActivateEvent) => void) | undefined }) {
   const t = useT()
@@ -45,15 +46,6 @@ export function TermBox({ name }: { name: string }) {
   )
 }
 
-export function ConvBox({ title }: { title: string }) {
-  return (
-    <span className="cref">
-      <span className="g">@</span>
-      <span className="nm">{title}</span>
-    </span>
-  )
-}
-
 export function composedToken(seg: DocSeg, blocks: ReadonlyMap<string, ComposerBlock>): ReactNode {
   switch (seg.k) {
     case 'text':
@@ -66,11 +58,11 @@ export function composedToken(seg: DocSeg, blocks: ReadonlyMap<string, ComposerB
       return <PathBox path={frefShown(seg.path, seg.root)} kind={seg.kind} />
     case 'term':
       return <TermBox name={seg.name} />
-    case 'conv':
-      return <ConvBox title={seg.title} />
     case 'ref': {
       const block = blocks.get(seg.id)
       return block ? <RefBox block={block} /> : null
     }
+    case 'board':
+      return <BoardRefBox number={seg.number} title={seg.title} />
   }
 }

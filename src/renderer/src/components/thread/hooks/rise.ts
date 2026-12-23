@@ -50,12 +50,14 @@ export interface PlacementPorts {
 export function usePlacement(sessionId: string, ports: PlacementPorts): void {
   const snaps = useStore((s) => s.snapRequests[sessionId] ?? 0)
   const rise = useStore((s) => s.rises[sessionId])
-  const last = useRef({ sid: sessionId, snaps, rise: rise?.n ?? 0 })
+  const send = useStore((s) => s.sends[sessionId])
+  const last = useRef({ sid: sessionId, snaps, rise: rise?.n ?? 0, send: send?.n })
   useLayoutEffect(() => {
     const was = last.current
-    last.current = { sid: sessionId, snaps, rise: rise?.n ?? 0 }
-    const snapped = !!snaps && snaps !== was.snaps
-    const rising = !!rise && was.sid === sessionId && rise.n > was.rise && (snapped || ports.following())
+    last.current = { sid: sessionId, snaps, rise: rise?.n ?? 0, send: send?.n }
+    const goes = ports.following() || (!!send?.jumps && send.n !== was.send)
+    const snapped = !!snaps && snaps !== was.snaps && goes
+    const rising = !!rise && was.sid === sessionId && rise.n > was.rise && goes
     const before = ports.seen()
     const message = rising && !prefersReducedMotion() ? laidOut(ports.col(), rise.id) : undefined
     if (snapped) ports.snap()

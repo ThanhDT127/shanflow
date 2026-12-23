@@ -4,7 +4,7 @@ import { isComposing } from '../lib/keyboard'
 import type { MenuPos } from './RailMenu'
 import { useT } from '../../i18n'
 
-const isMenuKey = (e: KeyboardEvent): boolean => e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)
+export const isMenuKey = (e: KeyboardEvent): boolean => e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)
 
 export function rowKeys(on: { rename?: () => void; menu: (at: MenuPos) => void }) {
   return (e: KeyboardEvent<HTMLElement>): void => {

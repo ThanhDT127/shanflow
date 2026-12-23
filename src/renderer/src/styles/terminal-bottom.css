@@ -39,24 +39,6 @@
   flex: none;
 }
 
-.term-detail.narrow .ts-sw {
-  margin-left: -2px;
-}
-:is(.ts-sw, .ts-name) .nm {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-}
-:is(.ts-sw, .ts-name) .pname {
-  font-size: var(--fs-ui);
-  font-weight: var(--fw-medium);
-  color: var(--text);
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .term-detail .ladder-head :is(.exit-tag, .run-state) {
   flex: 0 1 auto;
   min-width: 0;
@@ -81,19 +63,13 @@
   position: relative;
   margin-top: 0;
 }
-.ts-menu :is(.row-trash, .rt, .rename-edit, .grp-new, .grp-empty, .run-act, .run-st) {
-  display: none !important;
-}
-.ts-menu .srun-lead .t-ic {
-  display: grid !important;
-}
-.ts-menu :is(.term-row, .srun-row) {
-  grid-template-columns: 16px minmax(0, 1fr) !important;
-}
-
 .lt-btn svg {
   width: 16px;
   height: 16px;
+}
+.lt-btn.on {
+  background: var(--surface-selected);
+  color: var(--text);
 }
 .term-col .ladder-head {
   gap: 6px;
@@ -104,7 +80,8 @@
   font-weight: var(--fw-medium);
   color: var(--text-2);
 }
-.ladder-dock.has-aside .ladder-head {
+.ladder-dock.has-aside .ladder-head,
+.ladder-float.has-aside .ladder-head {
   height: 36px;
 }
 
@@ -113,7 +90,6 @@
   margin-bottom: var(--term-bottom, 0px);
 }
 .ladder-float,
-.rev-x-sheet,
 .ladder-dock.full {
   bottom: var(--term-bottom, 0px);
 }
@@ -145,9 +121,6 @@
 .term-bottom .run-out {
   padding-bottom: 8px;
 }
-.term-bottom :is(.term-col, .term-list-box, .ts-menu) .ah-l {
-  display: none;
-}
 .drag-edge.top {
   top: -4px;
   bottom: auto;
@@ -174,11 +147,4 @@
 body.edge-dragging.edge-rows,
 body.edge-dragging.edge-rows * {
   cursor: row-resize !important;
-}
-.term-col {
-  position: relative;
-}
-.drag-edge.term-col-edge {
-  left: auto;
-  right: -4px;
 }

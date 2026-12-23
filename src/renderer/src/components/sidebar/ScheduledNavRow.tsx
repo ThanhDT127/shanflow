@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 import { useStore } from '../../store'
 import { shownStatuses } from '../../store/session-status'
 import { liveRunSession, scheduledMark } from '../../store/schedule-selectors'
-import { needLabel } from '../lib/presence'
+import { waitsOnYou } from '../lib/presence'
 import { ScheduleClock } from '../icons'
 import { scheduledTip } from './schedule-words'
 import { chordAria, chordLabel } from '../lib/chords'
@@ -16,8 +16,7 @@ function useWaitingRuns(): Set<string> {
     const waiting = new Set<string>()
     for (const x of sessions) {
       if (!x.scheduledRun || x.archived) continue
-      const status = statuses[x.id] ?? x.status
-      if (status !== 'error' && needLabel(status)) waiting.add(x.id)
+      if (waitsOnYou(statuses[x.id] ?? x.status)) waiting.add(x.id)
     }
     return waiting
   }, [sessions, statuses])

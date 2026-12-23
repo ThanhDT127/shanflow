@@ -63,7 +63,7 @@ export const HtmlSpecimen = memo(function HtmlSpecimen({
   const sourced = showSource || doc.failed
 
   return (
-    <div className={`html-specimen${expanded ? ' expanded' : ''}${sourced ? ' sourced' : ''}`}>
+    <div className={`html-specimen${expanded ? ' expanded' : ''}${sourced ? ' sourced' : ''}`} data-src={html} data-lang="html">
       <div className="hs-strip">
         <span className="hs-glyph">{GLYPH}</span>
         <span className="hs-label">{t('thread.html.label')}</span>

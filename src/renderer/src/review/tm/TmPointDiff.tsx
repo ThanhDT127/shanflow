@@ -1,12 +1,15 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { useMemo } from 'react'
 import { DiffPane, type ReaderPrefs } from '../DiffPane'
 import { fileSteps } from '../reader/fileSteps'
 import type { SideTitle } from '../reader/ReaderBar'
 import type { TimelinePoint, TimelinePointDiff } from './contract'
 import { fmtPointTime } from './timelineScope'
+import { usePointFile } from './usePointFile'
 import { useT, type T } from '../../i18n'
 
 export function TmPointDiff({
+  sessionId,
   point,
   prev,
   turn,
@@ -16,6 +19,7 @@ export function TmPointDiff({
   prefs,
   frame
 }: {
+  sessionId: string
   point: TimelinePoint
   prev: TimelinePoint | undefined
   turn: number | null
@@ -28,13 +32,16 @@ export function TmPointDiff({
   const t = useT()
   const files = diff?.files ?? []
   const file = files.find((f) => f.path === shownPath) ?? files[0]
+  const whole = usePointFile(sessionId, point.pointId, file)
+  const shown = useMemo(() => file && (whole ? { ...file, hunks: whole.hunks } : file), [file, whole])
   if (!file) return diff ? <p className="review-empty">{t('review.tm.noLineChanges')}</p> : null
   const steps = fileSteps(files, file, (f) => onShow(f.path))
   return (
     <DiffPane
       {...prefs}
       sessionId={null}
-      selected={file}
+      selected={shown}
+      fullText={whole?.text}
       fileNav={steps.nav}
       files={steps.step}
       titles={tmTitles(point, file.outside ? undefined : prev, turn, t)}

@@ -9,6 +9,7 @@ import {
   rmSync,
   writeSync
 } from 'fs'
+import { open, rm } from 'fs/promises'
 import { dirname } from 'path'
 
 export function atomicWriteSync(path: string, data: string | Buffer): void {
@@ -16,14 +17,55 @@ export function atomicWriteSync(path: string, data: string | Buffer): void {
   rmSync(tmp, { force: true })
   const fd = openSync(tmp, 'wx')
   try {
-    if (typeof data === 'string') writeSync(fd, data, null, 'utf8')
-    else writeSync(fd, data)
-    fsyncSync(fd)
-  } finally {
-    closeSync(fd)
+    try {
+      if (typeof data === 'string') writeSync(fd, data, null, 'utf8')
+      else writeSync(fd, data)
+      fsyncSync(fd)
+    } finally {
+      closeSync(fd)
+    }
+    renameSync(tmp, path)
+  } catch (err) {
+    rmSync(tmp, { force: true })
+    throw err
   }
-  renameSync(tmp, path)
   fsyncDirBestEffort(dirname(path))
+}
+
+export interface StagedWrite {
+  commit(): void
+  discard(): void
+}
+
+export async function stageAtomicWrite(path: string, data: string): Promise<StagedWrite> {
+  const tmp = `${path}.next.tmp`
+  await rm(tmp, { force: true })
+  const file = await open(tmp, 'wx')
+  try {
+    try {
+      await file.writeFile(data, 'utf8')
+      await file.sync()
+    } finally {
+      await file.close()
+    }
+  } catch (err) {
+    await rm(tmp, { force: true })
+    throw err
+  }
+  return {
+    commit: () => {
+      renameSync(tmp, path)
+      void fsyncDir(dirname(path))
+    },
+    discard: () => void rm(tmp, { force: true }).catch(() => {})
+  }
+}
+
+async function fsyncDir(dir: string): Promise<void> {
+  const handle = await open(dir, 'r').catch(() => undefined)
+  if (!handle) return
+  await handle.sync().catch(() => {})
+  await handle.close().catch(() => {})
 }
 
 function fsyncDirBestEffort(dir: string): void {
@@ -45,7 +87,11 @@ export function loadJsonFileSync<T>(path: string): LoadedFile<T> {
   try {
     return { present: true, value: JSON.parse(raw) as T }
   } catch {
-    renameSync(path, `${path}.corrupt-${Date.now()}`)
+    keepCorruptFileAside(path)
     return { present: false }
   }
+}
+
+export function keepCorruptFileAside(path: string): void {
+  renameSync(path, `${path}.corrupt-${Date.now()}`)
 }

@@ -1,23 +1,13 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { toolSeat } from '@shared/tool-kind'
 import { AgentNames } from '../../agent-names'
 import { diffFromToolUse } from '../../history/history-diff'
-import {
-  cardDetail,
-  classify,
-  isToolDenial,
-  label,
-  pickPath,
-  resultLabel,
-  showsOutput,
-  summarize,
-  taskCardFields,
-  extractText
-} from '../../tool-format'
-import { isDestructive, isEgress } from '../../tool-danger'
-import { TaskPlanAccumulator, imageDataUrls, shownPlans, type TaskMap } from '../../transcript'
+import { classify, isToolDenial, label, pickPath, summarize } from '../../tool-format'
+import { toolCard, toolResult } from '../../tool-card'
+import { TaskPlanAccumulator, shownPlans, type TaskMap } from '../../transcript'
 import { capScript, parseWorkflowMeta } from '../../transcript'
 import type { ActionMeta, StartTurnParams } from '../types'
-import type { ActionKind, ActionStatus, PlanStep } from '@shared/protocol'
+import type { ActionKind, PlanStep } from '@shared/protocol'
 
 interface EarlyOpen {
   kind: ActionKind
@@ -40,9 +30,6 @@ export interface ToolUseBlock {
   input?: Record<string, unknown>
 }
 
-function emitsResultText(kind: ActionKind, status: ActionStatus, text: string, denied: boolean): boolean {
-  return text.length > 0 && (showsOutput(kind) || (status === 'error' && !denied))
-}
 
 function metaFor(kind: ActionKind, block: ToolUseBlock): ActionMeta {
   const filePath = pickPath(block.input)
@@ -110,7 +97,7 @@ export class ActionTracker {
     this.deps.emit({
       type: 'action.started',
       sessionId: this.sessionId,
-      action: { id, kind, name: label(name), tool: name, subtitle: '', destructive: false, status: 'running' }
+      action: { id, kind, name: label(name), tool: name, ...toolSeat(name), subtitle: '', destructive: false, status: 'running' }
     })
   }
 
@@ -153,30 +140,12 @@ export class ActionTracker {
     }
 
     this.earlyOpened.delete(block.id)
-    const kind = classify(block.name)
-    this.actionMeta.set(block.id, metaFor(kind, block))
     this.agentNames.onToolUse(block.name, block.id, block.input)
-    this.deps.emit({
-      type: 'action.started',
-      sessionId: this.sessionId,
-      action: {
-        id: block.id,
-        kind,
-        name: label(block.name),
-        tool: block.name,
-        subtitle: summarize(block.name, block.input, this.agentNames.resolve),
-        ...cardDetail(block.name, block.input, this.agentNames.resolve),
-        destructive: isDestructive(block.name, block.input ?? {}),
-        status: 'running',
-        ...(isEgress(block.name, block.input ?? {}) ? { egress: true } : {}),
-        ...(parentId !== undefined ? { parentId } : {}),
-        ...taskCardFields(kind, block.input)
-      }
-    })
-    if (kind === 'message') {
-      const body = typeof block.input?.message === 'string' ? block.input.message : ''
-      if (body) this.deps.emit({ type: 'output.delta', sessionId: this.sessionId, actionId: block.id, chunk: body })
-    }
+    const { card, output } = toolCard(block.name, block.id, block.input, this.agentNames.resolve)
+    this.actionMeta.set(block.id, { ...metaFor(card.kind, block), hasInitialOutput: !!output })
+    if (parentId !== undefined) card.parentId = parentId
+    this.deps.emit({ type: 'action.started', sessionId: this.sessionId, action: card })
+    if (output) this.deps.emit({ type: 'output.delta', sessionId: this.sessionId, actionId: block.id, chunk: output })
     if (block.name === 'Workflow') this.emitWorkflowPlan(block)
   }
 
@@ -192,6 +161,7 @@ export class ActionTracker {
       sessionId: this.sessionId,
       toolUseId: block.id,
       phases: meta.phases,
+      ...(meta.phaseDetails ? { phaseDetails: meta.phaseDetails } : {}),
       declared: meta.declared,
       ...(name !== undefined ? { name } : {}),
       ...(description !== undefined ? { description } : {}),
@@ -221,26 +191,12 @@ export class ActionTracker {
     const meta = this.actionMeta.get(actionId)
     if (!meta) return
     this.actionMeta.delete(actionId)
-    const text = extractText(block.content)
+    const { text, patch, output } = toolResult(meta.kind, block, isToolDenial(toolUseResult), !!meta.hasInitialOutput)
     this.agentNames.onToolResult(actionId, text)
+    if (output) this.deps.emit({ type: 'output.delta', sessionId: this.sessionId, actionId, chunk: output })
+    this.deps.emit({ type: 'action.updated', sessionId: this.sessionId, actionId, ...patch })
 
-    const status = block.is_error ? 'error' : 'done'
-    if (emitsResultText(meta.kind, status, text, isToolDenial(toolUseResult))) {
-      this.deps.emit({ type: 'output.delta', sessionId: this.sessionId, actionId, chunk: text })
-    }
-
-    const resultLabelValue = status === 'error' ? undefined : resultLabel(meta.kind, text)
-    const images = status === 'error' ? [] : imageDataUrls(block.content)
-    this.deps.emit({
-      type: 'action.updated',
-      sessionId: this.sessionId,
-      actionId,
-      status,
-      ...(resultLabelValue !== undefined ? { resultLabel: resultLabelValue } : {}),
-      ...(images.length ? { images } : {})
-    })
-
-    if (status === 'done' && meta.editTool && meta.filePath) {
+    if (patch.status === 'done' && meta.editTool && meta.filePath) {
       const change = diffFromToolUse(meta.editTool.name, meta.editTool.input, this.deps.cwd)
       if (change) this.deps.emit({ type: 'diff.ready', sessionId: this.sessionId, actionId, change })
     }

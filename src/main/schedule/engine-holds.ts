@@ -16,6 +16,10 @@ export class EngineHolds {
     else if (isHold(facts.why)) this.holds.set(facts.engine, facts.why)
   }
 
+  public release(engine: AgentEngine): void {
+    this.holds.delete(engine)
+  }
+
   public heldFor(engine: AgentEngine): RunWhy | undefined {
     const hold = this.holds.get(engine)
     const resetsAt = hold?.kind === 'usage-limit' ? hold.resetsAt : undefined

@@ -17,8 +17,6 @@ export interface ViewProps {
   wrap: boolean
   cur: number
   onCur: (b: number) => void
-  keep?: { isOut: (b: number) => boolean; toggle: (b: number) => void } | undefined
-  isOut: (b: number) => boolean
   openAt?: ((n: number) => void) | undefined
   onFold: (key: string, count: number) => void
   marks: Map<number, LineRange[]> | undefined

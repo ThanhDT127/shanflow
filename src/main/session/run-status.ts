@@ -13,12 +13,14 @@ export interface RunStatusReader {
   runningIds(): string[]
   runCount(): number
   parkedSessionIds(): string[]
+  backgroundCount(sessionId: string): number
 }
 
 export class RunStatus implements RunStatusReader {
   public constructor(
     private readonly registry: RunRegistry,
-    private readonly warmPark: WarmParkManager
+    private readonly warmPark: WarmParkManager,
+    public readonly engineAgents: (sessionId?: string) => number = () => 0
   ) {}
 
   public isRunning(sessionId: string): boolean {
@@ -43,6 +45,10 @@ export class RunStatus implements RunStatusReader {
 
   public warmHandle(sessionId: string): AgentRun | undefined {
     return this.registry.liveRun(sessionId) ?? this.warmPark.parkedRun(sessionId)
+  }
+
+  public backgroundCount(sessionId: string): number {
+    return (this.warmHandle(sessionId)?.backgroundTaskCount?.() ?? 0) + this.engineAgents(sessionId)
   }
 
   public turnTargetHint(sessionId: string): string | undefined {

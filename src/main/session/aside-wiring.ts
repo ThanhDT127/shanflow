@@ -43,12 +43,14 @@ export function buildAsides(deps: AsideWiringDeps): AsideCoordinator {
       requireSession: (id) => requireSession(ports, id),
       forkAside: (sessionId, source, ask, stream) => {
         const off = ports.settings.getSettings().suggestNextSteps === false ? { nextStepsOff: true } : {}
-        const engine = sessionEngine(requireSession(ports, sessionId))
+        const session = requireSession(ports, sessionId)
+        const engine = sessionEngine(session)
+        const { cwd, model, thinking, additionalDirectories } = deps.config.resolveTurnConfig(session, {})
         const port = isExternalEngine(engine) ? externalEngine(ports, engine) : undefined
-        return port?.askAside?.(sessionId, { ...source, ...off }, ask, stream) ?? Promise.resolve(null)
+        return port?.askAside?.(sessionId, { ...source, ...off, cwd, model, thinking, ...(additionalDirectories ? { additionalDirectories } : {}) }, ask, stream) ?? Promise.resolve(null)
       },
       emit
     },
-    { forks, web, records: ports.asideRecords }
+    { forks, web, records: ports.asideRecords, spend: ports.sideChatSpend }
   )
 }

@@ -12,6 +12,7 @@ import { AnswerCard } from './gates/AnswerCard'
 import { RepeatFold } from './turn/ScheduledFrame'
 import { sameItems } from './units'
 import type { NextReply } from './turn/next-step'
+import { BoardReviewRow } from './board/BoardReviewRow'
 
 type Props = {
   block: Block
@@ -70,6 +71,7 @@ export const BlockView = memo(function BlockView({
   if (block.kind === 'user') {
     if (block.item.nest?.kind === 'report') return <ReportTurn item={block.item} />
     if (block.item.answer) return <AnswerCard {...block.item.answer} at={block.item.at} />
+    if (block.item.board) return <BoardReviewRow id={block.item.id} note={block.item.board} />
     const turn = <UserTurn item={block.item} reply={reply} />
     return folded ? <RepeatFold item={block.item}>{turn}</RepeatFold> : turn
   }

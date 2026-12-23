@@ -20,6 +20,7 @@ import { smartrunAgentEvents } from './slices/smartrun-agent'
 import { shellEvents } from './slices/shell'
 import { worktreeEvents } from './slices/worktree'
 import { remoteSyncEvents } from './slices/remote-sync'
+import { promptEchoEvents } from './slices/prompt-echo'
 import { accountEvents } from './slices/account'
 import { nearLimitEvents } from './slices/near-limit'
 import { turnNoticeEvents } from './slices/turn-notices'
@@ -28,15 +29,18 @@ import { engineLimitsEvents } from './slices/engine-limits'
 import { mcpRosterEvents } from './slices/mcp-roster'
 import { browserEvents } from './slices/browser'
 import { computerUseEvents } from './slices/computer-use'
+import { dictationEvents } from './slices/dictation'
 import { browserPagesEvents } from '../components/browser/state/pages'
 import { browserMenuEvents } from '../components/browser/state/menu'
 import { browserAnnotateEvents } from '../components/browser/state/annotate'
 import { scheduleEvents } from './slices/schedules'
+import { boardEvents } from './slices/board'
+import { requestEvents } from './slices/requests'
 import { toolWindowsEvents } from './slices/tool-windows'
 import { pluginsEvents } from './slices/plugins'
 import { asidesEvents } from './slices/asides'
 import { updateEvents } from './slices/updates'
-import { historySyncEvents } from './slices/history-sync'
+import { limitContinueEvents } from './slices/limit-continue'
 
 export { clearChangeTimer } from './slices/review'
 
@@ -52,6 +56,8 @@ export const eventMaps = [
   messagingEvents,
   nestingEvents,
   scheduleEvents,
+  boardEvents,
+  requestEvents,
   notesEvents,
   queueEvents,
   composerEvents,
@@ -60,6 +66,7 @@ export const eventMaps = [
   shellEvents,
   worktreeEvents,
   remoteSyncEvents,
+  promptEchoEvents,
   accountEvents,
   nearLimitEvents,
   turnNoticeEvents,
@@ -68,6 +75,7 @@ export const eventMaps = [
   mcpRosterEvents,
   browserEvents,
   computerUseEvents,
+  dictationEvents,
   browserPagesEvents,
   browserMenuEvents,
   browserAnnotateEvents,
@@ -75,12 +83,12 @@ export const eventMaps = [
   pluginsEvents,
   asidesEvents,
   updateEvents,
-  historySyncEvents
+  limitContinueEvents
 ] as const
 
 type AllOf<U> = (U extends unknown ? (u: U) => void : never) extends (u: infer I) => void ? I : never
 
-const handlers: EventHandlers<AgentEvent['type']> = Object.assign({}, ...eventMaps) as AllOf<(typeof eventMaps)[number]>
+const handlers: EventHandlers<Exclude<AgentEvent['type'], 'rate.limit'>> & Partial<EventHandlers<'rate.limit'>> =Object.assign({}, ...eventMaps) as AllOf<(typeof eventMaps)[number]>
 
 export function createHandleEvent(set: StoreSet, get: StoreGet) {
   return function handleEvent(e: AgentEvent): void {

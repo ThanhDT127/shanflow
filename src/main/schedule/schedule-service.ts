@@ -175,6 +175,11 @@ export class ScheduleService {
     for (const task of this.book.all()) if (hasRunning(task)) this.book.put(withQuitRuns(task))
   }
 
+  public loginChanged(engine: AgentEngine): void {
+    this.holds.release(engine)
+    this.book.refresh()
+  }
+
   public engineHeld(engine: AgentEngine): RunWhy | undefined {
     return this.holds.heldFor(engine)
   }

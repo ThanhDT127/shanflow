@@ -9,6 +9,8 @@ import { ProcessTree } from './process-tree'
 
 export const AGY_ACP_ARGV: readonly string[] = ['acp', '--process-per-session']
 
+export const acpArgv = (dirs: string[]): string[] => [...AGY_ACP_ARGV, ...dirs.flatMap((dir) => ['--add-dir', dir])]
+
 export interface SpawnedAgy {
   readonly transport: LineTransport
   readonly pid: number
@@ -16,6 +18,7 @@ export interface SpawnedAgy {
   exited: Promise<number | null>
   closeStdin?(): void
   onStderr?(listener: (chunk: string) => void): void
+  startError?(): string | undefined
 }
 
 export type SpawnAgy = (argv: string[], env: NodeJS.ProcessEnv, cwd: string) => SpawnedAgy
@@ -39,9 +42,39 @@ export interface AcpProcessDeps {
   ladder?: LadderTimings
   tap?: AcpWireTap
   label?: string
+  signal?: AbortSignal
+  retry?: StartRetry
+  initializeMs?: number
 }
 
+export interface StartRetry {
+  tries: number
+  delayMs: number
+}
+
+export const START_RETRY: StartRetry = { tries: 5, delayMs: 3_000 }
+const RETRIED_CODES: ReadonlySet<string> = new Set(['EBUSY', 'ENOENT', 'EACCES', 'EPERM', 'ETXTBSY', 'UNKNOWN'])
+
+type Opened = AcpProcess | { err: unknown; code: string | undefined }
+
+const codeOf = (err: unknown): string | undefined => {
+  const code = (err as { code?: unknown } | undefined)?.code
+  return typeof code === 'string' ? code : undefined
+}
+
+const pause = (ms: number, signal: AbortSignal | undefined): Promise<void> =>
+  new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms)
+    signal?.addEventListener('abort', () => (clearTimeout(timer), resolve()), { once: true })
+  })
+
 const STDERR_LINES = 50
+const NOTE_LINES = 10
+const NOTE_CHARS = 90
+const TIMESTAMP = /^\d{4}-\d\d-\d\dT[\d:.]+Z?\s+/
+
+const stderrNote = (lines: readonly string[]): string =>
+  lines.length ? `; its last error output:\n${lines.slice(-NOTE_LINES).map((l) => l.replace(TIMESTAMP, '').slice(0, NOTE_CHARS)).join('\n')}` : ''
 const LOGGED_STDERR_LINES = 500
 const log = logger('antigravity/acp-process')
 
@@ -66,13 +99,16 @@ export const spawnAgy =
   (binary: string): SpawnAgy =>
   (argv, env, cwd) => {
     const listeners: Array<(chunk: string) => void> = []
-    const group = spawnProcessGroup(binary, argv, { cwd, env, onStderr: (chunk) => listeners.forEach((l) => l(chunk)) })
+    const group = spawnProcessGroup(binary, argv, { cwd, env: acpEnv(env), onStderr: (chunk) => listeners.forEach((l) => l(chunk)) })
     const { child } = group
+    let startError: string | undefined
     const exited = new Promise<number | null>((resolve) => {
       child.once('exit', (code) => resolve(code))
-      child.on('error', (err) => {
-        log.error(`agy process error: ${err.message}`)
-        if (child.pid === undefined) resolve(null)
+      child.on('error', (err: NodeJS.ErrnoException) => {
+        log.error(`agy process error (${err.code ?? 'no code'}): ${err.message}`)
+        if (child.pid !== undefined) return
+        startError = err.code ?? 'UNKNOWN'
+        resolve(null)
       })
     })
     return {
@@ -81,6 +117,7 @@ export const spawnAgy =
       exited,
       closeStdin: () => child.stdin.end(),
       onStderr: (listener) => void listeners.push(listener),
+      startError: () => startError,
       kill: (signal, whole) => {
         if (whole) return void group.killTree(signal)
         try {
@@ -95,6 +132,7 @@ export class AcpProcess {
   public readonly conn: AcpConnection
   public readonly tree: ProcessTree
   public readonly pid: number
+  public readonly startedAt = Date.now()
   private readonly stderr: string[] = []
   private logged = 0
   private stopping: Promise<void> | undefined
@@ -116,14 +154,32 @@ export class AcpProcess {
   }
 
   public static async open(spawn: SpawnAgy, launch: AgyLaunch, deps: AcpProcessDeps): Promise<AcpProcess> {
-    const proc = new AcpProcess(spawn(launch.argv, launch.env, launch.cwd), deps)
+    const { tries, delayMs } = deps.retry ?? START_RETRY
+    for (let attempt = 1; ; attempt++) {
+      const opened = await AcpProcess.openOnce(spawn, launch, deps)
+      if (opened instanceof AcpProcess) return opened
+      const { err, code } = opened
+      if (code === undefined || !RETRIED_CODES.has(code) || attempt >= tries || deps.signal?.aborted) throw err
+      log.warn(`agy did not start (${code}), trying again (${attempt}/${tries - 1})`)
+      await pause(delayMs, deps.signal)
+      if (deps.signal?.aborted) throw err
+    }
+  }
+
+  private static async openOnce(spawn: SpawnAgy, launch: AgyLaunch, deps: AcpProcessDeps): Promise<Opened> {
+    let proc: AcpProcess
     try {
-      await proc.conn.initialize(deps.clientInfo)
+      proc = new AcpProcess(spawn(launch.argv, launch.env, launch.cwd), deps)
+    } catch (err) {
+      return { err, code: codeOf(err) }
+    }
+    try {
+      await proc.conn.initialize(deps.clientInfo, undefined, deps.initializeMs)
       return proc
     } catch (err) {
       proc.killTree('SIGKILL')
-      log.warn(`agy did not start: ${err instanceof Error ? err.message : String(err)}`, proc.stderrTail().join('\n'))
-      throw err
+      log.warn(`agy did not start: ${err instanceof Error ? err.message : String(err)}${stderrNote(proc.stderrTail())}`)
+      return { err, code: proc.child.startError?.() }
     }
   }
 

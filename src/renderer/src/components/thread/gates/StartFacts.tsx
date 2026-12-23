@@ -25,12 +25,17 @@ export function useEngineDefaults(engine: AgentEngine): { model: ModelId; effort
   return { model: defaults.model, effort: defaults.thinking }
 }
 
-export function StartFacts({ proposal, setup }: { proposal: StartProposal; setup: StartSetup }) {
-  const t = useT()
+export function useModelName(setup: StartSetup): string {
   const models = useStore((s) => s.supportedModels)
   const defaults = useEngineDefaults(setup.engine)
+  return modelShortLabel(setup.model ?? defaults.model, models)
+}
+
+export function StartFacts({ proposal, setup }: { proposal: StartProposal; setup: StartSetup }) {
+  const t = useT()
+  const defaults = useEngineDefaults(setup.engine)
   const Mark = ENGINE_MARK[setup.engine]
-  const model = modelShortLabel(setup.model ?? defaults.model, models)
+  const model = useModelName(setup)
   const effort = rungsFor(setup.engine).length > 0 ? ` ${effortPillLabel(setup.effort ?? defaults.effort, setup.engine).toLowerCase()}` : ''
   return (
     <div className="dc-facts" aria-label={t('thread.schedule.whatRuns')}>
@@ -41,15 +46,18 @@ export function StartFacts({ proposal, setup }: { proposal: StartProposal; setup
       <Dot />
       <span>{`${model}${effort}`}</span>
       <Dot />
-      {setup.folder === 'worktree' && proposal.worktreeBranch ? (
-        <span>{richT(t, 'thread.start.newWorktree', { branch: <span className="mono">{proposal.worktreeBranch}</span> })}</span>
-      ) : (
-        <span>{t('thread.start.thisFolderLower')}</span>
-      )}
+      <FolderFact proposal={proposal} setup={setup} />
       <Dot />
       <span>{proposal.kind === 'review' ? t('thread.start.readOnlyLower') : modeWord(setup.engine, setup.mode)}</span>
     </div>
   )
+}
+
+function FolderFact({ proposal, setup }: { proposal: StartProposal; setup: StartSetup }) {
+  const t = useT()
+  if (setup.folder === 'here') return <span>{t('thread.start.thisFolderLower')}</span>
+  if (!proposal.worktreeName) return <span>{t('thread.start.newWorktreeLower')}</span>
+  return <span>{richT(t, 'thread.start.newWorktree', { name: <span className="mono">{proposal.worktreeName}</span> })}</span>
 }
 
 const Dot = () => (

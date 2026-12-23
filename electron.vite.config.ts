@@ -94,7 +94,8 @@ const configFor = (command: string): UserConfig => ({
     },
     resolve: {
       alias: {
-        '@shared': resolve('src/shared')
+        '@shared': resolve('src/shared'),
+        'sodium-universal': 'sodium-javascript'
       }
     }
   },

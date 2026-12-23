@@ -27,7 +27,7 @@ const engaged = (rail: HTMLElement | null): boolean =>
 
 function inArea(e: PointerEvent, rail: HTMLElement): boolean {
   const scroller = document.querySelector('.main .thread')
-  const edge = scroller ? scroller.getBoundingClientRect().right : window.innerWidth - rail.offsetWidth
+  const edge = scroller ? scroller.getBoundingClientRect().right : window.innerWidth - rail.getBoundingClientRect().width
   return e.clientX > edge && e.clientY >= rail.getBoundingClientRect().top
 }
 

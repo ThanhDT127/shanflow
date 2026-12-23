@@ -41,7 +41,7 @@ export function useSessionTrust(): {
   }, [sessions, activeId, projectLinks, projects])
 
   const isTrusted = (p: TrustPeer): boolean => (trust.all && !p.project) || trust.targets.includes(p.id)
-  const trustCount = trust.all ? peers.filter((p) => !p.project).length : trust.targets.length
+  const trustCount = peers.filter(isTrusted).length
 
   const trusted = (): Set<string> =>
     new Set([...trust.targets, ...(trust.all ? peers.filter((p) => !p.project).map((p) => p.id) : [])])
@@ -59,7 +59,7 @@ export function useSessionTrust(): {
   const setMany = (ids: string[], on: boolean): void => {
     if (!activeId) return
     if (on) usage.count('trust.enabled')
-    if (ids.length === peers.length) return setSendTrust(activeId, on, [])
+    if (ids.length === peers.length) return setSendTrust(activeId, on, on ? trust.targets : [])
     const next = trusted()
     for (const id of ids) {
       if (on) next.add(id)

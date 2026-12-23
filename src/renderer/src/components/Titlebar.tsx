@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { useEffect } from 'react'
 import { offersRemote } from '@shared/engines'
 import type { Session } from '@shared/protocol'
 import { useStore, isDockShownView, type View } from '../store'
@@ -11,6 +12,7 @@ import { ContextMeter } from './titlebar/ContextMeter'
 import { ParentCrumb } from './titlebar/ParentCrumb'
 import { ScheduledCrumb } from './titlebar/ScheduledCrumb'
 import { RemoteControl } from './titlebar/RemoteControl'
+import { ShanFlowMobileMark } from './titlebar/ShanFlowMobileMark'
 import { RepeatChip, RunChip } from './titlebar/ScheduleChip'
 import { UpdateLink } from './titlebar/UpdateLink'
 import { SessionTitle } from './titlebar/SessionTitle'
@@ -38,6 +40,15 @@ function TitleText({ view }: { view: View }) {
   return name ? <>ShanFlow <span className="repo">— {t(name)}</span></> : <>ShanFlow</>
 }
 
+function useWindowTitle(view: View, session: Session | undefined): void {
+  const t = useT()
+  const name = VIEW_NAME[view]
+  const place = view === 'session' && session ? session.title : name ? t(name) : null
+  useEffect(() => {
+    document.title = ['ShanFlow', place].filter(Boolean).join(' — ')
+  }, [place])
+}
+
 function PlaceTitle({ view, session }: { view: View; session: Session | undefined }) {
   const onTaskPage = useStore((s) => s.view === 'schedules' && s.schedules.some((t) => t.id === s.scheduleTaskId))
   if (view === 'session' && session) return <SessionTitle session={session} />
@@ -60,6 +71,7 @@ export function Titlebar() {
   const t = useT()
 
   const session = useStore((s) => s.sessions.find((x) => x.id === s.activeId))
+  useWindowTitle(view, session)
 
   const showSidebarToggle = view !== 'firstrun'
   const showTools = view === 'session'
@@ -84,6 +96,7 @@ export function Titlebar() {
       </div>
       <div className="tb-title">
         {offersPhone(view, session) && <RemoteControl />}
+        {view === 'session' && session && <ShanFlowMobileMark sessionId={session.id} />}
         <ParentCrumb />
         <RunChip />
         <PlaceTitle view={view} session={session} />

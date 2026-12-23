@@ -24,9 +24,9 @@ export interface AvailableUpdate {
 
 export type UpdateState = AvailableUpdate & { running: string; auto: boolean } & (
     | { kind: 'available'; selfUpdates: boolean }
-    | { kind: 'downloading'; percent?: number | undefined }
+    | { kind: 'downloading'; percent?: number | undefined; waiting?: string }
     | { kind: 'ready' }
-    | { kind: 'failed' }
+    | { kind: 'failed'; waiting?: string }
   )
 
 export type UpdateSheetView = 'state' | 'latest' | 'check-failed'

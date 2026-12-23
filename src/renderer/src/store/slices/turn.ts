@@ -4,6 +4,7 @@ import type { CompactMeta, QueuedPrompt, SessionUsage, State, ThreadItem } from 
 import { nextId, settleSteerRow, truncateThread } from '../helpers'
 import { returnToComposer, userPrompt } from '../composer-return'
 import type { Slice } from './kit'
+import { jumpOnNextSend } from './thread-snap'
 import { trace } from '../../components/lib/trace'
 import { sendPrompt, type SendPayload } from './turn-send'
 import { compactImpl, refreshUsageImpl } from './turn-context'
@@ -27,7 +28,6 @@ export interface TurnSlice extends StopBeatState, SteerActions, GateAnswers {
       startedAt: number
       outChars: number
       tokens?: number | undefined
-      handedOff?: true | undefined
       heldThinking?: { itemId: string; tokens: number } | undefined
       idleCompact?: true | undefined
     }
@@ -91,7 +91,7 @@ export const createTurnSlice: Slice<TurnSlice> = (set, get) => ({
       return
     }
     returnToComposer(get, id, userPrompt(target))
-    set((s) => ({ threads: truncateThread(s.threads, id, idx) }))
+    set((s) => ({ threads: truncateThread(s.threads, id, idx), ...jumpOnNextSend(s, id) }))
     const [, measured] = await Promise.all([get().reloadHistory(id), refreshUsageImpl(set, id)])
     if (!measured) set((s) => withNoContext(s, id))
     if (restore) set((s) => appendRewound(s, id, items.slice(0, idx), fileRestore === 'restored' ? restore : undefined))

@@ -30,14 +30,14 @@ const from = (marketplace: string, ...rest: string[]): React.ReactNode => (
   </>
 )
 
-export function installAsk(engine: AgentEngine, o: PluginOffer, run: () => void): PluginAsk {
+export function installAsk(engine: AgentEngine, o: PluginOffer, run: () => void, marketplace = o.marketplace): PluginAsk {
   const parts = o.parts ?? []
   const t = getT()
   const runs = t(engine === 'codex' && parts.some((p) => p.kind === 'hooks') ? 'settings.plugins.install.hooksRun' : 'settings.plugins.install.codeRuns')
   const brings = countsOf(parts).map(({ kind, n }) => plural(n, kind)).join(', ')
   return {
-    title: t('settings.plugins.install.title', { name: o.name }),
-    facts: from(o.marketplace, brings, runs),
+    title: t('settings.plugins.install.title', { name: o.title ?? o.name }),
+    facts: from(marketplace, brings, runs),
     go: t('settings.plugins.install.go'),
     tip: t('settings.plugins.install.tip'),
     run

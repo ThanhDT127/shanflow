@@ -56,13 +56,24 @@ class ImportWatch {
   }
 }
 
+class ImportFailed extends Error {
+  public constructor(
+    message: string,
+    public readonly code: string
+  ) {
+    super(message)
+    this.name = 'ImportFailed'
+  }
+}
+
 function importedThread(done: Completed | undefined): string {
-  if (!done) throw new Error('Codex didn’t finish importing the conversation')
+  if (!done) throw new ImportFailed('Codex didn’t finish importing the conversation', 'import-unfinished')
   const target = done.itemTypeResults.flatMap((r) => r.successes)[0]?.target
   if (target) return target
   const failure = done.itemTypeResults.flatMap((r) => r.failures)[0]
-  if (failure) throw new Error(`Codex couldn’t import the conversation (${failure.subErrorType ?? failure.failureStage}): ${failure.message}`)
-  throw new Error('Codex imported nothing from the conversation')
+  const why = failure?.subErrorType ?? failure?.failureStage
+  if (failure) throw new ImportFailed(`Codex couldn’t import the conversation (${why}): ${failure.message}`, `import-${why}`)
+  throw new ImportFailed('Codex imported nothing from the conversation', 'import-empty')
 }
 
 export class CodexSessionImport {

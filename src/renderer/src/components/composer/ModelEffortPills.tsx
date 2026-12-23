@@ -3,8 +3,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useStore } from '../../store'
 import { turnRunning } from '../../store/session-status'
-import type { AgentEngine, ModelId, ProviderId, SupportedModel } from '@shared/protocol'
-import { parseProviderModel } from '@shared/providers'
+import type { AgentEngine, ModelId, SupportedModel } from '@shared/protocol'
 import { ENGINE_NAME, isExternalEngine } from '@shared/engines'
 import { Check } from '../icons'
 import { listedModel, modelShortLabel } from '../lib/model-label'
@@ -21,21 +20,12 @@ import { keyNameTip } from '../lib/chords'
 import { FastMark, FastSwitch } from './FastSwitch'
 import { OutputStyleMenu } from './OutputStyleMenu'
 import { CodeReviewMenu } from './CodeReviewMenu'
-import { ProviderBar, providerSegmentReason } from './ProviderBar'
 import { useT } from '../../i18n'
 import { richFormat } from '../../i18n/rich'
 
 export { modelWindowLabel, scopeModels }
-export { providerSegmentReason } from './ProviderBar'
 
 const log = trace('composer')
-
-function rowTitle(m: SupportedModel, engine: AgentEngine, models: SupportedModel[]): string {
-  if (/default/i.test(m.displayName)) return modelShortLabel(m.value, models)
-  const sep = m.description.indexOf('·')
-  if (isExternalEngine(engine) || sep < 0) return m.displayName
-  return m.description.slice(0, sep).trim().replace(/\s*with 1M context/i, ' 1M')
-}
 
 type EmptyRowProps = { engine: AgentEngine; scoped: number; total: number; closeMenu: () => void }
 
@@ -64,7 +54,7 @@ function ModelPill({
   const t = useT()
   const supportedModels = useStore((s) => s.supportedModels)
   const ensureSupportedModels = useStore((s) => s.ensureSupportedModels)
-  const providers = useStore((s) => s.providers)
+  const recheckClaudeModels = useStore((s) => s.recheckClaudeModels)
   const model = listedModel(useStore(pillModel), supportedModels)
   const newEngine = useStore(newEngineView)
   const engine = useStore(pillEngine)
@@ -74,7 +64,6 @@ function ModelPill({
   )
   const { setOption, scope } = useOptionCascade()
   const [armed, setArmed] = useState<ModelId | null>(null)
-  const [prov, setProv] = useState<ProviderId | null>(null)
   const [showOlder, setShowOlder] = useState(false)
 
   const open = pillMenu === 'model'
@@ -85,8 +74,7 @@ function ModelPill({
       return
     }
     ensureSupportedModels()
-    const p = parseProviderModel(model).provider
-    setProv(p && providers.some((s) => s.id === p && !providerSegmentReason(s)) ? p : null)
+    if (engine === 'claude') void recheckClaudeModels('outdated')
   }, [open])
 
   const setModel = (m: ModelId) => {
@@ -108,25 +96,17 @@ function ModelPill({
     setPillMenu(() => null)
   }
 
-  const switchProv = (p: ProviderId | null) => {
-    setProv(p)
-    setArmed(null)
-  }
-
   const { triggerRef, style } = useDropdown(open, 300)
   const { menuRef, onKeyDown, onTrigger } = usePillMenu(open && !!style, () => setPillMenu(() => null))
 
-  const scoped = scopeModels(supportedModels, prov, engine)
-  const isLegacyModel = (m: SupportedModel): boolean => !!m.older || /·\s*Legacy\b/i.test(m.description)
-  const current = scoped.filter((m) => !isLegacyModel(m))
-  const legacy = scoped.filter(isLegacyModel)
+  const scoped = scopeModels(supportedModels, engine)
+  const current = scoped.filter((m) => !m.older)
+  const legacy = scoped.filter((m) => m.older)
   const selectedIsLegacy = legacy.some((m) => m.value === model)
   const olderOpen = showOlder || selectedIsLegacy
 
-  const usableProviders = engine !== 'claude' ? [] : providers.filter((p) => !providerSegmentReason(p))
-
   const renderRow = (m: SupportedModel) => {
-    const title = rowTitle(m, engine, supportedModels)
+    const title = modelShortLabel(m.value, supportedModels)
     const isCurrent = m.value === model
     return (
       <div key={m.value}>
@@ -146,7 +126,7 @@ function ModelPill({
           <div className="switch-offer" role="note">
             <span className="msg">
               {richFormat((mk) => t('composer.model.switchOffer', { model: title, ...mk }), {
-                burn: <b>{t('composer.burn.tokens', { tokens: fmtBurn(contextTokens) })}</b>
+                burn: <b>{t('composer.burn.tokens', { count: contextTokens, tokens: fmtBurn(contextTokens) })}</b>
               })}
             </span>
             <div className="offer-acts">
@@ -242,7 +222,6 @@ function ModelPill({
               </>
             )}
             <FastSwitch />
-            {usableProviders.length > 0 && <ProviderBar providers={providers} prov={prov} switchProv={switchProv} />}
           </div>,
           document.body
         )}

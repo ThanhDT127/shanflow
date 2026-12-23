@@ -10,7 +10,7 @@ import type {
   BrowserWindowPush,
   BrowserWindowRead,
   BrowserViewport,
-  BrowserViewportPreset,
+  BrowserSizeChoice,
   BrowserZoomStep,
   SessionStatus
 } from '@shared/protocol'
@@ -51,6 +51,7 @@ export interface BrowserToolContext {
   engine: AgentEngine
   signal: AbortSignal
   bypass: boolean
+  opensSites: boolean
   askSite(site: Omit<SiteAsk, 'tool'>, signal: AbortSignal): Promise<SiteAnswer>
   askScript(script: ScriptAsk, signal: AbortSignal): Promise<ScriptAnswer>
   askUpload(upload: UploadAsk, signal: AbortSignal): Promise<boolean>
@@ -111,7 +112,7 @@ export interface RequestQuery {
 }
 
 export interface BrowserAgent {
-  pages(sessionId: string): AgentPageSet
+  pages(sessionId: string, bypass?: boolean): AgentPageSet
   open(ctx: BrowserToolContext, url: string | undefined, how: { foreground: boolean; reuse: boolean }): Promise<AgentPage>
   select(ctx: BrowserToolContext, pageId: string): AgentPage
   close(ctx: BrowserToolContext, pageId: string): void
@@ -139,14 +140,14 @@ export interface BrowserPort {
   guestAttached(pageId: string, webContentsId: number): void
   cursorArrived(seq: number): void
   takeOver(pageId: string): void
-  setViewport(pageId: string, preset: BrowserViewportPreset | null): void
+  setViewport(pageId: string, size: BrowserSizeChoice): void
   zoom(pageId: string, step: BrowserZoomStep): void
   snapshot(pageId: string): Promise<BrowserImage | null>
   closeSession(sessionId: string): void
   onSessionStatus(sessionId: string, status: SessionStatus): void
   stopTurn(sessionId: string): void
   turnOf(sessionId: string): BrowserTurn | undefined
-  setKeepCookies(projectPath: string, on: boolean): Promise<void>
+  setKeepCookies(projectPaths: string[], on: boolean, save: () => void): Promise<void>
   clearData(projectPath: string): Promise<void>
   readonly agent: BrowserAgent
   readonly menu: BrowserPageMenu

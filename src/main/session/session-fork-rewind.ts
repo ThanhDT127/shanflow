@@ -14,6 +14,7 @@ import { logger } from '../platform/logger'
 import { requireSession } from './session-lookup'
 import { CrossEngineFork, type CrossEngineForkHost } from './cross-engine-fork'
 import { forkOnto } from './fork-onto'
+import { ForkRefused, forkErrorCode, type ForkProgress } from './fork-failure'
 
 const slog = logger('session-fork-rewind')
 
@@ -26,6 +27,7 @@ export interface SessionForkRewindHost {
   engine: CrossEngineForkHost & {
     isRunning: (sessionId: string) => boolean
     evictParked: (sessionId: string) => void
+    endBackgroundAgents: (sessionId: string) => Promise<void>
     settleRevive: (sessionId: string) => Promise<void>
   }
   rewindFilesCoordinator: {
@@ -46,15 +48,29 @@ export class SessionForkRewind {
 
   public async forkSession(sessionId: string, promptCheckpointUuid?: string, engine?: AgentEngine): Promise<Session> {
     const source = requireSession(this.ports, sessionId)
-    if (promptCheckpointUuid === undefined && this.host.engine.isRunning(sessionId)) throw new Error(`Cannot fork a running session: ${sessionId}`)
-    if (engine && engine !== sessionEngine(source)) {
-      const crossed = await this.crossEngine.fork(source, engine, promptCheckpointUuid)
+    const from = sessionEngine(source)
+    const progress: ForkProgress = { stage: 'check' }
+    try {
+      return await this.fork(source, promptCheckpointUuid, engine ?? from, progress)
+    } catch (err) {
+      const at = promptCheckpointUuid === undefined ? 'end' : 'prompt'
+      slog.warn(`[${sessionId.slice(0, 8)}] fork failed: from=${from} to=${engine ?? from} at=${at} stage=${progress.stage} code=${forkErrorCode(err)}`)
+      throw err
+    }
+  }
+
+  private async fork(source: Session, promptCheckpointUuid: string | undefined, target: AgentEngine, progress: ForkProgress): Promise<Session> {
+    const sessionId = source.id
+    if (promptCheckpointUuid === undefined && this.host.engine.isRunning(sessionId)) throw new ForkRefused(`Cannot fork a running session: ${sessionId}`, 'running')
+    const own = sessionEngine(source)
+    if (target !== own) {
+      const crossed = await this.crossEngine.fork(source, target, promptCheckpointUuid, progress)
       this.ports.usage?.count('fork.made', { fork: 'other-engine' })
       return crossed
     }
-    const own = sessionEngine(source)
-    if (!capsOf(own).fork) throw new Error(`Fork isn’t available for ${ENGINE_NAME[own]} sessions yet.`)
+    if (!capsOf(own).fork) throw new ForkRefused(`Fork isn’t available for ${ENGINE_NAME[own]} sessions yet.`, 'unsupported')
     const fork = forkOnto(source, own, Date.now())
+    progress.stage = 'copy'
     const forkedId = source.agentSessionId ? await this.copyConversation(source.agentSessionId, promptCheckpointUuid, fork) : undefined
     if (forkedId) fork.agentSessionId = asAgentSessionId(forkedId)
     if (forkedId && source.carried) fork.carried = { ...source.carried }
@@ -98,6 +114,7 @@ export class SessionForkRewind {
     await this.host.engine.settleRevive(sessionId)
     if (this.host.engine.isRunning(sessionId)) throw new Error(`A turn started while the session rewound: ${sessionId}`)
     this.host.engine.evictParked(sessionId)
+    await this.host.engine.endBackgroundAgents(sessionId)
     const rewoundAgentId = plan && this.rewindTranscriptInPlace(session, promptCheckpointUuid)
     if (rewoundAgentId) session.agentSessionId = asAgentSessionId(rewoundAgentId)
     else {

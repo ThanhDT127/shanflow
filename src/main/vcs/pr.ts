@@ -1,11 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { execFile } from 'child_process'
-import { promisify } from 'util'
 import type { PrDraft, PrParticipant } from '@shared/protocol'
+import { createMr, isGitLabRemote, listMrParticipants } from './gitlab'
+import { gh } from './push/gh'
 
-const exec = promisify(execFile)
-
-export async function createPr(cwd: string, draft: PrDraft): Promise<void> {
+export async function createPr(cwd: string, draft: PrDraft): Promise<string> {
+  if (await isGitLabRemote(cwd)) return createMr(cwd, draft)
   const title = draft.title.trim()
   const args = title
     ? ['pr', 'create', '--title', title, '--body', draft.body]
@@ -15,7 +14,9 @@ export async function createPr(cwd: string, draft: PrDraft): Promise<void> {
   if (draft.draft) args.push('--draft')
   for (const login of draft.reviewers ?? []) args.push('--reviewer', login)
   for (const login of draft.assignees ?? []) args.push('--assignee', login)
-  await exec('gh', args, { cwd })
+  const run = await gh(args, { cwd, timeoutMs: 60_000 })
+  if (!run.ok) throw new Error(run.stderr.trim() || 'gh pr create failed')
+  return run.stdout
 }
 
 interface GhUser {
@@ -35,12 +36,10 @@ export function parsePrParticipants(stdout: string): PrParticipant[] {
 }
 
 export async function listPrParticipants(cwd: string): Promise<PrParticipant[]> {
+  if (await isGitLabRemote(cwd)) return listMrParticipants(cwd)
   try {
-    const { stdout } = await exec('gh', ['api', '--paginate', 'repos/{owner}/{repo}/assignees'], {
-      cwd,
-      maxBuffer: 32 * 1024 * 1024
-    })
-    return parsePrParticipants(stdout)
+    const run = await gh(['api', '--paginate', 'repos/{owner}/{repo}/assignees'], { cwd })
+    return run.ok ? parsePrParticipants(run.stdout) : []
   } catch {
     return []
   }

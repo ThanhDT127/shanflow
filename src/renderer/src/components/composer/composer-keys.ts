@@ -14,7 +14,7 @@ export interface ComposerKeys {
   setHi(n: (h: number) => number): void
   selectItem(i: number, complete?: boolean): void
   closeMenu(): void
-  history: { navHistory(dir: number): boolean; atLive(): boolean }
+  history: { navHistory(dir: number): boolean; atLive(): boolean; browsing(): boolean; settle(): void }
   undoRestore(): boolean
   sendOrQueue(): void
   steer(): void
@@ -73,11 +73,18 @@ function undoChord(e: Press, k: ComposerKeys): boolean {
   return isCmdOrCtrl(e) && !e.shiftKey && keyLetter(e) === 'z' && k.undoRestore() && claim(e, () => {})
 }
 
+const CARET_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End'])
+
+function caretMove(e: Press, k: ComposerKeys): false {
+  if (CARET_KEYS.has(e.key)) k.history.settle()
+  return false
+}
+
 function historyKey(e: Press, k: ComposerKeys): boolean {
   if (!plain(e) || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return false
   const up = e.key === 'ArrowUp'
   if (!up && k.history.atLive()) return false
-  if (!k.rich.current?.caretOn(up ? 'first' : 'last')) return false
+  if (!k.history.browsing() && !k.rich.current?.caretOn(up ? 'first' : 'last')) return false
   if (!k.history.navHistory(up ? +1 : -1)) return false
   return claim(e, k.closeMenu)
 }
@@ -98,7 +105,7 @@ function enterKey(e: Press, k: ComposerKeys): boolean {
   return claim(e, k.sendOrQueue)
 }
 
-const CHAIN = [undoChord, pickerKey, historyKey, scrollThread, enterKey]
+const CHAIN = [undoChord, pickerKey, caretMove, historyKey, scrollThread, enterKey]
 
 export function composerKey(e: Press, k: ComposerKeys): void {
   for (const run of CHAIN) if (run(e, k)) return

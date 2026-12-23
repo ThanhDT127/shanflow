@@ -14,15 +14,20 @@ import { ClaudePanel } from './settings/ClaudePanel'
 import { CodexPanel } from './settings/CodexPanel'
 import { AntigravityPanel } from './settings/AntigravityPanel'
 import { PermissionsPanel } from './settings/PermissionsPanel'
+import { PhonePanel } from './settings/PhonePanel'
+import { PHONE_AVAILABLE } from '@shared/protocol'
 import { ShortcutsPanel } from './settings/ShortcutsPanel'
-import { AppSkillsPanel } from './settings/AppSkillsPanel'
 import { ProjectGeneralPanel } from './settings/ProjectGeneralPanel'
 import { ProjectPermissionsPanel } from './settings/ProjectPermissionsPanel'
 import { InstructionsPanel } from './settings/InstructionsPanel'
-import { ProjectToolsPanel } from './settings/ProjectToolsPanel'
-import { ProjectSkillsPanel } from './settings/ProjectSkillsPanel'
+import { SkillsPane } from './settings/ext/SkillsPane'
+import { McpPane } from './settings/ext/McpPane'
+import { PluginsPane } from './settings/ext/PluginsPane'
+import { HooksPane } from './settings/ext/HooksPane'
+import { ConnectorsPane } from './settings/ext/ConnectorsPane'
 import { ProjectArchivedPanel } from './settings/ProjectArchivedPanel'
-import { BrowserSettingsPanel } from './settings/BrowserSettingsPanel'
+import { BoardSettingsPanel } from './settings/BoardSettingsPanel'
+import { AppBrowserPanel, BrowserSettingsPanel } from './settings/BrowserSettingsPanel'
 import { onFilterEscape } from './lib/overlay/escape'
 import { useT } from '../i18n'
 import { TEST_IDS } from '../testids'
@@ -30,6 +35,8 @@ import { TEST_IDS } from '../testids'
 const log = trace('settings')
 
 const scopeOf = (tab: SettingsTab): SettingsScope => (PROJECT_TABS.includes(tab) ? 'project' : 'app')
+
+const FINDABLE = '.set-row, [data-find]'
 
 const HOME_TAB: Record<SettingsScope, SettingsTab> = {
   app: 'general',
@@ -89,7 +96,7 @@ export function Settings() {
     const panes = [...main.querySelectorAll<HTMLElement>('.pane')]
     const q = query.trim().toLowerCase()
     if (!q) {
-      main.querySelectorAll<HTMLElement>('.set-row').forEach((r) => {
+      main.querySelectorAll<HTMLElement>(FINDABLE).forEach((r) => {
         r.style.display = ''
       })
       panes.forEach((p) => {
@@ -101,11 +108,11 @@ export function Settings() {
     let total = 0
     panes.forEach((p) => {
       let hits = 0
-      p.querySelectorAll<HTMLElement>('.set-row').forEach((row) => {
+      p.querySelectorAll<HTMLElement>(FINDABLE).forEach((row) => {
         const teach = [...row.querySelectorAll<HTMLElement>('[data-tip]')]
           .map((t) => t.dataset.tip)
           .join(' ')
-        const hit = `${row.textContent} ${teach}`.toLowerCase().includes(q)
+        const hit = `${row.textContent} ${teach} ${row.dataset.find ?? ''}`.toLowerCase().includes(q)
         row.style.display = hit ? '' : 'none'
         if (hit) hits++
       })
@@ -202,7 +209,13 @@ export function Settings() {
                 {pane('codex', <CodexPanel project={project} active={activeTab === 'codex'} />)}
                 {agyReported && pane('antigravity', <AntigravityPanel active={activeTab === 'antigravity'} />)}
                 {pane('permissions', <PermissionsPanel />)}
-                {pane('skillsapp', <AppSkillsPanel project={project} active={activeTab === 'skillsapp'} />)}
+                {PHONE_AVAILABLE && pane('phone', <PhonePanel />)}
+                {pane('skillsapp', <SkillsPane scope="app" project={project} active={activeTab === 'skillsapp'} />)}
+                {pane('mcpapp', <McpPane scope="app" project={project} active={activeTab === 'mcpapp'} />)}
+                {pane('pluginsapp', <PluginsPane scope="app" project={project} active={activeTab === 'pluginsapp'} />)}
+                {pane('hooksapp', <HooksPane scope="app" project={project} active={activeTab === 'hooksapp'} />)}
+                {pane('connapp', <ConnectorsPane scope="app" project={project} active={activeTab === 'connapp'} />)}
+                {pane('browserapp', <AppBrowserPanel />)}
                 {pane('shortcuts', <ShortcutsPanel active={activeTab === 'shortcuts'} />)}
               </>
             )}
@@ -211,9 +224,12 @@ export function Settings() {
                 {pane('project', <ProjectGeneralPanel project={project} />)}
                 {pane('projpermissions', <ProjectPermissionsPanel project={project} />)}
                 {pane('projinstructions', <InstructionsPanel project={project} />)}
-                {pane('projtools', <ProjectToolsPanel project={project} active={activeTab === 'projtools'} />)}
-                {pane('skillsproj', <ProjectSkillsPanel project={project} />)}
+                {pane('skillsproj', <SkillsPane scope="project" project={project} active={activeTab === 'skillsproj'} />)}
+                {pane('mcpproj', <McpPane scope="project" project={project} active={activeTab === 'mcpproj'} />)}
+                {pane('pluginsproj', <PluginsPane scope="project" project={project} active={activeTab === 'pluginsproj'} />)}
+                {pane('hooksproj', <HooksPane scope="project" project={project} active={activeTab === 'hooksproj'} />)}
                 {pane('browserproj', <BrowserSettingsPanel project={project} />)}
+                {pane('boardproj', <BoardSettingsPanel project={project} active={activeTab === 'boardproj'} />)}
                 {pane('archivedproj', <ProjectArchivedPanel project={project} />)}
               </>
             )}

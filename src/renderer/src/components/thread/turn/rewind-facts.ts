@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ExternalEngine, ModelId, RewindFilesPreview, SupportedModel } from '@shared/protocol'
+import type { ModelId, RewindFilesPreview, SupportedModel } from '@shared/protocol'
 import { modelLabelFromRaw } from '@shared/protocol'
 import type { ThreadItem } from '../../../store'
 import type { State } from '../../../store/types'
@@ -7,11 +7,9 @@ import { listedModel } from '../../lib/model-label'
 import { getT } from '../../../i18n'
 import { textRecord } from '../../../i18n/lazy'
 
-export type RestoreBlock = NonNullable<RewindFilesPreview['unavailableReason']> | ExternalEngine
+export type RestoreBlock = NonNullable<RewindFilesPreview['unavailableReason']>
 
 export const RESTORE_REASON: Partial<Record<RestoreBlock, string>> = textRecord({
-  codex: 'thread.rewind.reason.codex',
-  antigravity: 'thread.rewind.reason.antigravity',
   'session-not-live': 'thread.rewind.reason.notLive',
   unclassified: 'thread.rewind.reason.unclassified'
 })

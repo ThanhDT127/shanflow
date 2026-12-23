@@ -8,6 +8,7 @@ export interface SavedProbe {
   models: SupportedModel[]
   login: ClaudeAuthWithoutConnectors | null
   account: ClaudeAccount
+  sdk?: string
 }
 
 export function loadProbe(path: string): SavedProbe | undefined {

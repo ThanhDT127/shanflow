@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { AGY_SIGNED_OUT_MESSAGE, isAgyVerifyReply } from '@shared/antigravity'
+import { AGY_SIGNED_OUT_MESSAGE } from '@shared/antigravity'
 import { AcpRpcError, ACP_LOCAL } from './wire/rpc-error'
 import { ACP_ERROR, type StopReason, type Usage as AcpUsage } from './wire/types'
-import { knownFailure, stoppedCopy, type AgyTurnEnd, type FailureCopy } from '../errors'
+import { isAgyVerifyReply, knownFailure, stoppedCopy, type AgyTurnEnd, type FailureCopy } from '../errors'
 import type { Usage } from '../step-types'
 
 const other = (message: string): FailureCopy => ({ failure: 'other', message })
@@ -20,11 +20,16 @@ export function endOf(reason: StopReason): AgyTurnEnd {
 }
 
 const ERROR_REPLY = /^\W*([A-Z_]+) \(code (\d{3})\): (.+)$/
+const QUOTA_REPLY = /^\W*(\w+ quota reached\..*)$/
+const EXECUTOR_REPLY = /^⚠\s*agent executor error: /
 
 export function answerEnd(end: AgyTurnEnd, answer: string | undefined, last = answer): AgyTurnEnd {
   if (end.end !== 'completed' || answer === undefined) return end
-  if (isAgyVerifyReply(answer.trim())) return failedEnd({ failure: 'auth', message: answer.trim() })
+  if (isAgyVerifyReply(answer.trim())) return failedEnd({ failure: 'auth', authReason: 'verify', message: answer.trim() })
   const text = (last ?? '').trim()
+  const quota = QUOTA_REPLY.exec(text)?.[1]
+  if (quota) return failedEnd({ failure: 'other', message: quota, planLimit: true })
+  if (EXECUTOR_REPLY.test(text)) return failedEnd(knownFailure(text) ?? other(`Antigravity: ${text.replace(/^\W*/, '').split('\n', 1)[0]}`))
   const m = ERROR_REPLY.exec(text)
   if (!m) return end
   const line = text.replace(/^\W*/, '')
@@ -39,7 +44,7 @@ export const isPassing = (end: AgyTurnEnd): boolean => end.end === 'failed' && e
 export const failedEnd = (copy: FailureCopy): AgyTurnEnd => ({ end: copy.planLimit ? 'planLimit' : 'failed', copy })
 
 export function failureOf(err: unknown, started: boolean): FailureCopy {
-  if (err instanceof AcpRpcError && err.code === ACP_ERROR.authRequired) return { failure: 'auth', message: AGY_SIGNED_OUT_MESSAGE }
+  if (err instanceof AcpRpcError && err.code === ACP_ERROR.authRequired) return { failure: 'auth', authReason: 'signed-out', message: AGY_SIGNED_OUT_MESSAGE }
   if (err instanceof AcpRpcError && err.code === ACP_LOCAL.gone) return stoppedCopy()
   const message = err instanceof Error ? err.message : String(err)
   if (!started) return other(`Antigravity couldn’t start this turn: ${message}`)

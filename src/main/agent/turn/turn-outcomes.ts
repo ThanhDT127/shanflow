@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { InputQueue } from '../../input-queue'
 import { logger } from '../../platform/logger'
-import { claudeFailure } from '../../transcript'
+import { claudeAuthReason, claudeFailure } from '../../transcript'
 import type { PushPromptParams, StartTurnParams } from '../types'
 import { recordTurnError } from './turn-records'
 import type { AbortReason } from './stop-surface'
@@ -47,14 +47,14 @@ export function handleAbort(host: OutcomeDeps): TurnOutcome {
   tlog.info(`[${host.sessionId.slice(0, 8)}] turn aborted (${reason})`)
   if (reason === 'stopped') host.announceInterrupted()
   host.checkpoints.flushAborted()
-  if (reason !== 'stopped') host.bgTasks.settleAsFailed(host.emit, host.sessionId, Date.now())
+  host.bgTasks.settle(host.emit, host.sessionId, Date.now())
   closeOpenRows(host)
   if (reason === 'stopped') host.status.turnSettled('idle')
   return { needsContinue: false, compacted: host.generations.compacted, deliberatelyEnded: true }
 }
 
 export function settleOpenWork(host: Pick<OutcomeDeps, 'sessionId' | 'emit' | 'bgTasks' | 'actions'>): void {
-  host.bgTasks.settleAsFailed(host.emit, host.sessionId, Date.now())
+  host.bgTasks.settle(host.emit, host.sessionId, Date.now())
   closeOpenRows(host)
 }
 
@@ -78,14 +78,16 @@ export function handleFailure(host: OutcomeDeps, err: unknown): TurnOutcome {
   const kind = claudeFailure(message, `${host.stderrTail()}\n${host.generations.lastAssistantText}`)
   const failure = kind === 'other' && !host.sawInit() ? 'engine' : kind
   const shown = failure === 'engine' || failure === 'model' ? withReason(message, host.stderrTail()) : message
+  const authReason = failure === 'auth' ? claudeAuthReason(message) : undefined
   host.emit({
     type: 'turn.error',
     sessionId: host.sessionId,
     turnId: host.generations.currentTurnId(),
     message: shown,
-    failure
+    failure,
+    ...(authReason && { authReason })
   })
-  host.generations.complete('failed', shown)
+  host.generations.complete('failed', shown, undefined, authReason)
   return { needsContinue: false, compacted: host.generations.compacted, deliberatelyEnded: true }
 }
 

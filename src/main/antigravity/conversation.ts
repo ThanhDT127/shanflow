@@ -1,11 +1,14 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
+import { AGY_ACP_ID_PREFIX } from '@shared/antigravity'
 import type { StartTurnParams } from '../ports'
 
 export type RunKind = 'turn' | 'clear' | 'compact' | 'remote'
 
 export const newConversationId = (): string => randomUUID().replaceAll('-', '')
+
+export const newAcpCid = (): string => `${AGY_ACP_ID_PREFIX}${newConversationId()}`
 
 export function kindOf(prompt: string): RunKind {
   const t = prompt.trim()

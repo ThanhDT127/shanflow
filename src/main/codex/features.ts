@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentEvent } from '@shared/protocol'
-import type { PushPromptParams, StartTurnParams, SteerStopVerdict } from '../ports'
+import type { AgentReport, PushPromptParams, StartTurnParams, SteerStopVerdict } from '../ports'
 import type { CommandLedger } from './command-ledger'
 import type { ItemIndex } from './item-index'
 import type { KnownChildren } from './known-children'
@@ -72,6 +72,7 @@ export interface SubAgentsHost {
   latched(): boolean
   liveChildTurns(): ChildTurn[]
   stopSubtree(threads: string[], turns: ChildTurn[]): Promise<void>
+  reported(report: AgentReport): void
 }
 
 export interface SubAgentsPort {

@@ -19,23 +19,23 @@ html[data-theme='light'] :is(.code-block, .term-box) {
   right: 8px;
   bottom: 8px;
   z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font: var(--fw-medium) var(--fs-micro) / var(--lh-flush) var(--font-mono);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
   color: var(--text-2);
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--r-2);
-  padding: 4px 8px;
   cursor: pointer;
   box-shadow: var(--shadow-2);
   opacity: 0;
   transition: opacity 0.12s;
 }
 .code-copy svg {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
 }
 .code-copy:hover {
   background: var(--border);

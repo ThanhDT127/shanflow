@@ -45,13 +45,13 @@ export interface TranscriptFrame {
   aiTitle?: unknown
   customTitle?: unknown
   forkedFrom?: { messageUuid?: unknown }
-  sessionId?: unknown
-  sessions?: unknown
   isApiErrorMessage?: unknown
   error?: unknown
   message?: FrameMessage
   origin?: FrameOrigin
   attachment?: { type?: string; prompt?: FrameContentBlock[] | string; source_uuid?: string; origin?: FrameOrigin }
+  operation?: string
+  content?: unknown
 }
 
 export interface FrameOrigin {

@@ -12,6 +12,18 @@
   width: 9px;
 }
 
+.state-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-3);
+  vertical-align: 0.05em;
+}
+.state-dot.ok {
+  background: var(--ok);
+}
+
 .lbl {
   font: var(--fw-medium) var(--fs-label) / 1 var(--font-ui);
   color: var(--text-3);
@@ -60,8 +72,8 @@
 input:where(:not([type='checkbox'], [type='radio'], [type='range'])):focus-visible,
 textarea:focus-visible,
 [contenteditable]:focus-visible {
-  box-shadow: var(--ring-input);
-  border-radius: var(--r-1);
+  border-color: var(--focus-line);
+  box-shadow: none;
 }
 
 ::selection {
@@ -69,11 +81,13 @@ textarea:focus-visible,
   color: var(--text);
 }
 
-::highlight(session-find) {
+::highlight(session-find),
+::highlight(reader-find) {
   background-color: var(--selection);
   color: var(--text);
 }
-::highlight(session-find-cur) {
+::highlight(session-find-cur),
+::highlight(reader-find-cur) {
   background-color: var(--accent);
   color: var(--accent-contrast);
 }
@@ -139,6 +153,9 @@ button {
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
   background: var(--border-strong);

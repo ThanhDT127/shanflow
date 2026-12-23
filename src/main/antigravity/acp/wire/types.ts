@@ -72,6 +72,7 @@ export interface Usage {
   totalTokens?: number
   thoughtTokens?: number
   cachedReadTokens?: number
+  cachedWriteTokens?: number
 }
 
 type MessageChunk = { content: ContentBlock; messageId?: string | null }
@@ -107,6 +108,7 @@ export interface SessionCapabilities {
   close?: object | null
   list?: object | null
   additionalDirectories?: object | null
+  fork?: object | null
 }
 
 export interface AgentCapabilities {

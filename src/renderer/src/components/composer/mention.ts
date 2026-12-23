@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { conversationToken, type ConversationTag } from '@shared/conversation-ref'
 import type { AgentSummary, PaletteItem, SendMention } from '@shared/protocol'
 import { terminalToken } from '@shared/terminal-output'
 import type { TerminalTag } from '../../store/types'
 import type { AtAgent, AtItem } from './MenuPopover'
-import { convTagOf, refSentinel, termTagOf } from './tokens'
+import { refSentinel, termTagOf } from './tokens'
+import { boardRefTagOf } from './board-ref'
+import { boardRefPromptText } from './board-ref-text'
 import { frefTarget } from './folder-name'
 import { encodeAgentMentions } from '../lib/user-wire'
 
@@ -81,7 +82,6 @@ export interface RichValue {
   text: string
   mentions: Mention[]
   terminals?: TerminalTag[]
-  conversations?: ConversationTag[]
 }
 
 export function needsQuotes(name: string): boolean {
@@ -98,6 +98,7 @@ function elementText(el: HTMLElement): string {
   }
   if (el.classList.contains('fref')) return `@${frefTarget(el.dataset.path ?? '', el.dataset.root)}`
   if (el.classList.contains('iref')) return refSentinel(el.dataset.refId ?? '')
+  if (el.classList.contains('bref')) return boardRefPromptText(boardRefTagOf(el))
   return el.textContent ?? ''
 }
 
@@ -105,7 +106,6 @@ export function serialize(root: HTMLElement): RichValue {
   let text = ''
   const mentions: Mention[] = []
   const terminals: TerminalTag[] = []
-  const conversations: ConversationTag[] = []
   const walk = (parent: Node): void => {
     parent.childNodes.forEach((child) => {
       if (child.nodeType === Node.TEXT_NODE) {
@@ -129,12 +129,6 @@ export function serialize(root: HTMLElement): RichValue {
         text += mentionToken(name)
         return
       }
-      if (el.classList.contains('cref')) {
-        const tag = convTagOf(el)
-        if (!conversations.some((c) => c.sessionId === tag.sessionId)) conversations.push(tag)
-        text += conversationToken(tag.title)
-        return
-      }
       if (el.classList.contains('tref')) {
         const tag = termTagOf(el)
         terminals.push(tag)
@@ -145,7 +139,7 @@ export function serialize(root: HTMLElement): RichValue {
     })
   }
   walk(root)
-  return { text, mentions, ...(terminals.length ? { terminals } : {}), ...(conversations.length ? { conversations } : {}) }
+  return { text, mentions, ...(terminals.length ? { terminals } : {}) }
 }
 
 export const expandAgentMentions = encodeAgentMentions
@@ -198,7 +192,6 @@ export function mergeFileRefs<T extends { path: string; ignored?: boolean }>(
   folders: T[],
   query: string
 ): T[] {
-  if (!query.trim()) return [...folders, ...files]
   const exact = (it: T): boolean => !it.ignored && isWholeNameMatch(it.path, query)
   return [
     ...files.filter(exact),

@@ -1,10 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { BridgeFn, HistorySyncApi, ProjectApi, ProjectConfigApi, ProjectLinkApi } from '@shared/protocol'
+import type { BridgeFn, ProjectApi, ProjectConfigApi, ProjectLinkApi } from '@shared/protocol'
 import { command } from './command'
 
-export const projectCommands: {
-  [K in keyof (ProjectApi & ProjectLinkApi & ProjectConfigApi & HistorySyncApi)]: BridgeFn<K>
-} = {
+export const projectCommands: { [K in keyof (ProjectApi & ProjectLinkApi & ProjectConfigApi)]: BridgeFn<K> } = {
   listProjects: command('listProjects'),
   addProject: command('addProject'),
   ensurePlayground: command('ensurePlayground'),
@@ -14,12 +12,6 @@ export const projectCommands: {
   listProjectLinks: command('listProjectLinks'),
   setProjectLinks: command('setProjectLinks'),
 
-  checkHistorySync: command('checkHistorySync'),
-  scanHistory: command('scanHistory'),
-  applyHistorySync: command('applyHistorySync'),
-  getHistorySyncMode: command('getHistorySyncMode'),
-  setHistorySyncMode: command('setHistorySyncMode'),
-
   getClaudeMd: command('getClaudeMd'),
   saveClaudeMd: command('saveClaudeMd'),
   getMemoryInfo: command('getMemoryInfo'),
@@ -27,8 +19,9 @@ export const projectCommands: {
   getSandboxSettings: command('getSandboxSettings'),
   setSandboxSettings: command('setSandboxSettings'),
   removePermissionRule: command('removePermissionRule'),
-  getProjectAutomation: command('getProjectAutomation'),
+  hooksAndCommands: command('hooksAndCommands'),
   scaffoldConfigEntry: command('scaffoldConfigEntry'),
+  removeConfigEntry: command('removeConfigEntry'),
   openConfigFile: command('openConfigFile'),
   createInstructionFile: command('createInstructionFile'),
   openCodexConfig: command('openCodexConfig'),

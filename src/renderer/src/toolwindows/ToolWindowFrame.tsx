@@ -12,7 +12,8 @@ const TOOL_NAME: Record<ToolWindowTool, MessageKey> = {
   changes: 'files.tool.changes',
   terminal: 'files.terminal.title',
   browser: 'files.browser.title',
-  tasks: 'files.tasks.title'
+  tasks: 'files.tasks.title',
+  board: 'board.title'
 }
 
 export function ToolWindowFrame({
@@ -71,13 +72,13 @@ export function ToolWindowFrame({
   )
   return (
     <div className={aside ? 'tw-frame has-aside' : 'tw-frame'} data-tool={tool}>
-      {aside ? (
+      {aside === undefined ? (
+        main
+      ) : (
         <>
-          <div className="tw-aside">{aside}</div>
+          {aside && <div className="tw-aside">{aside}</div>}
           <div className="tw-main">{main}</div>
         </>
-      ) : (
-        main
       )}
     </div>
   )

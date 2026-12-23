@@ -1,16 +1,20 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { homedir } from 'os'
-import { shell } from 'electron'
+import { net, shell } from 'electron'
 import { join } from 'path'
 import { underAllowedRoot } from '../../allowed-root'
 import { openUnlessRunnable } from './os'
 import { runsWhenOpened } from '../../platform/runs-when-opened'
-import type { ElicitationAnswer, EngineScope, InstructionFileKey, McpConfigScope, McpRosterRead, SandboxEdit } from '@shared/protocol'
-import { mcpCatalog } from '../../project/mcp-catalog'
+import type { ConfigScope, ElicitationAnswer, EngineScope, InstructionFileKey, McpConfigScope, McpRosterRead, SandboxEdit, ScaffoldKind } from '@shared/protocol'
+import { McpRegistry } from '../../project/mcp-registry'
+import { codexConfigFile, removableConfigFile } from '../../project/config-dirs'
 import type { HandlerContext, HandlersFor } from '../handler-context'
 
 const CODEX_HOME = join(homedir(), '.codex')
 const CODEX_AGENTS_MD = join(CODEX_HOME, 'AGENTS.md')
+const CODEX_CONFIG = join(CODEX_HOME, 'config.toml')
+
+const registry = new McpRegistry((url, init) => net.fetch(url, init))
 
 export function projectConfigHandlers(
   ctx: HandlerContext
@@ -23,15 +27,14 @@ export function projectConfigHandlers(
   | 'getSandboxSettings'
   | 'setSandboxSettings'
   | 'removePermissionRule'
-  | 'getProjectAutomation'
+  | 'hooksAndCommands'
   | 'scaffoldConfigEntry'
+  | 'removeConfigEntry'
   | 'openConfigFile'
   | 'createInstructionFile'
   | 'openCodexConfig'
   | 'codexMcpRoster'
   | 'getProjectVcs'
-  | 'listMcpServers'
-  | 'setSessionMcpDisabled'
   | 'setProjectMcpServerEnabled'
   | 'listMcpServerConfigs'
   | 'saveMcpServer'
@@ -41,7 +44,6 @@ export function projectConfigHandlers(
   | 'dismissMcpMoveNotice'
   | 'listMcpCatalog'
   | 'mcpRoster'
-  | 'mcpStatus'
   | 'reconnectMcpServer'
   | 'signInMcpServer'
   | 'signOutMcpServer'
@@ -49,7 +51,6 @@ export function projectConfigHandlers(
   | 'answerElicitation'
   | 'predictColdWrite'
   | 'testMcpServer'
-  | 'mcpProbe'
 > {
   return {
     saveDynamicWorkflows: (projectId: string, value: 'on' | 'off' | null) => {
@@ -63,41 +64,40 @@ export function projectConfigHandlers(
     setSandboxSettings: (projectId: string, edit: SandboxEdit) => ctx.manager.projectAdmin.setSandboxSettings(projectId, edit),
     removePermissionRule: (projectId: string, toolName: string) =>
       ctx.manager.projectAdmin.removePermissionRule(projectId, toolName),
-    getProjectAutomation: (projectId: string) => ctx.manager.projectAdmin.getProjectAutomation(projectId),
-    scaffoldConfigEntry: (projectId: string, kind: 'command' | 'agent') =>
-      ctx.manager.projectAdmin.scaffoldConfigEntry(projectId, kind),
+    hooksAndCommands: (projectId: string, engine: 'claude' | 'codex', scope: ConfigScope) => ctx.manager.hooks.list(projectId, engine, scope),
+    scaffoldConfigEntry: (projectId: string, kind: ScaffoldKind, scope: ConfigScope) => ctx.manager.hooks.scaffold(projectId, kind, scope),
+    removeConfigEntry: async (projectId: string, path: string) => {
+      const project = ctx.projectStore.getProject(projectId)
+      if (project && removableConfigFile(path, project.path)) await shell.trashItem(path)
+    },
     openConfigFile: async (projectId: string, path: string) => {
       const project = ctx.projectStore.getProject(projectId)
       if (!project) return
-      if (!underAllowedRoot(path, [project.path, join(homedir(), '.claude'), CODEX_AGENTS_MD])) return
+      const codex = codexConfigFile(path, project.path, process.env.CODEX_HOME || CODEX_HOME)
+      if (!codex && !underAllowedRoot(path, [project.path, join(homedir(), '.claude'), CODEX_AGENTS_MD])) return
       await openUnlessRunnable(path, () => shell.openPath(path))
     },
     createInstructionFile: (projectId: string, file: InstructionFileKey) =>
       ctx.manager.projectAdmin.createInstructionFile(projectId, file),
     openCodexConfig: async () => {
-      const config = join(CODEX_HOME, 'config.toml')
+      const config = CODEX_CONFIG
       if (await runsWhenOpened(config)) return shell.showItemInFolder(config)
       if (await shell.openPath(config)) await shell.openPath(CODEX_HOME)
     },
     codexMcpRoster: (projectId: string) => ctx.manager.mcp.codexRoster(projectId),
     getProjectVcs: (projectId: string) => ctx.manager.projectAdmin.getProjectVcs(projectId),
-    listMcpServers: (projectId: string) => ctx.manager.mcp.listMcpServers(projectId),
-    setSessionMcpDisabled: (sessionId: string, disabled: string[]) =>
-      ctx.manager.mcp.setSessionMcpDisabled(sessionId, disabled),
     setProjectMcpServerEnabled: (projectId: string, name: string, enabled: boolean, scope?: EngineScope) =>
       ctx.manager.mcp.setProjectMcpServerEnabled(projectId, name, enabled, scope),
     listMcpServerConfigs: (projectId: string) => ctx.manager.mcp.listMcpServerConfigs(projectId),
-    saveMcpServer: (projectId: string, scope: McpConfigScope, name: string, config) =>
-      ctx.manager.mcp.saveMcpServer(projectId, scope, name, config),
+    saveMcpServer: (projectId: string, edit) => ctx.manager.mcp.saveMcpServer(projectId, edit),
     removeMcpServer: (projectId: string, scope: McpConfigScope, name: string) =>
       ctx.manager.mcp.removeMcpServer(projectId, scope, name),
     setMcpServerApproval: (projectId: string, name: string, approved: boolean) =>
       ctx.manager.mcp.setMcpServerApproval(projectId, name, approved),
     mcpMoveNotice: async (projectId: string) => ctx.manager.mcp.mcpMoveNotice(projectId),
     dismissMcpMoveNotice: async (projectId: string) => ctx.manager.mcp.dismissMcpMoveNotice(projectId),
-    listMcpCatalog: (query?: string) => mcpCatalog(query),
+    listMcpCatalog: (query?: string) => registry.list(query),
     mcpRoster: (projectId: string, scope?: EngineScope, read?: McpRosterRead) => ctx.manager.mcp.roster(projectId, scope, read),
-    mcpStatus: (sessionId: string) => ctx.manager.mcp.mcpStatus(sessionId),
     reconnectMcpServer: (sessionId: string, name: string) => ctx.manager.mcp.reconnectMcpServer(sessionId, name),
     signInMcpServer: (projectId: string, name: string, scope?: EngineScope) =>
       ctx.manager.mcp.signInMcpServer(projectId, name, scope),
@@ -108,6 +108,5 @@ export function projectConfigHandlers(
     predictColdWrite: (sessionId: string) => ctx.manager.engine.coldWriteRisk(sessionId),
     testMcpServer: (projectId: string, scope: McpConfigScope, name: string) =>
       ctx.manager.mcp.testMcpServer(projectId, scope, name),
-    mcpProbe: (projectId: string) => ctx.manager.mcp.mcpProbe(projectId)
   }
 }

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { HistoryPage, UsageSnapshot } from '@shared/protocol'
+import type { HistoryItem, HistoryPage, UsageSnapshot } from '@shared/protocol'
 import type { ExternalSession, ForkFate, HistoryReadOpts, RewindFate } from './transcript-store'
 
 export interface ExternalTranscripts {
@@ -14,4 +14,6 @@ export interface ExternalTranscripts {
   discoverLocal?(projectPath: string): ExternalSession[]
   discoverExternal?(projectPath: string, opts: { mayStart: boolean }): Promise<ExternalSession[] | null>
   watchExternal?(onSession: (agentSessionId: string, cwd: string) => void): () => void
+  isWorkflowAgent?(agentSessionId: string): boolean
+  workflowAgentHistory?(agentSessionId: string, agentId: string): HistoryItem[]
 }

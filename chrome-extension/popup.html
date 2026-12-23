@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="dark light" />
+    <!-- Spec 22 §23.12: the popup lives outside the app, so it copies the house values. -->
+    <style>
+      :root { --bg: #101418; --text: #DEE5EE; --text-2: #9BA7B4; --text-3: #66727F; --ok: #79B879; }
+      @media (prefers-color-scheme: light) {
+        :root { --bg: #F5F4F0; --text: #22272E; --text-2: #5B636D; --text-3: #8B929B; --ok: #4E7D3C; }
+      }
+      body {
+        width: 320px; box-sizing: border-box; margin: 0; padding: 14px 16px 16px; background: var(--bg); color: var(--text);
+        font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      }
+      .head { display: flex; align-items: center; gap: 8px; height: 20px; margin-bottom: 12px; }
+      .head img { width: 16px; height: 16px; flex: none; }
+      .name { font-weight: 600; }
+      .state { margin-left: auto; display: flex; align-items: center; gap: 6px; color: var(--text-2); }
+      .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
+      .on .dot { background: var(--ok); }
+      .line { color: var(--text-2); }
+      .line b { font-weight: 600; color: var(--text); }
+      .line + .line { margin-top: 4px; }
+      .hint { margin-top: 8px; font-size: 12px; color: var(--text-3); }
+      [hidden] { display: none; }
+    </style>
+  </head>
+  <body>
+    <div class="head">
+      <img src="icons/icon-32.png" alt="" />
+      <span class="name">ShanFlow</span>
+      <span class="state" id="state"><span class="dot"></span><span id="label">Not connected</span></span>
+    </div>
+    <div id="off">
+      <div class="line">Open ShanFlow and turn on Use your browser.</div>
+      <div class="hint">Settings › Browser</div>
+    </div>
+    <div id="on" hidden>
+      <div class="line" id="profile" hidden>This profile is <b id="name"></b></div>
+      <div class="line">Agents can use only the tabs in their ShanFlow group.</div>
+      <div class="hint" id="rename" hidden>Rename it in ShanFlow: Settings › Browser</div>
+    </div>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

@@ -8,6 +8,17 @@ export function shownFile(point: TimelinePoint, pick: { pointId: string; path: s
   return pick?.pointId === point.pointId ? pick.path : (point.files[0]?.path ?? null)
 }
 
+function FileName({ name, className }: { name: string; className: string }): React.JSX.Element {
+  const dot = name.lastIndexOf('.')
+  if (dot <= 0) return <span className={className}><span className="stem">{name}</span></span>
+  return (
+    <span className={className}>
+      <span className="stem">{name.slice(0, dot)}</span>
+      <span className="ext">{name.slice(dot)}</span>
+    </span>
+  )
+}
+
 export function PointFiles({
   files,
   shownPath,
@@ -39,7 +50,7 @@ export function PointFiles({
             onClick={open}
             onKeyDown={(e) => onKey(e, open)}
           >
-            <span className={mark ? `path ${gitClass(mark)}` : 'path'}>{f.fileName}</span>
+            <FileName name={f.fileName} className={mark ? `path ${gitClass(mark)}` : 'path'} />
             <GitWord mark={mark} />
             {f.outside && (
               <span className="fk" data-tip={t('review.file.outsideTip')}>

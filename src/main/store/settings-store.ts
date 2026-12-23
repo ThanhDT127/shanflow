@@ -1,13 +1,16 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { isAbsolute } from 'node:path'
 import {
+  CHECK_IN_AFTER,
   DEFAULT_SETTINGS,
   FONT_SIZE_KEYS,
   FONT_SIZE_RANGE,
+  isRunOnlyEffort,
   type AppSettings,
   type ModelId,
   type OptionPatch,
   type Project,
+  type RunOnlyEffort,
   type Session
 } from '@shared/protocol'
 import { ENGINE_IDS } from '@shared/engines'
@@ -20,8 +23,6 @@ type RawSettings = Partial<AppSettings> & {
   expandThinking?: boolean
   viewerFontScale?: number
   promptSuggest?: boolean
-  /** Set once the user picks an engine-icon mode; older builds saved their 'hover' default unasked. */
-  sessionEngineIconsChosen?: boolean
 }
 
 function migrateLegacyKeys(raw: RawSettings, merged: AppSettings): void {
@@ -58,6 +59,7 @@ function validateEnums(merged: AppSettings): void {
     merged.reviewDiffScope = 'changes'
   }
   if (merged.workedSections !== 'expanded') merged.workedSections = 'collapsed'
+  if (merged.sessionEngineIcons !== 'always') merged.sessionEngineIcons = 'hover'
   if (merged.reviewMdView !== 'code' && merged.reviewMdView !== 'preview') {
     merged.reviewMdView = 'preview'
   }
@@ -93,7 +95,6 @@ function validateFontSizes(merged: AppSettings): void {
 }
 
 const SAVED_EFFORTS: readonly string[] = ['low', 'medium', 'high', 'extra']
-const isWorkflowTier = (t: string | undefined): boolean => t === 'max' || t === 'ultra'
 
 function validateEngineKeys(merged: AppSettings): void {
   if (merged.codexThinking !== undefined && !SAVED_EFFORTS.includes(merged.codexThinking)) delete merged.codexThinking
@@ -101,16 +102,29 @@ function validateEngineKeys(merged: AppSettings): void {
   if (merged.newSessionEngine !== undefined && !ENGINE_IDS.includes(merged.newSessionEngine)) delete merged.newSessionEngine
   if (merged.outputStyle !== undefined && typeof merged.outputStyle !== 'string') delete merged.outputStyle
   if (merged.computerUse !== undefined && merged.computerUse !== 'on' && merged.computerUse !== 'off') delete merged.computerUse
+  validateCheckIn(merged)
+  validateDictation(merged)
   if (merged.language !== undefined && !isLanguagePref(merged.language)) delete merged.language
+}
+
+function validateDictation(merged: AppSettings): void {
+  if (merged.dictationLanguage != null && merged.dictationLanguage !== 'en' && merged.dictationLanguage !== 'vi') delete merged.dictationLanguage
+}
+
+function validateCheckIn(merged: AppSettings): void {
+  const v: unknown = merged.checkInAfter
+  if (v === undefined) return
+  if (typeof v !== 'number' || !Number.isFinite(v)) delete merged.checkInAfter
+  else merged.checkInAfter = Math.min(CHECK_IN_AFTER.max, Math.max(CHECK_IN_AFTER.min, Math.round(v)))
 }
 
 function withoutWorkflowTiers(partial: Partial<AppSettings>): Partial<AppSettings> {
   const { thinking, codexThinking, antigravityThinking, ...rest } = partial
   return {
     ...rest,
-    ...(thinking !== undefined && !isWorkflowTier(thinking) ? { thinking } : {}),
-    ...(codexThinking !== undefined && !isWorkflowTier(codexThinking) ? { codexThinking } : {}),
-    ...(antigravityThinking !== undefined && !isWorkflowTier(antigravityThinking) ? { antigravityThinking } : {})
+    ...(thinking !== undefined && !isRunOnlyEffort(thinking) ? { thinking } : {}),
+    ...(codexThinking !== undefined && !isRunOnlyEffort(codexThinking) ? { codexThinking } : {}),
+    ...(antigravityThinking !== undefined && !isRunOnlyEffort(antigravityThinking) ? { antigravityThinking } : {})
   }
 }
 
@@ -120,7 +134,8 @@ function validatePaths(merged: AppSettings): void {
 }
 
 export class SettingsStore {
-  private ephemeralEffort = new Map<string, 'max' | 'ultra'>()
+  private ephemeralEffort = new Map<string, RunOnlyEffort>()
+  private readonly saved: Array<() => void> = []
 
   public constructor(private readonly persist: Persistence) {}
 
@@ -129,11 +144,10 @@ export class SettingsStore {
   }
 
   public getSettings(): AppSettings {
-    const { viewerFontScale: _retired, promptSuggest: _gone, sessionEngineIconsChosen: chosen, ...raw } = this.data.settings as RawSettings
+    const { viewerFontScale: _retired, promptSuggest: _gone, ...raw } = this.data.settings as RawSettings
     const merged = { ...DEFAULT_SETTINGS, ...raw }
     migrateLegacyKeys(raw, merged)
     validateEnums(merged)
-    if (!chosen || merged.sessionEngineIcons !== 'hover') merged.sessionEngineIcons = 'always'
     validateEngineKeys(merged)
     validateScales(merged)
     validateFontSizes(merged)
@@ -142,10 +156,14 @@ export class SettingsStore {
   }
 
   public saveSettings(partial: Partial<AppSettings>): AppSettings {
-    const chosen = partial.sessionEngineIcons !== undefined || (this.data.settings as RawSettings).sessionEngineIconsChosen === true
-    this.data.settings = { ...this.getSettings(), ...withoutWorkflowTiers(partial), ...(chosen ? { sessionEngineIconsChosen: true } : {}) }
+    this.data.settings = { ...this.getSettings(), ...withoutWorkflowTiers(partial) }
     this.persist.flush()
+    for (const listener of this.saved) listener()
     return this.getSettings()
+  }
+
+  public onSave(listener: () => void): void {
+    this.saved.push(listener)
   }
 
   public saveProjectSettings(projectId: string, patch: OptionPatch): Project | undefined {
@@ -160,7 +178,7 @@ export class SettingsStore {
     const session = this.data.sessions.find((s) => s.id === sessionId)
     if (!session) return undefined
     let toPersist = patch
-    if (patch.thinking === 'max' || patch.thinking === 'ultra') {
+    if (isRunOnlyEffort(patch.thinking)) {
       this.ephemeralEffort.set(sessionId, patch.thinking)
       const { thinking: _ephemeral, ...rest } = patch
       toPersist = rest
@@ -172,7 +190,7 @@ export class SettingsStore {
     return session
   }
 
-  public getEphemeralEffort(sessionId: string): 'max' | 'ultra' | undefined {
+  public getEphemeralEffort(sessionId: string): RunOnlyEffort | undefined {
     return this.ephemeralEffort.get(sessionId)
   }
 
@@ -185,15 +203,6 @@ export class SettingsStore {
     if (!project) return undefined
     if (value === null) delete project.dynamicWorkflows
     else project.dynamicWorkflows = value
-    this.persist.flush()
-    return project
-  }
-
-  public saveBrowserKeepCookies(projectId: string, on: boolean): Project | undefined {
-    const project = this.data.projects.find((p) => p.id === projectId)
-    if (!project) return undefined
-    if (on) delete project.browserKeepCookies
-    else project.browserKeepCookies = false
     this.persist.flush()
     return project
   }

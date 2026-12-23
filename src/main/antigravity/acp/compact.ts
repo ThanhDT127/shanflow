@@ -1,5 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { mkdirSync, readFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { compactAtFor, engineFirePoint, type AgentEvent, type CompactInitiator } from '@shared/protocol'
+import { atomicWriteSync } from '../../platform/atomic-write'
 import type { HistoryCache } from '../history-cache'
 import { isUserStep, type ItemBase } from '../item-ids'
 import type { PromptLedger } from '../ledger'
@@ -26,14 +29,35 @@ export const agyStartLimit = (compactAt: number | undefined, window: number): nu
   window ? engineFirePoint(compactAtFor('antigravity', compactAt, window), window) : compactAt || undefined
 
 export class AgyWindows {
-  private readonly byModel = new Map<string, number>()
+  private readonly byModel: Map<string, number>
+
+  public constructor(private readonly file?: string) {
+    this.byModel = new Map(file ? readWindows(file) : [])
+  }
 
   public learn(model: string | undefined, size: number): void {
-    if (size > 0) this.byModel.set(model ?? '', size)
+    const key = model ?? ''
+    if (size <= 0 || this.byModel.get(key) === size) return
+    this.byModel.set(key, size)
+    if (!this.file) return
+    try {
+      mkdirSync(dirname(this.file), { recursive: true })
+      atomicWriteSync(this.file, JSON.stringify(Object.fromEntries(this.byModel)))
+    } catch {
+    }
   }
 
   public of(model: string | undefined): number {
     return this.byModel.get(model ?? '') ?? 0
+  }
+}
+
+function readWindows(file: string): Array<[string, number]> {
+  try {
+    const raw = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
+    return Object.entries(raw).filter((e): e is [string, number] => typeof e[1] === 'number' && e[1] > 0)
+  } catch {
+    return []
   }
 }
 

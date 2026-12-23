@@ -6,6 +6,7 @@ import { shownDiff, type HistoryVM } from '../../review/history/historyModel'
 import type { TreeMenuTarget } from '../../fileviewer/TreeRowMenu'
 import type { FileMark } from './findings'
 import { useT } from '../../i18n'
+import { usage } from '../../usage'
 
 export function commitFileOnScreen(history: HistoryVM): string | undefined {
   const h = history.state
@@ -33,7 +34,10 @@ export function CommitScope({
         <ChangesBrowser
           files={files}
           selectedPath={selectedPath}
-          onSelect={(f: FileChange) => history.openFile(f.path)}
+          onSelect={(f: FileChange) => {
+            usage.count('gitHistory.fileOpened')
+            history.openFile(f.path)
+          }}
           onRowContext={onRowContext}
           marks={marks}
         />

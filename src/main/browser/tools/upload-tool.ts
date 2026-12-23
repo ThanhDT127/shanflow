@@ -30,7 +30,7 @@ export const fileUpload = browserTool({
   planSafe: never,
   run: async (ctx, input, agent) => {
     await Promise.all(input.paths.map(mustBeFile))
-    const page = pageOf(agent.pages(ctx.sessionId), input.tabId)
+    const page = pageOf(agent.pages(ctx.sessionId, ctx.bypass), input.tabId)
     if (page && !(await ctx.askUpload({ host: pageSource(page.url), paths: input.paths }, ctx.signal))) {
       throw browserError.uploadDeclined()
     }

@@ -76,7 +76,7 @@ export interface SheetSignInSpec {
   start: StartTerminal
   missing(): boolean
   found(): Promise<boolean>
-  check(): Promise<boolean>
+  check(exitCode: number | null): Promise<boolean>
   signedIn(): boolean
   installFailed: number
 }
@@ -99,7 +99,7 @@ export function useSheetSignIn(spec: SheetSignInSpec): SheetSignIn {
         attempt.end('install-failed')
         return moveOn('install-failed')
       }
-      void spec.check().then((signedIn) => {
+      void spec.check(code).then((signedIn) => {
         attempt.end(signedIn ? 'ok' : 'failed')
         if (!signedIn) moveOn('ended')
       })

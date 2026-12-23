@@ -10,7 +10,7 @@ import { Button } from '../controls'
 export function SecondConfirm({ run }: { run: SmartRunView }): React.JSX.Element {
   const t = useT()
   const openSmartRunConfirm = useStore((s) => s.openSmartRunConfirm)
-  const runSmartRun = useStore((s) => s.runSmartRun)
+  const confirmSmartRun = useStore((s) => s.confirmSmartRun)
   const updateSmartRun = useStore((s) => s.updateSmartRun)
   const [asks] = useState(() => pendingAsks(run))
   const [dontAsk, setDontAsk] = useState(false)
@@ -18,7 +18,7 @@ export function SecondConfirm({ run }: { run: SmartRunView }): React.JSX.Element
   const cancel = (): void => openSmartRunConfirm(null)
   const go = (): void => {
     if (dontAsk) updateSmartRun(run.id, { allowed: [...(run.allowed ?? []), ...asks.map((a) => a.step)] })
-    runSmartRun(run.id)
+    confirmSmartRun(run.id)
   }
   const single = asks.length === 1 ? asks[0] : null
   const title = single ? single.ask : t('composer.run.confirm.title', { name: run.name })

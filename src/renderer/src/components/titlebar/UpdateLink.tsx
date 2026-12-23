@@ -1,17 +1,14 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useStore } from "../../store";
+import { restartVersion } from '../../store/slices/updates'
 import { useT } from '../../i18n'
 
 export function UpdateLink() {
-  const update = useStore((s) =>
-    s.view === "firstrun" || s.updateState?.kind !== "ready"
-      ? null
-      : s.updateState,
-  );
+  const version = useStore((s) => (s.view === "firstrun" ? undefined : restartVersion(s.updateState)));
   const restart = useStore((s) => s.restartToUpdate);
   const restarting = useStore((s) => s.updateRestarting);
   const t = useT();
-  if (!update) return null;
+  if (!version) return null;
   return (
     <button
       type="button"
@@ -19,7 +16,7 @@ export function UpdateLink() {
       className={`tb-btn tb-update${restarting ? " busy" : ""}`}
       aria-disabled={restarting}
       onClick={() => void (restarting || restart())}
-      data-tip={t('chrome.update.ready', { version: update.version })}
+      data-tip={t('chrome.update.ready', { version })}
     >
       {restarting ? (
         <span className="ru-spin" aria-hidden="true" />

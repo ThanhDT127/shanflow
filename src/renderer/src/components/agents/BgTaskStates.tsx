@@ -75,7 +75,7 @@ export function BgTaskMeta({
       </span>
       {model && <span>{model}</span>}
       {effort && <span>{t('schedules.bg.effort', { effort })}</span>}
-      {tokens != null && tokens > 0 && <span>{t('schedules.bg.tokens', { n: tokensShort(tokens) })}</span>}
+      {tokens != null && tokens > 0 && <span>{t('schedules.bg.tokens', { count: tokens, n: tokensShort(tokens) })}</span>}
     </div>
   )
 }
@@ -127,7 +127,7 @@ function BgTaskStall({ liveTask, parked, now }: { liveTask: SessionTask; parked:
       <p>{t('schedules.bg.stall.body', { idle: idle ?? '' })}</p>
       <div className="bt-stall-meta">
         {!!liveTask.usage?.totalTokens && (
-          <span className="m">{withNodes(t('schedules.bg.tokens', { n: NODE[0] }), <span className="num">{tokensShort(liveTask.usage.totalTokens)}</span>)}</span>
+          <span className="m">{withNodes(t('schedules.bg.tokens', { count: liveTask.usage.totalTokens, n: NODE[0] }), <span className="num">{tokensShort(liveTask.usage.totalTokens)}</span>)}</span>
         )}
         <span className="m">{withNodes(t('schedules.bg.stall.toolCalls', { n: NODE[0] }), <span className="num">{liveTask.usage?.toolUses ?? 0}</span>)}</span>
         <span className="m">{withNodes(t('schedules.bg.stall.lastStep', { time: NODE[0] }), <span className="num">{idle}</span>)}</span>

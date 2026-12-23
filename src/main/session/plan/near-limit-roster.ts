@@ -11,7 +11,7 @@ export interface NearLimitRosterSource {
   warmSessionIds(): string[]
   runningIds(): string[]
   coldWriteRisk(sessionId: string): ColdWriteRisk
-  isLarge(sessionId: string): boolean
+  isLarge(sessionId: string, risk: ColdWriteRisk): boolean
   engineOf(sessionId: string): AgentEngine
 }
 
@@ -21,7 +21,7 @@ function claudeRow(source: NearLimitRosterSource, sessionId: string, running: bo
   try {
     const risk = source.coldWriteRisk(sessionId)
     const state = running ? 'running' : risk.atRisk ? 'cold' : 'warm'
-    const large = source.isLarge(sessionId)
+    const large = source.isLarge(sessionId, risk)
     return { sessionId, state, ...(risk.estTokens !== undefined ? { tokens: risk.estTokens } : {}), ...(large ? { large } : {}), ...CLAUDE_ROW }
   } catch (e) {
     log.warn(`[${sessionId.slice(0, 8)}] roster row unreadable: ${String(e)}`)

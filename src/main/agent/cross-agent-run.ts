@@ -1,10 +1,13 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { query, type HookCallback, type SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import { query, type HookCallback, type Query, type SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { CrossAgentOutcome, CrossAgentRunner, CrossAgentSink, CrossAgentSpec } from '../ports/cross-agent'
+import { writerPath } from '../allowed-root'
 import { parseSubAgentRuns } from '../history/subagent-transcripts'
+import { MessageBlocks } from '../transcript/message-blocks'
 import { logger } from '../platform/logger'
 import { resultErrorText, resultIndicatesFailure } from './messages'
 import { loginShellEnvReady, makeClaudeSpawn, resolveClaudeBinary, sdkSpawnEnv } from './env'
+import { proxyFlagEnv } from './proxy-route'
 import { ActionTracker, type ToolResultBlock, type ToolUseBlock } from './turn/actions'
 import { SDK_EFFORT } from './turn/options'
 
@@ -19,6 +22,15 @@ const onlyReads: HookCallback = async (input) =>
     ? {}
     : { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: READ_ONLY_REFUSAL } }
 
+const insideFolder = (cwd: string): HookCallback => async (input) => {
+  if (!('tool_name' in input)) return {}
+  const args = input.tool_input as { file_path?: string; dangerouslyDisableSandbox?: boolean }
+  if (READ_TOOLS.includes(input.tool_name)) return {}
+  if (input.tool_name === 'Bash' && !args.dangerouslyDisableSandbox) return {}
+  if (['Write', 'Edit'].includes(input.tool_name) && typeof args.file_path === 'string' && writerPath(cwd, args.file_path)) return {}
+  return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'Only sandboxed commands and edits in the assigned folder are allowed.' } }
+}
+
 interface Usage {
   input_tokens?: number
   output_tokens?: number
@@ -32,6 +44,7 @@ const contextTokens = (u: Usage | undefined): number =>
 class ClaudeCrossRun {
   private readonly frames: string[] = []
   private readonly actions: ActionTracker
+  private readonly blocks = new MessageBlocks()
   private readonly startedAt = Date.now()
   private tokens = 0
   private toolUses = 0
@@ -65,9 +78,11 @@ class ClaudeCrossRun {
     this.tokens = contextTokens(m.message.usage as Usage) || this.tokens
     const { parentSessionId: sessionId, taskId: parentId } = this.spec
     for (const block of m.message.content) {
-      if (block.type === 'text' && block.text.trim()) {
-        this.lastText = block.text
-        this.sink.emit({ type: 'subagent.text', sessionId, parentId, text: block.text })
+      const { note } = this.blocks.next(m.message.id, block.type)
+      const text = block.type === 'text' ? block.text : note && block.type === 'thinking' ? block.thinking : ''
+      if (text.trim()) {
+        this.lastText = text
+        this.sink.emit({ type: 'subagent.text', sessionId, parentId, text })
       }
       if (block.type === 'tool_use') {
         this.toolUses += 1
@@ -94,15 +109,26 @@ class ClaudeCrossRun {
   }
 }
 
+const STOP_GRACE_MS = 3_000
+
+async function interruptThenAbort(handle: Query | undefined, abort: AbortController): Promise<void> {
+  await Promise.race([handle?.interrupt().catch(() => undefined), new Promise((r) => setTimeout(r, STOP_GRACE_MS))])
+  abort.abort()
+}
+
 export async function runClaudeCrossAgent(spec: CrossAgentSpec, sink: CrossAgentSink): Promise<CrossAgentOutcome> {
   const run = new ClaudeCrossRun(spec, sink)
+  if (spec.signal.aborted) return run.outcome(true)
   const abort = new AbortController()
-  const stop = (): void => abort.abort()
+  let handle: Query | undefined
+  const stop = (): void => void interruptThenAbort(handle, abort)
   spec.signal.addEventListener('abort', stop, { once: true })
   let stderr = ''
   try {
     await loginShellEnvReady()
-    const handle = query({
+    if (spec.signal.aborted) return run.outcome(true)
+    const env = sdkSpawnEnv(spec.spawnEnv, 'main')
+    handle = query({
       prompt: spec.prompt,
       options: {
         cwd: spec.cwd,
@@ -112,16 +138,19 @@ export async function runClaudeCrossAgent(spec: CrossAgentSpec, sink: CrossAgent
         settingSources: ['user', 'project', 'local'],
         strictMcpConfig: true,
         mcpServers: {},
-        tools: READ_TOOLS,
-        permissionMode: 'default',
-        canUseTool: async () => ({ behavior: 'deny', message: READ_ONLY_REFUSAL }),
-        hooks: { PreToolUse: [{ hooks: [onlyReads] }] },
+        tools: spec.writes ? [...READ_TOOLS, 'Edit', 'Write', 'Bash'] : READ_TOOLS,
+        permissionMode: spec.writes ? 'acceptEdits' : 'default',
+        canUseTool: async () => ({ behavior: 'deny', message: spec.writes ? 'Background agents cannot ask for approval.' : READ_ONLY_REFUSAL }),
+        hooks: { PreToolUse: [{ hooks: [spec.writes ? insideFolder(spec.cwd) : onlyReads] }] },
+        ...(spec.writes && { sandbox: { enabled: true, excludedCommands: [], failIfUnavailable: true, allowUnsandboxedCommands: false, autoAllowBashIfSandboxed: true, filesystem: { allowWrite: spec.gitRoots ?? [] } } }),
+        settings: proxyFlagEnv(spec.spawnEnv, env),
+        settingsDelivery: 'initialize',
         thinking: { type: 'adaptive', display: 'summarized' },
         effort: SDK_EFFORT[spec.effort],
         abortController: abort,
         pathToClaudeCodeExecutable: resolveClaudeBinary(),
         spawnClaudeCodeProcess: makeClaudeSpawn((chunk) => (stderr = (stderr + chunk).slice(-2000))),
-        env: sdkSpawnEnv({}, 'main')
+        env
       }
     })
     for await (const m of handle) run.route(m)

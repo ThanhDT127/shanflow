@@ -1,24 +1,29 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ExternalEngine, OptionOverrides, Session, SessionOptions } from '@shared/protocol'
+import type { ExternalEngine, ModelId, OptionOverrides, Session, SessionOptions } from '@shared/protocol'
 import { ownRoot, sessionRoot } from '@shared/protocol'
-import { resolveSessionOptions } from '@shared/options'
+import { appOptionLayer, resolveSessionOptions } from '@shared/options'
 import { sessionEngine } from '@shared/engines'
 import { parseProviderModel } from '@shared/providers'
+import { usesChrome } from '@shared/browser-levels'
 import { deniedMcpTools, quarantinedMcpTools, resolveActiveMcp } from '@shared/mcp'
-import type { McpApproval, Ports, TurnConfig } from '../../ports'
+import type { HelperRun, McpApproval, Ports, ResolvedTurnConfig, TurnConfig } from '../../ports'
 import { spawnRejectedMcpjson } from '../../mcp/mcpjson-spawn-gate'
+import { claudeProvider } from '../claude-login'
 
 export function resolveEnableWorkflows(dynamicWorkflows: 'on' | 'off' | undefined): boolean | undefined {
   return dynamicWorkflows === 'on' ? true : dynamicWorkflows === 'off' ? false : undefined
 }
 
-type TurnConfigResolverPorts = Pick<Ports, 'settings' | 'projectStore' | 'projectConfig' | 'staging' | 'agent'>
+type TurnConfigResolverPorts = Pick<Ports, 'settings' | 'projectStore' | 'projectConfig' | 'staging' | 'agent' | 'files'> &
+  Partial<Pick<Ports, 'chromeExtension' | 'claudeSkills' | 'providers'>>
+
+const sdkSkillName = (n: string): boolean => n !== '' && n.trim() === n && !/[(),\p{Cc}]/u.test(n) && !n.endsWith('*')
 
 export const REVIEW_BLOCKED_TOOLS: readonly string[] = ['Edit', 'Write', 'NotebookEdit', 'MultiEdit']
 
 export interface TurnMcpInputs {
-  disabledFor(sessionId: string): string[]
   approvalOf(projectPath: string): McpApproval
+  boardOn?(projectId: string): boolean
 }
 
 export class TurnConfigResolver {
@@ -28,23 +33,9 @@ export class TurnConfigResolver {
   ) {}
 
   public effectiveOptions(session: Session, perCall: OptionOverrides = {}): SessionOptions {
-    const app = this.ports.settings.getSettings()
     const project = this.ports.projectStore.getProject(session.projectId)?.settings
     const resolved = resolveSessionOptions(sessionEngine(session), {
-      app: {
-        model: app.model,
-        permissionMode: app.permissionMode,
-        thinking: app.thinking,
-        autoCompactIdle: app.autoCompactIdle,
-        autoCompactCeiling: app.autoCompactCeiling,
-        codexModel: app.codexModel,
-        codexThinking: app.codexThinking,
-        antigravityModel: app.antigravityModel,
-        antigravityThinking: app.antigravityThinking,
-        codexCompactAt: app.codexCompactAt,
-        antigravityCompactAt: app.antigravityCompactAt,
-        outputStyle: app.outputStyle || undefined
-      },
+      app: appOptionLayer(this.ports.settings.getSettings()),
       project,
       session: session.options,
       perCall
@@ -52,10 +43,22 @@ export class TurnConfigResolver {
     const ephemeral = this.ports.settings.getEphemeralEffort(session.id)
     if (ephemeral && perCall.thinking === undefined) resolved.thinking = ephemeral
     if (session.readOnly === 'review') resolved.permissionMode = 'default'
+    if (resolved.fastMode && sessionEngine(session) === 'claude' && this.ports.agent.offersFastMode?.(resolved.model) === false) resolved.fastMode = undefined
     return resolved
   }
 
-  public resolveTurnConfig(session: Session, perCall: OptionOverrides): TurnConfig {
+  public helperRun(session?: Session, wanted: ModelId = this.ports.settings.getSettings().helperModel): HelperRun | null {
+    const { providers } = this.ports
+    if (!providers) return { model: wanted }
+    const model = session && sessionEngine(session) === 'claude' ? this.effectiveOptions(session).model : wanted
+    return providers.helper({ provider: this.providerOf(model), model }, wanted)
+  }
+
+  private providerOf(model: ModelId): string {
+    return parseProviderModel(model).provider ?? claudeProvider(this.ports.providers)
+  }
+
+  public resolveTurnConfig(session: Session, perCall: OptionOverrides): ResolvedTurnConfig {
     const options = this.effectiveOptions(session, perCall)
     const engine = sessionEngine(session)
     if (engine !== 'claude') return this.externalTurnConfig(session, engine, options)
@@ -66,14 +69,14 @@ export class TurnConfigResolver {
     const rejectedMcpjson = spawnRejectedMcpjson(projectServers, this.mcp.approvalOf(session.projectPath))
     const migrated = this.ports.projectStore.getProject(session.projectId)?.mcpOverridesMigratedAt
     const legacyDisabled = migrated ? [] : this.ports.projectConfig.readMcpOverrides(root)
-    const disabled = [...legacyDisabled, ...this.mcp.disabledFor(session.id)]
+    const disabled = [...legacyDisabled, ...(options.mcpOff ?? [])]
     const pluginOff = disabled.filter((n) => n.startsWith('plugin:'))
     const disallowedMcpTools = [
       ...deniedMcpTools([...configuredMcp, ...pluginOff], disabled),
       ...quarantinedMcpTools(configuredMcp),
       ...(session.readOnly === 'review' ? REVIEW_BLOCKED_TOOLS : [])
     ]
-    const provider = parseProviderModel(options.model).provider ?? 'anthropic'
+    const provider = this.providerOf(options.model)
     return {
       engine: 'claude',
       model: options.model,
@@ -89,33 +92,77 @@ export class TurnConfigResolver {
       disallowedMcpTools,
       ...(rejectedMcpjson.length ? { rejectedMcpjson } : {}),
       ...(this.ports.settings.getSettings().claudeAiConnectors === false ? { connectorsOff: true as const } : {}),
-      ...(this.chromeEligible(session, provider) ? { chrome: true as const } : {}),
+      ...this.chromeRoute(session, provider),
       ...this.nextSteps(),
+      ...this.board(session),
       userMcpServers: {},
       cwd: root,
       additionalDirectories: [this.ports.staging.dir(session.id)],
       extraDirs: session.extraDirs,
-      skills: options.skills,
+      ...this.skills(options, root),
       outputStyle: options.outputStyle,
       fastMode: options.fastMode,
       expectedMcpServers: resolveActiveMcp(configuredMcp, [...disabled, ...rejectedMcpjson])
     }
   }
 
+  public onClaudeInChrome(session: Session): boolean {
+    if (sessionEngine(session) !== 'claude') return false
+    return !!this.chromeRoute(session, this.providerOf(this.effectiveOptions(session).model)).chrome
+  }
+
+  private skills(options: SessionOptions, root: string): Pick<TurnConfig, 'skills' | 'skillsOff'> {
+    if (!options.skillsOff?.length) return { skills: options.skills }
+    const off = new Set(options.skillsOff)
+    const known = new Set([...this.ports.files.skillNames(root), ...(this.ports.claudeSkills?.engineSkills(root) ?? [])])
+    return { skills: [...known].filter((n) => !off.has(n) && sdkSkillName(n)), skillsOff: [...off].sort() }
+  }
+
+  private board(session: Session): { board?: true } {
+    return this.mcp.boardOn?.(session.projectId) ? { board: true } : {}
+  }
+
   private nextSteps(): { nextStepsOff?: true } {
     return this.ports.settings.getSettings().suggestNextSteps === false ? { nextStepsOff: true } : {}
   }
 
+  private chromeRoute(session: Session, provider: string): { chrome?: true; chromeExtension?: true } {
+    const pick = this.ports.projectStore.getProject(session.projectId)?.claudeBrowser
+    if (!this.usesChrome(session) || session.readOnly === 'review') return {}
+    if (pick === 'shanflow') return { chromeExtension: true }
+    if (pick === 'claude-in-chrome' && this.mayUseClaudeInChrome(provider)) return { chrome: true }
+    const ours = this.chromeExtension(session)
+    if (ours.chromeExtension) return ours
+    return this.chromeEligible(session, provider) ? { chrome: true } : {}
+  }
+
+  private mayUseClaudeInChrome(provider: string): boolean {
+    const login = this.ports.agent.claudeLogin?.()
+    return provider === 'anthropic' && (login === null || login === 'unread')
+  }
+
+  private chromeExtension(session: Session): { chromeExtension?: true } {
+    const on =
+      this.usesChrome(session) &&
+      session.readOnly !== 'review' &&
+      this.ports.chromeExtension?.known() === true
+    return on ? { chromeExtension: true } : {}
+  }
+
+  private usesChrome(session: Session): boolean {
+    return usesChrome(this.ports.projectStore.getProject(session.projectId), this.ports.settings.getSettings())
+  }
+
   private chromeEligible(session: Session, provider: string): boolean {
     return (
-      this.ports.projectStore.getProject(session.projectId)?.browserChrome !== false &&
+      this.usesChrome(session) &&
       provider === 'anthropic' &&
       session.readOnly !== 'review' &&
       this.ports.agent.claudeAiSignedIn?.() === true
     )
   }
 
-  private externalTurnConfig(session: Session, engine: ExternalEngine, options: SessionOptions): TurnConfig {
+  private externalTurnConfig(session: Session, engine: ExternalEngine, options: SessionOptions): ResolvedTurnConfig {
     return {
       engine,
       model: options.model,
@@ -123,13 +170,16 @@ export class TurnConfigResolver {
       thinking: options.thinking,
       ...(options.network !== undefined ? { network: options.network } : {}),
       ...this.nextSteps(),
+      ...this.chromeExtension(session),
+      ...this.board(session),
       disallowedMcpTools: [],
       userMcpServers: {},
       cwd: sessionRoot(session),
       additionalDirectories: this.directories(session),
       fastMode: options.fastMode,
       expectedMcpServers: [],
-      ...(options.compactAt !== undefined ? { compactAt: options.compactAt } : {})
+      ...(options.compactAt !== undefined ? { compactAt: options.compactAt } : {}),
+      ...(engine === 'codex' && options.codexSkillsOff?.length ? { codexSkillsOff: options.codexSkillsOff } : {})
     }
   }
 

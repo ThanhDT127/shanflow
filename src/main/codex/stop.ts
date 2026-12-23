@@ -24,8 +24,7 @@ export interface StopHost {
   runThreads(): string[]
   openCards(): string[]
   unsettledCards(): string[]
-  partial(): { itemId: string; text: string } | undefined
-  onInterruptedPartial(itemId: string, text: string): void
+  keepPartial(): void
   server(): CodexServerHandle | undefined
   markUnloaded(threadId: string): void
   terminal(): Promise<void>
@@ -88,11 +87,12 @@ export class StopController {
     if (!targets.length) return
     const scan = server.pid === undefined ? undefined : await this.run.reaper.scan(server.pid)
     const unmatched = await this.reap(scan, targets, () => threads)
-    if (unmatched.length) await this.archiveFallback(server.rpc, unmatched)
+    await this.archiveFallback(server.rpc, unmatched)
   }
 
   private async stopFlow(mode: StopMode): Promise<void> {
     const stoppedAtMs = Date.now()
+    const kept = mode === 'stop' ? this.run.ledger.backgroundIn(this.run.runThreads()) : []
     this.run.latchStop()
     if (mode === 'stop') this.announce()
     const codexTurnId = await this.run.codexTurnId()
@@ -101,12 +101,13 @@ export class StopController {
     if (codexTurnId === undefined || threadId === undefined || !server) return
     await this.interruptTurns(server.rpc, { threadId, turnId: codexTurnId })
     await this.run.terminal()
-    const scan = server.pid === undefined ? undefined : await this.scanAwaitingLateStarts(server.pid, stoppedAtMs)
-    const targets = this.run.ledger.openIn(this.run.runThreads())
-    const unmatched = await this.reap(scan, targets, () => this.run.runThreads())
+    const asked = mode === 'stop' || !this.run.reaper.slowScan
+    const scan = asked && server.pid !== undefined ? await this.scanAwaitingLateStarts(server.pid, stoppedAtMs) : undefined
+    const targets = this.run.ledger.openIn(this.run.runThreads()).filter((t) => !kept.includes(t))
+    const unmatched = await this.reap(scan, targets, () => this.run.runThreads(), kept)
     if (mode === 'kill') return
-    if (unmatched.length) await this.archiveFallback(server.rpc, unmatched)
-    await this.settleCards(targets)
+    await this.archiveFallback(server.rpc, unmatched)
+    await this.settleCards(targets, new Set(kept.map((t) => t.itemId)))
   }
 
   private async scanAwaitingLateStarts(pid: number, stoppedAtMs: number): Promise<ProcessScan> {
@@ -121,8 +122,7 @@ export class StopController {
   }
 
   private announce(): void {
-    const partial = this.run.partial()
-    if (partial?.text.trim()) this.run.onInterruptedPartial(partial.itemId, partial.text)
+    this.run.keepPartial()
     this.run.emit({ type: 'turn.interrupted', sessionId: this.run.sessionId, turnId: this.run.turnId })
   }
 
@@ -141,34 +141,46 @@ export class StopController {
     return sent
   }
 
-  private async reap(scan: ProcessScan | undefined, targets: ReapTarget[], threads: () => string[]): Promise<ReapTarget[]> {
+  private async reap(scan: ProcessScan | undefined, targets: ReapTarget[], threads: () => string[], kept: ReapTarget[] = []): Promise<ReapTarget[]> {
     if (!targets.length) return []
-    const others = this.run.ledger.openOutside(threads())
+    const others = [...kept, ...this.run.ledger.openOutside(threads())]
     const result = scan ? await scan.reap(targets, others) : undefined
     const stillOpen = new Set(this.run.ledger.openIn(threads()))
     return (result?.unmatched ?? targets).filter((t) => stillOpen.has(t))
   }
 
-  private async archiveFallback(rpc: RpcConnection, unmatched: ReapTarget[]): Promise<void> {
-    for (const threadId of new Set(unmatched.map((t) => t.threadId))) {
-      log.info(`[${this.run.sessionId.slice(0, 8)}] unmatched command on ${threadId}: archive → unarchive ends it`)
-      try {
-        await rpc.request('thread/archive', { threadId })
-        await rpc.request('thread/unarchive', { threadId })
-      } catch (err) {
-        log.warn(`archive fallback on ${threadId}: ${errorText(err)}`)
-      }
-      this.run.markUnloaded(threadId)
-    }
+  private archiveFallback(rpc: RpcConnection, unmatched: ReapTarget[]): Promise<void> {
+    const { ledger, sessionId } = this.run
+    return endByArchive(rpc, unmatched.map((t) => t.threadId), { ledger, sessionId, markUnloaded: (id) => this.run.markUnloaded(id) })
   }
 
-  private async settleCards(targets: ReapTarget[]): Promise<void> {
-    const ids = [...new Set([...targets.map((t) => t.itemId), ...this.run.openCards()])]
+  private async settleCards(targets: ReapTarget[], kept: ReadonlySet<string>): Promise<void> {
+    const ids = [...new Set([...targets.map((t) => t.itemId), ...this.run.openCards()])].filter((id) => !kept.has(id))
     const pending = await this.run.completions(ids, LATE_COMPLETION_MS)
     this.run.afterSettle()
     const shown = new Set(this.run.openCards())
-    const settled = new Set([...pending.filter((id) => shown.has(id)), ...this.run.unsettledCards()])
+    const settled = new Set([...pending.filter((id) => shown.has(id)), ...this.run.unsettledCards()].filter((id) => !kept.has(id)))
     for (const e of interruptedCards(this.run.sessionId, [...settled])) this.run.emit(e)
+  }
+}
+
+export async function endByArchive(
+  rpc: RpcConnection,
+  threadIds: string[],
+  { ledger, sessionId, markUnloaded }: { ledger: Pick<CommandLedger, 'openIn'>; sessionId: string; markUnloaded: (threadId: string) => void }
+): Promise<void> {
+  for (const threadId of new Set(threadIds)) {
+    const ending = ledger.openIn([threadId])
+    for (const t of ending) t.stopping = true
+    log.info(`[${sessionId.slice(0, 8)}] unmatched command on ${threadId}: archive → unarchive ends it`)
+    try {
+      await rpc.request('thread/archive', { threadId })
+      await rpc.request('thread/unarchive', { threadId })
+    } catch (err) {
+      for (const t of ending) t.stopping = false
+      log.warn(`archive fallback on ${threadId}: ${errorText(err)}`)
+    }
+    markUnloaded(threadId)
   }
 }
 

@@ -11,12 +11,13 @@ import { withoutCodeReview } from './review/code-reviews'
 import { useTurnPlan } from '../plan/useTurnPlan'
 import { renderItems } from './renderItems'
 import { sameItems, type StretchEnd } from './units'
+import { withoutUndrawn } from './undrawn'
 import { isCompaction, isNoticeItem } from './NoticeRow'
 import { foldPoints } from './answer-line'
 import { useThreadSession } from './thread-engine'
 import { turnRunning } from '../../store/session-status'
 import { withFoldLines } from './turn/TurnFold'
-import { TurnImages } from './turn/TurnImages'
+import { withTurnImages } from './turn/TurnImages'
 import { TurnPicsContext, useTurnPics } from './actions/ToolPics'
 import { useMagnify } from './hooks/useMagnify'
 import { useThinkingPosture } from './prose/ThinkingEye'
@@ -61,7 +62,7 @@ function upToRevealing(items: ThreadItem[], revealing: ReadonlySet<string>): Thr
 
 const isAfterTurn = (it: ThreadItem): boolean => it.role === 'nestRecord' || it.role === 'carried' || isCompaction(it)
 
-const hasFoot = (body: ThreadItem[], review: string | undefined): boolean => body.length > 0 || !!review
+const hasFoot = (rows: number, review: string | undefined): boolean => rows > 0 || !!review
 const stretchEnd = (trailing: ThreadItem[]): StretchEnd => (trailing.length ? 'closed' : 'open')
 
 export const AssistBlock = memo(function AssistBlock({
@@ -89,11 +90,12 @@ export const AssistBlock = memo(function AssistBlock({
 }) {
   const { items: unwrapped, next } = withoutWrapUp(useTurnPlan(rawItems, !!draining))
   const { items: blockItems, review } = withoutCodeReview(unwrapped)
-  const { body: allItems, trailing: records } = splitTrailing(blockItems, isAfterTurn)
+  const { body: ownItems, trailing: records } = splitTrailing(blockItems, isAfterTurn)
+  const allItems = withoutUndrawn(ownItems)
   const posture = useThinkingPosture()
   const claims = useStore((s) => s.thinkingClaims)
-  const { items, departures, covered } = useHiddenThinking(
-    settleStaleThinking(allItems),
+  const { items, departures, covered, tucked } = useHiddenThinking(
+    settleStaleThinking(allItems, !!streaming),
     posture,
     claims,
     !!streaming
@@ -110,7 +112,8 @@ export const AssistBlock = memo(function AssistBlock({
   const points = foot.show ? foldPoints(allItems, trailing, isNoticeItem, inFlight) : []
   const [shut, setShut] = useState(0)
   const report = (seg: number, on: boolean): void => setShut((m) => (on ? m | (1 << seg) : m & ~(1 << seg)))
-  const settled = streaming ? null : withFoldLines(renderItems(body, { end: stretchEnd(trailing) }), points, { anchorId, fading: foot.fade, report })
+  const settled = streaming ? null : withFoldLines(renderItems(body, { end: stretchEnd(trailing), tucked }), points, { anchorId, fading: foot.fade, report })
+  const flow = withTurnImages(settled ?? renderItems(upToRevealing(items, reveal.ids), { streaming: true, end: 'live', tucked }), items, !settled)
   const shutCls = [0, 1, 2, 3].filter((seg) => shut & (1 << seg)).map((seg) => ` shut-s${seg}`).join('')
 
   return (
@@ -124,9 +127,8 @@ export const AssistBlock = memo(function AssistBlock({
         <DepartureContext.Provider value={departures}>
           <CoveredContext.Provider value={covered}>
             <TurnPicsContext.Provider value={pics}>
-            {settled ?? renderItems(upToRevealing(items, reveal.ids), { streaming: true, end: 'open' })}
-            <TurnImages items={items} />
-            {!streaming && foot.show && hasFoot(body, review) && (
+            {flow}
+            {!streaming && foot.show && hasFoot(body.length + ownItems.length - allItems.length, review) && (
               <>
                 <CodeReviewCard reviewKey={review} hold={foot.fade} />
                 <TurnFoot

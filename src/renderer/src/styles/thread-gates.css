@@ -372,6 +372,9 @@
   margin-left: 6px;
   padding-left: 14px;
 }
+.send-confirm .dc-note.how {
+  padding-left: 22px;
+}
 .sent-title {
   margin-bottom: 2px;
   font-weight: var(--fw-semibold);

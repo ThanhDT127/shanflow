@@ -16,8 +16,7 @@ const MEMORY_ONLY: BrowserJars & KeepCookies = {
   copyCookies: () => Promise.resolve(),
   clear: () => Promise.resolve(),
   exists: () => false,
-  keeps: () => false,
-  save: () => {}
+  keeps: () => false
 }
 
 const REMOUNT_MS = 10_000
@@ -31,20 +30,29 @@ export class JarSwitch {
     this.keep = deps.keep ?? MEMORY_ONLY
   }
 
-  public async setKeepCookies(projectPath: string, on: boolean): Promise<void> {
-    if (this.keep.keeps(projectPath) === on) return
-    this.takeOver(projectPath)
+  public async setKeepCookies(projectPaths: string[], on: boolean, save: () => void): Promise<void> {
+    const moving = projectPaths.filter((path) => this.keep.keeps(path) !== on)
+    for (const path of moving) this.takeOver(path)
+    await Promise.all(moving.map((path) => this.moveJar(path, on)))
+    save()
+    for (const path of moving) {
+      const moved = this.takeOver(path)
+      for (const page of moved) {
+        this.deps.guests.release(page.id)
+        this.deps.remount(page)
+      }
+      if (!on) this.clearOnceRemounted(path, moved)
+    }
+  }
+
+  private async moveJar(projectPath: string, on: boolean): Promise<void> {
     const memory = partitionFor(projectPath, false)
     const persist = partitionFor(projectPath, true)
-    if (on) await this.jars.copyCookies(memory, persist)
-    else await Promise.all([this.jars.clear(persist), this.jars.clear(memory)])
-    this.keep.save(projectPath, on)
-    const moved = this.takeOver(projectPath)
-    for (const page of moved) {
-      this.deps.guests.release(page.id)
-      this.deps.remount(page)
+    if (on) {
+      if (this.pagesOf(projectPath).length) await this.jars.copyCookies(memory, persist)
+      return
     }
-    if (!on) this.clearOnceRemounted(projectPath, moved)
+    await Promise.all([this.jars.exists(persist) ? this.jars.clear(persist) : undefined, this.jars.clear(memory)])
   }
 
   public async clearData(projectPath: string): Promise<void> {

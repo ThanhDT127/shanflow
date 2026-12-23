@@ -8,13 +8,18 @@ import {
   type ModelId,
   type SupportedModel
 } from '@shared/protocol'
+import { listedModel } from '@shared/session-words'
 import { resolveClaudeBinary, sdkSpawnEnv } from './env'
+import { withModelLabels } from './model-labels'
 import { withCuratedLegacy } from './curated-legacy'
 import type { PlanUsageMemory, SdkUsageResponse } from './plan-usage'
 import { dropProbe, loadProbe, saveProbe } from './saved-probe'
 import { logger } from '../platform/logger'
+import { dependencies } from '../../../package.json'
 
 const log = logger('agent/models')
+
+const SDK_VERSION = dependencies['@anthropic-ai/claude-agent-sdk']
 
 const PROBE_TIMEOUT_MS = 10_000
 
@@ -47,6 +52,11 @@ export function resolveModelAlias(alias: string): string | undefined {
 
 export function isSupportedModel(value: ModelId): boolean {
   return !cache?.length || cache.some((m) => m.value === value)
+}
+
+export function offersFastMode(model: ModelId): boolean {
+  const models = cache ?? []
+  return models.find((m) => m.value === listedModel(model, models))?.supportsFastMode === true
 }
 
 async function subscriptionType(handle: Query, planUsage: PlanUsageMemory, stale: () => boolean): Promise<string | null> {
@@ -128,15 +138,16 @@ export function keepClaudeProbeAt(path: string): void {
   savedPath = path
   const saved = loadProbe(path)
   if (!saved) return
-  cache = saved.models
-  cachedAt = saved.savedAt
+  cache = saved.models.map(withModelLabels)
+  cachedAt = saved.sdk === SDK_VERSION ? saved.savedAt : 0
   authRead = true
   authWithoutConnectors = saved.login ?? undefined
   claude = saved.account
 }
 
-export function refreshClaudeCatalog(cwd: string, planUsage: PlanUsageMemory): Promise<SupportedModel[]> {
+export function refreshClaudeCatalog(cwd: string, planUsage: PlanUsageMemory, only?: 'outdated'): Promise<SupportedModel[]> {
   if (inflight) return inflight
+  if (only && cachedAt > 0) return getSupportedModels(cwd, planUsage)
   const probe = probeSupportedModels(cwd, planUsage).finally(() => {
     if (inflight === probe) inflight = null
   })
@@ -180,10 +191,10 @@ async function probeSupportedModels(cwd: string, planUsage: PlanUsageMemory): Pr
     await readAuth(handle, stale)
     if (stale()) return cache ?? []
     claude = { ...claude, ...(plan ? { plan } : {}), ...(await initFacts(handle)) }
-    cache = withCuratedLegacy(models.map(toSupported), plan)
+    cache = withCuratedLegacy(models.map(toSupported), plan).map(withModelLabels)
     cachedAt = Date.now()
     if (savedPath && authRead)
-      saveProbe(savedPath, { savedAt: cachedAt, models: cache, login: authWithoutConnectors ?? null, account: claude })
+      saveProbe(savedPath, { savedAt: cachedAt, models: cache, login: authWithoutConnectors ?? null, account: claude, sdk: SDK_VERSION })
     log.info(`supportedModels: ${cache.length}, plan=${plan ?? 'none'} (${cache.map((m) => m.value).join(', ')})`)
     return cache
   } catch (e) {

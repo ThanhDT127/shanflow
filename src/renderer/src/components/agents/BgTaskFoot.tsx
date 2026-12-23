@@ -1,7 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { useRef, type Ref } from 'react'
 import type { SessionTask } from '../../store/types'
 import { isTaskLive } from '../../tasks/task-status'
-import { StopAllControl, StopTaskButton } from './StopAllControl'
+import type { StopTasks } from '../../tasks/stop-tasks'
+import { StopAskConfirm } from './StopConfirm'
+import { useStopAsk } from './useStopAsk'
 import { trace } from '../lib/trace'
 import { useT } from '../../i18n'
 
@@ -25,25 +28,31 @@ function RedirectButton({ onClick }: { onClick: () => void }) {
   )
 }
 
-export interface TaskFootActs {
-  onRedirect: (task: SessionTask) => void
-  onStop: (taskIds: string[]) => void
-  onStopAll: () => void
+function StopTaskButton({ ref, onClick, stopsTurn, disabled }: { ref: Ref<HTMLButtonElement>; onClick: () => void; stopsTurn: boolean; disabled: boolean }) {
+  const t = useT()
+  return (
+    <button
+      ref={ref}
+      className="stop-task"
+      onClick={onClick}
+      disabled={disabled}
+      data-tip={t(stopsTurn ? 'schedules.bg.stopTurnTip' : 'schedules.bg.stopTask')}
+    >
+      <span className="sq" aria-hidden="true" />
+      {t(stopsTurn ? 'schedules.bg.stopTurn' : 'common.stop')}
+    </button>
+  )
 }
 
-export function BgTaskFoot({
-  liveTask,
-  ownedLive,
-  tasks,
-  parked,
-  acts
-}: {
-  liveTask: SessionTask | undefined
-  ownedLive: SessionTask[]
-  tasks: Record<string, SessionTask> | undefined
-  parked: boolean
-  acts: TaskFootActs
-}) {
+export interface TaskFootActs {
+  onRedirect: (task: SessionTask) => void
+  onStop: StopTasks
+}
+
+export function BgTaskFoot({ liveTask, ownedLive, acts }: { liveTask: SessionTask | undefined; ownedLive: SessionTask[]; acts: TaskFootActs }) {
+  const { ask, pending, stop, agree, cancel } = useStopAsk(acts.onStop)
+  const footRef = useRef<HTMLDivElement>(null)
+  const armRef = useRef<HTMLButtonElement>(null)
   const run = isTaskLive(liveTask) ? liveTask : undefined
   const redirect = run
     ? () => {
@@ -52,20 +61,18 @@ export function BgTaskFoot({
       }
     : undefined
   const stoppable = [...(run ? [run] : []), ...ownedLive]
-  const stopRun =
-    stoppable.length > 0
-      ? () => {
-          log('detail.stopTask', { taskIds: stoppable.map((t) => t.taskId) })
-          acts.onStop(stoppable.map((t) => t.taskId))
-        }
-      : undefined
-  const lead = (
-    <>
+  if (!stoppable.length) return null
+  const stopRun = (): void => {
+    if (ask) return cancel()
+    const taskIds = stoppable.map((t) => t.taskId)
+    log('detail.stopTask', { taskIds })
+    void stop(taskIds)
+  }
+  return (
+    <div className="bt-stopfoot" ref={footRef}>
       {redirect && <RedirectButton onClick={redirect} />}
-      {stopRun && <StopTaskButton onClick={stopRun} />}
-    </>
+      <StopTaskButton ref={armRef} onClick={stopRun} stopsTurn={stoppable.some((t) => t.stopsTurn)} disabled={pending} />
+      {ask && <StopAskConfirm footRef={footRef} armRef={armRef} ask={ask} onCancel={cancel} onStop={() => void agree()} />}
+    </div>
   )
-  if (parked) return <StopAllControl tasks={tasks} where="detail" lead={lead} onStopAll={acts.onStopAll} />
-  if (!stopRun) return null
-  return <div className="bt-stopfoot">{lead}</div>
 }

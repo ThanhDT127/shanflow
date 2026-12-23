@@ -134,9 +134,7 @@ export class RemoteSyncCoordinator implements BridgeInboundSink {
   }
 
   public onInboundPrompt(sessionId: string, text: string): void {
-    const clientMsgId = randomUUID()
-    this.emit({ type: 'sync.inbound', sessionId, text, clientMsgId })
-    this.host.deliverInbound(sessionId, text, clientMsgId)
+    this.host.deliverInbound(sessionId, text, randomUUID())
   }
 
   public onPermissionAnswer(sessionId: string, requestId: string, decision: PermissionDecision): void {

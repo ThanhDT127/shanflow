@@ -1,10 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { basename } from 'path'
-import { parseAttachedFilesMarker, unnamedFiles } from '@shared/attachments'
-import { stripPageNotes } from '@shared/page-notes'
-import { splitTerminalOutput } from '@shared/terminal-output'
-import { stripConversationRefs } from '@shared/conversation-ref'
-import type { MessageProvenance, TerminalOutputPart, UserNest, WakeTask } from '@shared/protocol'
+import { decodeOwnText } from './user-item'
+import type { BoardReviewNote, MessageProvenance, SentPageNote, TerminalOutputPart, UserNest, WakeTask } from '@shared/protocol'
 import { extractText } from '../tool-format'
 import { imageDataUrl } from './image-blocks'
 import { isTaskNotification, wakeTasksFromText } from './wake'
@@ -12,7 +8,6 @@ import type { FrameContentBlock, FrameMessage, FrameOrigin, TranscriptFrame } fr
 import { parseInjectPrompt } from './inject-frame'
 import { parseNestPrompt, splitAttachedReport } from './nest-frame'
 import { parseCarryFrame, type CarryFrame } from './carry-frame'
-import { typedForm } from './send-frame'
 
 const IMG_REF_RE = /\[Image:\s*source:\s*[^\]]+?\s*\]/g
 
@@ -58,6 +53,7 @@ export interface ClassifiedUserFrame {
   attachedFiles: string[]
   namedPaths?: string[]
   terminalOutput?: TerminalOutputPart[]
+  pageNotes?: SentPageNote[]
   images: string[]
   onlyImages: boolean
   toolResults: FrameContentBlock[]
@@ -65,6 +61,7 @@ export interface ClassifiedUserFrame {
   title?: string
   needsResponse?: boolean
   nest?: UserNest
+  board?: BoardReviewNote
   framed?: ClassifiedUserFrame[]
   carried?: ClassifiedUserFrame
   wake?: WakeTask[]
@@ -129,7 +126,9 @@ function appPrompt(text: string): ClassifiedUserFrame | null {
     text: frame.text,
     from: { title: frame.name, project: frame.project ?? '' },
     ...(frame.title ? { title: frame.title } : {}),
-    ...(frame.needsResponse !== undefined ? { needsResponse: frame.needsResponse } : {})
+    ...(frame.needsResponse !== undefined ? { needsResponse: frame.needsResponse } : {}),
+    ...(frame.delivery ? { delivery: frame.delivery } : {}),
+    ...(frame.board ? { board: frame.board } : {})
   })
 }
 
@@ -159,7 +158,7 @@ function classifyString(content: string, frame: TranscriptFrame): ClassifiedUser
   if (LOCAL_COMMAND_RE.test(text)) return classified('local-command')
   if (!text || frame.isMeta || isMachineTag(text)) return classified('silent')
   const { own, ...carried } = ownText(text)
-  return classified('prompt', { ...splitTerminalOutput(stripConversationRefs(stripPageNotes(typedForm(own)))), ...carried })
+  return classified('prompt', { ...decodeOwnText(own), ...carried })
 }
 
 function ownText(entry: string): { own: string; carried?: ClassifiedUserFrame } {
@@ -195,11 +194,8 @@ function classifyBlocks(content: FrameContentBlock[], frame: TranscriptFrame): C
   if (isInterruptNotice(entry)) return classified('interrupt', { text: entry, toolResults })
   if (frame.isMeta && !onlyImages) return classified('meta', { toolResults })
   const { own, ...carried } = ownText(entry)
-  const { paths, strippedText } = parseAttachedFilesMarker(own)
   return classified('prompt', {
-    ...splitTerminalOutput(stripConversationRefs(stripPageNotes(typedForm(paths.length ? strippedText : own)))),
-    attachedFiles: unnamedFiles(strippedText, paths.map((p) => basename(p))),
-    namedPaths: paths.filter((p) => strippedText.includes(`[${basename(p)}]`)),
+    ...decodeOwnText(own),
     images,
     onlyImages,
     toolResults,

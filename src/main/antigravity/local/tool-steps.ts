@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { TaskEndStatus } from '@shared/protocol'
 import type { AcpPayload, AcpStep } from '../acp/acp-step'
 import { CLIP_CHARS } from '../acp/updates'
 import { toolNameOf, toolRefOf } from '../acp/tool-map'
@@ -50,9 +51,16 @@ function contentOf(name: string, args: Args, output: string): Pick<AcpPayload, '
   return { content: textContent(output.slice(head[0].length)), rawOutput: { exitCode: Number(head[1]) } }
 }
 
+export function agyStepEnd(status: number): TaskEndStatus | undefined {
+  if (status === DONE) return 'completed'
+  if (status === CANCELED) return 'stopped'
+  return FAILED.has(status) ? 'failed' : undefined
+}
+
 function statusOf(status: number): AcpStep['status'] {
   if (status === DONE) return 'DONE'
-  return FAILED.has(status) ? 'ERROR' : 'CANCELED'
+  if (FAILED.has(status)) return 'ERROR'
+  return status === CANCELED ? 'CANCELED' : 'ACTIVE'
 }
 
 export function toolStep(payload: Uint8Array, status: number, errorDetails: Uint8Array | null): StepShape | undefined {

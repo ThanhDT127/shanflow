@@ -41,6 +41,7 @@ import type { PillMenu } from './pill-menu'
 import { type RichInputHandle } from './RichInput'
 import { trace } from '../lib/trace'
 import { useT } from '../../i18n'
+import { forgetNewWarm, warmNewThread, warmThread } from './warm-thread'
 
 const log = trace('send')
 
@@ -229,6 +230,8 @@ export function useComposer(newSession?: NewSessionCtx) {
     clearTimeout(blurTimer.current)
     landing.current = null
     sync()
+    if (newSession) warmNewThread(newSession)
+    else if (activeId) warmThread(activeId)
     const live = termPeek && rich.current?.getValue().terminals?.some((t) => t.terminalId === termPeek.terminalId)
     if (termPeek && !live) setTermPeek(null)
     history.reset()
@@ -265,12 +268,18 @@ export function useComposer(newSession?: NewSessionCtx) {
     if (!staging && !newViewBlocked()) submitPrompt('steer')
   }
 
+  function emptySend(typed: string, intent: SendIntent): boolean {
+    if (typed.trim() || attachments.length > 0 || files.length > 0 || pageNotes) return false
+    if (intent !== 'steer' && activeId) useStore.getState().enterExtensionAsk(activeId)
+    return true
+  }
+
   function submitPrompt(intent: SendIntent): void {
     const r = rich.current
     if (!r) return
     const value = r.getValue()
     const typed = value.text
-    if (!typed.trim() && attachments.length === 0 && files.length === 0 && !pageNotes) return
+    if (emptySend(typed, intent)) return
     if (interceptCommand(typed)) return
     const live = liveBlocks(typed)
     const { wire, images, files: stagedFiles, held, mention } = buildPayload(value, live)
@@ -298,14 +307,13 @@ export function useComposer(newSession?: NewSessionCtx) {
         files: stagedFiles,
         held,
         doc,
-        engine: ns.engine,
-        conversations: value.conversations
+        engine: ns.engine
       })
+      forgetNewWarm()
     } else {
       const terminals = value.terminals
       const force = intent === 'steer'
-      const conversations = value.conversations
-      sendComposed({ sessionId: activeId!, text: wire, images, force, mention, files: stagedFiles, doc, terminals, conversations })
+      sendComposed({ sessionId: activeId!, text: wire, images, force, mention, files: stagedFiles, doc, terminals })
     }
     unstageOrphans(live)
     clearComposer()
@@ -561,6 +569,8 @@ export function useComposer(newSession?: NewSessionCtx) {
       close: () => setTermPeek(null)
     },
     handleInput,
+    sync,
+    onCaretClick: history.settle,
     onKey,
     onPaste,
     onBlur,

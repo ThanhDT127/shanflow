@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { BROWSER_TOOL_PREFIX as PREFIX, CHROME_TOOL_PREFIX } from '@shared/tool-kind'
+import { BROWSER_TOOL_PREFIX as PREFIX, CHROME_EXT_TOOL_PREFIX, chromeToolName } from '@shared/tool-kind'
 
 type Input = Record<string, unknown>
 
@@ -11,7 +11,11 @@ export function isBrowserTool(toolName: string): boolean {
 }
 
 export function isChromeTool(toolName: string): boolean {
-  return toolName.startsWith(CHROME_TOOL_PREFIX)
+  return chromeToolName(toolName) !== undefined
+}
+
+export function isChromeExtTool(toolName: string): boolean {
+  return toolName.startsWith(CHROME_EXT_TOOL_PREFIX)
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '')
@@ -97,9 +101,9 @@ const CHROME_ROWS: Record<string, (i: Input) => string> = {
 }
 
 export function browserSubtitle(toolName: string, input: Input): string | undefined {
-  const chrome = isChromeTool(toolName)
-  if (!chrome && !isBrowserTool(toolName)) return undefined
-  const name = toolName.slice(chrome ? CHROME_TOOL_PREFIX.length : PREFIX.length).replace(/_mcp$/, '')
-  const row = ROWS[name] ?? (chrome ? CHROME_ROWS[name] : undefined)
+  const chrome = chromeToolName(toolName)
+  if (chrome === undefined && !isBrowserTool(toolName)) return undefined
+  const name = (chrome ?? toolName.slice(PREFIX.length)).replace(/_mcp$/, '')
+  const row = ROWS[name] ?? (chrome !== undefined ? CHROME_ROWS[name] : undefined)
   return row && clip(row(input), MAX_TITLE)
 }

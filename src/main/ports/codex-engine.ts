@@ -7,7 +7,6 @@ import type {
   CodexSignInStart,
   CodexSignInStep,
   EngineAuth,
-  PlanUsageSample,
   RemoteSyncStatus
 } from '@shared/protocol'
 import type { AsideAnswer } from './agent-run'
@@ -20,7 +19,6 @@ export interface CodexEnginePort extends ExternalEnginePort, EngineLimitFeed, Cr
   readonly engine: 'codex'
   binaryChanged(): Promise<EngineAuth>
   releaseManifest?(manifest: unknown): void
-  limitHistory(): PlanUsageSample[]
   approveDeniedAction(reviewId: string, rootThreadId: string): Promise<AutoDenialApproval>
   askAside(sessionId: string, source: CodexAsideSource, ask: AsideQuestion, stream: AsideStream): Promise<AsideAnswer | null>
   readonly signIn: CodexSignInPort

@@ -16,8 +16,8 @@ export type CodexSubAgentReads = ExternalSubAgentReads
 export class EngineSubAgents implements SubAgentStore {
   private readonly reads: Partial<Record<ExternalEngine, ExternalSubAgentReads>>
 
-  public constructor(private readonly claude: SubAgentStore, codex: ExternalSubAgentReads) {
-    this.reads = { codex }
+  public constructor(private readonly claude: SubAgentStore, codex: ExternalSubAgentReads, more: Partial<Record<ExternalEngine, ExternalSubAgentReads>> = {}) {
+    this.reads = { ...more, codex }
   }
 
   private engineOf(agentSessionId: string): ExternalEngine | undefined {
