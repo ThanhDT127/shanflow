@@ -26,14 +26,16 @@ const RULES: readonly (readonly [RegExp, string | ((m: string) => string)])[] = 
   [/(?<![>/\\\w.-])[\w.-]+(?:[\\/][\w.-]+)+\.\w{1,8}\b/g, '<path>'],
   [new RegExp(String.raw`(?<![\w.<>/\\-])[\w-]+(?:\.[\w-]+)*\.(?:${EXTENSIONS})\b`, 'gi'), '<file>'],
   [/[\w.%+-]+@[\w-]+(?:\.[\w-]+)*/g, '<email>'],
-  [/\b(?:sk-[\w-]{10,}|gh[pousr]_\w{16,}|glpat-[\w-]{10,}|xox[abprs]-[\w-]{10,}|AKIA[0-9A-Z]{16})/g, '<secret>'],
+  [/\b[a-z]{3,8}(?:\s+[a-z]{3,8}){11,}\b/g, '<words>'],
+  [/\b(?:sk-[\w-]{10,}|AIza[\w-]{30,}|gh[pousr]_\w{16,}|glpat-[\w-]{10,}|xox[abprs]-[\w-]{10,}|AKIA[0-9A-Z]{16})/g, '<secret>'],
   [/\b(bearer|basic)\s+\S+/gi, '$1 <secret>'],
   [/\b(api[_-]?key|token|password|passwd|passphrase|secret|auth)(\s*(?:[=:]|is)\s*)\S+/gi, '$1$2<secret>'],
   [/"([\w.-]{1,40})"(?=\s*:)/g, '\u0001$1\u0001'],
   [/"(?:[^"\\\n]|\\.)*"|'[^'\n]*'|`[^`\n]*`|“[^”\n]*”|‘[^’\n]*’/g, quoted],
   [/\u0001([\w.-]+)\u0001/g, '"$1"'],
   [/\b[0-9a-f]{8}(?:-?[0-9a-f]{4}){3}-?[0-9a-f]{12}\b|\b(?=[0-9a-f]*[a-f])[0-9a-f]{8,}\b/gi, '<id>'],
-  [/[A-Za-z0-9+/_=-]{40,}/g, '<data>']
+  [/(?<!<app>|[\w+/=-])[\w+/=-]{40,}/g, '<data>'],
+  [/(?<![\w+/=-])(?!(?:claude|gpt|gemini)-)(?=[\w+=-]*\d[\w+=-]*[a-z][\w+=-]*\d)[\w+=-]{24,}/gi, '<data>']
 ]
 
 const FAILED_TURN = /\bturn failed \(/

@@ -93,8 +93,10 @@ function parseInto(map: ThinkingSidecar, chunk: Buffer): number {
     if (!line.trim()) continue
     try {
       const r = JSON.parse(line) as ThinkingRecord
-      if (typeof r.messageId === 'string' && typeof r.thinkingOrdinal === 'number' && typeof r.text === 'string')
-        map.set(keyOf(r.messageId, r.thinkingOrdinal), { text: r.text, ms: typeof r.ms === 'number' ? r.ms : 0 })
+      if (typeof r.messageId !== 'string' || typeof r.thinkingOrdinal !== 'number' || typeof r.text !== 'string') continue
+      const key = keyOf(r.messageId, r.thinkingOrdinal)
+      const misnumbered = map.has(key)
+      if (!misnumbered) map.set(key, { text: r.text, ms: typeof r.ms === 'number' ? r.ms : 0 })
     } catch {
     }
   }

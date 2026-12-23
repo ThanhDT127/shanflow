@@ -45,6 +45,8 @@
   "general.notifyNeeds.teach": "A system notification when the app is not in front of you and needs you: a run paused on a permission or question, or a plan limit almost used up. With it off, neither one notifies. The quiet badge in the rail stays on either way.",
   "general.notifyEnd.label": "Notify when a session finishes",
   "general.notifyEnd.teach": "When another session finishes or fails its turn: a notice in the app while it's in front, a system notification when it isn't.",
+  "general.autoUpdate.label": "Update automatically",
+  "general.autoUpdate.teach": "Downloads new versions in the background and installs them when you restart or quit ShanFlow.",
   "general.cascade.head": "How settings cascade:",
   "general.cascade.body": "{head} app defaults → project overrides → session overrides. The nearest value wins; an unset one reads “App default” and shows the value it uses.",
   "theme.ink": "Ink",

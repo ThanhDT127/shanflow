@@ -7,7 +7,14 @@ export type ComputerKind = typeof COMPUTER_APPROVAL_KINDS[number]
 export const isComputerApproval = (kind: ApprovalKind | undefined): kind is ComputerKind =>
   COMPUTER_APPROVAL_KINDS.some((k) => k === kind)
 
-export type ComputerAppWarning = 'runs-commands' | 'files' | 'system-settings' | 'passwords'
+export type ComputerAppWarning =
+  | 'runs-commands'
+  | 'files'
+  | 'system-settings'
+  | 'passwords'
+  | 'moves-money'
+  | 'sign-in-codes'
+  | 'signed-in-sites'
 
 export interface ComputerApp {
   id: string

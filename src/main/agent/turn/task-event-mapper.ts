@@ -124,8 +124,11 @@ export class TaskEventMapper {
       this.spawnByToolUse.set(toolUseId, { command, parentToolUseId })
   }
 
-  public forgetToolUse(toolUseId: string): void {
+  public onToolResult(toolUseId: string, toolUseResult: unknown, own: boolean): void {
     this.spawnByToolUse.delete(toolUseId)
+    const moved = toolUseResult as { backgroundTaskId?: string; backgroundedToDeliverMessage?: boolean } | undefined
+    if (!own || moved?.backgroundedToDeliverMessage !== true || !moved.backgroundTaskId) return
+    this.emit({ type: 'task.updated', sessionId: this.sessionId, taskId: moved.backgroundTaskId, patch: { movedBySteer: true } })
   }
 
   private recordOf(taskId: string): TaskRecord {

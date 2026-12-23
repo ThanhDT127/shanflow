@@ -23,6 +23,8 @@ const BOARD_REFUSAL_TEXT: Record<BoardRefusalReason, string> = {
   not_blocked: 'The item isn’t blocked.',
   nobody_to_reply: 'No session blocked this item, so there’s nobody to reply to.',
   block_changed: 'The item was blocked again while you were writing. Read the new reason, then send.',
+  on_hold: 'The item is on hold. Take it off hold first.',
+  not_on_hold: 'The item isn’t on hold.',
   held_by_other: 'Someone else holds this item.',
   not_holder: 'You don’t hold this item.',
   waiting_for_review: 'The item is waiting for review. Only its reviewer or the user moves it on.',

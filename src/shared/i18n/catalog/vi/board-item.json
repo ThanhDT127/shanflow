@@ -17,6 +17,8 @@
   "reply.send": "Gửi",
   "reply.notBlocked": "Mục này không còn bị chặn nên không cần trả lời nữa.",
   "reply.blockedAgain": "Mục này lại bị chặn trong lúc bạn viết. Hãy đọc lý do mới rồi gửi.",
+  "hold.back": "Trở lại {status}",
+  "hold.cantSend": "Mục này đang tạm gác. Bỏ tạm gác để gửi.",
   "showAll": "Xem tất cả {count}",
   "outputs.title": "Kết quả",
   "output.file": "Tệp",
@@ -58,5 +60,7 @@
   "history.changed.added": "Đã thêm mô tả",
   "history.before": "Trước đó",
   "history.before.title": "Tiêu đề trước đó",
-  "history.before.description": "Mô tả trước đó"
+  "history.before.description": "Mô tả trước đó",
+  "history.hold.put": "Đã tạm gác",
+  "history.hold.taken": "Đã bỏ tạm gác"
 }

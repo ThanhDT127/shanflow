@@ -47,7 +47,7 @@ export function Thread({ sessionId }: { sessionId: string }) {
     useStore((s) => s.threads[sessionId] ?? NO_ITEMS)
   )
   const engine = useSessionEngine(sessionId)
-  const scope = useMemo(() => ({ sessionId, engine }), [sessionId, engine])
+  const scope = useMemo(() => ({ sessionId, engine, openSteps: new Map<string, boolean>() }), [sessionId, engine])
   const running = useStore((s) => turnUnderWay(s, sessionId))
   const compacting = useStore((s) => !!s.runPhase[sessionId]?.compacting)
   const manualCompact = useStore((s) => !!s.runPhase[sessionId]?.awaitingCompact)

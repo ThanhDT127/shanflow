@@ -152,6 +152,7 @@ export interface TaskPatch {
   totalPausedMs?: number
   error?: string
   isBackgrounded?: boolean
+  movedBySteer?: true
 }
 
 export type TaskEvent =

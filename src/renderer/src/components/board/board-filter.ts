@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { Board, BoardActor, BoardItem, BoardItemStatus, BoardTopic } from '@shared/protocol'
-import { boardItemWaitsForUser, boardOpenItems, boardTopicById } from '@shared/board/board-read'
+import type { Board, BoardActor, BoardItem, BoardTopic } from '@shared/protocol'
+import { boardItemWaitsForUser, boardOpenItems, boardShownStatus, boardTopicById, type BoardShownStatus } from '@shared/board/board-read'
 
 export interface BoardFilter {
   readonly review: boolean
-  readonly status: BoardItemStatus | null
+  readonly status: BoardShownStatus | null
   readonly typeId: string | null
   readonly topicId: string | null
   readonly holder: string | null
@@ -36,7 +36,7 @@ function matchesQuery(item: BoardItem, query: string): boolean {
 
 function passes(board: Board, item: BoardItem, f: BoardFilter): boolean {
   if (f.review && !boardItemWaitsForUser(board, item)) return false
-  if (f.status && (item.closed || item.status !== f.status)) return false
+  if (f.status && (item.closed || boardShownStatus(item) !== f.status)) return false
   if (f.typeId && item.typeId !== f.typeId) return false
   if (f.holder && (!item.holder || boardHolderKey(item.holder) !== f.holder)) return false
   return matchesQuery(item, f.query)

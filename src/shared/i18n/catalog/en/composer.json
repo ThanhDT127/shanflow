@@ -349,7 +349,7 @@
   "send.startHint": "{chord} start",
   "send.stopAgent": "Stop the agent",
   "send.stopWithCommands": "Stop this turn and its background commands",
-  "send.stopWithAgents": "Stop this turn and its background agents",
+  "send.stopWithMoved": "Stop this turn and {count, plural, one {# background command} other {# background commands}}",
   "send.startTheSession": "Start the session",
   "at.files": "Files & folders",
   "at.gitignored": "Gitignored",

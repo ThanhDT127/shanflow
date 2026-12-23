@@ -10,6 +10,7 @@ export interface ReapTarget {
   actions: string[]
   startedAtMs: number
   cwd?: string | undefined
+  stopping?: boolean
 }
 
 const keyOf = (threadId: string, itemId: string): string => `${threadId}/${itemId}`

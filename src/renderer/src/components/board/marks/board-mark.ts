@@ -2,7 +2,7 @@
 import type { Board, BoardItem } from '@shared/protocol'
 import { boardItemWaitsForUser } from '@shared/board/board-read'
 
-export type BoardMark = 'todo' | 'progress' | 'blocked' | 'review' | 'sreview' | 'done' | 'cancelled' | 'skip'
+export type BoardMark = 'todo' | 'progress' | 'blocked' | 'hold' | 'review' | 'sreview' | 'done' | 'cancelled' | 'skip'
 
 export interface BoardMarkPaint {
   stroke?: string
@@ -37,6 +37,8 @@ export function boardMarkParts(mark: BoardMark, live = false): BoardMarkPart[] {
     }
     case 'blocked':
       return [ring('6.2', { fill: ink('danger') }), line('M4.4 7h5.2', rounded('card', '1.7'))]
+    case 'hold':
+      return [ring('6.2', { fill: ink('text-2') }), line('M5.3 4.7v4.6M8.7 4.7v4.6', rounded('card', '1.7'))]
     case 'review':
       return [ring('5.4', stroked('need', '2'))]
     case 'sreview':
@@ -52,6 +54,7 @@ export function boardMarkParts(mark: BoardMark, live = false): BoardMarkPart[] {
 
 export function boardItemMark(board: Board, item: BoardItem): BoardMark {
   if (item.closed) return item.closed.kind === 'done' ? 'done' : 'cancelled'
+  if (item.hold) return 'hold'
   switch (item.status) {
     case 'todo':
       return 'todo'

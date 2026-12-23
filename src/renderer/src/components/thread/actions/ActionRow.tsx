@@ -11,6 +11,7 @@ import { useNow } from '../../lib/useNow'
 import { fmtDuration } from '../../lib/format'
 import type { ActionItem } from '../units'
 import { useStore } from '../../../store'
+import { useOpenSteps } from '../thread-engine'
 import { isBrowserTool } from '../../browser/browserRow'
 import { extensionAskRecord } from '@shared/extension-ask'
 import { ExtensionAskLine } from '../gates/ExtensionAskCard'
@@ -77,10 +78,14 @@ export const ActionRow = memo(function ActionRow({
 }) {
   const t = useT()
   const { card } = item
-  const [manualOpen, setManualOpen] = useState<boolean>()
+  const openSteps = useOpenSteps()
+  const [manualOpen, setManualOpen] = useState(() => openSteps?.get(item.id))
   const running = card.status === 'running'
   const open = manualOpen ?? (card.kind === 'task' && running)
-  const toggle = (): void => setManualOpen(!open)
+  const toggle = (): void => {
+    openSteps?.set(item.id, !open)
+    setManualOpen(!open)
+  }
   const plan = bodyPlan(item, !!nested)
   const head = rowHeader(item)
   const doorway = useBrowserDoorway(card)

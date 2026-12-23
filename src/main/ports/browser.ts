@@ -112,7 +112,7 @@ export interface RequestQuery {
 }
 
 export interface BrowserAgent {
-  pages(sessionId: string): AgentPageSet
+  pages(sessionId: string, bypass?: boolean): AgentPageSet
   open(ctx: BrowserToolContext, url: string | undefined, how: { foreground: boolean; reuse: boolean }): Promise<AgentPage>
   select(ctx: BrowserToolContext, pageId: string): AgentPage
   close(ctx: BrowserToolContext, pageId: string): void

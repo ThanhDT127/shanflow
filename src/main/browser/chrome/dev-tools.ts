@@ -13,13 +13,15 @@ import { op, spec, tabId, tabNumber, type ChromeToolSpec, type Input } from './t
 import { chromeError } from './errors'
 
 const DEFAULT_LIMIT = 100
+const UPLOAD_MB = 50
 
 const RESIZE_SHAPE = { ...resizeWindow.shape, tabId }
 
-async function mustBeFile(path: string): Promise<void> {
+async function fileSize(path: string): Promise<number> {
   if (!isAbsolute(path)) throw browserError.badInput(`${path} is not an absolute path.`)
   const s = await stat(path).catch(() => undefined)
   if (!s?.isFile()) throw browserError.badInput(`${path} is not a file.`)
+  return s.size
 }
 
 function viewportOf(input: Input<typeof RESIZE_SHAPE>): BrowserViewport | null {
@@ -54,7 +56,8 @@ export const DEV_TOOLS: readonly ChromeToolSpec[] = [
     shape: { ...fileUpload.shape, tabId },
     planSafe: () => false,
     run: async (tabs, call, input) => {
-      await Promise.all(input.paths.map(mustBeFile))
+      const sizes = await Promise.all(input.paths.map(fileSize))
+      if (sizes.reduce((sum, size) => sum + size, 0) > UPLOAD_MB * 1024 * 1024) throw chromeError.uploadTooBig(UPLOAD_MB)
       const page = await op(tabs, call, input.tabId)
       if ((await call.askUpload({ host: pageSource(page.tab.url), paths: input.paths })) === 'deny') throw browserError.uploadDeclined()
       return { text: await uploadToTab(page, input.ref, input.paths) }

@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import type { SessionTask } from '../../store/types'
+import type { StopTasks } from '../../tasks/stop-tasks'
 import { userTurnCount } from '../../tasks/task-fold'
 import { deriveRoster, type CarriedRows, type RosterFilter, type RosterRow, type RosterSource, type Species } from '../../tasks/roster-view'
 import { GroupChev } from './bgGlyphs'
@@ -93,7 +94,7 @@ export function TasksRoster({
   data: RosterData
   head?: ReactNode
   onOpen: (taskId: string) => void
-  onStopAll: (taskIds: string[]) => void
+  onStopAll: StopTasks
   currentId?: string | undefined
 }) {
   const t = useT()

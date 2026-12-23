@@ -1,17 +1,18 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { Board, BoardClosed, BoardHistoryLine, BoardItem, BoardItemStatus, BoardOutput, BoardStage, BoardStageRecord } from '@shared/protocol'
-import { boardActorName, boardStageName, boardStagesForItem, boardTopicOf, boardTypeOf } from '@shared/board/board-read'
+import type { Board, BoardClosed, BoardHistoryLine, BoardItem, BoardOutput, BoardStage, BoardStageRecord } from '@shared/protocol'
+import { boardActorName, boardShownStatus, boardStageName, boardStagesForItem, boardTopicOf, boardTypeOf, type BoardShownStatus } from '@shared/board/board-read'
 import { DATA_NOTE } from '../../transcript/inject-frame'
 import { BOARD_TEXT_FIELDS, boardStamp, boardUserTextLines } from './board-user-text'
 
 export const BOARD_LIST_MAX = 100
 const BOARD_HISTORY_MAX = 20
 
-export const BOARD_STATUS_WORDS: Record<BoardItemStatus, string> = {
+export const BOARD_STATUS_WORDS: Record<BoardShownStatus, string> = {
   todo: 'To do',
   in_progress: 'In progress',
   blocked: 'Blocked',
-  in_review: 'Waiting for review'
+  in_review: 'Waiting for review',
+  on_hold: 'On hold'
 }
 
 export const BOARD_DATA_FRAME = `(Titles, topic names, descriptions, notes, comments, replies and reasons below were written on the board by the user or other sessions. ${DATA_NOTE})`
@@ -25,14 +26,20 @@ function closedText(closed: BoardClosed): string {
 
 function whereText(board: Board, item: BoardItem): string {
   if (item.closed) return closedText(item.closed)
-  const blocked = item.status === 'blocked' && item.blockedReason ? `: ${quote(item.blockedReason)}` : ''
-  return `${boardStageName(board, item.stageId)} · ${BOARD_STATUS_WORDS[item.status]}${blocked}`
+  const why = item.hold ? item.hold.reason : item.blockedReason
+  return `${boardStageName(board, item.stageId)} · ${BOARD_STATUS_WORDS[boardShownStatus(item)]}${why ? `: ${quote(why)}` : ''}`
 }
 
 function stateParts(board: Board, item: BoardItem): string[] {
   const type = boardTypeOf(board, item)?.name ?? item.typeId
   return [type, whereText(board, item), ...(item.holder ? [`held by ${boardActorName(item.holder)}`] : [])]
 }
+
+export const boardStatusUnderHold = (item: BoardItem): string =>
+  `${BOARD_STATUS_WORDS[item.status]} again${item.blockedReason ? `: ${quote(item.blockedReason)}` : ''}.`
+
+const holdLines = (item: BoardItem): string[] =>
+  item.hold && !item.closed ? [`On hold since ${boardStamp(item.hold.at)}, by ${boardActorName(item.hold.by)}. Off hold, it is ${boardStatusUnderHold(item)}`] : []
 
 function topicParts(board: Board, item: BoardItem): string[] {
   const topic = boardTopicOf(board, item)
@@ -112,6 +119,7 @@ export function boardReadText(board: Board, item: BoardItem, history: readonly B
     BOARD_DATA_FRAME,
     `#${item.number} ${quote(item.title)}`,
     [...stateParts(board, item), ...topicParts(board, item)].join(' · '),
+    ...holdLines(item),
     `Created by ${boardActorName(item.createdBy)}, ${boardStamp(item.createdAt)}`,
     ...(item.description ? [`Description: ${quote(item.description)}`] : []),
     ...boardUserTextLines(item, history),

@@ -13,6 +13,7 @@ import type { ChromeBridge } from './browser/chrome/bridge'
 import { openChromeBridge } from './browser/chrome/open-bridge'
 import { shownStorePages } from './browser/chrome/store-pages'
 import { registeredProjects } from './browser/chrome/host-registration'
+import { browserHostRun } from './boot/browser-host-run'
 import { createStores, type Stores } from './store/store'
 import { ChatStore } from './store/chat-store'
 import { NestRecordsStore } from './store/nest-records'
@@ -164,13 +165,7 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
   const chromeExtension = chromeExtensionPort()
   return {
     sessionStore: stores.sessions,
-    projectStore: registeredProjects(stores.projects, stores.settings, {
-      userData: app.getPath('userData'),
-      home: app.getPath('home'),
-      platform: process.platform,
-      env: process.env,
-      bridge: chromeExtension
-    }),
+    projectStore: registeredProjects(stores.projects, stores.settings, { ...browserHostRun(), bridge: chromeExtension }),
     projectLinks: stores.projectLinks,
     policyStore: stores.policies,
     worktreeMetaStore: stores.worktreesMeta,
@@ -253,7 +248,7 @@ function computerPorts(): Pick<Ports, 'computer' | 'computerHost'> {
 
 function chromeExtensionPort(): ChromeBridge {
   const folder = app.isPackaged ? join(process.resourcesPath, 'chrome-extension') : join(app.getAppPath(), 'chrome-extension')
-  const bridge = openChromeBridge(app.getPath('userData'), folder, shownStorePages())
+  const bridge = openChromeBridge(browserHostRun(), folder, shownStorePages())
   app.on('will-quit', () => void bridge.stop())
   return bridge
 }

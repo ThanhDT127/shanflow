@@ -10,7 +10,9 @@ import type {
   SendReceipt,
   Session,
   SteerRetractResult,
-  TaskOutputTail
+  StopOptions,
+  TaskOutputTail,
+  UnstoppedTask
 } from '@shared/protocol'
 import { sessionEngine } from '@shared/codex'
 import type { AgentRun, AsideForkParams, CarrySeedParams, SteerControl } from '../../ports'
@@ -159,15 +161,18 @@ export class TurnEngine {
     this.runner.runTurn({ sessionId, prompt, perCall, images })
   }
 
-  public interrupt(sessionId: string, opts?: { unsend?: boolean }): Promise<void> {
+  public interrupt(sessionId: string, opts?: StopOptions): Promise<void> {
     return this.stops.interrupt(sessionId, opts)
   }
 
-  public stopTask(sessionId: string, taskId: string): Promise<void> {
-    if (this.crossAgents.stop(sessionId, taskId) || this.workflows.stop(sessionId, taskId)) return Promise.resolve()
+  public async stopTask(sessionId: string, taskId: string, endAll = false): Promise<UnstoppedTask | undefined> {
+    if (this.crossAgents.stop(sessionId, taskId) || this.workflows.stop(sessionId, taskId)) return undefined
+    if (endAll && this.isRunning(sessionId)) await this.interrupt(sessionId)
     const { codexEngine, antigravityEngine } = this.ports
-    if (codexEngine?.stopBackgroundCommand?.(sessionId, taskId) || antigravityEngine?.stopBackgroundCommand?.(sessionId, taskId)) return Promise.resolve()
-    return this.stops.stopTask(sessionId, taskId)
+    const held = codexEngine?.stopBackgroundCommand?.(sessionId, taskId, endAll) || antigravityEngine?.stopBackgroundCommand?.(sessionId, taskId)
+    if (held) return held === true ? undefined : held
+    await this.stops.stopTask(sessionId, taskId)
+    return undefined
   }
 
   public async taskOutput(sessionId: string, taskId: string): Promise<TaskOutputTail | null> {

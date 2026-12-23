@@ -30,7 +30,7 @@ const OUTPUT = z
 
 export const LIST_SHAPE = {
   stage: z.string().optional().describe('Stage name or id'),
-  status: z.enum(['todo', 'in_progress', 'blocked', 'in_review']).optional(),
+  status: z.enum(['todo', 'in_progress', 'blocked', 'on_hold', 'in_review']).optional(),
   type: z.string().optional().describe('Item type name or id'),
   topic: z.string().optional().describe('Topic name'),
   session: z.string().optional().describe('Only items this session holds: its name or id'),
@@ -49,10 +49,10 @@ export const CREATE_SHAPE = {
 
 export const UPDATE_SHAPE = {
   number: NUMBER,
-  op: z.enum(['take', 'give_up', 'assign', 'status', 'note', 'remove_output', 'skip', 'move_back', 'edit']),
+  op: z.enum(['take', 'give_up', 'assign', 'status', 'note', 'remove_output', 'skip', 'move_back', 'edit', 'put_on_hold', 'take_off_hold']),
   session: z.string().optional().describe('Required for assign: a session of this project, its name or id'),
   status: z.enum(['todo', 'in_progress', 'blocked']).optional().describe('For status'),
-  reason: z.string().optional().describe('For status blocked, skip and move_back'),
+  reason: z.string().optional().describe('For status blocked, skip and move_back; optional for put_on_hold'),
   outputs: z.array(OUTPUT).optional().describe('Required for note: at least one'),
   output: z.number().int().optional().describe('Required for remove_output: its number in board_read'),
   stage: z.string().optional().describe('Stage name or id. Required for skip and move_back; for note, the current one when left out'),
@@ -94,7 +94,7 @@ export const BOARD_TOOLS: readonly AppToolDef[] = [
   {
     name: 'board_list',
     description:
-      "List this project's open board items in priority order: number, type, stage, status, holder, topic and title. Filters combine. At most 100 per call, with the total.",
+      "List this project's open board items in priority order: number, type, stage, status, holder, topic and title. Items On hold are parked by choice: don't pick them up. Filters combine. At most 100 per call, with the total.",
     shape: LIST_SHAPE,
     annotations: { title: 'List board items', readOnlyHint: true, openWorldHint: false }
   },
@@ -115,7 +115,7 @@ export const BOARD_TOOLS: readonly AppToolDef[] = [
   {
     name: 'board_update',
     description:
-      "Change one item. op: take (you hold it), give_up, assign (to a session, when nobody or you hold it), status (blocked needs a reason), note (add outputs to the current stage or one the item finished), remove_output (one you added), skip (a stage, with a reason), move_back (to an earlier stage, with a reason, when nobody or you hold it), edit (the title or description, when nobody or you hold it). In a reason or a note, say what happened, what's needed and from whom. Skip a stage with a reason instead of noting it isn't needed. When a stage's work turns out not to be done, or is faulty, move the item back instead of only noting it. The description says what the item is and what done looks like; progress and who it waits for go in the status and notes, so it doesn't go stale. Correct it when it's wrong, and change the title only when it no longer names the work. Keep what the user wrote unless they ask for the change or it's no longer true.",
+      "Change one item. op: take (you hold it), give_up, assign (to a session, when nobody or you hold it), status (blocked needs a reason), note (add outputs to the current stage or one the item finished), remove_output (one you added), skip (a stage, with a reason), move_back (to an earlier stage, with a reason, when nobody or you hold it), edit (the title or description, when nobody or you hold it), put_on_hold and take_off_hold (park it and resume it, only when the user asks, when nobody or you hold it). In a reason or a note, say what happened, what's needed and from whom. Skip a stage with a reason instead of noting it isn't needed. When a stage's work turns out not to be done, or is faulty, move the item back instead of only noting it. The description says what the item is and what done looks like; progress and who it waits for go in the status and notes, so it doesn't go stale. Correct it when it's wrong, and change the title only when it no longer names the work. Keep what the user wrote unless they ask for the change or it's no longer true.",
     shape: UPDATE_SHAPE,
     annotations: { title: 'Update board item', openWorldHint: false }
   },

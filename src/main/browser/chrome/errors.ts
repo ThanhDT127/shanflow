@@ -11,6 +11,9 @@ export const chromeError = {
     ),
   unsupported: (url: string) =>
     new BrowserToolError('unsupported_address', `Only http and https pages can be used in the user's browser; ${clipPageUrl(url)} can't.`),
+  uploadTooBig: (mb: number) =>
+    new BrowserToolError('bad_input', `An upload in the user's browser can be up to ${mb} MB in all. Ask the user to add these files themselves.`),
+  uploadFailed: () => new BrowserToolError('bad_input', "The page didn't take the files. Ask the user to add them themselves."),
   refused: (message: string) => new BrowserToolError('bad_input', `The browser refused: ${message}`)
 }
 

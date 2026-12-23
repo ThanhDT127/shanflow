@@ -2,6 +2,7 @@
 import type {
   Options,
   CanUseTool,
+  HookCallback,
   ElicitationRequest,
   McpSdkServerConfigWithInstance,
   OnElicitation
@@ -49,6 +50,7 @@ export interface TurnOptionDeps {
   abort: AbortController
   onStderr: (chunk: string) => void
   onCompactSummary: (summary: string) => void
+  onPrompt?: HookCallback
 }
 
 export function turnSpawnEnv(params: StartTurnParams): NodeJS.ProcessEnv {
@@ -150,6 +152,7 @@ export function buildTurnOptions(params: StartTurnParams, deps: TurnOptionDeps):
     allowedTools: allowRules({ diagram: !!check, browser: !!browser, terminal: !!terminal, computer: !!computer, chrome: !!params.chrome, chromeExt: !!chromeExt, board: !!board }),
     includePartialMessages: true,
     agentProgressSummaries: true,
+    perTaskStopAffordance: true,
     abortController: abort,
     thinking: { type: 'adaptive', display: 'summarized' },
     effort: SDK_EFFORT[params.thinking],
@@ -169,6 +172,7 @@ export function buildTurnOptions(params: StartTurnParams, deps: TurnOptionDeps):
           ]
         }
       ],
+      ...(deps.onPrompt ? { UserPromptSubmit: [{ hooks: [deps.onPrompt] }] } : {}),
       ...(check ? { Stop: [diagramRepairHook({ sessionId: params.sessionId, check, abort })] } : {}),
       ...subAgentGuards(computer, chromeExt)
     },

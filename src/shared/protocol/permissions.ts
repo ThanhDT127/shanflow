@@ -28,6 +28,7 @@ export type ApprovalKind =
 
 export type DangerKind =
   | 'egress'
+  | 'reads-secrets'
   | 'overwrites-disk'
   | 'runs-downloaded-code'
   | 'deletes-files'

@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { PermissionMode } from '@shared/protocol'
 import type { SiteAnswer } from '../../ports'
 import { browserError } from '../errors'
+import { opensSites } from '../site-access'
 import { chromeError } from './errors'
 
 export class SiteGrants {
@@ -9,15 +11,23 @@ export class SiteGrants {
   private readonly opened = new Map<string, Set<string>>()
   private readonly denied = new Map<string, Set<string>>()
 
+  public constructor(private readonly modeOf: (sessionId: string) => PermissionMode | undefined) {}
+
   public allows(sessionId: string, host: string, own = false): boolean {
+    return this.granted(sessionId, host, own) || (this.modeOf(sessionId) === 'bypass' && !has(this.denied, sessionId, host))
+  }
+
+  private granted(sessionId: string, host: string, own: boolean): boolean {
     return has(this.turn, sessionId, host) || has(this.session, sessionId, host) || (own && has(this.opened, sessionId, host))
   }
 
-  public covers(sessionId: string, host: string, opens: boolean, own: boolean): boolean {
-    if (this.allows(sessionId, host, own)) return true
+  public covers(sessionId: string, host: string, own: boolean): boolean {
+    if (this.granted(sessionId, host, own)) return true
     if (has(this.denied, sessionId, host)) throw browserError.userDeclined(host)
+    const mode = this.modeOf(sessionId)
+    const opens = own && opensSites(mode)
     if (opens) add(this.opened, sessionId, host)
-    return opens
+    return opens || mode === 'bypass'
   }
 
   public answered(sessionId: string, host: string, answer: SiteAnswer): void {

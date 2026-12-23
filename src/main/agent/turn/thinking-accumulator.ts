@@ -2,15 +2,18 @@
 export interface ThinkingBlock {
   text: string
   ms: number
+  ordinal: number
 }
 
 export class ThinkingAccumulator {
   private openAt = 0
   private blockText = ''
+  private opened = 0
   private banked: ThinkingBlock[] = []
 
   public open(): void {
     this.openAt = Date.now()
+    this.opened++
     this.blockText = ''
   }
 
@@ -24,7 +27,7 @@ export class ThinkingAccumulator {
 
   public settleOpenBlock(): ThinkingBlock | undefined {
     if (!this.openAt) return undefined
-    const block = { text: this.blockText, ms: Date.now() - this.openAt }
+    const block = { text: this.blockText, ms: Date.now() - this.openAt, ordinal: this.opened - 1 }
     this.banked.push(block)
     this.openAt = 0
     this.blockText = ''
@@ -33,6 +36,7 @@ export class ThinkingAccumulator {
 
   public reset(): void {
     this.openAt = 0
+    this.opened = 0
     this.blockText = ''
     this.banked = []
   }

@@ -157,6 +157,7 @@ export interface ChromeExtensionStatus {
   browser?: ExtensionBrowser | undefined
   folder: string
   stores?: ExtensionStore[] | undefined
+  installed?: ExtensionStore[] | undefined
   profiles: BrowserProfile[]
   turnedAway: (ExtensionBrowser | null)[]
 }

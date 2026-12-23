@@ -12,6 +12,7 @@ export { systemRegistry, type RegistryPort } from './registry'
 
 export interface RegistrarDeps {
   userData: string
+  releasedData?: string | undefined
   home: string
   platform: NodeJS.Platform
   registry?: RegistryPort
@@ -44,9 +45,13 @@ export class NativeHostRegistrar {
   }
 
   private registerMac(): void {
+    const { home, platform, releasedData } = this.deps
     const manifest = hostManifest(this.writeLaunchers())
+    const released = releasedData && launcherFor(releasedData, platform).entry
     for (const browser of HOST_BROWSERS) {
-      if (existsSync(macBrowserDir(this.deps.home, browser))) writeIfChanged(macManifestPath(this.deps.home, browser), manifest)
+      const path = macManifestPath(home, browser)
+      if (!existsSync(macBrowserDir(home, browser)) || (released && manifestEntry(path) === released)) continue
+      writeIfChanged(path, manifest)
     }
   }
 
@@ -59,8 +64,8 @@ export class NativeHostRegistrar {
     this.removeLaunchers()
   }
 
-  private winManifestPath(): string {
-    return join(hostDir(this.deps.userData), MANIFEST_NAME)
+  private winManifestPath(userData = this.deps.userData): string {
+    return join(hostDir(userData), MANIFEST_NAME)
   }
 
   private registry(): RegistryPort {
@@ -70,10 +75,13 @@ export class NativeHostRegistrar {
   private async registerWindows(): Promise<void> {
     const manifestPath = this.winManifestPath()
     writeIfChanged(manifestPath, hostManifest(this.writeLaunchers()))
+    const { releasedData } = this.deps
+    const kept = [manifestPath, releasedData && this.winManifestPath(releasedData)]
     const registry = this.registry()
     for (const browser of HOST_BROWSERS) {
       const key = winHostKey(browser)
-      if ((await registry.read(key)) !== manifestPath) await registry.write(key, manifestPath)
+      const current = await registry.read(key)
+      if (!current || !kept.includes(current)) await registry.write(key, manifestPath)
     }
   }
 

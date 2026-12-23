@@ -18,7 +18,10 @@ export const APP_WARNING: Record<ComputerAppWarning, MessageKey> = {
   'runs-commands': 'thread.computer.warning.runsCommands',
   files: 'thread.computer.warning.files',
   'system-settings': 'thread.computer.warning.systemSettings',
-  passwords: 'thread.computer.warning.passwords'
+  passwords: 'thread.computer.warning.passwords',
+  'moves-money': 'thread.computer.warning.movesMoney',
+  'sign-in-codes': 'thread.computer.warning.signInCodes',
+  'signed-in-sites': 'thread.computer.warning.signedInSites'
 }
 
 export const PERMISSIONS: readonly ComputerPermission[] = ['accessibility', 'screen']

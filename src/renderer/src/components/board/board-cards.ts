@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { Board, BoardItem, BoardStage } from '@shared/protocol'
-import { boardItemReviewer, boardStageById, boardStageRecord, boardTypeOf } from '@shared/board/board-read'
+import { boardItemReviewer, boardShownStatus, boardStageById, boardStageRecord, boardTypeOf } from '@shared/board/board-read'
 import { boardItemMark, type BoardMark } from './marks/board-mark'
 
 export const BOARD_COLUMNS_FROM = 600
@@ -25,7 +25,7 @@ export interface BoardCardMark {
 
 export const boardCardMark = (board: Board, item: BoardItem, holderRunning: boolean): BoardCardMark => ({
   mark: boardItemMark(board, item),
-  live: holderRunning && !item.closed && item.status === 'in_progress'
+  live: holderRunning && !item.closed && boardShownStatus(item) === 'in_progress'
 })
 
 export type BoardCardNote =
@@ -41,8 +41,8 @@ function reviewNote(board: Board, item: BoardItem): BoardCardNote {
 
 export function boardCardNote(board: Board, item: BoardItem): BoardCardNote | null {
   if (item.closed) return item.closed.reason ? { kind: 'cancelled', reason: item.closed.reason } : null
+  if (item.hold || item.status === 'blocked') return null
   if (item.status === 'in_review') return reviewNote(board, item)
-  if (item.status === 'blocked') return null
   const sent = boardStageRecord(item, item.stageId).sentBack.at(-1)
   return sent ? { kind: 'sent_back', comment: sent.comment } : null
 }

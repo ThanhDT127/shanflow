@@ -71,6 +71,12 @@ export interface BoardClosed {
   reason?: string | undefined
 }
 
+export interface BoardHold {
+  by: BoardActor
+  at: number
+  reason?: string | undefined
+}
+
 export interface BoardLink {
   kind: 'session' | 'branch' | 'commit'
   ref: string
@@ -96,6 +102,7 @@ export interface BoardItem {
   statusAt?: number | undefined
   blockedReason?: string | undefined
   blockedBy?: BoardActor | undefined
+  hold?: BoardHold | undefined
   closed?: BoardClosed | undefined
   holder?: BoardActor | undefined
   createdBy: BoardActor
@@ -151,6 +158,8 @@ export type BoardCommand =
   | { op: 'give_up'; itemNumber: number }
   | { op: 'assign'; itemNumber: number; holder: BoardActor | null }
   | { op: 'set_status'; itemNumber: number; status: 'todo' | 'in_progress' | 'blocked'; reason?: string | undefined }
+  | { op: 'put_on_hold'; itemNumber: number; reason?: string | undefined }
+  | { op: 'take_off_hold'; itemNumber: number }
   | { op: 'reply'; itemNumber: number; text: string; to: BoardActor; reason: string | undefined }
   | { op: 'note'; itemNumber: number; outputs: BoardOutputDraft[]; stageId?: string | undefined }
   | { op: 'remove_output'; itemNumber: number; outputs: number[] }
@@ -199,6 +208,8 @@ export type BoardRefusalReason =
   | 'not_blocked'
   | 'nobody_to_reply'
   | 'block_changed'
+  | 'on_hold'
+  | 'not_on_hold'
   | 'held_by_other'
   | 'not_holder'
   | 'waiting_for_review'

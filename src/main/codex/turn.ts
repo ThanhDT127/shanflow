@@ -7,7 +7,7 @@ import type { AgentRun, StartTurnParams, SteerControl, SteerStopVerdict, TurnEnd
 import { steerTraits } from '../steer-traits'
 import type { CommandLedger } from './command-ledger'
 import type { CommandReaper } from './command-reaper'
-import { failureNotice, startErrorCopy } from './errors'
+import { errorCode, failureNotice, startErrorCopy } from './errors'
 import type { RunFeatures } from './features'
 import type { ItemIndex } from './item-index'
 import type { LateSink } from './run-registry'
@@ -182,7 +182,7 @@ export class CodexRun implements AgentRun {
   private startFailed(err: unknown): void {
     if (this.ended) return
     const { message, failure, authReason } = failureNotice(startErrorCopy(err))
-    if (this.latched) log.info(`[${this.params.sessionId.slice(0, 8)}] start ended under Stop: ${message}`)
+    if (this.latched) log.info(`[${this.params.sessionId.slice(0, 8)}] start ended under Stop (${errorCode(err)})`, message)
     else {
       this.returned = this.parts.steer.returnUnfolded()
       this.reported = this.parts.outcomes.fail(message, failure, authReason)

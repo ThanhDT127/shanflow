@@ -7,6 +7,7 @@ import { useStore } from '../../store'
 import { turnRunning } from '../../store/session-status'
 import { PlacementSwitcher } from '../lib/placement/PlacementSwitcher'
 import { TASKS_MODES } from './tasks-modes'
+import { stopTasksWith } from '../../tasks/stop-tasks'
 import { rosterItems } from '../../tasks/roster-view'
 import { TasksRoster } from './TasksRoster'
 import { useT } from '../../i18n'
@@ -63,9 +64,7 @@ export function BgTasksList({ bare = false, currentId }: { bare?: boolean; curre
     <TasksRoster
       data={{ items, runs, tasks, plans, localRunning }}
       onOpen={openAgent}
-      onStopAll={(ids) => {
-        if (activeId) for (const id of ids) void stopTask(activeId, id)
-      }}
+      onStopAll={stopTasksWith((...args) => stopTask(activeId!, ...args))}
       currentId={currentId}
       head={
         !bare && (

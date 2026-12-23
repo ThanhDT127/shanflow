@@ -22,12 +22,16 @@ export interface UpdateSlice {
 }
 
 const autoOpens = (s: StoreState, state: UpdateState | null): boolean =>
-  !!state?.auto && state.kind !== 'failed' && !s.updateSheetShown.includes(state.version)
+  !!state?.auto && state.kind === 'available' && !s.updateSheetShown.includes(state.version)
 
-const withState = (s: StoreState, state: UpdateState | null): Partial<StoreState> =>
-  autoOpens(s, state)
-    ? { updateState: state, updateSheet: 'state', updateSheetShown: [...s.updateSheetShown, state!.version] }
-    : { updateState: state }
+export const restartVersion = (state: UpdateState | null): string | undefined =>
+  state?.kind === 'ready' ? state.version : state?.kind === 'downloading' || state?.kind === 'failed' ? state.waiting : undefined
+
+const withState = (s: StoreState, state: UpdateState | null): Partial<StoreState> => ({
+  updateState: state,
+  ...(restartVersion(state) ? {} : { updateRestarting: false }),
+  ...(autoOpens(s, state) ? { updateSheet: 'state', updateSheetShown: [...s.updateSheetShown, state!.version] } : {})
+})
 
 export const createUpdateSlice: Slice<UpdateSlice> = (set) => ({
   updateState: null,

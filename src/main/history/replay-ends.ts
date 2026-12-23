@@ -18,6 +18,11 @@ function stop(card: ActionCard): void {
   card.resultLabel = 'interrupted'
 }
 
+function settle(card: ActionCard, status: 'done' | 'error'): void {
+  card.status = status
+  if (card.resultLabel === 'interrupted') delete card.resultLabel
+}
+
 export class ReplayEnds {
   private readonly inputs = new Map<string, { name: string; input: Record<string, unknown> }>()
   private readonly background = new Map<string, ActionCard>()
@@ -49,9 +54,13 @@ export class ReplayEnds {
       const card = t.toolUseId ? this.background.get(t.toolUseId) : undefined
       if (!card) continue
       this.background.delete(card.id)
-      if (t.status === 'failed') card.status = 'error'
       if (t.status === 'stopped') stop(card)
+      else settle(card, t.status === 'failed' ? 'error' : 'done')
     }
+  }
+
+  public onQueued(content: unknown): void {
+    if (typeof content === 'string' && isTaskNotification(content)) this.onWake(wakeTasksFromText(content))
   }
 
   public onAttachment(frame: TranscriptFrame): void {
@@ -65,7 +74,6 @@ export class ReplayEnds {
     this.stopCut = false
     if (!stopped) return false
     for (const card of this.background.values()) stop(card)
-    this.background.clear()
     return true
   }
 }

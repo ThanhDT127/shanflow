@@ -23,7 +23,7 @@ export interface BoardFormAt {
 }
 
 export type BoardForm =
-  | { kind: 'edit' | 'block' | 'cancel' | 'skip' | 'note'; itemNumber: number; at: BoardFormAt; stageId?: string | undefined }
+  | { kind: 'edit' | 'block' | 'hold' | 'cancel' | 'skip' | 'note'; itemNumber: number; at: BoardFormAt; stageId?: string | undefined }
   | { kind: 'finish'; itemNumber: number; toStageId: string; toTopicId?: string | null | undefined; at: BoardFormAt }
   | { kind: 'delete'; itemNumber: number }
   | { kind: 'edit_topic'; topicId: string; at: BoardFormAt }

@@ -218,6 +218,7 @@ export interface AgentRun {
   hasBackgroundTasks?(): boolean
   backgroundTaskCount?(): number
   stopBackgroundTask?(taskId: string): Promise<void>
+  endBackgroundAgents?(): Promise<void>
   stopsTurn?(taskId: string): boolean
   readTaskOutput?(taskId: string): Promise<TaskOutputTail | null>
   mcpServerStatus?(): Promise<McpServerStatus[]>

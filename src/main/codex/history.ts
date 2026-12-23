@@ -3,7 +3,7 @@ import type { HistoryItem, HistoryPage, SubAgentMeta, UsageSnapshot } from '@sha
 import { codexAgentSessionId, codexThreadId } from '@shared/codex'
 import { logger } from '../platform/logger'
 import type { AnsweredQuestionEntry, ExternalSession, ForkFate, HistoryReadOpts, RewindFate } from '../ports'
-import { classifyRpcError, codexNotInstalled, CodexUnavailableError, type RpcErrorKind } from './errors'
+import { classifyRpcError, codexNotInstalled, CodexUnavailableError, errorCode, type RpcErrorKind } from './errors'
 import type { TurnWorkStore } from './m3-seams'
 import { reopenFill } from './reopen-fill'
 import { codexSessionsDir, watchRollouts } from './rollout-watch'
@@ -12,7 +12,7 @@ import { answeredByTurn, historyFromTurns, type ReplayCtx } from './replay'
 import type { Thread } from './server/protocol/v2/Thread'
 import type { ThreadTurnsListResponse } from './server/protocol/v2/ThreadTurnsListResponse'
 import type { Turn } from './server/protocol/v2/Turn'
-import { RpcError, type RpcConnection } from './server/rpc'
+import { REPLY_TOO_LARGE, RpcError, type RpcConnection } from './server/rpc'
 import { spawnedChildren } from './subagent-cards'
 import type { CodexThreadCatalog } from './thread-catalog'
 import { CodexSubAgentHistory, type ChildReads, type SubAgentTree } from './subagent-history'
@@ -193,7 +193,7 @@ export class CodexTranscripts {
       await call(await this.access.rpc(), threadId)
     } catch (err) {
       if (!(err instanceof CodexUnavailableError) && !(err instanceof RpcError)) throw err
-      log.warn(`${method} ${threadId} failed: ${err.message}`)
+      log.warn(`${method} ${threadId} failed (${errorCode(err)})`, err.message)
     }
   }
 }
@@ -235,20 +235,27 @@ class ThreadTurnsReader implements ChildReads {
     const pages: Turn[][] = []
     let count = 0
     let cursor: string | null = null
+    let limit = TURNS_PAGE
     do {
-      const page: ThreadTurnsListResponse = await this.rpc.request('thread/turns/list', {
-        threadId,
-        itemsView: 'full',
-        sortDirection: 'desc',
-        limit: TURNS_PAGE,
-        ...(cursor !== null ? { cursor } : {})
-      })
+      const read = await this.page(threadId, cursor, limit)
+      const page: ThreadTurnsListResponse = read.page
+      limit = read.limit
       const turns = [...page.data].reverse()
       pages.push(turns)
       if (cap) count += historyFromTurns(turns, cap).length
       cursor = page.nextCursor
     } while (cursor !== null && (!cap || count <= MAX_HISTORY))
     return pages.reverse().flat()
+  }
+
+  private async page(threadId: string, cursor: string | null, limit: number): Promise<{ page: ThreadTurnsListResponse; limit: number }> {
+    try {
+      const params = { threadId, itemsView: 'full', sortDirection: 'desc', limit, ...(cursor !== null ? { cursor } : {}) } as const
+      return { page: await this.rpc.request('thread/turns/list', params), limit }
+    } catch (err) {
+      if (limit === 1 || !(err instanceof RpcError) || err.code !== REPLY_TOO_LARGE) throw err
+      return this.page(threadId, cursor, Math.max(1, Math.floor(limit / 10)))
+    }
   }
 }
 

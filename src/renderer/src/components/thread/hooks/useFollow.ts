@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { isFieldTarget } from '../../lib/keyboard'
 import { trace } from '../../lib/trace'
+import { ROW_HEADS, dropRoom, markParked, useLanding } from './landing'
 import { usePlacement } from './rise'
 
 const log = trace('follow')
@@ -37,7 +38,7 @@ function listenForBreaks(el: HTMLElement, release: (reason: string) => void): ()
     if (e.deltaY < 0 && !innerScrollsUp(e.target as Element, el)) release('wheel')
   }
   const onClick = (e: MouseEvent): void => {
-    if ((e.target as Element).closest('.act-h.expandable, .tf-toggle')) release('expand')
+    if ((e.target as Element).closest(ROW_HEADS)) release('expand')
   }
   const onKey = (e: KeyboardEvent): void => {
     if (e.defaultPrevented || !scrollsUp(e) || isFieldTarget(e.target)) return
@@ -84,17 +85,18 @@ export function useFollow(
   const hold = (following: boolean, event: string, why: Record<string, unknown>): void => {
     log(event, why)
     on.current = following
-    scrollRef.current!.toggleAttribute('data-parked', !following)
+    markParked(scrollRef.current!, colRef.current!, !following)
     if (following) setAtBottom(true)
   }
   const release = (reason: string): void => {
     if (on.current && (reason === 'expand' || !fits(scrollRef.current!))) hold(false, 'break', { reason })
   }
-  const toBottom = (el: HTMLElement): void => {
-    el.scrollTop = el.scrollHeight
+  const moveTo = (el: HTMLElement, top: number): void => {
+    el.scrollTop = top
     floor.current = el.scrollTop
     shrank(el)
   }
+  const toBottom = (el: HTMLElement): void => moveTo(el, el.scrollHeight)
   const engage = (reason: string): void => {
     hold(true, 'engage', { reason })
     toBottom(scrollRef.current!)
@@ -114,14 +116,14 @@ export function useFollow(
     seen.current = 0
     engage('session')
   }, [sessionId])
+  const view = { el: () => scrollRef.current!, col: () => colRef.current!, following: () => on.current }
   usePlacement(sessionId, {
-    el: () => scrollRef.current!,
-    col: () => colRef.current!,
+    ...view,
     seen: () => floor.current,
-    following: () => on.current,
     snap: () => engage('snap'),
     pin: () => toBottom(scrollRef.current!)
   })
+  useLanding(sessionId, { ...view, moveTo: (top) => moveTo(scrollRef.current!, top) })
 
   useEffect(() => {
     glued.current = !live
@@ -134,6 +136,7 @@ export function useFollow(
   useEffect(() => {
     const el = scrollRef.current!
     const ro = new ResizeObserver(() => {
+      if (dropRoom(el, colRef.current!)) shrank(el)
       const gap = gapToBottom(el)
       if (((shrank(el) && gap <= FOLLOW_REARM) || fits(el)) && !on.current) rearm(gap, 'shrink')
       else if (!on.current) return setAtBottom(gap < FOLLOW_BREAK)
@@ -151,6 +154,7 @@ export function useFollow(
 
   const onScrollUpdate = (): boolean => {
     const el = scrollRef.current!
+    if (dropRoom(el, colRef.current!)) shrank(el)
     const [top, gap, fell] = [el.scrollTop, gapToBottom(el), shrank(el)]
     const up = top < seen.current
     const back = top > floor.current

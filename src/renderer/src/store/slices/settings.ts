@@ -97,6 +97,7 @@ export interface SettingsSlice {
   autoCompactCeiling: number
   suggestNextSteps: boolean
   autoContinueAtReset: boolean
+  updateAutomatically: boolean
   browserKeepCookies: boolean
   browserChrome: boolean
   newSessionEngine: AgentEngine
@@ -143,6 +144,7 @@ export interface SettingsSlice {
   setAutoCompactCeiling(tokens: number): void
   setSuggestNextSteps(on: boolean): void
   setAutoContinueAtReset(on: boolean): void
+  setUpdateAutomatically(on: boolean): void
   setNotifyOnNeedsYou(on: boolean): void
   setNotifyOnTurnEnd(on: boolean): void
   setHelperModel(m: ModelId): void
@@ -179,6 +181,7 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
   autoCompactCeiling: 0,
   suggestNextSteps: true,
   autoContinueAtReset: true,
+  updateAutomatically: true,
   browserKeepCookies: true,
   browserChrome: true,
   newSessionEngine: 'claude',
@@ -356,6 +359,10 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
   setAutoContinueAtReset: (autoContinueAtReset) => {
     set({ autoContinueAtReset })
     bestEffort(api.saveSettings({ autoContinueAtReset }), 'saveSettings')
+  },
+  setUpdateAutomatically: (updateAutomatically) => {
+    set({ updateAutomatically })
+    bestEffort(api.saveSettings({ updateAutomatically }), 'saveSettings')
   },
   setNotifyOnNeedsYou: (notifyOnNeedsYou) => {
     set({ notifyOnNeedsYou })

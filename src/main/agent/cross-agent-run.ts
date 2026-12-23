@@ -3,6 +3,7 @@ import { query, type HookCallback, type Query, type SDKMessage } from '@anthropi
 import type { CrossAgentOutcome, CrossAgentRunner, CrossAgentSink, CrossAgentSpec } from '../ports/cross-agent'
 import { writerPath } from '../allowed-root'
 import { parseSubAgentRuns } from '../history/subagent-transcripts'
+import { MessageBlocks } from '../transcript/message-blocks'
 import { logger } from '../platform/logger'
 import { resultErrorText, resultIndicatesFailure } from './messages'
 import { loginShellEnvReady, makeClaudeSpawn, resolveClaudeBinary, sdkSpawnEnv } from './env'
@@ -43,6 +44,7 @@ const contextTokens = (u: Usage | undefined): number =>
 class ClaudeCrossRun {
   private readonly frames: string[] = []
   private readonly actions: ActionTracker
+  private readonly blocks = new MessageBlocks()
   private readonly startedAt = Date.now()
   private tokens = 0
   private toolUses = 0
@@ -76,9 +78,11 @@ class ClaudeCrossRun {
     this.tokens = contextTokens(m.message.usage as Usage) || this.tokens
     const { parentSessionId: sessionId, taskId: parentId } = this.spec
     for (const block of m.message.content) {
-      if (block.type === 'text' && block.text.trim()) {
-        this.lastText = block.text
-        this.sink.emit({ type: 'subagent.text', sessionId, parentId, text: block.text })
+      const { note } = this.blocks.next(m.message.id, block.type)
+      const text = block.type === 'text' ? block.text : note && block.type === 'thinking' ? block.thinking : ''
+      if (text.trim()) {
+        this.lastText = text
+        this.sink.emit({ type: 'subagent.text', sessionId, parentId, text })
       }
       if (block.type === 'tool_use') {
         this.toolUses += 1

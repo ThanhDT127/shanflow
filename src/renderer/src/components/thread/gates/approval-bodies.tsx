@@ -185,15 +185,17 @@ export function DangerActs({ danger, onAnswer }: { danger: DangerKind; onAnswer:
   const phrase = confirmPhrase(danger)
   return (
     <div className="dc-acts perm-act">
-      <input
-        className="dc-in"
-        placeholder={t('thread.approval.typeToAllow', { phrase })}
-        aria-label={t('thread.approval.typeToAllowCommand', { phrase })}
-        autoComplete="off"
-        spellCheck={false}
-        value={typed}
-        onChange={(e) => setTyped(e.target.value)}
-      />
+      {phrase && (
+        <input
+          className="dc-in"
+          placeholder={t('thread.approval.typeToAllow', { phrase })}
+          aria-label={t('thread.approval.typeToAllowCommand', { phrase })}
+          autoComplete="off"
+          spellCheck={false}
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+        />
+      )}
       <Button
         disabled={typed.trim() !== phrase}
         {...keyTip(1, t('thread.approval.allowOnce'))}

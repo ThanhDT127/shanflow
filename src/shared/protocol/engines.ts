@@ -56,7 +56,7 @@ export interface EngineCapabilities {
   nests: boolean
   subAgents: boolean
   unsend: boolean
-  stopEnds: 'commands' | 'agents' | false
+  stopEnds: 'commands' | 'moved-commands' | false
   idleCompact: boolean
   remote: 'claude-bridge' | 'codex-env' | 'session-command' | false
 }

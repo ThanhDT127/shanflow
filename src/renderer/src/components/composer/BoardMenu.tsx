@@ -22,6 +22,7 @@ const STATE_LABEL: Record<BoardItemState, MessageKey> = {
   todo: 'board-picker.status.todo',
   in_progress: 'board-picker.status.in_progress',
   blocked: 'board-picker.status.blocked',
+  on_hold: 'board-picker.status.on_hold',
   in_review: 'board-picker.status.in_review',
   waiting: 'board-picker.status.waiting'
 }

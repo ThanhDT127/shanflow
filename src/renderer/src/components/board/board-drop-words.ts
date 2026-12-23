@@ -1,7 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useT } from '../../i18n'
+import type { BoardRefusalReason } from '@shared/protocol'
+import type { MessageKey } from '@shared/i18n'
 import { assertNever } from '../lib/assertNever'
 import type { BoardDrop, BoardRowDrop } from './board-moves'
+
+const REFUSED: Partial<Record<BoardRefusalReason, MessageKey>> = { one_stage_at_a_time: 'board.drop.oneStage', on_hold: 'board.drop.onHold' }
 
 export function useDropWords(): (drop: BoardDrop, from: string, to: string) => string {
   const t = useT()
@@ -16,7 +20,7 @@ export function useDropWords(): (drop: BoardDrop, from: string, to: string) => s
       case 'approves':
         return t('board.drop.approves', { stage: drop.stageName })
       case 'refused':
-        return drop.reason === 'one_stage_at_a_time' ? t('board.drop.oneStage') : t('board.drop.refused')
+        return t(REFUSED[drop.reason] ?? 'board.drop.refused')
       default:
         return assertNever(drop)
     }

@@ -349,7 +349,7 @@
   "send.startHint": "{chord} bắt đầu",
   "send.stopAgent": "Dừng agent",
   "send.stopWithCommands": "Dừng lượt này và các lệnh nền đang chạy",
-  "send.stopWithAgents": "Dừng lượt này và các agent con đang chạy nền",
+  "send.stopWithMoved": "Dừng lượt này và {count, plural, other {# lệnh nền}}",
   "send.startTheSession": "Bắt đầu phiên",
   "at.files": "Tệp & thư mục",
   "at.gitignored": "Bị gitignore",

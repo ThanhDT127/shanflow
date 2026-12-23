@@ -53,7 +53,8 @@ export class StopUnsend {
       return true
     }
     const agentSessionId = session.agentSessionId
-    if (!agentSessionId || !this.warmPark.parkedRun(sessionId)) return false
+    const parked = this.warmPark.parkedRun(sessionId)
+    if (!agentSessionId || !parked || parked.hasBackgroundTasks?.()) return false
     const root = sessionRoot(session)
     const plan = this.ports.transcripts.planRewind(root, agentSessionId, candidate.checkpointUuid)
     if (!plan) return false

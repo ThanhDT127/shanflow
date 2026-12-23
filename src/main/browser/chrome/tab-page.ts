@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { BrowserViewport } from '@shared/protocol'
 import type { ConsoleQuery, RequestQuery } from '../../ports'
-import { BrowserToolError, browserError } from '../errors'
 import { isLocalOrigin, isLoopbackUrl, parseUrl } from '../local-page'
 import { currentViewport } from '../cdp/capture'
 import { formatConsole, objectsToRead } from '../cdp/console-format'
@@ -13,6 +12,7 @@ import type { PageOp } from '../control/page-op'
 import type { CdpChannel } from '../guest-driver'
 import { formatRequests } from '../net/network-format'
 import { click } from './chrome-input'
+import { putContents } from './file-contents'
 import type { ChromeTabs, TabOp } from './chrome-tabs'
 
 const WEB = new Set(['http:', 'https:'])
@@ -35,12 +35,7 @@ export function runTabScript(op: TabOp, code: string): Promise<string> {
 export async function uploadToTab(op: TabOp, ref: string, paths: readonly string[]): Promise<string> {
   await op.cdp.send('Page.setInterceptFileChooserDialog', { enabled: true })
   try {
-    return await uploadFiles(pageOp(op), ref, paths)
-  } catch (e) {
-    if (e instanceof BrowserToolError && e.message.endsWith('refused the files.')) {
-      throw browserError.badInput(`${e.message} Ask the user to turn on "Allow access to file URLs" in the ShanFlow extension's details, then try again.`)
-    }
-    throw e
+    return await uploadFiles(pageOp(op), ref, paths, putContents)
   } finally {
     await unlessRefused(op.cdp.send('Page.setInterceptFileChooserDialog', { enabled: false }))
   }

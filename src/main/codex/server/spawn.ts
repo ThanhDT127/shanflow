@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { createInterface } from 'node:readline'
+import { LineReader } from '../../platform/line-reader'
 import { logger } from '../../platform/logger'
 import { spawnProcessGroup, type ProcessGroup } from '../../platform/process-group'
 import type { LineTransport } from './rpc'
@@ -12,8 +12,8 @@ const STDERR_WINDOW_MS = 10_000
 const STDERR_TAIL_LINES = 10, STDERR_TAIL_CHARS = 90, STDERR_DRAIN_MS = 250
 const TIMESTAMP = /^\d{4}-\d\d-\d\dT[\d:.]+Z?\s+/
 
-export function spawnCodexServer(spec: CodexLaunchSpec): SpawnedServer {
-  return new CodexServerProcess(spec)
+export function spawnCodexServer(spec: CodexLaunchSpec, maxLine?: number): SpawnedServer {
+  return new CodexServerProcess(spec, maxLine)
 }
 
 class CodexServerProcess implements SpawnedServer {
@@ -23,7 +23,7 @@ class CodexServerProcess implements SpawnedServer {
   private readonly closeListeners: Array<(err?: Error) => void> = []
   private readonly stderr = new RateLimitedStderr()
 
-  public constructor(spec: CodexLaunchSpec) {
+  public constructor(spec: CodexLaunchSpec, maxLine?: number) {
     this.group = spawnProcessGroup(spec.binary, spec.args, {
       cwd: spec.cwd,
       env: spec.env,
@@ -31,7 +31,7 @@ class CodexServerProcess implements SpawnedServer {
     })
     const { child } = this.group
     child.stdin.on('error', (err) => log.debug(`stdin: ${err.message}`))
-    const lines = createInterface({ input: child.stdout, crlfDelay: Infinity })
+    const lines = new LineReader(child.stdout, maxLine)
     lines.on('close', () => this.fireClose())
     this.transport = {
       send: (line) => {
@@ -39,6 +39,9 @@ class CodexServerProcess implements SpawnedServer {
       },
       onLine: (cb) => {
         lines.on('line', cb)
+      },
+      onOversized: (cb) => {
+        lines.on('oversized', cb)
       },
       onClose: (cb) => {
         this.closeListeners.push(cb)

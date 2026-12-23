@@ -18,6 +18,15 @@ function StageMenu({ item, row, pos, onClose }: { item: BoardItem; row: BoardSta
     onClose()
     then()
   }
+  const note = row.state === 'current' && (
+    <button onClick={run(() => s().setBoardForm({ kind: 'note', itemNumber, stageId, at: pos }))}>{t('board-item.stage.addNote')}</button>
+  )
+  if (item.hold)
+    return (
+      <RailMenu pos={pos} onClose={onClose} className="ctx-menu bd-menu">
+        {note}
+      </RailMenu>
+    )
   return (
     <RailMenu pos={pos} onClose={onClose} className="ctx-menu bd-menu">
       <button disabled={row.state === 'done' || row.state === 'skipped'} onClick={run(() => s().setBoardForm({ kind: 'skip', itemNumber, stageId, at: pos }))}>
@@ -31,9 +40,7 @@ function StageMenu({ item, row, pos, onClose }: { item: BoardItem; row: BoardSta
         {t('board-item.stage.reviewSwitch')}
         <SwitchMark on={row.review} mini />
       </button>
-      {row.state === 'current' && (
-        <button onClick={run(() => s().setBoardForm({ kind: 'note', itemNumber, stageId, at: pos }))}>{t('board-item.stage.addNote')}</button>
-      )}
+      {note}
     </RailMenu>
   )
 }

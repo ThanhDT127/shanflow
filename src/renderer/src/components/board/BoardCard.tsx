@@ -4,7 +4,8 @@ import type { Board, BoardActor, BoardItem, BoardTopic } from '@shared/protocol'
 import { boardTopicOf } from '@shared/board/board-read'
 import { sessionEngine } from '@shared/engines'
 import { ENGINE_MARK } from '../icons'
-import { useT } from '../../i18n'
+import { useT, type T } from '../../i18n'
+import { cx } from '../controls/Button'
 import { relTime } from '../lib/rel-time'
 import { assertNever } from '../lib/assertNever'
 import { boardCardMark, boardCardNote, boardTypeTag, type BoardCardNote } from './board-cards'
@@ -90,6 +91,12 @@ function TopicOnCard({ topic }: { topic: BoardTopic }) {
   )
 }
 
+function stoppedWords(t: T, { closed, hold, status, blockedReason = '' }: BoardItem): string | undefined {
+  if (closed) return undefined
+  if (hold) return hold.reason ? t('board.card.onHold', { reason: hold.reason }) : t('board.status.on_hold')
+  return status === 'blocked' ? t('board.card.blocked', { reason: blockedReason }) : undefined
+}
+
 export interface BoardCardProps {
   board: Board
   item: BoardItem
@@ -121,10 +128,10 @@ export const BoardCard = memo(function BoardCard({ board, item, selected, draggi
   const live = useLive(item.holder)
   const note = boardCardNote(board, item)
   const topic = boardTopicOf(board, item)
-  const blocked = !item.closed && item.status === 'blocked' ? t('board.card.blocked', { reason: item.blockedReason ?? '' }) : undefined
+  const stopped = stoppedWords(t, item)
   return (
     <div
-      className={`bd-card${selected ? ' sel' : ''}${dragging ? ' dragging' : ''}`}
+      className={cx('bd-card', selected && 'sel', dragging && 'dragging', item.hold && !item.closed && 'held')}
       data-n={item.number}
       data-at={item.updatedAt}
       data-topic={topic?.id}
@@ -134,8 +141,8 @@ export const BoardCard = memo(function BoardCard({ board, item, selected, draggi
       onDragStart={(e) => onDragStart(e, item)}
     >
       <div className="bd-c1">
-        <BoardStatusMark {...boardCardMark(board, item, live === 'run')} tip={blocked} />
-        {!item.closed && <span className="vh">{blocked ?? t(`board.status.${item.status}`)}</span>}
+        <BoardStatusMark {...boardCardMark(board, item, live === 'run')} tip={stopped} />
+        {!item.closed && <span className="vh">{stopped ?? t(`board.status.${item.status}`)}</span>}
         <span className="bd-ct">{item.title}</span>
       </div>
       <div className="bd-c2">

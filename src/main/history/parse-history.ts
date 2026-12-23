@@ -7,6 +7,8 @@ import { toolCard, toolResult } from '../tool-card'
 import { sentMark } from '../message-card'
 import {
   TaskPlanAccumulator,
+  MessageBlocks,
+  type MessageBlock,
   blockItemId,
   claudeAuthReason,
   claudeFailure,
@@ -93,11 +95,10 @@ class ReplayState {
   private readonly agentNames = new AgentNames()
   private readonly ends = new ReplayEnds()
   private readonly held = new HeldPrompts()
-  private readonly persistedIds = new Set<string>()
   private planIdx = -1
   private readonly exitPlanIds = new Set<string>()
-  private readonly thinkingOrdinals = new Map<string, number>()
-  private readonly blockCounts = new Map<string, number>()
+  private readonly blocks = new MessageBlocks()
+  private lastMessageId = ''
   private boundary: CompactFacts | undefined
   private work: { userIdx: number; tally: TurnWorkTally } | null = null
 
@@ -106,17 +107,17 @@ class ReplayState {
     private readonly cwd?: string
   ) {}
 
-  private onThinkingBlock(block: FrameContentBlock, messageId: string, id: string): void {
-    const ordinal = this.thinkingOrdinals.get(messageId) ?? 0
-    this.thinkingOrdinals.set(messageId, ordinal + 1)
-    const { text, ms } = hydrateThinking(block, this.sidecars.sidecar, messageId, ordinal)
-    if (text.trim()) this.items.push({ kind: 'thinking', id, text, ...(ms > 0 ? { durationMs: ms } : {}) })
+  private onThinkingBlock(block: FrameContentBlock, messageId: string, { id, note, thinkingOrdinal }: MessageBlock, at: number | undefined): void {
+    const { text, ms } = hydrateThinking(block, this.sidecars.sidecar, messageId, thinkingOrdinal)
+    if (!text.trim()) return
+    if (note) return this.pushNote(id, text, at)
+    this.items.push({ kind: 'thinking', id, text, ...(ms > 0 ? { durationMs: ms } : {}) })
   }
 
-  private nextBlockId(owner: string): string {
-    const index = this.blockCounts.get(owner) ?? 0
-    this.blockCounts.set(owner, index + 1)
-    return blockItemId(owner, index)
+  private pushNote(id: string, text: string, at: number | undefined): void {
+    const last = this.items.at(-1)
+    if (last?.kind === 'thinking' && last.text === text) this.items.pop()
+    this.pushAssistant(id, text, at)
   }
 
   public onUserFrame(obj: TranscriptFrame): void {
@@ -182,6 +183,7 @@ class ReplayState {
 
   public onQueueFrame(obj: TranscriptFrame): void {
     this.held.onQueue(obj)
+    if (obj.operation === 'enqueue') this.ends.onQueued(obj.content)
   }
 
   public onAssistantFrame(obj: TranscriptFrame): void {
@@ -190,15 +192,15 @@ class ReplayState {
     if (!Array.isArray(content)) return
     const at = parseAt(obj)
     const messageId = typeof obj.message?.id === 'string' ? obj.message.id : ''
-    if (messageId) this.persistedIds.add(messageId)
+    this.lastMessageId = messageId
     this.work?.tally.reply(obj.message, at)
     const owner = messageId || String(obj.uuid)
     for (const block of content) {
-      const id = this.nextBlockId(owner)
+      const next = this.blocks.next(owner, block?.type)
       if (block?.type === 'thinking') {
-        this.onThinkingBlock(block, messageId, id)
+        this.onThinkingBlock(block, messageId, next, at)
       } else if (block?.type === 'text' && typeof block.text === 'string') {
-        if (block.text.trim()) this.pushText(id, obj, block.text, at)
+        if (block.text.trim()) this.pushText(next.id, obj, block.text, at)
       } else if (block?.type === 'tool_use') {
         this.onToolUse(block, at)
       }
@@ -367,10 +369,12 @@ class ReplayState {
   }
 
   private restorePartial(interruptedMessageId: unknown, at?: number): void {
-    if (typeof interruptedMessageId !== 'string') return
-    const text = this.sidecars.partials[interruptedMessageId]
-    if (text && !this.persistedIds.has(interruptedMessageId))
-      this.pushAssistant(blockItemId(interruptedMessageId, 0), text, at)
+    const messageId = typeof interruptedMessageId === 'string' ? interruptedMessageId : this.lastMessageId
+    this.lastMessageId = ''
+    const written = this.blocks.count(messageId)
+    const id = blockItemId(messageId, written)
+    const text = this.sidecars.partials[id] ?? (written ? undefined : this.sidecars.partials[messageId])
+    if (text) this.pushAssistant(id, text, at)
   }
 }
 

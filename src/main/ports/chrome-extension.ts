@@ -8,6 +8,7 @@ export type ChromeTabEvent =
 export interface ChromeExtension {
   status(): ChromeExtensionStatus
   storePage(store: ExtensionStore): string | undefined
+  storeApp(store: ExtensionStore): string | undefined
   known(): boolean
   onStatus(cb: (status: ChromeExtensionStatus) => void): () => void
   link(profileId: string): ProfileLink

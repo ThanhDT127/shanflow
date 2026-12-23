@@ -6,6 +6,7 @@ import type { BoardForm, BoardFormAt } from '../../store/slices/board-surface'
 import { useT } from '../../i18n'
 import { Field } from '../controls'
 import { ConfirmSheet } from '../sidebar/ConfirmSheet'
+import { useLive } from './BoardCard'
 import { useBoard } from './board-host'
 import { boardTopicCommand } from './board-moves'
 import { BoardSmallForm, useBoardFormAct, useCloseBoardForm } from './BoardSmallForm'
@@ -34,13 +35,22 @@ function EditForm({ item, at }: { item: BoardItem; at: BoardFormAt }) {
   )
 }
 
-type ReasonKind = 'block' | 'skip' | 'cancel' | 'note'
+type ReasonKind = 'block' | 'hold' | 'skip' | 'cancel' | 'note'
 
 function reasonCommand(item: BoardItem, kind: ReasonKind, reason: string, stageId: string): BoardCommand {
   if (kind === 'block') return { op: 'set_status', itemNumber: item.number, status: 'blocked', reason }
+  if (kind === 'hold') return { op: 'put_on_hold', itemNumber: item.number, reason }
   if (kind === 'cancel') return { op: 'cancel', itemNumber: item.number, reason }
   if (kind === 'note') return { op: 'note', itemNumber: item.number, outputs: [{ kind: 'text', text: reason }] }
   return { op: 'skip', itemNumber: item.number, stageId, reason }
+}
+
+function StillWorking({ item }: { item: BoardItem }) {
+  const t = useT()
+  const { holder } = item
+  const live = useLive(holder)
+  if (holder?.kind !== 'session' || live !== 'run') return null
+  return <p className="go">{t('board.form.holdWorking', { name: holder.name })}</p>
 }
 
 interface ReasonFormProps {
@@ -58,6 +68,7 @@ function ReasonForm({ board, item, kind, at, stageId }: ReasonFormProps) {
   const stage = (stageId ? boardStageById(board, stageId) : undefined) ?? nextBoardStage(board, item)
   const words = {
     block: { head: t('board.form.block', { number: item.number }), field: t('board.form.blockReason'), go: t('board.form.blockGo') },
+    hold: { head: t('board.form.hold', { number: item.number }), field: t('board.form.holdReason'), go: t('board.form.holdGo') },
     skip: { head: t('board.form.skip', { stage: stage?.name ?? '' }), field: t('board.form.skipReason'), go: t('board.form.skipGo') },
     cancel: { head: t('board.form.cancel', { number: item.number }), field: t('board.form.cancelReason'), go: t('board.form.cancelGo') },
     note: { head: t('board-item.noteForm.head', { stage: stage?.name ?? '' }), field: t('board-item.noteForm.field'), go: t('board-item.noteForm.go') }
@@ -65,6 +76,7 @@ function ReasonForm({ board, item, kind, at, stageId }: ReasonFormProps) {
   return (
     <BoardSmallForm at={at} head={words.head} submit={words.go} onSubmit={() => act(reasonCommand(item, kind, reason, stage?.id ?? item.stageId))}>
       <Field autoFocus aria-label={words.field} placeholder={words.field} value={reason} onChange={(e) => setReason(e.target.value)} />
+      {kind === 'hold' && <StillWorking item={item} />}
     </BoardSmallForm>
   )
 }

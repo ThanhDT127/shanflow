@@ -335,6 +335,7 @@
   "bg.stopTurnTip": "Stop this turn",
   "bg.stopTurnQuestion": "Stop this turn?",
   "bg.stopTurnAndCommandsQuestion": "Stop this turn and its background commands?",
+  "bg.stopTurnAndCountQuestion": "{count, plural, one {Stop this turn and {count} background command?} other {Stop this turn and {count} background commands?}}",
   "bg.stopTask": "Stop task",
   "bg.stopAll.verb": "{count, plural, one {Stop {count} task} other {Stop {count} tasks}}",
   "bg.stopAll.question": "{count, plural, one {Stop {count} task?} other {Stop {count} tasks?}}",

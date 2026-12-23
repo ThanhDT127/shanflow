@@ -192,14 +192,14 @@ export function cancelBoardItem(step: BoardStep, command: Command<'cancel'>): Bo
     if (over) return { refused: over }
     const reason = command.reason.trim()
     const closed = { kind: 'cancelled', at: step.context.at, reason } as const
-    return itemApplied(step, { ...item, closed, holder: undefined }, [historyLine(step, item, 'Cancelled', reason)])
+    return itemApplied(step, { ...item, closed, holder: undefined, hold: undefined }, [historyLine(step, item, 'Cancelled', reason)])
   })
 }
 
 export function reopenBoardItem(step: BoardStep, command: Command<'reopen'>): BoardRuling {
   return withAnyItem(step, command.itemNumber, (item) => {
     if (!item.closed) return refuseBoard('not_closed')
-    const reopened = { ...item, ...BOARD_UNBLOCKED, closed: undefined, status: 'in_progress' as const }
+    const reopened = { ...item, ...BOARD_UNBLOCKED, closed: undefined, hold: undefined, status: 'in_progress' as const }
     return itemApplied(step, reopened, [historyLine(step, item, 'Reopened')])
   })
 }

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { BoardItemStatus } from '@shared/protocol'
+import type { BoardShownStatus } from '@shared/board/board-read'
 import { BOARD_TOOL_PREFIX } from '@shared/tool-kind'
 
 export type BoardReviewWait = { kind: 'you' } | { kind: 'session'; name: string }
@@ -19,8 +19,8 @@ export type BoardRowFacts =
   | { act: 'read'; item: number; title: string }
   | { act: 'create'; item: number; title: string; topic?: string | undefined }
   | BoardTopicFacts
-  | { act: 'item'; did: 'take' | 'giveUp' | 'assign' | 'edit'; item: number; to?: { name: string }; edited?: BoardEditedText }
-  | { act: 'status'; item: number; status: BoardItemStatus; reason?: string | undefined }
+  | { act: 'item'; did: 'take' | 'giveUp' | 'assign' | 'edit' | 'offHold'; item: number; to?: { name: string }; edited?: BoardEditedText }
+  | { act: 'status'; item: number; status: BoardShownStatus; reason?: string | undefined }
   | { act: 'note' | 'removeOutput' | 'approve' | 'sendBack'; item: number; stage: string }
   | { act: 'finish'; item: number; stage: string; waits?: BoardReviewWait | undefined }
   | { act: 'skip' | 'moveBack'; item: number; stage: string; reason: string }
@@ -28,7 +28,7 @@ export type BoardRowFacts =
 
 type Reader = (lines: readonly string[]) => BoardRowFacts | undefined
 
-const STATUS_BY_WORD: Readonly<Record<string, BoardItemStatus>> = { 'To do': 'todo', 'In progress': 'in_progress', Blocked: 'blocked' }
+const STATUS_BY_WORD: Readonly<Record<string, BoardShownStatus>> = { 'To do': 'todo', 'In progress': 'in_progress', Blocked: 'blocked', 'On hold': 'on_hold' }
 
 function unquote(text: string | undefined): string | undefined {
   if (text === undefined) return undefined
@@ -67,7 +67,7 @@ function topicsFacts(lines: readonly string[]): BoardTopicFacts | undefined {
   if (last === 'No topics.') return { act: 'topic', did: 'list', count: 0 }
   const all = /^(?:Showing \d+ of )?(\d+) topics?\.$/.exec(last)
   if (all) return { act: 'topic', did: 'list', count: Number(all[1]) }
-  const one = lines.map((line) => /^Topic (".*"): (\d+) of (\d+) done$/.exec(line)).find((hit) => hit !== null)
+  const one = lines.map((line) => /^Topic (".*"): (\d+) of (\d+) done(?: · \d+ on hold)?$/.exec(line)).find((hit) => hit !== null)
   const topic = unquote(one?.[1])
   return one && topic !== undefined ? { act: 'topic', did: 'read', topic, done: Number(one[2]), total: Number(one[3]) } : undefined
 }
@@ -89,7 +89,7 @@ function setTopicFacts(lines: readonly string[]): BoardTopicFacts | undefined {
 }
 
 function statusFacts(lines: readonly string[]): BoardRowFacts | undefined {
-  const m = first(/^#(\d+) is (To do|In progress|Blocked)(?:: (".*"))?\.$/)(lines)
+  const m = first(/^#(\d+) is (To do|In progress|Blocked|On hold)(?:: (".*"))?\.$/)(lines)
   return m ? { act: 'status', item: Number(m[1]), status: STATUS_BY_WORD[m[2]!]!, reason: unquote(m[3]) } : undefined
 }
 
@@ -121,6 +121,11 @@ function assignFacts(lines: readonly string[]): BoardRowFacts | undefined {
   return m && name !== undefined ? { act: 'item', did: 'assign', item: Number(m[1]), to: { name } } : undefined
 }
 
+function offHoldFacts(lines: readonly string[]): BoardRowFacts | undefined {
+  const m = first(/^Took #(\d+) off hold\.$/)(lines)
+  return m ? { act: 'item', did: 'offHold', item: Number(m[1]) } : undefined
+}
+
 const EDITED_BY_WORDS: Readonly<Record<string, BoardEditedText>> = { title: 'title', description: 'description', 'title and description': 'both' }
 
 function editFacts(lines: readonly string[]): BoardRowFacts | undefined {
@@ -128,7 +133,7 @@ function editFacts(lines: readonly string[]): BoardRowFacts | undefined {
   return m ? { act: 'item', did: 'edit', item: Number(m[1]), edited: EDITED_BY_WORDS[m[2]!]! } : undefined
 }
 
-const UPDATE_READERS: readonly Reader[] = [heldFacts, assignFacts, statusFacts, noteFacts, skipFacts, moveBackFacts, editFacts]
+const UPDATE_READERS: readonly Reader[] = [heldFacts, assignFacts, statusFacts, noteFacts, skipFacts, moveBackFacts, editFacts, offHoldFacts]
 
 function updateFacts(lines: readonly string[]): BoardRowFacts | undefined {
   for (const read of UPDATE_READERS) {

@@ -3,6 +3,7 @@ import type { AppSettings, Project } from '@shared/protocol'
 import { usesChrome } from '@shared/browser-levels'
 import type { ProjectStore } from '../../ports'
 import { logger } from '../../platform/logger'
+import { isUsersApp, type BrowserHostRun } from './host-run'
 import { NativeHostRegistrar } from './native-host/registrar'
 
 const log = logger('browser/chrome')
@@ -56,18 +57,15 @@ export class HostRegistration {
   }
 }
 
-export interface RegisteredProjectsOptions {
-  userData: string
-  home: string
-  platform: NodeJS.Platform
-  env: NodeJS.ProcessEnv
+export interface RegisteredProjectsOptions extends BrowserHostRun {
   bridge: { setEnabled(on: boolean): void }
 }
 
 export function registeredProjects(projects: ProjectStore, settings: AppSettingsSource, opts: RegisteredProjectsOptions): ProjectStore {
-  const testHome = opts.env['CCUI_NATIVE_HOST_HOME']
-  if (opts.env['E2E_HEADLESS'] === '1' && !testHome) return projects
-  const registrar = new NativeHostRegistrar({ userData: opts.userData, home: testHome || opts.home, platform: opts.platform })
+  const testHome = opts.platform === 'darwin' ? opts.env['CCUI_NATIVE_HOST_HOME'] : undefined
+  if (!isUsersApp(opts) && !testHome) return projects
+  const releasedData = opts.env['CCUI_NATIVE_HOST_DEV'] === '1' ? undefined : opts.releasedData
+  const registrar = new NativeHostRegistrar({ userData: opts.userData, releasedData, home: testHome || opts.home, platform: opts.platform })
   const sync = (on: boolean): Promise<void> => {
     opts.bridge.setEnabled(on)
     return registrar.sync(on)

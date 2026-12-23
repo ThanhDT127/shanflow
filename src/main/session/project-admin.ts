@@ -156,7 +156,7 @@ export class ProjectAdmin {
   }
 
   public removeProject(projectId: string): void {
-    for (const s of this.ports.sessionStore.listSessions().filter((s) => s.projectId === projectId)) {
+    for (const s of this.ports.sessionStore.listAllSessions().filter((s) => s.projectId === projectId)) {
       this.host.sweepSessionState(s.id)
       this.ports.chatStore.deleteConversations(s.id)
       this.ports.nestRecords?.delete(s.id)

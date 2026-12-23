@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AsideQuestion, AutoDenialApproval, EngineAuth, EngineLimits, EngineLimitWindow } from '@shared/protocol'
+import type { BackgroundCommands } from './background-commands'
 import type { EngineRecheck, PlanUsageSample, SupportedModel } from '@shared/protocol'
 import { logger } from '../platform/logger'
 import type { AgentRun, AsideAnswer, AsideStream, CodexAsideSource, CodexEnginePort } from '../ports'
@@ -198,7 +199,7 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
     this.usageTotals.delete(sessionId)
     this.appTools.dropSession(sessionId)
     for (const threadId of this.registry.dropSession(sessionId)) {
-      this.upkeep.dropThread(threadId)
+      this.upkeep.dropThread(threadId, sessionId)
       this.markUnloaded(threadId)
     }
   }
@@ -206,7 +207,7 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
   public get mcp(): EngineFeeds['mcp'] { return this.feeds.mcp }
   public get remote(): CodexEnginePort['remote'] { return this.phone.remote }
   public onForeignTurn(listener: Parameters<CodexEnginePort['onForeignTurn']>[0]): () => void { return this.phone.onForeignTurn(listener) }
-  public stopBackgroundCommand(sessionId: string, taskId: string): boolean { return this.upkeep.background.stop(sessionId, taskId) }
+  public stopBackgroundCommand(...stop: Parameters<BackgroundCommands['stop']>): ReturnType<BackgroundCommands['stop']> { return this.upkeep.background.stop(...stop) }
   public get signIn(): CodexEnginePort['signIn'] { return this.feeds.signIn }
 
   public async rpc(): Promise<RpcConnection> {

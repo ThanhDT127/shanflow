@@ -126,7 +126,7 @@ export class SteerController implements SteerPort {
   }
 
   private refusal(reason: SteerRefusal, detail: string): SteerRefusedError {
-    log.info(`${this.tag()} steer refused (${reason}: ${detail}) — returned to the queue`)
+    log.info(`${this.tag()} steer refused (${reason}) — returned to the queue`, detail)
     return new SteerRefusedError(reason, detail)
   }
 

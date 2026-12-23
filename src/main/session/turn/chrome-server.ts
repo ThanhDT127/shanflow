@@ -6,7 +6,6 @@ import { CHROME_EXT_SERVER } from '../../app-mcp-names'
 import { ChromeTabs } from '../../browser/chrome/chrome-tabs'
 import { chromeToolServer } from '../../browser/chrome/tools'
 import { SessionTabs, seatOf } from '../../browser/chrome/session-tabs'
-import { opensSites } from '../../browser/site-access'
 import { scriptCard, siteCard, uploadCard, type SessionOf } from './browser-cards'
 import { extensionCard, type SessionSeat } from './extension-card'
 import { profileRequests } from './profile-request'
@@ -51,7 +50,7 @@ export function chromeServer(
     profiles,
     pickOf,
     keep,
-    make: (profile) => new ChromeTabs({ link: ext.link(profile), askSite, titleOf: sessions.titleOf, opensSites: (id) => opensSites(sessions.modeOf(id)) }),
+    make: (profile) => new ChromeTabs({ link: ext.link(profile), askSite, titleOf: sessions.titleOf, modeOf: sessions.modeOf }),
     left: (id) => gates.cardGrants?.revokeServer(id, CHROME_EXT_SERVER)
   })
   events.on('turnEnded', (id) => tabs.release(id))

@@ -10,7 +10,9 @@ const UPDATE_WORDS: Record<string, string> = {
   remove_output: 'remove an output from',
   skip: 'skip a stage of',
   move_back: 'move back',
-  edit: 'edit'
+  edit: 'edit',
+  put_on_hold: 'put on hold',
+  take_off_hold: 'take off hold'
 }
 
 const topicWords = (name: unknown): string => (typeof name === 'string' ? `the topic ${JSON.stringify(name)}` : 'a topic')

@@ -4,17 +4,16 @@ import { HostConnection, ProfileLine } from './host-connection'
 import type { ProfileBook, ProfileHello } from './profile-book'
 
 export interface SeatWaits {
-  helloMs: number
   seatMs: number
   retryMs: number
   goneMs: number
 }
 
-export const SEAT_WAITS: SeatWaits = { helloMs: 2_000, seatMs: 2_000, retryMs: 20_000, goneMs: 70_000 }
+export const SEAT_WAITS: SeatWaits = { seatMs: 2_000, retryMs: 20_000, goneMs: 70_000 }
 
 interface Waiting {
   hello: ProfileHello
-  timer: NodeJS.Timeout
+  timer?: NodeJS.Timeout
 }
 
 interface Tries {
@@ -26,6 +25,7 @@ interface Tries {
 export class ProfileSeats {
   private readonly lines = new Map<string, ProfileLine>()
   private readonly seated = new Map<HostConnection, string>()
+  private readonly silent = new Set<HostConnection>()
   private readonly waiting = new Map<HostConnection, Waiting>()
   private readonly told = new WeakMap<HostConnection, string>()
   private readonly tries = new Map<ExtensionBrowser | undefined, Tries>()
@@ -52,14 +52,12 @@ export class ProfileSeats {
 
   public greet(connection: HostConnection): void {
     connection.send({ t: 'ready' })
-    this.waiting.set(connection, { hello: {}, timer: setTimeout(() => this.seat(connection), this.waits.helloMs) })
+    this.silent.add(connection)
   }
 
   public hello(connection: HostConnection, hello: ProfileHello): void {
-    const waiting = this.waiting.get(connection)
-    if (!waiting) return
-    clearTimeout(waiting.timer)
-    waiting.hello = hello
+    if (!this.silent.delete(connection)) return
+    this.waiting.set(connection, { hello })
     this.seat(connection)
   }
 
@@ -68,18 +66,19 @@ export class ProfileSeats {
   }
 
   public left(connection: HostConnection): void {
+    this.silent.delete(connection)
     clearTimeout(this.waiting.get(connection)?.timer)
     this.waiting.delete(connection)
     const id = this.seated.get(connection)
     if (id === undefined) return
     this.seated.delete(connection)
     this.line(id).dropped()
-    for (const next of [...this.waiting.keys()]) if (Object.keys(this.waiting.get(next)!.hello).length) this.seat(next)
+    for (const next of [...this.waiting.keys()]) this.seat(next)
     this.changed()
   }
 
   public close(): void {
-    for (const connection of [...this.waiting.keys(), ...this.seated.keys()]) connection.close()
+    for (const connection of [...this.silent, ...this.waiting.keys(), ...this.seated.keys()]) connection.close()
     for (const browser of [...this.tries.keys()]) this.forgetTries(browser)
   }
 

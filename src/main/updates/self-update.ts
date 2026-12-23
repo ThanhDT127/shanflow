@@ -9,6 +9,7 @@ export interface Updater {
   download(): Promise<unknown>;
   onProgress(listener: (percent: number) => void): void;
   onReady(listener: (version: string) => void): void;
+  onReplacing(listener: () => void): void;
   onError(listener: (err: unknown, unsupported: boolean) => void): void;
   install(): boolean;
 }
@@ -23,6 +24,7 @@ export interface SkippedVersion {
 export interface SelfUpdatePorts {
   skipped: SkippedVersion;
   usage: Pick<UsageCounter, "count">;
+  automatic(): boolean;
 }
 
 export const updatesItself = (
@@ -33,6 +35,7 @@ export const updatesItself = (
 
 export class SelfUpdate {
   private now: UpdateState | null = null;
+  private waiting: string | null = null;
   private unsupported: boolean;
   private restartAsked = false;
   private installing = false;
@@ -46,13 +49,18 @@ export class SelfUpdate {
     this.unsupported = updater === null;
     updater?.onProgress((p) => this.progressed(Math.floor(p)));
     updater?.onReady((version) => this.readied(version));
+    updater?.onReplacing(() => this.replaced());
     updater?.onError((err, unsupported) => this.failed(err, unsupported));
   }
 
   public found(update: AvailableUpdate, by: FoundBy): void {
-    if (by === "auto" && this.ports.skipped.get() === update.version) return;
-    if (this.now?.version !== update.version) return this.fresh(update, by);
-    if (by === "auto" && this.now.kind === "failed") this.download();
+    const automatic = this.ports.automatic() && !this.unsupported;
+    if (by === "auto" && !automatic && this.ports.skipped.get() === update.version) return;
+    const fresh = this.now?.version !== update.version;
+    if (fresh) this.take(update, by);
+    if (automatic && this.now?.kind === "available") return this.download();
+    if (fresh) return this.offer();
+    if (by === "auto" && this.now?.kind === "failed") this.download();
   }
 
   public skip(): void {
@@ -74,7 +82,7 @@ export class SelfUpdate {
   }
 
   public restart(quit: () => void): void {
-    if (this.now?.kind !== "ready") return;
+    if (!this.restartable()) return;
     this.restartAsked = true;
     quit();
   }
@@ -90,19 +98,28 @@ export class SelfUpdate {
   public installOnQuit(): boolean {
     if (!this.restartAsked || this.installing || !this.updater) return false;
     this.installing = true;
-    log.info(`restarting into ${this.now?.version}`);
+    log.info(`restarting into ${this.restartable()}`);
     return this.updater.install();
   }
 
-  private fresh(update: AvailableUpdate, by: FoundBy): void {
+  private take(update: AvailableUpdate, by: FoundBy): void {
     log.info(`a newer version is out: ${update.version}`);
+    if (this.now?.kind === "ready") this.waiting = this.now.version;
+    this.now = { ...update, running: this.running, auto: by === "auto", kind: "available", selfUpdates: !this.unsupported };
+  }
+
+  private offer(): void {
     this.restartAsked = false;
-    this.set({ ...update, running: this.running, auto: by === "auto", kind: "available", selfUpdates: !this.unsupported });
+    this.emit(this.now);
+  }
+
+  private restartable(): string | null {
+    if (this.now?.kind === "ready") return this.now.version;
+    return this.now?.kind === "downloading" || this.now?.kind === "failed" ? (this.now.waiting ?? null) : null;
   }
 
   private download(): void {
-    this.restartAsked = false;
-    this.set({ ...this.base(), kind: "downloading" });
+    this.set({ ...this.base(), ...this.held(), kind: "downloading" });
     void this.updater!.download().catch(() => undefined);
   }
 
@@ -113,7 +130,17 @@ export class SelfUpdate {
   private readied(version: string): void {
     if (!this.now) return;
     log.info(`version ${version} is downloaded`);
+    this.waiting = null;
     this.set({ ...this.base(), version, kind: "ready" });
+  }
+
+  private replaced(): void {
+    if (this.waiting === null) return;
+    this.waiting = null;
+    this.restartAsked = false;
+    if (this.now?.kind !== "downloading") return;
+    const { waiting: _dropped, ...state } = this.now;
+    this.set(state);
   }
 
   private failed(err: unknown, unsupported: boolean): void {
@@ -124,12 +151,16 @@ export class SelfUpdate {
       return this.set({ ...this.base(), kind: "available", selfUpdates: false });
     }
     log.info("the update could not be downloaded; the next check tries again", err);
-    this.set({ ...this.base(), kind: "failed" });
+    this.set({ ...this.base(), ...this.held(), kind: "failed" });
   }
 
   private base(): Pick<UpdateState, "version" | "url" | "running" | "auto"> {
     const { version, url, running, auto } = this.now!;
     return { version, url, running, auto };
+  }
+
+  private held(): { waiting?: string } {
+    return this.waiting === null ? {} : { waiting: this.waiting };
   }
 
   private set(state: UpdateState): void {

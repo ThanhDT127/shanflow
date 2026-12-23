@@ -10,7 +10,7 @@ const STORES = [
   { store: 'edge', label: 'common.extStore.edge', tip: 'common.extStore.edgeTip' }
 ] as const satisfies readonly { store: ExtensionStore; label: string; tip: string }[]
 
-export function ExtensionStoreButtons({ onOpen }: { onOpen?: (store: ExtensionStore) => void }) {
+export function ExtensionStoreButtons({ only, onOpen }: { only?: ExtensionStore[]; onOpen?: (store: ExtensionStore) => void }) {
   const t = useT()
   const listed = useStore((s) => s.chromeExtension?.stores)
   const hydrate = useStore((s) => s.hydrateChromeExtension)
@@ -23,7 +23,7 @@ export function ExtensionStoreButtons({ onOpen }: { onOpen?: (store: ExtensionSt
   }
   return (
     <span className="ext-stores">
-      {STORES.filter(({ store }) => listed?.includes(store)).map(({ store, label, tip }) => (
+      {STORES.filter(({ store }) => (only ?? listed)?.includes(store)).map(({ store, label, tip }) => (
         <Button key={store} tip={t(tip)} onClick={() => open(store)}>
           {t(label)}
           <svg className="ext-stores-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">

@@ -6,6 +6,7 @@ import type { ContextMeter } from './context-meter'
 import type { GenerationTracker } from './generations'
 import { ThinkingAccumulator, type ThinkingBlock } from './thinking-accumulator'
 import { blockItemId } from '../../transcript/item-ids'
+import { MessageBlocks } from '../../transcript/message-blocks'
 import { steerFolded } from './steer-registry'
 
 export interface StreamDeps {
@@ -23,7 +24,9 @@ export interface StreamDeps {
 }
 
 export class StreamEventRouter {
-  private text = ''
+  private written = { id: '', text: '' }
+  private blocks = new MessageBlocks()
+  private inNote = false
   private messageId = ''
   private thinkingId = ''
   private readonly openToolBlocks = new Map<number, string>()
@@ -32,7 +35,7 @@ export class StreamEventRouter {
   public constructor(private readonly deps: StreamDeps) {}
 
   public partial(): { id: string; text: string } {
-    return { id: this.messageId, text: this.text }
+    return this.written
   }
 
   public thinkingItemId(): string | undefined {
@@ -51,6 +54,10 @@ export class StreamEventRouter {
     this.handleContentBlock(ev)
     if (ev.type === 'message_start') this.startMessage(ev)
     else if (ev.type === 'message_delta' && ev.usage?.output_tokens != null) this.countTokens(ev.usage.output_tokens)
+  }
+
+  public showWhole(note: string, itemId: string): void {
+    if (note.trim()) this.streamText(note, itemId)
   }
 
   public settleThinking(): ThinkingBlock[] {
@@ -81,14 +88,16 @@ export class StreamEventRouter {
         text,
         itemId
       })
-    this.text += text
+    this.written = { id: itemId, text: this.written.id === itemId ? this.written.text + text : text }
   }
 
   private startMessage(ev: SdkStreamEvent): void {
     this.deps.meter.commitMessage(ev.message?.usage?.output_tokens ?? 0)
     this.messageId = ev.message?.id ?? ''
     this.thinkingId = ''
-    this.text = ''
+    this.written = { id: '', text: '' }
+    this.blocks = new MessageBlocks()
+    this.inNote = false
     this.thinking.reset()
     this.openToolBlocks.clear()
     this.deps.actions.sweepEarlyOpen()
@@ -103,8 +112,9 @@ export class StreamEventRouter {
 
   private handleContentBlock(ev: SdkStreamEvent): void {
     const cb = ev.content_block?.type
+    if (ev.type === 'content_block_start') this.inNote = this.blocks.next(this.messageId, cb).note
     if (ev.type === 'content_block_start' && cb === 'thinking') {
-      this.thinkingId = this.itemId(ev)
+      this.thinkingId = this.inNote ? '' : this.itemId(ev)
       return this.thinking.open()
     }
     if (ev.type === 'content_block_start' && cb === 'tool_use') return this.openToolBlock(ev)
@@ -117,6 +127,7 @@ export class StreamEventRouter {
 
   private streamThinking(text: string, itemId: string): void {
     this.thinking.delta(text)
+    if (this.inNote) return this.streamText(text, itemId)
     if (!this.deps.isLive()) return
     const { sessionId, generations } = this.deps
     this.deps.emit({ type: 'thinking.delta', sessionId, turnId: generations.currentTurnId(), text, itemId })
@@ -129,7 +140,7 @@ export class StreamEventRouter {
   }
 
   private emitBankedThinking(block: ThinkingBlock): void {
-    if (!block.text.trim() || !this.deps.isLive()) return
+    if (this.inNote || !block.text.trim() || !this.deps.isLive()) return
     this.deps.emit({
       type: 'thinking',
       sessionId: this.deps.sessionId,

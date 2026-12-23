@@ -29,6 +29,7 @@ export const commandText = (detail: string): string => detail.replace(/^\$ /, ''
 
 const DANGERS: Record<DangerKind, { text: MessageKey; phrase: string }> = {
   egress: { text: 'thread.danger.egress', phrase: '' },
+  'reads-secrets': { text: 'thread.danger.readsSecrets', phrase: '' },
   'overwrites-disk': { text: 'thread.danger.overwritesDisk', phrase: 'erase' },
   'runs-downloaded-code': { text: 'thread.danger.runsDownloadedCode', phrase: 'run' },
   'deletes-files': { text: 'thread.danger.deletesFiles', phrase: 'delete' },

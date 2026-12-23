@@ -1,7 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { Board, BoardActor, BoardItem, BoardItemText, BoardStage, BoardStageRecord, BoardTopic, BoardType } from '@shared/protocol'
+import type { Board, BoardActor, BoardItem, BoardItemStatus, BoardItemText, BoardStage, BoardStageRecord, BoardTopic, BoardType } from '@shared/protocol'
 
 const EMPTY_STAGE_RECORD: BoardStageRecord = { outputs: [], sentBack: [] }
+
+export type BoardShownStatus = BoardItemStatus | 'on_hold'
+
+export const boardShownStatus = (item: BoardItem): BoardShownStatus => (item.hold && !item.closed ? 'on_hold' : item.status)
 
 export type BoardEditKind = 'title' | 'description' | 'both' | 'added'
 
@@ -36,17 +40,18 @@ export const boardTopicOf = (board: Board, item: BoardItem): BoardTopic | undefi
 export interface BoardTopicCount {
   readonly done: number
   readonly total: number
+  readonly onHold: number
 }
 
-const NO_ITEMS: BoardTopicCount = { done: 0, total: 0 }
+const NO_ITEMS: BoardTopicCount = { done: 0, total: 0, onHold: 0 }
 const countsOf = new WeakMap<Board, Map<string, BoardTopicCount>>()
 
 function countTopics(board: Board): Map<string, BoardTopicCount> {
   const counts = new Map<string, BoardTopicCount>()
-  for (const { topicId, closed } of board.items) {
+  for (const { topicId, closed, hold } of board.items) {
     if (!topicId || closed?.kind === 'cancelled') continue
-    const { done, total } = counts.get(topicId) ?? NO_ITEMS
-    counts.set(topicId, { done: done + (closed ? 1 : 0), total: total + 1 })
+    const { done, total, onHold } = counts.get(topicId) ?? NO_ITEMS
+    counts.set(topicId, { done: done + (closed ? 1 : 0), total: total + 1, onHold: onHold + (hold && !closed ? 1 : 0) })
   }
   countsOf.set(board, counts)
   return counts
@@ -102,7 +107,7 @@ export function boardItemReviewer(board: Board, item: BoardItem): BoardActor {
 }
 
 export function boardItemWaitsForUser(board: Board, item: BoardItem): boolean {
-  return !item.closed && item.status === 'in_review' && boardItemReviewer(board, item).kind === 'user'
+  return !item.closed && boardShownStatus(item) === 'in_review' && boardItemReviewer(board, item).kind === 'user'
 }
 
 export const boardItemsWaitingForUser = (board: Board): BoardItem[] =>

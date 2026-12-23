@@ -6,6 +6,7 @@ import { useStore } from '../../store'
 import { SettingRow } from './controls'
 import { Button } from '../controls'
 import { StateDot } from '../lib/FactDot'
+import { storesToAdd } from '../lib/stores-to-add'
 import { ExtensionStoreButtons } from '../browser/ExtensionStoreButtons'
 import { BrowserProfileList } from './BrowserProfileList'
 
@@ -46,12 +47,13 @@ export function ChromeExtensionRow() {
         )
       }
     >
-      {!connected &&
-        (stores ? (
-          <ExtensionStoreButtons />
-        ) : (
-          <Button onClick={() => void api.chromeExtensionShowFolder()}>{t('settings.browser.ext.showFolder')}</Button>
-        ))}
+      {status?.connected ? (
+        <ExtensionStoreButtons only={storesToAdd(status)} />
+      ) : stores ? (
+        <ExtensionStoreButtons />
+      ) : (
+        <Button onClick={() => void api.chromeExtensionShowFolder()}>{t('settings.browser.ext.showFolder')}</Button>
+      )}
     </SettingRow>
   )
 }

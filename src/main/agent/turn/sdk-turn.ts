@@ -9,6 +9,7 @@ import { steerTraits } from '../../steer-traits'
 import { TurnTiming } from './timing'
 import { coalesceDeltas } from '../../platform/delta-coalescer'
 import { BackgroundTaskTracker } from './background-tasks'
+import { HeldNotices } from './held-notices'
 import { buildTurnCollaborators, seedMessage, seedResumedPlan, type TurnCollaborators } from './turn-collaborators'
 import { SteerSurface } from './steer-surface'
 import { StopSurface } from './stop-surface'
@@ -37,6 +38,7 @@ export class SdkTurn {
   private readonly timing: TurnTiming
   private readonly abort = new AbortController()
   private readonly bgTasks = new BackgroundTaskTracker()
+  private readonly notices = new HeldNotices()
   private readonly apiActivity = new ApiActivity()
   private stderrTail = ''
   private agentSessionId: string
@@ -74,6 +76,7 @@ export class SdkTurn {
       timing: this.timing,
       abort: this.abort,
       bgTasks: this.bgTasks,
+      notices: this.notices,
       apiActivity: this.apiActivity,
       planUsage: deps.planUsage,
       input: this.input,
@@ -91,6 +94,8 @@ export class SdkTurn {
     const base = { sessionId: this.sessionId, emit: this.emit, handle, input: this.input, generations, router }
     this.stop = new StopSurface({
       ...base,
+      bgTasks: this.bgTasks,
+      notices: this.notices,
       abort: this.abort,
       onInterruptedPartial: params.onInterruptedPartial
     })
@@ -137,6 +142,7 @@ export class SdkTurn {
       hasBackgroundTasks: () => this.bgTasks.size > 0,
       backgroundTaskCount: () => this.bgTasks.size,
       stopBackgroundTask: (taskId) => this.stop.stopBackgroundTask(taskId),
+      endBackgroundAgents: () => this.stop.endBackgroundAgents(),
       readTaskOutput: (taskId) => controls.readTaskOutput(taskId),
       mcpServerStatus: () => controls.mcpServerStatus(),
       reconnectMcpServer: (name) => controls.reconnectMcpServer(name),

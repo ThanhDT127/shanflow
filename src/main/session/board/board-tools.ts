@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { z, type ZodRawShape } from 'zod'
 import type { Board, BoardActor, BoardItem, BoardTopic, Session } from '@shared/protocol'
-import { boardItemByNumber, boardOpenItems, sameBoardActor, sameName } from '@shared/board/board-read'
+import { boardItemByNumber, boardOpenItems, boardShownStatus, sameBoardActor, sameName } from '@shared/board/board-read'
 import { boardRefusal } from '@shared/board/board-refusals'
 import type { AppToolServer, SessionStore } from '../../ports'
 import { BOARD_SERVER } from '../../app-mcp-names'
@@ -43,8 +43,8 @@ function listFilters(board: Board, caller: BoardCaller, a: Args<typeof LIST_SHAP
   return [
     ...(stage === undefined ? [] : [(i: BoardItem) => i.stageId === boardStageIdOf(board, stage)]),
     ...(type === undefined ? [] : [(i: BoardItem) => i.typeId === boardTypeIdOf(board, type)]),
-    ...(status === undefined ? [] : [(i: BoardItem) => i.status === status]),
-    ...(a.waiting_for_review ? [(i: BoardItem) => i.status === 'in_review'] : []),
+    ...(status === undefined ? [] : [(i: BoardItem) => boardShownStatus(i) === status]),
+    ...(a.waiting_for_review ? [(i: BoardItem) => boardShownStatus(i) === 'in_review'] : []),
     ...(session === undefined ? [] : [(i: BoardItem) => holds(i, session)]),
     ...(a.mine ? [(i: BoardItem) => !!i.holder && sameBoardActor(i.holder, caller.actor)] : [])
   ]

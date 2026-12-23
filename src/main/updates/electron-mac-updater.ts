@@ -32,6 +32,7 @@ export function electronMacUpdater(feedUrl: string): Updater {
     onProgress: (listener) => updater.on("download-progress", (p) => listener(p.percent)),
     onReady: (listener) =>
       squirrel.on("update-downloaded", () => listener(downloaded)),
+    onReplacing: (listener) => updater.on("update-downloaded", () => listener()),
     onError: (listener) => updater.on("error", (err) => listener(err, unsigned || READ_ONLY.test(String(err)))),
     install: () => {
       updater.quitAndInstall();

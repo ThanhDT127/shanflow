@@ -1,12 +1,16 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { ExtensionStore } from '@shared/protocol'
 import { logger } from '../../platform/logger'
 import { ChromeBridge } from './bridge'
+import { isUsersApp, type BrowserHostRun } from './host-run'
+import { browserApp } from './installed-browsers'
 import type { StorePages } from './store-pages'
 
 const log = logger('browser/chrome')
 
-export function openChromeBridge(userData: string, folder: string, stores: StorePages | undefined): ChromeBridge {
-  const bridge = new ChromeBridge({ userData, folder, stores })
+export function openChromeBridge(run: BrowserHostRun, folder: string, stores: StorePages | undefined): ChromeBridge {
+  const appOf = isUsersApp(run) ? (store: ExtensionStore) => browserApp(store, run) : undefined
+  const bridge = new ChromeBridge({ userData: run.userData, folder, stores, appOf })
   bridge.start().catch((err: unknown) => log.warn(`can't listen for the browser extension: ${String(err)}`))
   return bridge
 }

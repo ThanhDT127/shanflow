@@ -22,19 +22,17 @@ export class SiteGate {
 
   public async admitLoad(ctx: BrowserToolContext, url: string, signal: AbortSignal): Promise<string> {
     const { access } = this.deps
-    access.setOpensSites(ctx.sessionId, ctx.opensSites)
+    access.setOpensSites(ctx.sessionId, ctx.opensSites, ctx.bypass)
     const verdict = this.deps.verdict(ctx.sessionId, url)
     if (!verdict?.ok) throw browserError.unsupportedAddress(url)
     const { host } = verdict
     if (host !== null) access.spendOnce(ctx.sessionId, host)
-    if (host !== null && !access.allows(ctx.sessionId, host, true) && !access.openItself(ctx.sessionId, host)) {
-      await this.ask(ctx, { host, url: verdict.url }, signal)
-    }
+    if (host !== null && !access.follows(ctx.sessionId, host)) await this.ask(ctx, { host, url: verdict.url }, signal)
     return verdict.url
   }
 
   public async admitCurrent(ctx: BrowserToolContext, url: string, own: boolean, signal: AbortSignal): Promise<void> {
-    this.deps.access.setOpensSites(ctx.sessionId, ctx.opensSites)
+    this.deps.access.setOpensSites(ctx.sessionId, ctx.opensSites, ctx.bypass)
     const host = outsideHost(url)
     if (host !== null && !this.deps.access.allows(ctx.sessionId, host, own)) await this.ask(ctx, { host, url }, signal)
   }
@@ -48,10 +46,12 @@ export class SiteGate {
     return host === null || this.deps.access.allows(sessionId, host, own)
   }
 
-  public view(page: BrowserPage, own: boolean): AgentPage {
+  public view(page: BrowserPage, own: boolean, bypass: boolean): AgentPage {
+    const { access } = this.deps
     const host = outsideHost(page.url)
     const seen = agentPage(page)
-    return host !== null && !this.deps.access.allows(page.sessionId, host, own) ? { ...seen, outside: host } : seen
+    if (host === null || access.granted(page.sessionId, host, own)) return seen
+    return bypass && !access.deniedThisTurn(page.sessionId, host) ? seen : { ...seen, outside: host }
   }
 
   private async ask(ctx: BrowserToolContext, site: Site, signal: AbortSignal): Promise<void> {

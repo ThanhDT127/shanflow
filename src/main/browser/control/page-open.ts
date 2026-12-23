@@ -35,28 +35,28 @@ export class PageOpener {
   public async open(ctx: BrowserToolContext, url: string | undefined, how: OpenHow, signal: AbortSignal): Promise<AgentPage> {
     const href = url === undefined ? undefined : await this.deps.gate.admitLoad(ctx, url, signal)
     const same = how.reuse && href !== undefined ? this.samePage(ctx.sessionId, href) : undefined
-    if (same) return this.load(await this.deps.enter(ctx, same, signal, 'current'), 'reload')
+    if (same) return this.load(ctx, await this.deps.enter(ctx, same, signal, 'current'), 'reload')
     const page = this.openNew(ctx.sessionId)
     if (href === undefined) {
       if (how.foreground) this.reveal(page)
       return agentPage(page)
     }
-    return this.load(await this.deps.enter(ctx, page, signal, 'current'), { url: href })
+    return this.load(ctx, await this.deps.enter(ctx, page, signal, 'current'), { url: href })
   }
 
   public async navigate(ctx: BrowserToolContext, pageId: string | undefined, to: string, signal: AbortSignal): Promise<AgentPage> {
     const page = this.deps.target(ctx.sessionId, pageId)
     if (to !== 'back' && to !== 'forward') {
       const url = await this.deps.gate.admitLoad(ctx, to, signal)
-      return this.load(await this.deps.enter(ctx, page, signal, 'leaving'), { url })
+      return this.load(ctx, await this.deps.enter(ctx, page, signal, 'leaving'), { url })
     }
     const op = await this.deps.enter(ctx, page, signal, 'leaving')
     const entry = op.handle.historyUrl(to)
     if (entry !== undefined) await this.deps.gate.admitLoad(ctx, entry, op.signal)
-    return this.load(op, to)
+    return this.load(ctx, op, to)
   }
 
-  private async load(op: PageOp, to: GuestNav): Promise<AgentPage> {
+  private async load(ctx: BrowserToolContext, op: PageOp, to: GuestNav): Promise<AgentPage> {
     const watch: LoadWatch = { refused: undefined }
     op.memo.loading = watch
     const settled: NavOutcome = { ok: true }
@@ -70,7 +70,7 @@ export class PageOpener {
     if (failure !== undefined || page.shows.kind === 'unreachable') {
       throw browserError.unreachable(loadUrl(page, to), failure ?? op.memo.failure ?? 'no answer')
     }
-    const seen = this.deps.gate.view(page, op.memo.own)
+    const seen = this.deps.gate.view(page, op.memo.own, ctx.bypass)
     if (seen.outside !== undefined) this.deps.letGo(page.id)
     return seen
   }

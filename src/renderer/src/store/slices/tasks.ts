@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { PlanStep, TaskEndStatus, TaskOutputTail, TaskStatus } from '@shared/protocol'
+import type { PlanStep, TaskEndStatus, TaskOutputTail, TaskStatus, UnstoppedTask } from '@shared/protocol'
 import type { SessionTask, State, WorkflowPlan } from '../types'
 import { foldTaskEvent, foldWorkflowPlan, markTaskStopped, userTurnCount } from '../../tasks/task-fold'
 import { isTaskLive } from '../../tasks/task-status'
@@ -62,7 +62,7 @@ export interface TasksSlice {
 
   clearPlans(sessionId: string): void
   setPlanShut(sessionId: string, planId: string | undefined): void
-  stopTask(sessionId: string, taskId: string): Promise<void>
+  stopTask(sessionId: string, taskId: string, endAll?: boolean): Promise<UnstoppedTask | undefined>
 }
 
 export const createTasksSlice: Slice<TasksSlice> = (set, get) => ({
@@ -85,15 +85,21 @@ export const createTasksSlice: Slice<TasksSlice> = (set, get) => ({
       return { plans, workflowPlans }
     }),
 
-  stopTask: async (sid, taskId) => {
+  stopTask: async (sid, ...args) => {
+    const [taskId] = args
     log('stopTask', { sid, taskId })
-    await api.stopTask(sid, taskId).catch((err: unknown) => log.warn('stopTask failed', { sid, taskId, err: String(err) }))
+    const left = await api.stopTask(sid, ...args).catch((err: unknown) => {
+      log.warn('stopTask failed', { sid, taskId, err: String(err) })
+      return undefined
+    })
+    if (left) return left
     set((s) => {
       const stopped = markTaskStopped(s.tasks[sid], taskId, Date.now())
       if (!stopped) return s
       const tasks = { ...s.tasks, [sid]: stopped }
       return { tasks, ...endHeldPlan({ ...s, tasks }, sid) }
     })
+    return undefined
   }
 })
 

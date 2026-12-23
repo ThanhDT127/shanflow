@@ -70,6 +70,7 @@ export { imageDataUrls } from './image-blocks'
 export { carryBudget, cutBeforePrompt, parseCarryFrame, renderCarry, type CarryFrame, type CarryText } from './carry-frame'
 export { claudeAuthReason, claudeFailure, claudeFailureWords, isAuthError, isContextError } from './failure'
 export { blockItemId, reportItemId } from './item-ids'
+export { MessageBlocks, type MessageBlock } from './message-blocks'
 export { TurnWorkTally, frameAt } from './turn-work'
 export { restoredSpend, totalTokensFromModelUsage, type ModelUsageEntry } from './cost-state'
 export type {

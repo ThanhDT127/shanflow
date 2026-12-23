@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { createInterface } from 'node:readline'
 import type { Readable, Writable } from 'node:stream'
+import { LineReader } from '../../../platform/line-reader'
 
 export interface LineTransport {
   send(line: string): void
@@ -19,7 +19,8 @@ export function stdioTransport(stdin: Writable, stdout: Readable): LineTransport
     lines.close()
     for (const cb of closeListeners.splice(0)) cb(err)
   }
-  const lines = createInterface({ input: stdout, crlfDelay: Infinity })
+  const lines = new LineReader(stdout, MAX_LINE)
+  lines.on('oversized', () => fireClose(new Error('sidecar frame longer than 32 MiB')))
   lines.on('close', () => fireClose())
   stdin.on('error', () => undefined)
   return {
@@ -27,10 +28,7 @@ export function stdioTransport(stdin: Writable, stdout: Readable): LineTransport
       if (!closed && stdin.writable) stdin.write(line + '\n')
     },
     onLine: (cb) => {
-      lines.on('line', (line) => {
-        if (line.length > MAX_LINE) fireClose(new Error('sidecar frame longer than 32 MiB'))
-        else cb(line)
-      })
+      lines.on('line', cb)
     },
     onClose: (cb) => {
       if (closed) cb()

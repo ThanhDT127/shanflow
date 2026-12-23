@@ -7,7 +7,8 @@ export const BOARD_TOPICS_MAX = 50
 
 const quote = (text: string): string => JSON.stringify(text)
 
-const countText = ({ done, total }: BoardTopicCount): string => `${done} of ${total} done`
+const countText = ({ done, total, onHold }: BoardTopicCount): string =>
+  `${done} of ${total} done${onHold ? ` · ${onHold} on hold` : ''}`
 
 export function boardTopicsText(board: Board): string {
   if (board.topics.length === 0) return 'No topics.'

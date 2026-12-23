@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { Board, BoardActor, BoardCommand } from '@shared/protocol'
 import { finishBoardStage, moveBoardItem, moveBoardItemBack, setBoardStageReview, skipBoardStage } from './board-flow'
+import { boardHoldRefusal, putBoardItemOnHold, takeBoardItemOffHold } from './board-hold'
 import {
   assignBoardItem,
   cancelBoardItem,
@@ -35,6 +36,8 @@ const BOARD_COMMAND_RULES: BoardCommandRule = {
   give_up: giveUpBoardItem,
   assign: assignBoardItem,
   set_status: setBoardItemStatus,
+  put_on_hold: putBoardItemOnHold,
+  take_off_hold: takeBoardItemOffHold,
   reply: replyOnBoardItem,
   note: noteOnBoardItem,
   remove_output: removeBoardOutputs,
@@ -79,6 +82,8 @@ export function applyBoardCommand(
 ): BoardRuling {
   if (actor.kind === 'session' && USER_ONLY_OPS.has(command.op)) return refuseBoard('user_only')
   if (!board.on && !SETUP_OPS.has(command.op)) return refuseBoard('board_off')
+  const parked = boardHoldRefusal(board, command)
+  if (parked) return parked
   const rule = BOARD_COMMAND_RULES[command.op] as (step: BoardStep, command: BoardCommand) => BoardRuling
   return rule({ board, actor, context }, command)
 }

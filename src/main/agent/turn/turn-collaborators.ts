@@ -23,6 +23,7 @@ import { MessageRouter } from './route'
 import { ChangePointTracker } from './checkpoints'
 import type { TurnTiming } from './timing'
 import type { BackgroundTaskTracker } from './background-tasks'
+import type { HeldNotices } from './held-notices'
 import type { ApiActivity, PlanUsageMemory } from '../plan-usage'
 import { LiveHandleControls } from './live-handle-controls'
 import { LiveSettings } from './live-settings'
@@ -35,6 +36,7 @@ export interface CollaboratorSeed {
   timing: TurnTiming
   abort: AbortController
   bgTasks: BackgroundTaskTracker
+  notices: HeldNotices
   apiActivity: ApiActivity
   planUsage: PlanUsageMemory
   input: InputQueue<SDKUserMessage>
@@ -93,7 +95,8 @@ export function buildTurnCollaborators(seed: CollaboratorSeed): TurnCollaborator
       sessionId,
       onTurnComplete: params.onTurnComplete,
       logTiming: (end) => logTiming(seed, usage, meter, end),
-      drainInput: () => seed.input.drain()
+      drainInput: () => seed.input.drain(),
+      holdsNotice: (taskId) => seed.notices.holds(taskId)
     },
     !params.revive
   )
@@ -194,6 +197,7 @@ function buildOptions(seed: CollaboratorSeed, settings: LiveSettings, router: Me
     board: params.board ? createBoardServer(params.appTools, params.sessionId) : undefined,
     abort: seed.abort,
     onStderr: seed.onStderr,
-    onCompactSummary: (summary) => router.onCompactSummary(summary)
+    onCompactSummary: (summary) => router.onCompactSummary(summary),
+    onPrompt: seed.notices.onPrompt
   })
 }

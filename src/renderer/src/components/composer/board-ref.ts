@@ -21,6 +21,7 @@ export const BOARD_STATE_TIP: Record<BoardItemState, MessageKey> = {
   todo: 'board-picker.tip.todo',
   in_progress: 'board-picker.tip.in_progress',
   blocked: 'board-picker.tip.blocked',
+  on_hold: 'board-picker.tip.on_hold',
   in_review: 'board-picker.tip.in_review',
   waiting: 'board-picker.tip.waiting'
 }

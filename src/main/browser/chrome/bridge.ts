@@ -25,6 +25,7 @@ export interface ChromeBridgeOptions {
   userData: string
   folder: string
   stores?: StorePages | undefined
+  appOf?: ((store: ExtensionStore) => string | undefined) | undefined
   platform?: NodeJS.Platform
   channel?: string
   waits?: SeatWaits
@@ -68,11 +69,12 @@ export class ChromeBridge implements ChromeExtension {
   public status(): ChromeExtensionStatus {
     const live = this.seats.live()
     const browser = live[0] && this.book.get(live[0])?.browser
+    const stores = this.opts.stores && (Object.keys(this.opts.stores) as ExtensionStore[])
     return {
       connected: live.length > 0,
       known: this.isKnown,
       folder: this.opts.folder,
-      ...(this.opts.stores && { stores: Object.keys(this.opts.stores) as ExtensionStore[] }),
+      ...(stores && { stores, installed: stores.filter((store) => this.opts.appOf?.(store)) }),
       ...(browser ? { browser } : {}),
       profiles: this.book.list().map((row) => ({
         id: row.id,
@@ -110,6 +112,10 @@ export class ChromeBridge implements ChromeExtension {
 
   public storePage(store: ExtensionStore): string | undefined {
     return this.opts.stores?.[store]
+  }
+
+  public storeApp(store: ExtensionStore): string | undefined {
+    return store === 'edge' || this.status().connected ? this.opts.appOf?.(store) : undefined
   }
 
   public known(): boolean {

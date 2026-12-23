@@ -95,6 +95,7 @@ export interface AppSettings extends EngineSettings, DisplaySettings {
   thinking: ThinkingMode
   suggestNextSteps?: boolean
   autoContinueAtReset?: boolean
+  updateAutomatically?: boolean
   notifyOnNeedsYou: boolean
   notifyOnTurnEnd: boolean
   computerUse?: 'on' | 'off'
@@ -162,6 +163,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   thinking: 'medium',
   suggestNextSteps: true,
   autoContinueAtReset: true,
+  updateAutomatically: true,
   thinkingDisplay: 'hidden',
   notifyOnNeedsYou: true,
   notifyOnTurnEnd: false,

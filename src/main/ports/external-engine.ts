@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { AgyTerminalRun, AsideError, AsideQuestion, EngineAuth, EngineRecheck, ExternalEngine, SupportedModel } from '@shared/protocol'
+import type { AgyTerminalRun, AsideError, AsideQuestion, EngineAuth, EngineRecheck, ExternalEngine, SupportedModel, UnstoppedTask } from '@shared/protocol'
 import type { AsideAnswer } from './agent-run'
 import type { AsideStream } from './aside-fork'
 import type { CarriedConversation } from './engine-carry'
@@ -25,7 +25,7 @@ export interface ExternalEnginePort {
   preWarm?(facts: WarmFacts): void
   dropSession(sessionId: string): void
   dispose(): Promise<void> | undefined
-  stopBackgroundCommand?(sessionId: string, taskId: string): boolean
+  stopBackgroundCommand?(sessionId: string, taskId: string, endAll?: boolean): Promise<UnstoppedTask | undefined> | boolean
 }
 
 export type ResolvedAsideSource = EngineAsideSource & Pick<WarmFacts, 'cwd' | 'model' | 'thinking' | 'additionalDirectories'>

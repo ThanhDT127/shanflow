@@ -601,6 +601,10 @@
   background: color-mix(in srgb, var(--danger) 8%, transparent);
   outline: none;
 }
+.bt-frame :is(.stop-task, .stop-all):disabled {
+  opacity: var(--disabled-opacity);
+  pointer-events: none;
+}
 .bt-frame .redirect:hover {
   background: var(--card-2);
   color: var(--text);

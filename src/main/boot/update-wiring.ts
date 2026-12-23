@@ -22,8 +22,14 @@ export interface AppUpdates {
   restart(): void;
   quitDismissed(): void;
   installOnQuit(): boolean;
+  automaticChanged(): void;
   restarting(): boolean;
   checkNow(): Promise<void>;
+}
+
+export interface UpdateHooks {
+  automatic(): boolean;
+  onManifest?: (manifest: unknown) => void;
 }
 
 const platformUpdater = (): Updater =>
@@ -49,10 +55,10 @@ export function wireUpdates(
   machine: MachineIdentity,
   emit: (event: AgentEvent) => void,
   usage: UsageCounter,
-  onManifest?: (manifest: unknown) => void,
+  hooks: UpdateHooks,
 ): AppUpdates {
   const channel = appChannel();
-  let selfUpdate = new SelfUpdate(null, app.getVersion(), () => undefined, { skipped: { get: () => null, set: () => undefined }, usage });
+  let selfUpdate = new SelfUpdate(null, app.getVersion(), () => undefined, { skipped: { get: () => null, set: () => undefined }, usage, automatic: hooks.automatic });
   const config = {
     apiUrl: __API_URL__,
     appVersion: app.getVersion(),
@@ -67,10 +73,10 @@ export function wireUpdates(
   if (channel !== "dev")
     void app.whenReady().then(() => {
       const updater = updatesItself(process.platform, channel) ? platformUpdater() : null;
-      selfUpdate = new SelfUpdate(updater, config.appVersion, (state) => emit({ type: "update.state", state }), { skipped: skippedVersionFile(), usage });
+      selfUpdate = new SelfUpdate(updater, config.appVersion, (state) => emit({ type: "update.state", state }), { skipped: skippedVersionFile(), usage, automatic: hooks.automatic });
       check.start();
       const manifest = `${__UPDATE_FEED_URL__.replace(/\/*$/, "/")}release.json`;
-      new UrgentWatch({ manifestUrl: manifest, running: config.appVersion, fetch: ports.fetch, onManifest }, check).start();
+      new UrgentWatch({ manifestUrl: manifest, running: config.appVersion, fetch: ports.fetch, onManifest: hooks.onManifest }, check).start();
     });
   const found = async (): Promise<UpdateSheetView> => {
     const kind = selfUpdate.state()?.kind;
@@ -87,6 +93,10 @@ export function wireUpdates(
     state: () => selfUpdate.state(),
     start: () => selfUpdate.start(),
     skip: () => selfUpdate.skip(),
+    automaticChanged: () => {
+      if (channel === "dev" || !hooks.automatic()) return;
+      check.checkNow("auto").catch((err: unknown) => log.info("the update check on turning automatic updates on failed", err));
+    },
     checkNow: async () => emit({ type: "update.sheet", view: await found(), running: config.appVersion }),
     restart: () => selfUpdate.restart(() => app.quit()),
     quitDismissed: () => selfUpdate.quitDismissed(),

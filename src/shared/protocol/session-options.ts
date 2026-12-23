@@ -78,14 +78,21 @@ export type SendReceipt =
   | { kind: 'queued' }
   | { kind: 'command'; command: SendCommand | 'loop'; usage?: true }
 
+export interface StopOptions {
+  unsend?: boolean
+  endAgents?: boolean
+}
+
+export type UnstoppedTask = { why: 'running' } | { why: 'ask'; commands: number; turn: boolean }
+
 export interface TurnApi {
   stageAttachment(sessionId: string, name: string, mediaType: string, dataBase64: string): Promise<PromptFile>
   stageAttachmentPath(sessionId: string, path: string, mediaType: string): Promise<PromptFile>
   unstageAttachment(sessionId: string, id: string): Promise<void>
   sendPrompt(sessionId: string, prompt: string, params?: SendPromptParams): Promise<SendReceipt>
   runCommand(sessionId: string, command: SendCommand): Promise<SendReceipt>
-  interrupt(sessionId: string, opts?: { unsend?: boolean }): Promise<void>
-  stopTask(sessionId: string, taskId: string): Promise<void>
+  interrupt(sessionId: string, opts?: StopOptions): Promise<void>
+  stopTask(sessionId: string, taskId: string, endAll?: boolean): Promise<UnstoppedTask | undefined>
   getTaskOutput(sessionId: string, taskId: string): Promise<TaskOutputTail | null>
   retractSteer(sessionId: string, clientMsgId: string): Promise<SteerRetractResult>
   sendSteersNow(sessionId: string): Promise<void>

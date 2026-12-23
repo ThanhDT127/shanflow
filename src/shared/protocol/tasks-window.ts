@@ -47,6 +47,7 @@ export interface SessionTask extends TaskOrigin {
   description: string
   status: TaskStatus
   isBackgrounded?: boolean | undefined
+  movedBySteer?: true | undefined
   model?: ModelId | undefined
   engine?: AgentEngine | undefined
   error?: string | undefined

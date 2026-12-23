@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { stopTasksOnInterrupt } from '../tasks/task-fold'
+import { findTask, stopTasksOnInterrupt } from '../tasks/task-fold'
+import { outlivesTurn } from '../tasks/task-owner'
 import { without } from './session-sweep'
 import { settleSteers } from './steer-state'
 import { API_LIVE_OFF } from './turn-settle'
@@ -14,10 +15,16 @@ function endRow(it: ThreadItem, end: RunEnd): ThreadItem[] {
   return [{ ...it, card: { ...it.card, status: 'error', resultLabel: 'interrupted' } }]
 }
 
+function runsOn(s: State, sid: string, it: ThreadItem): boolean {
+  const parent = it.role === 'action' ? it.card.parentId : undefined
+  const owner = parent === undefined ? undefined : findTask(s.tasks[sid], parent)
+  return !!owner && outlivesTurn(owner, Object.values(s.tasks[sid] ?? {}))
+}
+
 function endThread(s: State, sid: string, end: RunEnd): Partial<State> {
   let changed = false
   const items = (s.threads[sid] ?? []).flatMap((it) => {
-    const out = endRow(it, end)
+    const out = end === 'stopped' && runsOn(s, sid, it) ? [it] : endRow(it, end)
     changed ||= out[0] !== it
     return out
   })

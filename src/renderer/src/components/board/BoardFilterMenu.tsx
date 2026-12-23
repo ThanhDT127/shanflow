@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useState } from 'react'
-import type { Board, BoardItemStatus } from '@shared/protocol'
+import type { Board } from '@shared/protocol'
+import type { BoardShownStatus } from '@shared/board/board-read'
 import { useBoard, useBoardHost } from './board-host'
 import { useT } from '../../i18n'
 import { Field } from '../controls'
@@ -10,7 +11,7 @@ import { boardFilterTopic, boardHolderKey, boardHolders, type BoardFilter } from
 import { BoardMenuChoice, BoardMenuInto, BoardMenuStep } from './BoardMenuStep'
 import { BoardTopicPicker } from './BoardTopicPicker'
 
-const STATUSES: readonly BoardItemStatus[] = ['todo', 'in_progress', 'blocked', 'in_review']
+const STATUSES: readonly BoardShownStatus[] = ['todo', 'in_progress', 'blocked', 'on_hold', 'in_review']
 
 type Step = 'topic' | 'status' | 'typeId' | 'holder'
 

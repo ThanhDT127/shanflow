@@ -335,6 +335,7 @@
   "bg.stopTurnTip": "Dừng lượt này",
   "bg.stopTurnQuestion": "Dừng lượt này?",
   "bg.stopTurnAndCommandsQuestion": "Dừng lượt này và các lệnh nền đang chạy?",
+  "bg.stopTurnAndCountQuestion": "Dừng lượt này và {count} lệnh nền?",
   "bg.stopTask": "Dừng tác vụ",
   "bg.stopAll.verb": "Dừng {count} tác vụ",
   "bg.stopAll.question": "Dừng {count} tác vụ?",

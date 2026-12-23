@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { AgentEvent, TaskStatus } from '@shared/protocol'
+import type { AgentEvent, TaskPatch, TaskStatus } from '@shared/protocol'
 
 type TaskStarted = Extract<AgentEvent, { type: 'task.started' }>
 type WorkflowPlanEvent = Extract<AgentEvent, { type: 'workflow.plan' }>
@@ -8,7 +8,7 @@ const SETTLED: ReadonlySet<TaskStatus> = new Set(['completed', 'failed', 'stoppe
 
 export class LiveTaskLedger {
   private readonly starts = new Map<string, TaskStarted>()
-  private readonly background = new Set<string>()
+  private readonly marks = new Map<string, TaskPatch>()
   private readonly plans = new Map<string, WorkflowPlanEvent>()
 
   public constructor(private readonly now: () => number = Date.now) {}
@@ -22,11 +22,7 @@ export class LiveTaskLedger {
         this.starts.set(key(e.sessionId, e.taskId), { ...e, startedAt: e.startedAt ?? this.now() })
         return
       case 'task.updated':
-        if (e.patch.isBackgrounded !== undefined) {
-          const id = key(e.sessionId, e.taskId)
-          if (e.patch.isBackgrounded) this.background.add(id)
-          else this.background.delete(id)
-        }
+        this.mark(key(e.sessionId, e.taskId), e.patch)
         if (e.patch.status !== undefined && SETTLED.has(e.patch.status)) this.forget(e.sessionId, e.taskId)
         return
       case 'task.notification':
@@ -43,20 +39,27 @@ export class LiveTaskLedger {
       const plan = start.toolUseId === undefined ? undefined : this.plans.get(start.toolUseId)
       const events: AgentEvent[] = plan ? [plan, start] : [start]
       const { sessionId, taskId } = start
-      if (this.background.has(key(sessionId, taskId))) events.push({ type: 'task.updated', sessionId, taskId, patch: { isBackgrounded: true } })
+      const patch = this.marks.get(key(sessionId, taskId))
+      if (patch) events.push({ type: 'task.updated', sessionId, taskId, patch })
       return events
     })
   }
 
+  private mark(id: string, { isBackgrounded, movedBySteer }: TaskPatch): void {
+    if (isBackgrounded === false) this.marks.delete(id)
+    else if (isBackgrounded || movedBySteer)
+      this.marks.set(id, { ...this.marks.get(id), ...(isBackgrounded && { isBackgrounded }), ...(movedBySteer && { movedBySteer }) })
+  }
+
   private dropUnstarted(sessionId: string): void {
-    for (const id of this.background) if (id.startsWith(key(sessionId, '')) && !this.starts.has(id)) this.background.delete(id)
+    for (const id of this.marks.keys()) if (id.startsWith(key(sessionId, '')) && !this.starts.has(id)) this.marks.delete(id)
   }
 
   private forget(sessionId: string, taskId: string): void {
     const k = key(sessionId, taskId)
     const toolUseId = this.starts.get(k)?.toolUseId
     if (toolUseId !== undefined) this.plans.delete(toolUseId)
-    this.background.delete(k)
+    this.marks.delete(k)
     this.starts.delete(k)
   }
 }

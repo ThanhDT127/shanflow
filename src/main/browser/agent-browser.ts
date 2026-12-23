@@ -76,11 +76,11 @@ export class AgentBrowser implements BrowserAgent {
     })
   }
 
-  public pages(sessionId: string): AgentPageSet {
+  public pages(sessionId: string, bypass = false): AgentPageSet {
     const front = this.deps.model.front(sessionId)
     const pages = this.deps.model.pages(sessionId)
     const current = pages.find((p) => p.id === front)
-    const view = (page: BrowserPage): AgentPage => this.gate.view(page, this.memory.owns(page.id))
+    const view = (page: BrowserPage): AgentPage => this.gate.view(page, this.memory.owns(page.id), bypass)
     return { current: current ? view(current) : null, others: pages.filter((p) => p !== current).map(view) }
   }
 

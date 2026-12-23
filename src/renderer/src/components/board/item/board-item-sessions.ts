@@ -19,7 +19,9 @@ export function boardOtherSessions(board: Board, item: BoardItem, titles: Readon
   const known = knownSessionNames(item)
   const who = item.closed ? undefined : boardItemNow(board, item).who
   const named = who?.kind === 'session' ? who.sessionId : undefined
-  return item.links
-    .filter((link) => link.kind === 'session' && link.ref !== named)
-    .map(({ ref }) => ({ kind: 'session', sessionId: ref, name: titles[ref] ?? known.get(ref) ?? ref }))
+  const linked = item.links.filter((link) => link.kind === 'session').map((link) => link.ref)
+  const parked = item.hold && item.holder?.kind === 'session' ? [item.holder.sessionId] : []
+  return [...new Set([...parked, ...linked])]
+    .filter((ref) => ref !== named)
+    .map((ref) => ({ kind: 'session', sessionId: ref, name: titles[ref] ?? known.get(ref) ?? ref }))
 }

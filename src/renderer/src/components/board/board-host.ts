@@ -74,11 +74,13 @@ export function useBoard<U>(selector: (s: BoardHostState) => U): U {
 export function useBoardTopicDone(topicId: string): string {
   const t = useT()
   const host = useBoardHost()
-  const read = (part: 'done' | 'total') => () => {
+  const read = (part: 'done' | 'total' | 'onHold') => () => {
     const board = host.board()
     return board ? boardTopicCount(board, topicId)[part] : 0
   }
   const done = useBoard(read('done'))
   const total = useBoard(read('total'))
-  return total ? t('board.topic.done', { done, total }) : t('board.empty.none')
+  const onHold = useBoard(read('onHold'))
+  if (!total) return t('board.empty.none')
+  return onHold ? t('board.topic.doneHeld', { done, total, onHold }) : t('board.topic.done', { done, total })
 }

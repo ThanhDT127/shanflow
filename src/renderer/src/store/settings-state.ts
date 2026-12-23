@@ -27,6 +27,7 @@ export function settingsState(settings: AppSettings): Partial<State> {
     autoCompactCeiling: settings.autoCompactCeiling,
     suggestNextSteps: settings.suggestNextSteps ?? true,
     autoContinueAtReset: settings.autoContinueAtReset ?? true,
+    updateAutomatically: settings.updateAutomatically !== false,
     browserKeepCookies: settings.browserKeepCookies ?? true,
     browserChrome: settings.browserChrome ?? true,
     thinkingDisplay: settings.thinkingDisplay,

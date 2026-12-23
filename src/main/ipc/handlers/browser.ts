@@ -16,6 +16,7 @@ import type {
 } from '@shared/protocol'
 import type { BrowserAnnotator } from '../../ports'
 import type { HandlerContext, HandlersFor } from '../handler-context'
+import { openPageIn } from '../../platform/open-in-app'
 
 type BrowserCommand =
   | 'browserList'
@@ -117,7 +118,9 @@ function chromeExtensionHandlers(ctx: HandlerContext): HandlersFor<Extract<Brows
     },
     chromeExtensionOpenStore: async (store: ExtensionStore) => {
       const page = ctx.chromeExtension?.storePage(store)
-      if (page) await shell.openExternal(page)
+      if (!page) return
+      const app = ctx.chromeExtension?.storeApp(store)
+      if (!app || !(await openPageIn(app, page))) await shell.openExternal(page)
     },
     chromeExtensionAnswerAsk: (requestId: string, press: ExtensionAskPress) => ctx.manager.gates.extensionAsks.press(requestId, press),
     chromeExtensionRename: (profileId: string, name: string) => ctx.chromeExtension?.rename(profileId, name) ?? false,

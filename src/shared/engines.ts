@@ -61,7 +61,7 @@ export const ENGINES: Readonly<Record<AgentEngine, EngineEntry>> = {
       nests: true,
       subAgents: true,
       unsend: true,
-      stopEnds: 'agents',
+      stopEnds: 'moved-commands',
       idleCompact: true,
       remote: 'claude-bridge'
     }

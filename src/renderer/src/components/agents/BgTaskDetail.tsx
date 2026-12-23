@@ -10,6 +10,7 @@ import { ThreadEngineContext, useSessionEngine } from '../thread/thread-engine'
 import { TasksHeadControls, useTasksSlide } from './BgTasksList'
 import { useListStop } from '../lib/placement/ListStop'
 import { useT } from '../../i18n'
+import { stopTasksWith } from '../../tasks/stop-tasks'
 import { isRunCard } from '../../tasks/task-transcript'
 import { effortTarget, redirectPrefill, taskLive, type TaskSessionData } from '../../tasks/task-view'
 import { TaskDetailView, type TaskDetailActs } from './TaskDetailView'
@@ -76,7 +77,7 @@ export function BgTaskDetail() {
     onBack: root ? undefined : () => s().popAgentTo(stack.length - 2),
     onDrill: (id) => s().drillAgent(id),
     onRedirect: (task, subject) => s().requestRestore(redirectPrefill(engine, subject, task)),
-    onStop: (ids) => ids.forEach((id) => void s().stopTask(activeId, id)),
+    onStop: stopTasksWith((...args) => s().stopTask(activeId, ...args)),
     onOutputFile: (path, e) => (isCmdOrCtrl(e) ? s().openFile : s().glanceFile)(path),
     readOutput: (taskId) => readTaskOutput(activeId, taskId)
   }

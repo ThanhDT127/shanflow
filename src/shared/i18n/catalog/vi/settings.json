@@ -45,6 +45,8 @@
   "general.notifyNeeds.teach": "Hiện thông báo hệ thống khi ứng dụng chạy nền mà cần bạn xử lý (chờ cấp quyền, câu hỏi, hoặc sắp chạm giới hạn gói). Khi tắt, ứng dụng không gửi thông báo nhưng chấm báo trên thanh bên vẫn hiện.",
   "general.notifyEnd.label": "Thông báo khi một phiên xong",
   "general.notifyEnd.teach": "Khi một phiên khác hoàn tất hoặc gặp lỗi: hiện thông báo ngay trong ứng dụng nếu đang mở, hoặc thông báo hệ thống nếu đang chạy nền.",
+  "general.autoUpdate.label": "Tự động cập nhật",
+  "general.autoUpdate.teach": "Tải phiên bản mới ở chế độ nền, rồi cài khi bạn khởi động lại hoặc thoát ShanFlow.",
   "general.cascade.head": "Cách cài đặt kế thừa:",
   "general.cascade.body": "{head} mặc định ứng dụng → thiết lập riêng của dự án → thiết lập riêng của phiên. Mức gần nhất được ưu tiên; các mục chưa đặt sẽ hiện “Theo ứng dụng” kèm giá trị đang dùng.",
   "theme.ink": "Mực",

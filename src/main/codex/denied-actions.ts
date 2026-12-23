@@ -3,6 +3,7 @@ import type { AutoDenialApproval } from '@shared/protocol'
 import { logger } from '../platform/logger'
 import { isRecord } from './approval-facts'
 import { approvableDenial } from './auto-review'
+import { errorCode } from './errors'
 import type { DeniedActionLedger, ServerAccess } from './m3-seams'
 import type { ServerNotification } from './server/protocol/ServerNotification'
 import type { JsonValue } from './server/protocol/serde_json/JsonValue'
@@ -86,9 +87,9 @@ export class DeniedActions implements DeniedActionLedger {
     try {
       const reply: unknown = await handle.rpc.request('thread/approveGuardianDeniedAction', { threadId: denial.threadId, event: denial.event })
       if (isRecord(reply) && Object.keys(reply).length === 0) return 'recorded'
-      log.warn(`approve ${reviewId}: unexpected reply ${JSON.stringify(reply)}`)
+      log.warn(`approve ${reviewId}: unexpected reply`, JSON.stringify(reply))
     } catch (err) {
-      log.warn(`approve ${reviewId}: ${err instanceof Error ? err.message : String(err)}`)
+      log.warn(`approve ${reviewId} failed (${errorCode(err)})`, err instanceof Error ? err.message : String(err))
     }
     return 'unavailable'
   }

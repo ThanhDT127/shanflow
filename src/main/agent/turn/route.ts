@@ -14,6 +14,7 @@ import { CompactionRouter } from './compaction-router'
 import { ResultRouter, type ResultDeps } from './result-router'
 import type { ThinkingBlock } from './thinking-accumulator'
 import { StreamEventRouter } from './stream-event-router'
+import { FrameBlocks } from './frame-blocks'
 import { recordThinking } from '../../transcript/thinking-sidecar'
 import { WorktreeMoves } from './worktree-moves'
 import { steerFolded } from './steer-registry'
@@ -41,6 +42,7 @@ export interface RouterDeps extends ResultDeps {
 
 export class MessageRouter {
   private live = true
+  private readonly liveFor = (ofTask: boolean): boolean => this.live || (ofTask && !this.deps.generations.hasPendingTurns())
   private readonly droppedTypes = new Set<string>()
   private readonly droppedSubtypes = new Set<string>()
 
@@ -53,6 +55,7 @@ export class MessageRouter {
   private readonly stream: StreamEventRouter
   private readonly moves: WorktreeMoves
   private readonly work = new TurnWorkMeter()
+  private readonly blocks = new FrameBlocks()
   private agentSessionId = ''
   private readonly systemRoutes = new Map<string, (msg: SdkMessage) => void>([
     ['init', (m) => this.onInit(m)],
@@ -68,8 +71,7 @@ export class MessageRouter {
       deps.sessionId,
       (id) => deps.params.subAgentDroppedTokens?.(id) ?? 0,
       (wake) => {
-        deps.generations.noteWake(wake)
-        this.work.woke()
+        if (deps.generations.noteWake(wake)) this.work.woke()
       }
     )
     this.notes = new NoteMapper(deps.emit, deps.sessionId, () => deps.generations.currentTurnId())
@@ -178,7 +180,7 @@ export class MessageRouter {
     const sub = (msg as { subtype?: string }).subtype ?? ''
     const own = this.systemRoutes.get(sub)
     if (own) return own(msg)
-    if (this.tasks.routeSystem(msg, this.live)) return
+    if (this.tasks.routeSystem(msg, this.liveFor(true))) return
     if (this.facts.routeSystem(sub, msg, this.live)) return
     if (sub === 'model_refusal_fallback') {
       logRefusalFallback(this.sessionId, msg)
@@ -196,6 +198,7 @@ export class MessageRouter {
   }
 
   private onStatus(msg: SdkMessage): void {
+    if ((msg as { status?: unknown }).status) this.deps.generations.markHeadTaken()
     this.facts.onStatus(msg, this.live)
     this.compaction.onStatus(msg, this.live)
   }
@@ -223,19 +226,17 @@ export class MessageRouter {
     rlog.info(
       `[${this.sessionId.slice(0, 8)}] auto-denied ${m.tool_name}${m.agent_id ? ` (subagent ${m.agent_id})` : ''} type=${m.decision_reason_type ?? '?'}`
     )
-    if (this.live) this.deps.emit({ type: 'permission.autodenied', sessionId: this.sessionId, denial: autoDenial(m) })
+    if (this.liveFor(!!m.agent_id)) this.deps.emit({ type: 'permission.autodenied', sessionId: this.sessionId, denial: autoDenial(m) })
   }
 
   private handleAssistant(msg: SdkMessage): void {
     const parentId = (msg as { parent_tool_use_id?: string | null }).parent_tool_use_id ?? undefined
     this.recordUsage(msg, parentId)
-    const streamedThinking = parentId ? 0 : this.settleTopLevelFrame(msg)
-    const uuid = (msg as { uuid?: string }).uuid ?? ''
-    let thinkingOrdinal = 0
-    for (const block of msg.message?.content ?? []) {
+    const banked = parentId ? [] : this.settleTopLevelFrame(msg)
+    for (const { block, itemId, note, streamed } of this.blocks.read(msg, banked)) {
       if (block.type === 'text' && typeof block.text === 'string') this.settleText(block.text, parentId, msg.error)
-      if (block.type === 'thinking' && typeof block.thinking === 'string')
-        this.settleThinkingBlock(block.thinking, parentId, uuid, thinkingOrdinal++ < streamedThinking)
+      if (note) this.settleNote(block.thinking ?? '', parentId, itemId, streamed)
+      else if (block.type === 'thinking') this.settleThinkingBlock(block.thinking ?? '', parentId, itemId, streamed)
       if (block.type === 'tool_use') this.settleToolUse(block as ToolUseBlock, parentId)
     }
   }
@@ -251,46 +252,44 @@ export class MessageRouter {
 
   private settleText(text: string, parentId: string | undefined, error: string | undefined): void {
     if (!parentId) this.deps.generations.setLastAssistantText(text)
-    else if (text.trim() && this.live) this.tasks.emitSubAgentText(parentId, text, error)
+    else if (text.trim() && this.liveFor(!!parentId)) this.tasks.emitSubAgentText(parentId, text, error)
   }
 
   private settleToolUse(use: ToolUseBlock, parentId: string | undefined): void {
     if (!parentId) this.moves.observeToolUse(use.id, use.name)
-    if (!this.live) return
+    if (!this.liveFor(!!parentId)) return
     this.tasks.observeToolUse(use.id, use.input, parentId)
     this.deps.actions.onToolUse(use, parentId)
   }
 
   private settleThinkingBlock(text: string, parentId: string | undefined, itemId: string, streamed: boolean): void {
-    if (streamed || !text.trim() || !this.live) return
+    if (streamed || !text.trim() || !this.liveFor(!!parentId)) return
     const { sessionId } = this
     const turnId = this.deps.generations.currentTurnId()
     this.deps.emit({ type: 'thinking', sessionId, turnId, text, itemId, ...(parentId ? { parentId } : {}) })
   }
 
-  private settleTopLevelFrame(msg: SdkMessage): number {
-    if (msg.message?.content?.length) this.deps.generations.markHeadProduced()
-    const blocks = this.stream.settleThinking()
-    this.persistThinking((msg.message as { id?: string } | undefined)?.id, blocks)
-    return blocks.length
+  private settleNote(text: string, parentId: string | undefined, itemId: string, streamed: boolean): void {
+    if (parentId) this.settleText(text, parentId, undefined)
+    else if (!streamed) this.stream.showWhole(text, itemId)
   }
 
-  private persistThinking(messageId: string | undefined, blocks: ThinkingBlock[]): void {
-    if (!messageId) return
-    blocks.forEach((b, ordinal) =>
-      recordThinking(this.agentSessionId, { messageId, thinkingOrdinal: ordinal, text: b.text, ms: b.ms })
-    )
+  private settleTopLevelFrame(msg: SdkMessage): ThinkingBlock[] {
+    if (msg.message?.content?.length) this.deps.generations.markHeadProduced()
+    const blocks = this.stream.settleThinking()
+    for (const { ordinal, text, ms } of blocks) recordThinking(this.agentSessionId, { messageId: msg.message?.id ?? '', thinkingOrdinal: ordinal, text, ms })
+    return blocks
   }
 
   private handleUser(msg: SdkMessage): void {
     const content = msg.message?.content
     if (!Array.isArray(content)) return
-    const toolUseResult = (msg as { tool_use_result?: unknown }).tool_use_result
+    const { tool_use_result: toolUseResult, parent_tool_use_id: parent } = msg as { tool_use_result?: unknown; parent_tool_use_id?: string | null }
     for (const block of content) {
       if (block.type !== 'tool_result') continue
       const result = block as ToolResultBlock
       this.moves.onToolResult(result.tool_use_id, result.is_error, toolUseResult)
-      this.tasks.forgetToolUse(result.tool_use_id)
+      this.tasks.onToolResult(result.tool_use_id, toolUseResult, this.live && !parent)
       this.deps.actions.onToolResult(result, toolUseResult)
     }
   }

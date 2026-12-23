@@ -11,7 +11,8 @@ export function BoardItemReply({ item }: { item: BoardItem }) {
   const draft = useBoardItemDraft(draftKey)
   const to = item.status === 'blocked' ? item.blockedBy : draft?.seen.blockedBy
   const there = useBoard((s) => to?.kind === 'session' && s.sessions.some((x) => x.id === to.sessionId))
-  if (!there || to?.kind !== 'session') return null
+  if (!there || to?.kind !== 'session' || (item.hold && !draft)) return null
+  const over = item.hold ? 'board-item.hold.cantSend' : item.status === 'blocked' ? undefined : 'board-item.reply.notBlocked'
   return (
     <BoardItemAsk
       item={item}
@@ -19,7 +20,7 @@ export function BoardItemReply({ item }: { item: BoardItem }) {
       open={t('board-item.reply.open')}
       ask={t('board-item.reply.field', { name: to.name })}
       send={t('board-item.reply.send')}
-      over={item.status === 'blocked' ? undefined : t('board-item.reply.notBlocked')}
+      over={over && t(over)}
       command={(text, seen) => ({ op: 'reply', itemNumber: item.number, text, to: seen.blockedBy!, reason: seen.blockedReason })}
     />
   )

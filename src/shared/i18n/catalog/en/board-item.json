@@ -17,6 +17,8 @@
   "reply.send": "Send",
   "reply.notBlocked": "This isn’t blocked any more, so there’s nothing to reply to.",
   "reply.blockedAgain": "The item was blocked again while you were writing. Read the new reason, then send.",
+  "hold.back": "Back to {status}",
+  "hold.cantSend": "It’s on hold now. Take it off hold to send this.",
   "showAll": "Show all {count}",
   "outputs.title": "Outputs",
   "output.file": "File",
@@ -58,5 +60,7 @@
   "history.changed.added": "Added a description",
   "history.before": "Before",
   "history.before.title": "Title before",
-  "history.before.description": "Description before"
+  "history.before.description": "Description before",
+  "history.hold.put": "Put it on hold",
+  "history.hold.taken": "Took it off hold"
 }

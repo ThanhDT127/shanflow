@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { createInterface } from 'readline'
 import type { Readable, Writable } from 'stream'
+import { LineReader } from '../../platform/line-reader'
 import { logger } from '../../platform/logger'
 
 export interface HelperChild {
@@ -73,7 +73,7 @@ export class HelperRpc {
     child.on('exit', (code) => this.retire(child, `The input helper exited (code ${code})`))
     child.stdin.on('error', (err: Error) => log.warn('helper stdin', err.message))
     child.stderr.on('data', (d: Buffer) => log.warn(d.toString().trim()))
-    createInterface({ input: child.stdout }).on('line', (line) => this.onLine(child, line))
+    new LineReader(child.stdout).on('line', (line) => this.onLine(child, line))
     return child
   }
 

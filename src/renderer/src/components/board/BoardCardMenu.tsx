@@ -60,6 +60,14 @@ function StatusMenu({ item, pos, onClose }: { item: BoardItem; pos: MenuPos; onC
       >
         {t('board.cardMenu.blocked')}
       </button>
+      <button
+        onClick={() => {
+          onClose()
+          s().setBoardForm({ kind: 'hold', itemNumber: item.number, at: pos })
+        }}
+      >
+        {t('board.cardMenu.onHold')}
+      </button>
     </RailSubMenu>
   )
 }
@@ -122,17 +130,23 @@ function OpenItems({ board, item, pos, onClose, children }: BoardCardMenuProps &
     s().setBoardForm({ kind, itemNumber: item.number, at: pos })
   }
   const mine = item.holder?.kind === 'user'
+  const edit = <button onClick={() => form('edit')}>{t('board.cardMenu.edit')}</button>
+  const act = (op: 'take' | 'give_up' | 'take_off_hold'): void => {
+    onClose()
+    void s().actOnBoard({ op, itemNumber: item.number })
+  }
+  if (item.hold)
+    return (
+      <>
+        {edit}
+        <button onClick={() => act('take_off_hold')}>{t('board.cardMenu.offHold')}</button>
+        {children}
+      </>
+    )
   return (
     <>
-      <button onClick={() => form('edit')}>{t('board.cardMenu.edit')}</button>
-      <button
-        onClick={() => {
-          onClose()
-          void s().actOnBoard({ op: mine ? 'give_up' : 'take', itemNumber: item.number })
-        }}
-      >
-        {t(mine ? 'board.cardMenu.giveUp' : 'board.cardMenu.take')}
-      </button>
+      {edit}
+      <button onClick={() => act(mine ? 'give_up' : 'take')}>{t(mine ? 'board.cardMenu.giveUp' : 'board.cardMenu.take')}</button>
       <AssignMenu item={item} onClose={onClose} />
       {children}
       <StatusMenu item={item} pos={pos} onClose={onClose} />

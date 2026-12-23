@@ -43,6 +43,7 @@ export function settingsHandlers(
       if ('autoCompactCeiling' in settings) ctx.manager.engine.autoCompactCeilingChanged()
       if ('autoCompactIdle' in settings) ctx.manager.engine.reArmAllAutoCompact()
       if ('language' in settings) ctx.locales.languageSaved()
+      if ('updateAutomatically' in settings) ctx.updates.automaticChanged()
       ctx.reconcileLocalHistory()
       return next
     },

@@ -189,7 +189,7 @@ export class MessageDelivery {
         this.host.mirrorPrompt(sessionId, prompt, [msg.sendId, clientMsgId])
         return 'steered'
       } catch (e) {
-        dlog.warn(`[${sessionId.slice(0, 8)}] steer delivery failed (${e instanceof Error ? e.message : e})`)
+        dlog.warn(`[${sessionId.slice(0, 8)}] steer delivery failed`, e instanceof Error ? e.message : e)
         if (!this.origins.take(sessionId, clientMsgId)) return 'queued'
         if (this.host.liveRun(sessionId)) {
           this.queue.restoreInbound(sessionId, msg)

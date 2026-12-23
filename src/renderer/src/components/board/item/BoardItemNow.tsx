@@ -8,14 +8,15 @@ import { useLive } from '../BoardCard'
 import { BoardProse } from '../BoardProse'
 import { BoardStatusMark } from '../marks/BoardStatusMark'
 import { boardItemMark, type BoardMark } from '../marks/board-mark'
-import { boardItemNow, type BoardNow } from './board-item-facts'
+import { boardItemNow, boardNowKey, type BoardNow } from './board-item-facts'
+import { BoardItemHold } from './BoardItemHold'
 import { BoardItemNotes } from './BoardItemNote'
 import { BoardItemQuotes } from './BoardItemQuote'
 import { BoardItemReply } from './BoardItemReply'
 import { BoardItemReview } from './BoardItemReview'
 import { BoardItemSession } from './BoardItemSession'
 
-const GROUND: Partial<Record<BoardNow['is'], string>> = { waiting: ' bdi-rev', blocked: ' bdi-stop' }
+const GROUND: Partial<Record<BoardNow['is'], string>> = { waiting: ' bdi-rev', blocked: ' bdi-stop', on_hold: ' bdi-stop' }
 
 interface NowLineProps {
   mark: BoardMark
@@ -76,18 +77,20 @@ function StageWords({ item, stageName, now }: { item: BoardItem; stageName: stri
 function OpenNow({ board, item, now }: { board: Board; item: BoardItem; now: number }) {
   const t = useT()
   const live = useLive(item.holder) === 'run'
-  const { is, who } = boardItemNow(board, item)
+  const { is, who, since, why } = boardItemNow(board, item)
+  const under = item.hold ? boardItemNow(board, { ...item, hold: undefined }) : { is, who }
   const stageName = boardStageName(board, item.stageId)
-  const word = t(is === 'waiting' ? 'board.card.waiting' : `board.status.${is}`)
+  const word = t(boardNowKey(is))
   return (
     <>
       <section className={`bdi-now${GROUND[is] ?? ''}`} aria-label={`${stageName} · ${word}`}>
-        <NowLine mark={boardItemMark(board, item)} live={live} who={who} since={item.statusAt} now={now}>
+        <NowLine mark={boardItemMark(board, item)} live={live} who={who} since={since} now={now}>
           <b>{stageName}</b> · {word}
         </NowLine>
-        {is === 'blocked' && item.blockedReason && <BoardProse className="bdi-why" text={item.blockedReason} />}
+        {why && <BoardProse className="bdi-why" text={why} />}
+        {item.hold && <BoardItemHold item={item} was={under.is} />}
         <BoardItemReply item={item} />
-        {is === 'waiting' && <BoardItemReview item={item} tell={who?.kind === 'session' ? who.name : undefined} />}
+        {under.is === 'waiting' && <BoardItemReview item={item} tell={under.who?.kind === 'session' ? under.who.name : undefined} />}
       </section>
       <StageWords item={item} stageName={stageName} now={now} />
     </>

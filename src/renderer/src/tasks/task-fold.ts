@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { SessionTask, TaskEvent, WfLogLine, WorkflowPlan } from '@shared/protocol'
+import { outlivesTurn } from './task-owner'
 import { isTaskInterruptible, isTaskLive } from './task-status'
 
 export type TaskMap = Record<string, SessionTask>
@@ -120,12 +121,14 @@ export function markTaskStopped(tasks: TaskMap | undefined, taskId: string, at: 
   return { ...tasks, [taskId]: { ...t, ...stoppedByUser(at) } }
 }
 
-const endsWithTurn = (t: SessionTask): boolean => !t.isBackgrounded && isTaskInterruptible(t)
+const endsWithTurn = (t: SessionTask, tasks: SessionTask[]): boolean => isTaskInterruptible(t) && !outlivesTurn(t, tasks)
 
 export function stopTasksOnInterrupt(tasks: TaskMap | undefined, at: number): TaskMap | undefined {
-  if (!tasks || !Object.values(tasks).some(endsWithTurn)) return undefined
+  const all = Object.values(tasks ?? {})
+  const ended = new Set(all.filter((t) => endsWithTurn(t, all)))
+  if (!tasks || !ended.size) return undefined
   const stop = stoppedByUser(at)
-  return Object.fromEntries(Object.entries(tasks).map(([id, t]) => [id, endsWithTurn(t) ? { ...t, ...stop } : t]))
+  return Object.fromEntries(Object.entries(tasks).map(([id, t]) => [id, ended.has(t) ? { ...t, ...stop } : t]))
 }
 
 export function findTask(tasks: TaskMap | undefined, ref: string): SessionTask | undefined {

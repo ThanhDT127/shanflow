@@ -225,6 +225,9 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.bd-card.held .bd-ct {
+  color: var(--text-2);
+}
 .bd-c2 {
   display: flex;
   align-items: center;
@@ -312,6 +315,7 @@
 }
 .bd-c3.need {
   color: var(--need);
+  white-space: normal;
 }
 
 .bd-live {
@@ -844,6 +848,11 @@ button.bd-lst:focus-visible {
 .bd-form .bad {
   margin-top: 4px;
   color: var(--danger-ink);
+}
+.bd-form .go {
+  margin: 8px 0 0;
+  color: var(--text-2);
+  text-wrap: pretty;
 }
 .bd-form .row {
   display: flex;

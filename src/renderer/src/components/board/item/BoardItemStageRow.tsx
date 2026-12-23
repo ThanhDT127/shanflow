@@ -72,7 +72,7 @@ export function BoardItemStageRow({ board, item, row, now }: { board: Board; ite
           {state === 'done' && record.approvedBy && <Approved by={record.approvedBy} />}
         </span>
         <span className="bdi-end">
-          {!item.closed && <BoardItemStageMenu item={item} row={row} />}
+          {!item.closed && (current || !item.hold) && <BoardItemStageMenu item={item} row={row} />}
           {state === 'done' && <Age record={record} now={now} />}
         </span>
       </div>

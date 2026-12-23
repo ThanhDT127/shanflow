@@ -8,6 +8,7 @@ import { useEffortLevel } from '../../components/agents/useEffortLevel'
 import { effortTarget, taskLive, type TaskSessionData } from '../../tasks/task-view'
 import { TaskDetailView, type TaskDetailActs } from '../../components/agents/TaskDetailView'
 import { TasksRoster } from '../../components/agents/TasksRoster'
+import { stopTasksWith } from '../../tasks/stop-tasks'
 import { rosterItems } from '../../tasks/roster-view'
 import { pressed } from '../toolKeys'
 import { openStack, type TasksWindowAction, type TasksWindowState } from './tasksWindowState'
@@ -25,11 +26,13 @@ function windowActs(
     onDrill: (taskId) => dispatch({ kind: 'drill', taskId }),
     onBack: stack.length > 1 ? () => dispatch({ kind: 'back' }) : undefined,
     onRedirect: (task) => void window.api.toMainWindow({ kind: 'redirect', sessionId, taskId: task.taskId }),
-    onStop: (taskIds) => {
-      log('window.stopTask', { taskIds })
-      for (const id of taskIds) void window.api.stopTask(sessionId, id).catch(logFailedCall('stopTask'))
-      dispatch({ kind: 'stopped', taskIds, at: Date.now() })
-    },
+    onStop: stopTasksWith(async (...args) => {
+      const [taskId] = args
+      log('window.stopTask', { taskId })
+      const left = await window.api.stopTask(sessionId, ...args).catch(logFailedCall('stopTask'))
+      if (!left) dispatch({ kind: 'stopped', taskIds: [taskId], at: Date.now() })
+      return left
+    }),
     onOutputFile: (path) => void window.api.openFileViewer({ path }),
     readOutput: (taskId) => window.api.getTaskOutput(sessionId, taskId).catch(() => null)
   }

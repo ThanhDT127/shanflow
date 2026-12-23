@@ -70,7 +70,10 @@ ports.turnNotices = electronTurnNotices(showSession)
 ports.planUsage.recall(ports.planUsageCache?.get()?.usage.modelScoped ?? [])
 const nearLimit = wireNearLimit(ports, emit, ports.planUsage)
 const { analytics, growth } = wireAnalytics(ports, emit)
-const updates = wireUpdates(ports.machine, emit, analytics, (manifest) => ports.codexEngine?.releaseManifest?.(manifest))
+const updates = wireUpdates(ports.machine, emit, analytics, {
+  automatic: () => ports.settings.getSettings().updateAutomatically !== false,
+  onManifest: (manifest) => ports.codexEngine?.releaseManifest?.(manifest)
+})
 const signedIn = signedInOnce(analytics)
 const claudeSignedIn = claudeSignInCounter(analytics, signedIn, { login: claudeLogin, account: claudeAccount })
 

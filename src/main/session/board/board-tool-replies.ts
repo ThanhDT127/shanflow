@@ -4,7 +4,7 @@ import type { Board, BoardCommand } from '@shared/protocol'
 import { boardActorName, boardItemByNumber, boardItemReviewer, boardStageName, sameName } from '@shared/board/board-read'
 import { applyBoardTool, boardStageIdOf, type BoardCaller } from './board-tool-call'
 import type { FINISH_SHAPE, REVIEW_SHAPE, UPDATE_SHAPE } from './board-tool-defs'
-import { BOARD_STATUS_WORDS } from './board-tool-text'
+import { BOARD_STATUS_WORDS, boardStatusUnderHold } from './board-tool-text'
 import { BOARD_TEXT_FIELDS, boardUserTextReplaced } from './board-user-text'
 
 type UpdateArgs = z.infer<z.ZodObject<typeof UPDATE_SHAPE>>
@@ -81,6 +81,10 @@ function updateCommand(board: Board, a: ChangeArgs): BoardCommand {
       return { op: 'give_up', itemNumber }
     case 'status':
       return { op: 'set_status', itemNumber, status: a.status ?? 'in_progress', reason: a.reason }
+    case 'put_on_hold':
+      return { op: 'put_on_hold', itemNumber, reason: a.reason }
+    case 'take_off_hold':
+      return { op: 'take_off_hold', itemNumber }
     case 'note':
       return { op: 'note', itemNumber, outputs: a.outputs ?? [], stageId: stageArg(board, a.stage) }
     case 'remove_output':
@@ -88,6 +92,12 @@ function updateCommand(board: Board, a: ChangeArgs): BoardCommand {
     case 'skip':
       return { op: 'skip', itemNumber, stageId: boardStageIdOf(board, a.stage ?? ''), reason: a.reason ?? '' }
   }
+}
+
+function statusSet({ number, op, status = 'in_progress', reason }: ChangeArgs): string {
+  const is = op === 'put_on_hold' ? 'on_hold' : status
+  const why = is === 'on_hold' || is === 'blocked' ? reason?.trim() : undefined
+  return `#${number} is ${BOARD_STATUS_WORDS[is]}${why ? `: ${quote(why)}` : ''}.`
 }
 
 function updateDone(a: ChangeArgs, before: Board, board: Board): string {
@@ -98,7 +108,10 @@ function updateDone(a: ChangeArgs, before: Board, board: Board): string {
     case 'give_up':
       return `You no longer hold #${n}.`
     case 'status':
-      return `#${n} is ${BOARD_STATUS_WORDS[a.status ?? 'in_progress']}${a.status === 'blocked' && a.reason ? `: ${quote(a.reason)}` : ''}.`
+    case 'put_on_hold':
+      return statusSet(a)
+    case 'take_off_hold':
+      return `Took #${n} off hold.\nIt is ${boardStatusUnderHold(boardItemByNumber(board, n)!)}`
     case 'note':
       return `Noted ${plural(a.outputs?.length ?? 0, 'output')} on #${n} in ${boardStageName(board, stageArg(board, a.stage) ?? boardItemByNumber(board, n)?.stageId ?? '')}.`
     case 'remove_output':

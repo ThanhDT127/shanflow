@@ -256,7 +256,7 @@ export class CodexSupervisor {
     live.rpc.close(new Error(`codex app-server exited (code ${status.code}, signal ${status.signal})`))
     if (this.live === live) this.live = undefined
     if (this.handle?.generation === live.generation) this.handle = undefined
-    if (!live.stopRequested) this.crashes.record(status.code, status.signal, stderrNote(live.server.stderrTail()))
+    if (!live.stopRequested) this.crashes.record(status.code, status.signal, stderrNote(live.server.stderrTail()), live.phase === 'startup')
     const crashed = live.stopRequested ? {} : ({ crashed: true } as const)
     const exit: ServerExit = { generation: live.generation, code: status.code, signal: status.signal, phase: live.phase, ...crashed }
     for (const listener of [...this.exitListeners]) listener(exit)

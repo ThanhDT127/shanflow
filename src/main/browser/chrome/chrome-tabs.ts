@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { PermissionMode } from '@shared/protocol'
 import type { ChromeTabEvent, ProfileLink, SiteAnswer, SiteAsk } from '../../ports'
 import { raceSignal, withTimeout } from '../abort'
 import { browserError, browserNote, clip } from '../errors'
@@ -21,7 +22,7 @@ export interface ChromeTabsDeps {
   link: ProfileLink
   askSite(sessionId: string, ask: SiteAsk, signal: AbortSignal): Promise<SiteAnswer>
   titleOf(sessionId: string): string
-  opensSites(sessionId: string): boolean
+  modeOf(sessionId: string): PermissionMode | undefined
 }
 
 export interface TabOp {
@@ -50,10 +51,11 @@ export class ChromeTabs {
   private readonly loads = new Map<number, () => void>()
   private readonly pointers = new TabPointers()
   private readonly owner = new PageOwner()
-  public readonly grants = new SiteGrants()
+  public readonly grants: SiteGrants
   public readonly network = new ChromeNetwork()
 
   public constructor(private readonly deps: ChromeTabsDeps) {
+    this.grants = new SiteGrants(deps.modeOf)
     deps.link.onTabEvent((event) => this.tabEvent(event))
     deps.link.onDropped(() => this.dropAll())
   }
@@ -175,7 +177,7 @@ export class ChromeTabs {
 
   private async access(sessionId: string, url: string, { tool, signal, own }: { tool: string; signal: AbortSignal; own: boolean }): Promise<boolean> {
     const host = webHost(url)
-    if (this.grants.covers(sessionId, host, own && this.deps.opensSites(sessionId), own)) return true
+    if (this.grants.covers(sessionId, host, own)) return true
     this.grants.answered(sessionId, host, await this.deps.askSite(sessionId, { tool, host, url }, signal))
     return false
   }

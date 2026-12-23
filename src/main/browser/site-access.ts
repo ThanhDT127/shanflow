@@ -15,6 +15,7 @@ interface Grants {
   opened: Set<string>
   denied: Set<string>
   opens: boolean
+  bypass: boolean
 }
 
 const NONE_SAVED: Pick<SavedSites, 'has'> = { has: () => false }
@@ -25,6 +26,11 @@ export class SiteAccess {
   public constructor(private readonly saved: Pick<SavedSites, 'has'> = NONE_SAVED) {}
 
   public allows(sessionId: string, host: string, own: boolean): boolean {
+    const grants = this.bySession.get(sessionId)
+    return this.granted(sessionId, host, own) || (!!grants?.bypass && !grants.denied.has(host))
+  }
+
+  public granted(sessionId: string, host: string, own: boolean): boolean {
     if (this.saved.has(sessionId, host)) return true
     const grants = this.bySession.get(sessionId)
     if (!grants) return false
@@ -58,12 +64,12 @@ export class SiteAccess {
     return this.bySession.get(sessionId)?.denied.has(host) ?? false
   }
 
-  public setOpensSites(sessionId: string, opens: boolean): void {
-    this.of(sessionId).opens = opens
+  public setOpensSites(sessionId: string, opens: boolean, bypass = false): void {
+    Object.assign(this.of(sessionId), { opens, bypass })
   }
 
   public follows(sessionId: string, host: string): boolean {
-    return this.allows(sessionId, host, true) || this.openItself(sessionId, host)
+    return this.openItself(sessionId, host) || this.allows(sessionId, host, true)
   }
 
   public endTurn(sessionId: string): void {
@@ -78,6 +84,7 @@ export class SiteAccess {
     grants.opened.clear()
     grants.denied.clear()
     grants.opens = false
+    grants.bypass = false
   }
 
   public revoke(sessionId: string): void {
@@ -93,7 +100,8 @@ export class SiteAccess {
         session: new Set(),
         opened: new Set(),
         denied: new Set(),
-        opens: false
+        opens: false,
+        bypass: false
       }
       this.bySession.set(sessionId, grants)
     }

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useState } from 'react'
 import type { BoardHistoryLine, BoardItem } from '@shared/protocol'
+import { boardHoldLine } from '@shared/board/board-hold'
 import { useBoardHost } from '../board-host'
 import { useT } from '../../../i18n'
 import { relTime } from '../../lib/rel-time'
@@ -28,22 +29,24 @@ function useItemHistory(item: BoardItem): BoardHistoryLine[] {
   return lines
 }
 
+function Said({ line }: { line: BoardHistoryLine }) {
+  const t = useT()
+  const who = useActorName()(line.actor)
+  if (line.was) return <BoardItemEditLine who={who} was={line.was} />
+  const hold = boardHoldLine(line)
+  const did = hold ? t(`board-item.history.hold.${hold}`) : line.action
+  return <span>{`${who} · ${did}${hold && line.detail ? `: ${line.detail}` : ''}`}</span>
+}
+
 function HistoryLines({ lines, now }: { lines: readonly BoardHistoryLine[]; now: number }) {
-  const nameOf = useActorName()
   const [rows, showAll] = useFirst(lines, SHOWN)
   return (
     <>
       <div className="bdi-hlines">
         {rows.map((line, i) => (
-          <div key={`${line.at}-${lines.length - i}`} className="bdi-h" data-tip={line.detail}>
+          <div key={`${line.at}-${lines.length - i}`} className="bdi-h" data-tip={boardHoldLine(line) ? undefined : line.detail}>
             <span className="bdi-t">{relTime(line.at, now)}</span>
-            {line.was ? (
-              <BoardItemEditLine who={nameOf(line.actor)} was={line.was} />
-            ) : (
-              <span>
-                {nameOf(line.actor)} · {line.action}
-              </span>
-            )}
+            <Said line={line} />
           </div>
         ))}
       </div>

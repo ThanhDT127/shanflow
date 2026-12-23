@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ModelId } from '@shared/protocol'
 import { logger } from '../platform/logger'
+import { errorCode } from './errors'
 import { closeEphemeral, userMcpOff } from './cross-agent'
 import type { CodexModelCatalog } from './models'
 import { clampEffort, threadConfig } from './options'
@@ -62,10 +63,10 @@ export class CodexSessionTitles {
       const effort = clampEffort('low', model ? catalog.effortsFor(ask.model) : undefined)
       turnId = (await rpc.request('turn/start', { threadId: thread.id, input, effort })).turn.id
       const answer = await reply.done.within(TITLE_WAIT_MS, null)
-      if (answer === null) log.info(`[${ask.sessionId.slice(0, 8)}] no session title: ${reply.why ?? `no reply in ${TITLE_WAIT_MS / 1000}s`}`)
+      if (answer === null) log.info(`[${ask.sessionId.slice(0, 8)}] no session title: ${reply.why ?? `no reply in ${TITLE_WAIT_MS / 1000}s`}`, reply.detail ?? '')
       return cleanTitle(answer)
     } catch (err) {
-      log.info(`[${ask.sessionId.slice(0, 8)}] session title failed: ${err instanceof Error ? err.message : String(err)}`)
+      log.info(`[${ask.sessionId.slice(0, 8)}] session title failed (${errorCode(err)})`, err instanceof Error ? err.message : String(err))
       return null
     } finally {
       reply.settle(null)
@@ -82,7 +83,7 @@ export class CodexSessionTitles {
   public async name(threadId: string, title: string): Promise<void> {
     const rpc = await this.deps.rpc()
     await rpc.request('thread/name/set', { threadId, name: title }).catch((err: unknown) => {
-      log.info(`thread/name/set ${threadId} failed: ${err instanceof Error ? err.message : String(err)}`)
+      log.info(`thread/name/set ${threadId} failed (${errorCode(err)})`, err instanceof Error ? err.message : String(err))
     })
   }
 }
@@ -97,6 +98,7 @@ export function cleanTitle(text: string | null): string | null {
 class TitleReply implements ThreadListener {
   public readonly done = new Deferred<string | null>()
   public why: string | undefined
+  public detail: string | undefined
   public ended = false
   private answer: string | null = null
   private settled = false
@@ -106,7 +108,8 @@ class TitleReply implements ThreadListener {
     else if (n.method === 'turn/completed') {
       this.ended = true
       const { status, error } = n.params.turn
-      if (status !== 'completed') this.why = `turn ${status}${error ? `: ${error.message}` : ''}`
+      if (status !== 'completed') this.why = `turn ${status}`
+      this.detail = error?.message
       this.settle(status === 'completed' ? this.answer : null)
     }
   }

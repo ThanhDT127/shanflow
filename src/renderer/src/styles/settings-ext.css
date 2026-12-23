@@ -66,7 +66,7 @@
   flex: 1;
   min-width: 0;
 }
-.sx-pane :is(.sx-tbar, .sx-k, .sx-head) .btn,
+.sx-pane :is(.sx-tbar, .sx-k, .sx-head, .sx-gh) .btn,
 .sx-pane .sx-i .btn.sx-more {
   margin-top: 0;
   flex: none;
@@ -137,6 +137,13 @@
 .sx-gh-r {
   margin-left: auto;
   color: var(--text-3);
+}
+.sx-gh:has(.ext-stores) {
+  align-items: center;
+  margin-bottom: var(--sp-2);
+}
+.sx-gh:has(.ext-stores) .sx-gh-r {
+  display: flex;
 }
 .sx-box {
   border: 1px solid var(--border);

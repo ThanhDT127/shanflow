@@ -49,6 +49,8 @@ export function GeneralPanel() {
   const setSuggestNextSteps = useStore((s) => s.setSuggestNextSteps)
   const autoContinueAtReset = useStore((s) => s.autoContinueAtReset)
   const setAutoContinueAtReset = useStore((s) => s.setAutoContinueAtReset)
+  const updateAutomatically = useStore((s) => s.updateAutomatically)
+  const setUpdateAutomatically = useStore((s) => s.setUpdateAutomatically)
 
   const write = <T,>(key: string, value: T, apply: (v: T) => void): void => {
     log('write', { scope: 'app', key, value })
@@ -230,6 +232,14 @@ export function GeneralPanel() {
           ariaLabel={t('settings.general.notifyEnd.label')}
           on={notifyOnTurnEnd}
           onChange={(v) => write('notifyOnTurnEnd', v, setNotifyOnTurnEnd)}
+        />
+      </SettingRow>
+
+      <SettingRow label={t('settings.general.autoUpdate.label')} teach={t('settings.general.autoUpdate.teach')}>
+        <Switch
+          ariaLabel={t('settings.general.autoUpdate.label')}
+          on={updateAutomatically}
+          onChange={(v) => write('updateAutomatically', v, setUpdateAutomatically)}
         />
       </SettingRow>
 

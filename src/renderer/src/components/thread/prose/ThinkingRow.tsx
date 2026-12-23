@@ -60,7 +60,7 @@ export function ThinkingRow({ item }: { item: ThinkingLine }) {
     <div ref={m.rowRef} className={ribbonClass(m, open, expandable)}>
       <div
         className={`act-h${expandable ? ' expandable' : ''}`}
-        onClick={expandable ? toggle : undefined}
+        onClick={expandable || item.streaming ? toggle : undefined}
       >
         <ThinkingSentence label={label} alive={m.alive} />
         <ThinkingEye />

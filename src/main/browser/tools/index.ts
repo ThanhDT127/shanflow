@@ -85,7 +85,7 @@ async function callTool(port: BrowserPort, deps: BrowserToolDeps, call: ToolCall
     reply = { text: failure.message, error: failure.errorClass }
   }
   const text = [reply.text, ...port.agent.notes(call.origin)].filter(Boolean).join('\n')
-  return { ...reply, text: withFooter(text, tabContext(port.agent.pages(call.origin))) }
+  return { ...reply, text: withFooter(text, tabContext(port.agent.pages(call.origin, deps.modeOf(call.origin) === 'bypass'))) }
 }
 
 async function runTool(port: BrowserPort, deps: BrowserToolDeps, call: ToolCall): Promise<ToolOutput> {

@@ -48,7 +48,7 @@ export type SdkMessage = {
   subtype?: string
   session_id?: string
   event?: SdkStreamEvent
-  message?: { content?: FrameContentBlock[] }
+  message?: { id?: string; content?: FrameContentBlock[] }
   commands?: SdkSlashCommand[]
   error?: string
 }

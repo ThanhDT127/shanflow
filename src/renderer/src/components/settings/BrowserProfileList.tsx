@@ -6,6 +6,8 @@ import { useStore } from '../../store'
 import { Button } from '../controls'
 import { onEscape } from '../lib/overlay/escape'
 import { profileName } from '../lib/profile-name'
+import { storesToAdd } from '../lib/stores-to-add'
+import { ExtensionStoreButtons } from '../browser/ExtensionStoreButtons'
 import { RenameInput } from '../sidebar/RenameInput'
 import { InfoDot } from './controls'
 import { ExtGroup } from './ext/ExtParts'
@@ -17,9 +19,11 @@ type Editing = { draft: string; tries: number }
 
 export function BrowserProfileList({ status }: { status: ChromeExtensionStatus }) {
   const t = useT()
+  const add = storesToAdd(status)
   return (
     <div className="sx-pane">
       <ExtGroup
+        right={add.length > 0 && <ExtensionStoreButtons only={add} />}
         heading={
           <>
             <b>{t('settings.browser.ext.label')}</b>

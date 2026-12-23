@@ -91,6 +91,10 @@ export class RunRegistry {
     return this.runs.size === 0 && this.unsettled.size === 0 && this.stopFlows.size === 0 && this.ledger.openOutside([]).length === 0
   }
 
+  public running(threadId: string): boolean {
+    return this.runs.has(threadId)
+  }
+
   public busy(threadId: string): boolean {
     const resumed = [...this.resuming.values()].includes(threadId)
     return resumed || this.runs.has(threadId) || this.stopFlows.has(threadId) || this.ledger.openIn([threadId]).length > 0
