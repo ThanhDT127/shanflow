@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { GitCommit } from './changes'
+import type { BoardWindowPush } from './board'
 import type { BrowserMarksAct } from './browser-annotate'
 import type { BrowserWindowPush } from './browser-window'
 import type { TasksWindowPush } from './tasks-window'
 import type { TerminalItemRef, TerminalWindowPush } from './terminal-window'
 
-export type ToolWindowTool = 'files' | 'changes' | 'terminal' | 'browser' | 'tasks'
+export type ToolWindowTool = 'files' | 'changes' | 'terminal' | 'browser' | 'tasks' | 'board'
 
 export type Placement = 'popover' | 'float' | 'dock' | 'full' | 'window'
 
@@ -30,12 +31,19 @@ export type ToolAct =
   | { kind: 'redirect'; sessionId: string; taskId: string }
   | { kind: 'tasks-open'; sessionId: string; stack: string[] }
   | { kind: 'stop-turn'; sessionId: string }
-  | { kind: 'open-settings'; projectId: string; section: 'browserproj' }
+  | { kind: 'open-settings'; projectId: string; section: 'browserproj' | 'boardproj' }
+  | { kind: 'open-session'; sessionId: string }
   | { kind: 'file-commit'; path: string; commit: GitCommit }
+  | { kind: 'project-change'; projectId: string; change: ProjectChange }
+
+export type ProjectChange = { commit: GitCommit } | { branch: string }
 
 export type ToolWindowsEvent =
   | { type: 'toolWindows.changed'; windows: ToolWindowState[]; placed?: ToolPlaced }
   | { type: 'toolWindows.act'; act: ToolAct }
+  | { type: 'toolWindows.viewers'; open: ViewerWindow[] }
+
+export type ViewerWindow = Extract<ToolWindowTool, 'files' | 'changes'>
 
 export interface ToolPlaced {
   tool: ToolWindowTool
@@ -48,6 +56,7 @@ export type ToolPush =
   | TerminalWindowPush
   | BrowserWindowPush
   | TasksWindowPush
+  | BoardWindowPush
 
 export interface ToolWindowsApi {
   placeTool(tool: ToolWindowTool, scope: ToolScope, placement: Placement): Promise<PlaceToolResult>

@@ -30,23 +30,27 @@ export function terminalExecSpec(platform: NodeJS.Platform, path: string): Termi
   return { cmd: 'x-terminal-emulator', args: [`--working-directory=${path}`] }
 }
 
+function launchRoots(ctx: HandlerContext): string[] {
+  return ctx.projectStore.listProjects().flatMap((p) => [p.path, ...ctx.manager.worktrees.listForProject(p.id).map((w) => w.path)])
+}
+
 export function osHandlers(
   ctx: HandlerContext
-): HandlersFor<'openInEditor' | 'showInFinder' | 'showInTerminal' | 'openInBrowser' | 'getAccount' | 'setKeepAwake'> {
+): HandlersFor<'openInEditor' | 'showInFinder' | 'showInTerminal' | 'openInBrowser' | 'getAccount' | 'setKeepAwake' | 'setShownSession'> {
   const keepAwake = new KeepAwake()
   return {
     openInEditor: async (path: string) => {
-      if (!underAllowedRoot(path, ctx.projectStore.listProjects().map((p) => p.path))) return
+      if (!underAllowedRoot(path, launchRoots(ctx))) return
       await openUnlessRunnable(path, () => shell.openPath(path))
     },
     showInFinder: async (path: string) => {
-      if (!underAllowedRoot(path, ctx.projectStore.listProjects().map((p) => p.path))) return
+      if (!underAllowedRoot(path, launchRoots(ctx))) return
       const st = await stat(path).catch(() => null)
       if (st?.isFile()) shell.showItemInFolder(path)
       else await openUnlessRunnable(path, () => shell.openPath(path))
     },
     showInTerminal: async (path: string) => {
-      if (!underAllowedRoot(path, ctx.projectStore.listProjects().map((p) => p.path))) return
+      if (!underAllowedRoot(path, launchRoots(ctx))) return
       const { cmd, args, options } = terminalExecSpec(process.platform, path)
       await new Promise<void>((res) => {
         execFile(cmd, args, options ?? {}, (err) => {
@@ -56,10 +60,11 @@ export function osHandlers(
       })
     },
     openInBrowser: async (path: string) => {
-      if (!underAllowedRoot(path, ctx.projectStore.listProjects().map((p) => p.path))) return
+      if (!underAllowedRoot(path, launchRoots(ctx))) return
       await openUnlessRunnable(path, () => shell.openExternal(pathToFileURL(path).href))
     },
     getAccount: () => ctx.detectAccount(),
-    setKeepAwake: async (on: boolean) => keepAwake.set(on)
+    setKeepAwake: async (on: boolean) => keepAwake.set(on),
+    setShownSession: (sessionId: string | null) => ctx.shownSession.set(sessionId)
   }
 }

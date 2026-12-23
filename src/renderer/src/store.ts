@@ -65,6 +65,9 @@ import { bindBrowserStore } from './components/browser/state/bound'
 import { overlayAbove } from './store/surface-ladder'
 import { createDetailsSlice } from './store/slices/details'
 import { createSchedulesSlice } from './store/slices/schedules'
+import { createBoardSlice } from './store/slices/board'
+import { createRequestsSlice } from './store/slices/requests'
+import { createBoardSurfaceSlice } from './store/slices/board-surface'
 import { createPlacementsSlice } from './store/slices/placements'
 import { createToolWindowsSlice } from './store/slices/tool-windows'
 import { createThreadSnapSlice } from './store/slices/thread-snap'
@@ -72,17 +75,7 @@ import { carryFoldDefault } from './store/fold-carry'
 import { seedStatuses } from './store/session-status'
 import { intakeEvents } from './store/event-intake'
 
-export type {
-  View,
-  SessionUsage,
-  ThreadItem,
-  ThreadNotice,
-  CompactMeta,
-  SessionTask,
-  WorkflowPlan,
-  WfLogLine,
-  GlancePic
-} from './store/types'
+export type { View, SessionUsage, ThreadItem, ThreadNotice, CompactMeta, SessionTask, WorkflowPlan, WfLogLine, GlancePic } from './store/types'
 export {
   absoluteTime,
   browserOnScreen,
@@ -179,6 +172,9 @@ export const useStore = create<State>((set, get, store) => ({
   ...createBrowserAnnotateSlice(set, get),
   ...createDetailsSlice(set, get, store),
   ...createSchedulesSlice(set, get, store),
+  ...createBoardSlice(set, get, store),
+  ...createRequestsSlice(set, get, store),
+  ...createBoardSurfaceSlice(set, get, store),
   ...createPlacementsSlice(set, get, store),
   ...createToolWindowsSlice(set, get, store),
   ...createThreadSnapSlice(set, get, store),
@@ -235,6 +231,7 @@ export const useStore = create<State>((set, get, store) => ({
     void get().loadWorktrees()
     void get().loadNearLimit().catch(() => {})
     void get().loadSchedules()
+    void get().loadRequests().catch(() => {})
     void get().loadUpdateState()
     void get().loadAnalytics()
 

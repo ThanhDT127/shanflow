@@ -20,6 +20,7 @@ export type ApprovalKind =
   | 'browserSite'
   | 'browserScript'
   | 'browserUpload'
+  | 'browserProfile'
   | 'terminal'
   | 'computerEnable'
   | 'computerApps'
@@ -27,6 +28,7 @@ export type ApprovalKind =
 
 export type DangerKind =
   | 'egress'
+  | 'reads-secrets'
   | 'overwrites-disk'
   | 'runs-downloaded-code'
   | 'deletes-files'
@@ -61,6 +63,7 @@ export interface ApprovalFacts {
   reason?: string
   stdin?: boolean
   files?: FileChange[]
+  fileCount?: number
   grantRoot?: string
   canTurn?: boolean
   canSession?: boolean
@@ -69,6 +72,7 @@ export interface ApprovalFacts {
   access?: RequestedAccess
   mcp?: McpCallFacts
   computer?: ComputerCardFacts
+  browserProfile?: string
 }
 
 export interface PermissionRequest extends ApprovalFacts {
@@ -83,9 +87,15 @@ export interface PermissionRequest extends ApprovalFacts {
   escalationReason?: string
   escalationType?: string
   approvalKind?: ApprovalKind
+  toolUseId?: string
 }
 
+export const permissionRowId = (request: Pick<PermissionRequest, 'id' | 'toolUseId'>): string =>
+  request.toolUseId ? request.toolUseId + ':permission' : request.id
+
 export type PermissionDecision = 'allow-once' | 'allow-turn' | 'allow-session' | 'allow-all-commands' | 'deny' | 'turn-off'
+
+export const isDenyDecision = (d: PermissionDecision): boolean => d === 'deny' || d === 'turn-off'
 
 export type GateCancelReason = 'turn-ended' | 'resolved' | 'expired' | 'replied'
 
@@ -112,10 +122,16 @@ export interface PermissionAutoDenial {
   approvable?: true
 }
 
+export type GateAnswer =
+  | { kind: 'permission'; decision: PermissionDecision }
+  | { kind: 'plan'; decision: PlanDecision }
+  | { kind: 'question'; answers: string[][] | null }
+
 export type PermissionEvent =
   | (BaseEvent & { type: 'plan.updated'; steps: PlanStep[] })
   | (BaseEvent & { type: 'permission.request'; request: PermissionRequest })
   | (BaseEvent & { type: 'permission.autodenied'; denial: PermissionAutoDenial })
   | (BaseEvent & { type: 'plan.decided'; record: PlanRecord })
   | (BaseEvent & { type: 'gate.cancelled'; requestId: string; reason?: GateCancelReason })
+  | (BaseEvent & { type: 'gate.answered'; requestId: string; answer: GateAnswer })
   | (BaseEvent & { type: 'gate.deadline'; requestId: string; at: number })

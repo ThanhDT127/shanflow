@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { StopOptions } from '@shared/protocol'
 import type { AgentRun, SessionStore, UsageCounter } from '../../ports'
 import { engineDims } from '../../analytics/usage-dims'
 import type { CompactionWindowResolver } from '../compact/compaction-window'
@@ -35,7 +36,7 @@ export class StopFlow {
     private readonly seams: TurnSeams
   ) {}
 
-  public async interrupt(sessionId: string, opts?: { unsend?: boolean }): Promise<void> {
+  public async interrupt(sessionId: string, opts?: StopOptions): Promise<void> {
     const { registry, warmPark, idlePark } = this.parts
     idlePark.clearIdleTimer(sessionId)
     const active = registry.liveRun(sessionId)
@@ -44,20 +45,18 @@ export class StopFlow {
     if (!active && !(run.hasBackgroundTasks?.() ?? false) && !(run.hasPendingTurns?.() ?? false)) return
     if (active && opts?.unsend) this.parts.unsend.vouch(sessionId)
     const inFlight = this.stopping.get(run)
-    if (inFlight) {
-      slog.info(`[${sessionId.slice(0, 8)}] interrupt (Stop) joins the one in flight`)
-      return inFlight
-    }
-    slog.info(`[${sessionId.slice(0, 8)}] interrupt (Stop)${opts?.unsend ? ' — unsend vouched' : ''}`)
-    const flow = this.stopRun(sessionId, run, active).finally(() => this.stopping.delete(run))
+    slog.info(`[${sessionId.slice(0, 8)}] interrupt (Stop)${opts?.unsend ? ' — unsend vouched' : ''}${inFlight ? ' joins the one in flight' : ''}`)
+    const flow = inFlight ?? this.stopRun(sessionId, run, active).finally(() => this.stopping.delete(run))
     this.stopping.set(run, flow)
-    return flow
+    await flow
+    if (opts?.endAgents) await run.endBackgroundAgents?.()
   }
 
   public async stopTask(sessionId: string, taskId: string): Promise<void> {
     const run = this.parts.registry.liveRun(sessionId) ?? this.parts.warmPark.parkedRun(sessionId)
     if (!run) return
     slog.info(`[${sessionId.slice(0, 8)}] stopTask(${taskId.slice(0, 8)})`)
+    if (run.stopsTurn?.(taskId)) return this.interrupt(sessionId)
     await bestEffort(slog, `[${sessionId.slice(0, 8)}] stopBackgroundTask (a per-task Stop must never fail)`, () =>
       run.stopBackgroundTask?.(taskId)
     )
@@ -105,8 +104,5 @@ export class StopFlow {
       this.seams.events.publish('steerRecovered', sessionId, recoveredSteer(v))
     }
     if (active || answering) await run.interrupt()
-    await bestEffort(slog, `[${sessionId.slice(0, 8)}] reapBackgroundTasks (a Stop must never fail)`, () =>
-      run.reapBackgroundTasks?.()
-    )
   }
 }

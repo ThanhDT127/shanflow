@@ -15,22 +15,26 @@ async function searchedFolders(cwd: string): Promise<string[]> {
   }
 }
 
-async function skillAt(path: string, entry: string): Promise<EngineSkill | undefined> {
+type Scope = EngineSkill['scope']
+
+async function skillAt(path: string, entry: string, scope: Scope): Promise<EngineSkill | undefined> {
   const text = await readFile(path, 'utf8').catch(() => undefined)
   if (text === undefined || frontmatterField(text, 'description') === undefined) return undefined
   const name = frontmatterField(text, 'name') || entry
-  return { name, description: skillDescription(text), scope: 'repo', path, enabled: true, readOnly: true }
+  return { name, description: skillDescription(text), scope, path, enabled: true, readOnly: true }
 }
 
-async function skillsIn(dir: string): Promise<EngineSkill[]> {
+export async function skillsIn(dir: string, scope: Scope = 'repo'): Promise<EngineSkill[]> {
   const entries = (await readdir(dir).catch((): string[] => [])).sort()
-  const skills = await Promise.all(entries.map((entry) => skillAt(join(dir, entry, 'SKILL.md'), entry)))
+  const skills = await Promise.all(entries.map((entry) => skillAt(join(dir, entry, 'SKILL.md'), entry, scope)))
   return skills.filter((s) => s !== undefined)
 }
 
 export async function workspaceSkills(cwd: string): Promise<EngineSkill[]> {
   const dirs = (await searchedFolders(cwd)).flatMap((folder) => SKILL_ROOTS.map((root) => join(folder, root)))
   const byName = new Map<string, EngineSkill>()
-  for (const skill of (await Promise.all(dirs.map(skillsIn))).flat()) if (!byName.has(skill.name)) byName.set(skill.name, skill)
+  for (const skill of (await Promise.all(dirs.map((dir) => skillsIn(dir)))).flat()) if (!byName.has(skill.name)) byName.set(skill.name, skill)
   return [...byName.values()]
 }
+
+export const agentsSkills = (home: string): Promise<EngineSkill[]> => skillsIn(join(home, '.agents', 'skills'), 'user')

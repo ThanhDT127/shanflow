@@ -2,7 +2,7 @@
 import type { TerminalInfo } from '@shared/protocol'
 import { RenameableName } from '../../lib/RenameableName'
 import { RowTrash } from '../../lib/RowTrash'
-import { RowState, type RowMark } from './RowState'
+import { NameState, RowState, type RowMark } from './RowState'
 import type { ShellState } from './shellState'
 import { exitLabel } from './termHosts'
 import { WorktreeTag } from './WorktreeTag'
@@ -27,6 +27,7 @@ export function TermRow({
 }): React.JSX.Element {
   const t = useT()
   const code = info.exit?.code ?? null
+  const mark = shellMark(state, code)
   return (
     <div
       className={`term-row ${state}${selected ? ' sel' : ''}`}
@@ -39,12 +40,13 @@ export function TermRow({
         if (e.key === 'Enter' || e.key === ' ') onOpen()
       }}
     >
-      <RowState mark={shellMark(state, code)} />
+      <RowState mark={mark} />
       <RenameableName
         name={info.name}
         editTitle={t('files.terminal.rename')}
         onCommit={onRename}
         after={<WorktreeTag name={info.worktree} bare={info.worktree === info.name} />}
+        tail={onRemove && <RowTrash title={state === 'exited' ? t('common.remove') : t('files.terminal.kill.tip')} onRemove={onRemove} />}
       />
       <span className="rt">
         {info.openedByAgent && by && <span className="t-by">{t('files.terminal.by', { engine: by })}</span>}
@@ -52,7 +54,7 @@ export function TermRow({
           <span className="tstate">{code == null ? t('files.terminal.exited') : t('files.terminal.exit', { code: String(code) })}</span>
         )}
       </span>
-      {onRemove && <RowTrash title={state === 'exited' ? t('common.remove') : t('files.terminal.kill.tip')} onRemove={onRemove} />}
+      <NameState mark={mark} />
     </div>
   )
 }

@@ -23,6 +23,7 @@ export function PageNotesChip({ sessionId }: { sessionId: string }): React.JSX.E
   const first = marks[0]
   if (!first) return null
   const { host, path } = addressParts(first.url)
+  const where = first.url.startsWith('file:') ? host.slice(host.lastIndexOf('/') + 1) : host
   return (
     <div className="att-wrap" ref={ref}>
       <span className="att" data-tip={`${host}${path}`}>
@@ -32,7 +33,7 @@ export function PageNotesChip({ sessionId }: { sessionId: string }): React.JSX.E
           <FactDot />
           {marks.length}
         </button>
-        <span className="sub">{host}</span>
+        <span className="sub">{where}</span>
         <button className="ico-btn" data-tip={t('composer.notes.removeAll')} aria-label={t('composer.notes.removeAllLabel')} onClick={() => clearMarks(sessionId)}>
           <XGlyph />
         </button>

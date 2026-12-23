@@ -11,11 +11,12 @@ export function prepareUpdater(
   updater: AppUpdater,
   feedUrl: string,
   config: Record<string, unknown> = {},
+  folder = "",
 ): void {
-  const configPath = join(app.getPath("userData"), "app-update.yml");
+  const configPath = join(app.getPath("userData"), `app-update${folder}.yml`);
   writeFileSync(
     configPath,
-    JSON.stringify({ updaterCacheDirName: `${app.getName()}-updater`, ...config }),
+    JSON.stringify({ updaterCacheDirName: `${app.getName()}-updater${folder}`, ...config }),
   );
   updater.updateConfigPath = configPath;
   updater.setFeedURL({ provider: "generic", url: feedUrl });

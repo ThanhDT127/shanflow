@@ -11,6 +11,7 @@ import { weekdayClock } from '../../schedules/when-words'
 import { trace } from '../../lib/trace'
 import { FactDot } from '../../lib/FactDot'
 import { FindingRow } from '../review/FindingRow'
+import { acceptTermsInClaudeCode } from '../SignInCard'
 import { getT, useT } from '../../../i18n'
 import { richT } from '../../../i18n/rich'
 
@@ -33,8 +34,8 @@ export const ReportTurn = memo(function ReportTurn({ item }: { item: UserItem })
   const rows = item.nest?.kind === 'report' ? item.nest.rows : []
   return (
     <div className="turn report" data-turn-id={item.id}>
-      {rows.map((row) => (
-        <ReportLine key={row.childId} row={row} at={item.at} />
+      {rows.map((row, i) => (
+        <ReportLine key={`${row.childId}-${i}`} row={row} at={item.at} />
       ))}
     </div>
   )
@@ -69,9 +70,11 @@ function ReportLine({ row, at }: { row: ChildReportRow; at: number | undefined }
         <NestUp />
         <span className="act-target">
           {richT(t, 'thread.report.reportedBack', { name: <span className="nm">{row.title}</span> })}
+          {row.sent?.subject && <span className="rp-subj">{row.sent.subject}</span>}
         </span>
         <span className="act-status">
-          <Outcome outcome={row.outcome} engine={row.engine} />
+          <Outcome outcome={row.outcome} engine={row.engine} childId={row.childId} />
+          {row.sent?.needsResponse && <span className="act-stat">{t('thread.report.asksReply')}</span>}
           <OpenFindings n={row.findings?.length ?? 0} />
           {at !== undefined && (
             <time className="act-stat t" dateTime={new Date(at).toISOString()} data-tip={absoluteTime(at)}>
@@ -122,9 +125,9 @@ function ReportBody({ row, onRest }: { row: ChildReportRow; onRest: () => void }
   )
 }
 
-function Outcome({ outcome, engine }: { outcome: ChildOutcome; engine: AgentEngine }) {
+function Outcome({ outcome, engine, childId }: { outcome: ChildOutcome; engine: AgentEngine; childId: string }) {
   const t = useT()
-  const openSettings = useStore((s) => s.openSettings)
+  const openSignIn = useStore((s) => s.openSignIn)
   const name = ENGINE_NAME[engine]
   switch (outcome.kind) {
     case 'finished':
@@ -148,18 +151,22 @@ function Outcome({ outcome, engine }: { outcome: ChildOutcome; engine: AgentEngi
         </OutcomeWord>
       )
     }
-    case 'signed-out':
+    case 'signed-out': {
+      const terms = outcome.reason === 'terms'
+      const said = outcome.reason === 'org-ended' ? t('thread.report.orgSignInEnded') : terms ? t('thread.report.termsChanged') : t('thread.report.signedOut', { name })
+      const fix = terms ? () => acceptTermsInClaudeCode(useStore.getState(), childId) : () => openSignIn('thread', { engine })
       return (
         <span className="rp-out">
           <span>
-            {t('thread.report.signedOut', { name })}
+            {said}
             <FactDot />
-            <button type="button" className="fix" onClick={(e) => { e.stopPropagation(); openSettings(engine) }}>
-              {t('thread.report.signIn')}
+            <button type="button" className="fix" onClick={(e) => { e.stopPropagation(); fix() }}>
+              {terms ? t('thread.signIn.acceptTerms') : t('thread.report.signIn')}
             </button>
           </span>
         </span>
       )
+    }
   }
 }
 

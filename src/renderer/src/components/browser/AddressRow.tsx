@@ -6,15 +6,13 @@ import { addressParts } from './address'
 import { AddressEdit } from './AddressEdit'
 import { AnnotateButton } from './annotate/AnnotateButton'
 import { heldTip } from './heldTip'
-import type { Size } from './hostLayout'
 import { PageMenu } from './PageMenu'
-import { SizeChip } from './PageSize'
 import { keyTip } from '../lib/chords'
 import { useT } from '../../i18n'
 
 let focusedSeq = 0
 
-export function AddressRow({ page, slot }: { page: BrowserPage; slot: Size | null }): React.JSX.Element {
+export function AddressRow({ page }: { page: BrowserPage }): React.JSX.Element {
   const t = useT()
   const navigate = useStore((s) => s.navigateBrowser)
   const seq = useStore((s) => s.browserAddressSeq)
@@ -24,7 +22,6 @@ export function AddressRow({ page, slot }: { page: BrowserPage; slot: Size | nul
     focusedSeq = seq
     setEditing(page.url)
   }, [seq, page.url])
-  const chip = page.viewport && <SizeChip page={page} viewport={page.viewport} slot={slot} />
   return (
     <div className="bw-addr">
       <button className="ico-btn" data-tip={t('common.back')} {...keyTip('browserBack')} aria-label={t('common.back')} disabled={!page.canGoBack} onClick={() => navigate(page.id, 'back')}>
@@ -46,7 +43,7 @@ export function AddressRow({ page, slot }: { page: BrowserPage; slot: Size | nul
         </button>
       )}
       {editing === null ? (
-        <Address url={page.url} chip={chip} zoom={<ZoomChip page={page} />} onEdit={() => setEditing(page.url)} />
+        <Address url={page.url} zoom={<ZoomChip page={page} />} onEdit={() => setEditing(page.url)} />
       ) : (
         <AddressEdit
           page={page}
@@ -64,8 +61,8 @@ export function AddressRow({ page, slot }: { page: BrowserPage; slot: Size | nul
   )
 }
 
-function Address(props: { url: string; chip: React.ReactNode; zoom: React.ReactNode; onEdit: () => void }): React.JSX.Element {
-  const { url, chip, zoom, onEdit } = props
+function Address(props: { url: string; zoom: React.ReactNode; onEdit: () => void }): React.JSX.Element {
+  const { url, zoom, onEdit } = props
   const t = useT()
   const { host, path } = addressParts(url)
   return (
@@ -82,7 +79,6 @@ function Address(props: { url: string; chip: React.ReactNode; zoom: React.ReactN
         <span className="h">{url ? host : t('files.browser.enterAddress')}</span>
         <span className="p">{path}</span>
       </span>
-      {chip}
       {zoom}
     </div>
   )

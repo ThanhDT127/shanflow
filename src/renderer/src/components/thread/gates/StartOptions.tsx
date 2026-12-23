@@ -114,6 +114,7 @@ function FolderRow({ proposal, setup, onChange }: RowProps) {
           {t('thread.start.newWorktreeChoice')}
         </Choice>
       </span>
+      <span className="dc-hint">{t(setup.folder === 'worktree' ? 'thread.start.newWorktreeHint' : 'thread.start.thisFolderHint')}</span>
     </>
   )
 }

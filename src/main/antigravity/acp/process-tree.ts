@@ -7,6 +7,7 @@ const floorToSecond = (ms: number): number => Math.floor(ms / 1000) * 1000
 export class ProcessTree {
   private known: Promise<Set<string>> = Promise.resolve(new Set())
   private since = 0
+  private readonly lent = new Map<number, number>()
 
   public constructor(
     private readonly table: ProcessTable,
@@ -26,12 +27,26 @@ export class ProcessTree {
     return read.then(() => undefined)
   }
 
+  public async spareNew<T>(open: () => Promise<T>): Promise<{ value: T; release: () => void }> {
+    const rows = (): Promise<ProcessRow[]> => this.descendants().catch(() => [])
+    const before = new Set((await rows()).map(rowKey))
+    const value = await open()
+    const fresh = (await rows()).filter((r) => r.ppid === this.rootPid && !before.has(rowKey(r)))
+    for (const r of fresh) this.lent.set(r.pid, (this.lent.get(r.pid) ?? 0) + 1)
+    const release = (r: ProcessRow): void => {
+      const n = (this.lent.get(r.pid) ?? 1) - 1
+      if (n) this.lent.set(r.pid, n)
+      else this.lent.delete(r.pid)
+    }
+    return { value, release: () => fresh.forEach(release) }
+  }
+
   public async survivors(mcpCommands: readonly string[]): Promise<ProcessRow[]> {
     const known = await this.known
     const rows = await this.descendants()
     const spared = new Set<number>()
     for (const row of rows) {
-      if (spared.has(row.ppid) || mcpCommands.some((c) => row.command.includes(c))) spared.add(row.pid)
+      if (this.lent.has(row.pid) || spared.has(row.ppid) || mcpCommands.some((c) => row.command.includes(c))) spared.add(row.pid)
     }
     return rows.filter((r) => !known.has(rowKey(r)) && r.startedAtMs >= this.since && !spared.has(r.pid))
   }

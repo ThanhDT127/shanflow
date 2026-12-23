@@ -212,6 +212,42 @@
   font-size: var(--fs-label);
   color: var(--danger);
 }
+.si-key {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.si-key .si-err {
+  font-size: var(--fs-ui);
+}
+.si-under {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+.si-found {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-2);
+  color: var(--text);
+}
+.si-found svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.si-found span:last-child {
+  margin-left: auto;
+  color: var(--text-2);
+}
+.sheet-actions > .si-link {
+  order: -1;
+  margin-right: auto;
+  font-size: var(--fs-ui);
+}
 .si-fail {
   color: var(--text);
 }

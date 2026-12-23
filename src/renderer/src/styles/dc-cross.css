@@ -47,11 +47,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.dc-cand :is(.pj, .when) {
+.dc-cand :is(.n, .pj, .when) {
   flex: none;
   color: var(--text-3);
   font-size: var(--fs-label);
   white-space: nowrap;
+}
+.dc-cand .n {
+  font-variant-numeric: tabular-nums;
 }
 .dc-cand .when {
   margin-left: auto;

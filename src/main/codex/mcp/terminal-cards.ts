@@ -7,4 +7,8 @@ export const isTerminalCall = (item: McpItem): boolean => app.isTerminalCall(ite
 
 export const terminalCard = (item: McpItem): ActionCard => app.terminalCard(appCall(item))
 
-export const computerCard = (item: McpItem): ActionCard | undefined => (app.isComputerCall(item) ? app.computerCard(appCall(item)) : undefined)
+export function computerCard(item: McpItem): ActionCard | undefined {
+  if (app.isComputerCall(item)) return app.computerCard(appCall(item))
+  if (app.isChromeExtCall(item)) return app.chromeExtCard(appCall(item))
+  return app.isBoardCall(item) ? app.boardCard(appCall(item)) : undefined
+}

@@ -1,20 +1,31 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { appendItem, filterThread, nextId } from '../helpers'
-import type { EventHandlers } from './kit'
+import { mapThread } from '../thread-ops'
+import type { EventHandlers, StoreGet, StoreSet } from './kit'
 import type { ThreadItem } from '../thread-types'
 import { dropScheduleGate } from './schedules'
+import { pendingPermission, pendingQuestion, settledPermission, settledQuestion } from './turn-gate-answers'
 import { trace } from '../../components/lib/trace'
+import { isClaudeEdit } from '../../components/thread/gates/approval-copy'
+import { mergeOverrides } from '@shared/options'
+import { permissionRowId } from '@shared/protocol'
 
 const evlog = trace('event')
 
 export const gateEvents: EventHandlers<
-  'permission.request' | 'permission.autodenied' | 'plan.decided' | 'question.asked' | 'elicitation.asked' | 'gate.cancelled'
+  | 'permission.request'
+  | 'permission.autodenied'
+  | 'plan.decided'
+  | 'question.asked'
+  | 'elicitation.asked'
+  | 'gate.cancelled'
+  | 'gate.answered'
 > = {
   'permission.request': (set, _get, e) => {
     const sid = e.sessionId
     evlog('permission.request', { sid, requestId: e.request.id })
     appendItem(set, sid, {
-      id: e.request.id,
+      id: permissionRowId(e.request),
       role: 'permission',
       request: e.request,
       status: 'pending'
@@ -86,6 +97,23 @@ export const gateEvents: EventHandlers<
       return hit ? { threads: { ...s.threads, [sid]: next } } : s
     })
     dropScheduleGate(set, sid, e.requestId)
+  },
+
+  'gate.answered': (set, get, e) => {
+    const sid = e.sessionId
+    const { answer } = e
+    evlog('gate.answered', { sid, requestId: e.requestId, kind: answer.kind })
+    if (answer.kind === 'permission' && answer.decision === 'allow-session') showAcceptEdits(set, get, sid, e.requestId)
+    const permission = pendingPermission(e.requestId)
+    const question = pendingQuestion(e.requestId)
+    if (answer.kind === 'plan') return set((s) => ({ threads: filterThread(s.threads, sid, (it) => !permission(it)) }))
+    set((s) => ({
+      threads: mapThread(s.threads, sid, (it): ThreadItem => {
+        if (permission(it) && answer.kind === 'permission') return settledPermission(it, answer.decision)
+        if (question(it) && answer.kind === 'question') return settledQuestion(it, answer.answers)
+        return it
+      })
+    }))
   }
 }
 
@@ -104,4 +132,12 @@ export function cancellable(it: ThreadItem, requestId: string): boolean {
     default:
       return false
   }
+}
+
+function showAcceptEdits(set: StoreSet, get: StoreGet, sid: string, requestId: string): void {
+  const card = get().threads[sid]?.find((it) => it.role === 'permission' && it.request.id === requestId)
+  if (card?.role !== 'permission' || !isClaudeEdit(card.request)) return
+  set((s) => ({
+    sessions: s.sessions.map((x) => (x.id === sid ? { ...x, options: mergeOverrides(x.options, { permissionMode: 'acceptEdits' }) } : x))
+  }))
 }

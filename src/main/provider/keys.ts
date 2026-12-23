@@ -11,8 +11,21 @@ export interface SecretCipher {
   decrypt(blob: string): string
 }
 
+interface SavedKey {
+  blob: string
+  end?: string
+}
+
+const SHOWN_END = 4
+const MIN_FOR_END = 20
+
+const UNREADABLE: SavedKey = { blob: '' }
+
+const savedKey = (provider: string, entry: string | SavedKey): [string, SavedKey][] =>
+  typeof entry !== 'string' ? [[provider, entry]] : provider === 'claude' ? [] : [[provider, { blob: entry }]]
+
 export class ProviderKeyStore {
-  private blobs: Record<string, string> | null = null
+  private saved: Record<string, SavedKey> | null = null
 
   public constructor(
     private file: string,
@@ -23,17 +36,22 @@ export class ProviderKeyStore {
     return this.cipher.available()
   }
 
-  private load(): Record<string, string> {
-    if (this.blobs) return this.blobs
+  private load(): Record<string, SavedKey> {
+    if (this.saved) return this.saved
     try {
-      this.blobs = existsSync(this.file)
-        ? (JSON.parse(readFileSync(this.file, 'utf8')) as Record<string, string>)
+      const file = existsSync(this.file)
+        ? (JSON.parse(readFileSync(this.file, 'utf8')) as Record<string, string | SavedKey>)
         : {}
+      this.saved = Object.fromEntries(Object.entries(file).flatMap(([p, k]) => savedKey(p, k)))
     } catch (e) {
-      klog.warn(`unreadable key file (starting empty): ${e instanceof Error ? e.message : e}`)
-      this.blobs = {}
+      klog.warn(`unreadable key file: ${e instanceof Error ? e.name : 'error'}`)
+      this.saved = { claude: UNREADABLE }
     }
-    return this.blobs
+    return this.saved
+  }
+
+  public end(provider: string): string | undefined {
+    return this.load()[provider]?.end
   }
 
   public has(provider: string): boolean {
@@ -41,7 +59,7 @@ export class ProviderKeyStore {
   }
 
   public get(provider: string): string | undefined {
-    const blob = this.load()[provider]
+    const blob = this.load()[provider]?.blob
     if (!blob) return undefined
     try {
       return this.cipher.decrypt(blob)
@@ -52,18 +70,21 @@ export class ProviderKeyStore {
   }
 
   public set(provider: string, key: string): void {
-    const blobs = this.load()
-    blobs[provider] = this.cipher.encrypt(key)
-    atomicWriteSync(this.file, JSON.stringify(blobs))
+    const entry = { blob: this.cipher.encrypt(key), ...(key.length >= MIN_FOR_END ? { end: key.slice(-SHOWN_END) } : {}) }
+    this.write({ ...this.load(), [provider]: entry })
     klog.info(`key stored for ${provider}`)
   }
 
   public clear(provider: string): void {
-    const blobs = this.load()
-    if (!(provider in blobs)) return
-    delete blobs[provider]
-    atomicWriteSync(this.file, JSON.stringify(blobs))
+    const { [provider]: gone, ...rest } = this.load()
+    if (!gone) return
+    this.write(rest)
     klog.info(`key cleared for ${provider}`)
+  }
+
+  private write(next: Record<string, SavedKey>): void {
+    atomicWriteSync(this.file, JSON.stringify(next))
+    this.saved = next
   }
 
   public allSecrets(): string[] {

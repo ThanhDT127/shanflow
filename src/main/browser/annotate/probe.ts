@@ -5,7 +5,7 @@ import type { AxNode } from '../cdp/ax-format'
 import type { Cdp } from '../cdp/lease'
 import type { LayoutMetrics } from '../cdp/frames'
 import { readDetail } from './element-detail'
-import { pickTarget } from './pick-target'
+import { INLINE, pickTarget } from './pick-target'
 
 interface DomNode {
   nodeName: string
@@ -63,7 +63,8 @@ async function probe(cdp: Cdp, x: number, y: number, detail: boolean): Promise<B
   const links = await chainOf(cdp, backendNodeId)
   const doms = await Promise.all(links.map((l) => describe(cdp, l.node, 0)))
   const role = (i: number): string => str(links[i]?.ax?.role?.value)
-  const index = pickTarget(doms.map((d, i) => ({ tag: tagOf(d), role: role(i), ignored: links[i]?.ax?.ignored === true })))
+  const boxed = await Promise.all(doms.map((d, i) => INLINE.has(tagOf(d)) && laidOutAsBox(cdp, links[i]!.node)))
+  const index = pickTarget(doms.map((d, i) => ({ tag: tagOf(d), role: role(i), ignored: links[i]?.ax?.ignored === true, boxed: boxed[i] === true })))
   const chosen = index === null ? undefined : links[index]
   if (!chosen) return null
   const dom = await describe(cdp, chosen.node, 4)
@@ -105,6 +106,22 @@ async function domParent(cdp: Cdp, node: number): Promise<number | undefined> {
     return (await cdp.send<{ node: { backendNodeId: number } }>('DOM.describeNode', { objectId: result.objectId })).node.backendNodeId
   } catch {
     return undefined
+  } finally {
+    void cdp.send('Runtime.releaseObjectGroup', { objectGroup: GROUP }).catch(() => {})
+  }
+}
+
+async function laidOutAsBox(cdp: Cdp, node: number): Promise<boolean> {
+  try {
+    const { object } = await cdp.send<{ object: { objectId?: string } }>('DOM.resolveNode', { backendNodeId: node, objectGroup: GROUP })
+    const { result } = await cdp.send<{ result: { value?: unknown } }>('Runtime.callFunctionOn', {
+      objectId: object.objectId,
+      functionDeclaration: 'function () { return getComputedStyle(this).display }',
+      returnByValue: true
+    })
+    return typeof result.value === 'string' && result.value !== 'inline' && result.value !== 'contents'
+  } catch {
+    return false
   } finally {
     void cdp.send('Runtime.releaseObjectGroup', { objectGroup: GROUP }).catch(() => {})
   }

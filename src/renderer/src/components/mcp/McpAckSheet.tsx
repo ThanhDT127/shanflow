@@ -8,12 +8,14 @@ import { Button } from '../controls'
 
 export function McpAckSheet({
   name,
+  publisher,
   remember,
   onRemember,
   onCancel,
   onInstall
 }: {
   name: string
+  publisher: string
   remember: boolean
   onRemember: (on: boolean) => void
   onCancel: () => void
@@ -32,7 +34,7 @@ export function McpAckSheet({
           </svg>
         </div>
         <h2>{t('settings.mcp.ack.title', { name })}</h2>
-        <p>{richT(t, 'settings.mcp.ack.body', { community: <b>{t('settings.mcp.ack.community')}</b> })}</p>
+        <p>{richT(t, 'settings.mcp.ack.body', { publisher: <b>{publisher}</b> })}</p>
         <label className="mcp-ack-check">
           <input type="checkbox" checked={remember} onChange={(e) => onRemember(e.target.checked)} />
           {t('settings.mcp.ack.remember')}

@@ -52,6 +52,7 @@ export function SendConfirm({ item }: { item: ConfirmItem }) {
         {t('thread.confirm.title', { name: item.targetTitle })}
       </DcHead>
       <SentMessage title={item.title} body={item.body} open={open} onToggle={() => setOpen(!open)} />
+      <div className="dc-note how">{t(item.delivery === 'steer' ? 'thread.confirm.steers' : 'thread.confirm.queues')}</div>
       {!item.checkIn && !item.mentioned && (
         <label
           className="dc-check send-trust"

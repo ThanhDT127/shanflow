@@ -51,9 +51,13 @@ import type { ElicitationSlice } from './slices/elicitation'
 import type { NestingSlice } from './slices/nesting'
 import type { BrowserSlice } from './slices/browser'
 import type { ComputerUseSlice } from './slices/computer-use'
+import type { DictationSlice } from './slices/dictation'
 import type { BrowserOwn } from '../components/browser/state/kit'
 import type { DetailsSlice } from './slices/details'
 import type { SchedulesSlice } from './slices/schedules'
+import type { BoardSlice } from './slices/board'
+import type { RequestsSlice } from './slices/requests'
+import type { BoardSurfaceSlice } from './slices/board-surface'
 import type { PlacementsSlice } from './slices/placements'
 import type { ToolWindowsSlice } from './slices/tool-windows'
 import type { ThreadSnapSlice } from './slices/thread-snap'
@@ -64,6 +68,7 @@ export type {
   PanelFacet,
   GlanceTarget,
   GlancePic,
+  GlanceMessage,
   FilesFile,
   ReviewOpenIntent,
   SettingsTab,
@@ -138,9 +143,13 @@ export interface State
     NestingSlice,
     BrowserSlice,
     ComputerUseSlice,
+    DictationSlice,
     BrowserOwn,
     DetailsSlice,
     SchedulesSlice,
+    BoardSlice,
+    RequestsSlice,
+    BoardSurfaceSlice,
     PlacementsSlice,
     ToolWindowsSlice,
     ThreadSnapSlice {

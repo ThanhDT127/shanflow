@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { stoppedId } from './terminal-notice'
 import type { AgentEvent } from '@shared/protocol'
 import { logger } from '../platform/logger'
 import type { StartTurnParams } from '../ports'
@@ -6,7 +7,7 @@ import type { RequestsHost, SteerHost, SubAgentsHost, SubAgentsPort } from './fe
 import type { LiveNormalizer } from './normalize'
 import type { CodexServerHandle } from './server/supervisor'
 import type { StopHost } from './stop'
-import type { CodexRunDeps } from './turn'
+import type { CodexRunDeps } from './run-deps'
 import type { TurnFrames } from './turn-frames'
 
 export const TERMINAL_WAIT_MS = 5_000
@@ -49,7 +50,7 @@ export interface RunCore {
 const live = (f: RunFlags): boolean => !f.latched && !f.ended && !f.silent
 
 const withAnchor = (e: AgentEvent, anchor: string | undefined): AgentEvent =>
-  e.type === 'turn.interrupted' && anchor !== undefined ? { ...e, checkpointUuid: anchor } : e
+  e.type === 'turn.interrupted' && anchor !== undefined ? { ...e, checkpointUuid: anchor, itemId: stoppedId(anchor) } : e
 
 export function stopHost(core: RunCore, sub: Pick<SubAgentsPort, 'openCards' | 'settleStopped'>): StopHost {
   const { deps, params } = core
@@ -66,8 +67,7 @@ export function stopHost(core: RunCore, sub: Pick<SubAgentsPort, 'openCards' | '
     runThreads: () => core.frames().runThreads(),
     openCards: () => [...core.normalizer().openCards(), ...sub.openCards()],
     unsettledCards: () => core.normalizer().unsettledCards(),
-    partial: () => core.normalizer().streamingPartial(),
-    onInterruptedPartial: (itemId, text) => params.onInterruptedPartial?.(itemId, text),
+    keepPartial: () => core.normalizer().keepPartial(params.onInterruptedPartial),
     server: () => core.server(),
     markUnloaded: (threadId) => deps.loaded.unmark(threadId),
     terminal: () => core.frames().terminal(TERMINAL_WAIT_MS),
@@ -113,7 +113,7 @@ export function steerHost(core: RunCore): SteerHost {
   }
 }
 
-export function subAgentsHost(core: RunCore, stopSubtree: SubAgentsHost['stopSubtree']): SubAgentsHost {
+export function subAgentsHost(core: RunCore, run: Pick<SubAgentsHost, 'stopSubtree' | 'reported'>): SubAgentsHost {
   return {
     sessionId: core.sessionId,
     turnId: core.turnId,
@@ -125,7 +125,7 @@ export function subAgentsHost(core: RunCore, stopSubtree: SubAgentsHost['stopSub
     server: () => core.server(),
     latched: () => core.flags().latched,
     liveChildTurns: () => core.frames().childTurns(),
-    stopSubtree
+    ...run
   }
 }
 

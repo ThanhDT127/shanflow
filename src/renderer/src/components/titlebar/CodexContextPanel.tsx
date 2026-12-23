@@ -3,16 +3,17 @@ import type { ExternalEngine } from '@shared/protocol'
 import { relAgo, useStore, type CompactMeta } from '../../store'
 import type { SessionUsage } from '../../store/usage-types'
 import { planShort } from '../engines/pay-line'
-import { fmtCount, type ContextReadout } from './context-readout'
+import { fmtCount, tokensLabel, type ContextReadout } from './context-readout'
 import { FactDot } from '../lib/FactDot'
 import { EngineCompactControl } from './EngineCompactControl'
+import { compactLine } from '../thread/turn/CompactionDivider'
 import { useT } from '../../i18n'
 import { NODE, withNodes } from '../../i18n/rich'
 
-const compactionTitle = (c: CompactMeta): string =>
+export const compactionTitle = (c: CompactMeta): string =>
   [
     c.preTokens != null && c.postTokens != null ? `${fmtCount(c.preTokens)} → ${fmtCount(c.postTokens)}` : null,
-    c.initiator
+    compactLine(c).word
   ]
     .filter(Boolean)
     .join(' · ')
@@ -75,7 +76,7 @@ export function CodexContextPanel({
           <div className="ctxp-row">
             <span className="k">{t('chrome.ctx.sessionTotal')}</span>
             <span className="v num" data-tip={t('chrome.ctx.inputOutput')}>
-              {t('chrome.ctx.tokens', { n: fmtCount(usage.tokens) })}
+              {tokensLabel(t, usage.tokens)}
               {pay && (
                 <>
                   <FactDot />

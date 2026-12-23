@@ -23,7 +23,7 @@ export function AntigravitySetUpSheet() {
   if (target?.engine !== 'antigravity') return null
   if (target.verify) return <AgyVerifySheet />
   if (!auth) return null
-  return target.signOut ? <AgySignOutSheet auth={auth} /> : <GoogleSetUp auth={auth} />
+  return target.signOut ? <AgySignOutSheet auth={auth} switching={!!target.switching} /> : <GoogleSetUp auth={auth} />
 }
 
 const installCmd = (): string => (isMacPlatform() ? AGY_INSTALL_CMD.posix : AGY_INSTALL_CMD.windows)
@@ -118,7 +118,7 @@ function TerminalBody({ signIn, missing }: { signIn: AgySignIn; missing: boolean
 }
 
 function GoogleActions({ auth, signIn, close }: { auth: EngineAuth; signIn: AgySignIn; close: () => void }) {
-  const checking = useStore((s) => s.engineChecking)
+  const checking = useStore((s) => !!s.engineChecking.antigravity)
   const checkAgain = useCheckAgain('antigravity')
   const { step } = signIn
   const t = useT()

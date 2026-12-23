@@ -8,6 +8,7 @@ import {
   sharedUserDataDir,
   devUserDataDir,
   seedDevStore,
+  usesMockKeychain,
   LEGACY_SHARED_DIRS,
   LEGACY_DEV_DIRS
 } from './flavor'
@@ -26,6 +27,7 @@ process.on('unhandledRejection', (reason) => plog.error('unhandledRejection', re
 const flavor = resolveFlavor(app.isPackaged, __APP_FLAVOR__)
 
 app.setName(productNameFor(flavor))
+if (usesMockKeychain(flavor)) app.commandLine.appendSwitch('use-mock-keychain')
 
 if (!app.commandLine.hasSwitch('user-data-dir')) {
   const appData = app.getPath('appData')
@@ -54,3 +56,4 @@ else if (!app.requestSingleInstanceLock()) app.exit(0)
 
 const applied = loadDotenv(join(app.getPath('userData'), '.env'))
 if (applied.length) console.log(`[bootstrap] .env applied: ${applied.join(', ')}`)
+if (!app.isPackaged && process.env['CCUI_DEBUG_PORT']) app.commandLine.appendSwitch('remote-debugging-port', process.env['CCUI_DEBUG_PORT'])

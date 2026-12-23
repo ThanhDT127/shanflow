@@ -17,6 +17,7 @@ export interface AccountSlice {
   noticeBanners: Record<string, NoticeBanner[]>
   planUsage: PlanUsage | undefined
   setPlanUsage(planUsage: PlanUsage): void
+  refreshPlanUsage(): Promise<void>
   dismissNotice(sessionId: string, key: string): void
 }
 
@@ -27,6 +28,14 @@ export const createAccountSlice: Slice<AccountSlice> = (set) => ({
 
   setPlanUsage: (planUsage) => set({ planUsage }),
 
+  async refreshPlanUsage() {
+    try {
+      const planUsage = await window.api.getPlanUsage()
+      if (planUsage) set({ planUsage })
+    } catch {
+    }
+  },
+
   dismissNotice: (sessionId, key) =>
     set((s) => {
       const list = s.noticeBanners[sessionId]
@@ -36,11 +45,11 @@ export const createAccountSlice: Slice<AccountSlice> = (set) => ({
     })
 })
 
-export const accountEvents: EventHandlers<'rate.limit' | 'plan.usage' | 'auth.status' | 'app.notice'> = {
-  'rate.limit': (_set, _get, e) => {
-    evlog('rate.limit', { status: e.status, limitType: e.limitType })
+export const accountEvents: EventHandlers<'plan.usage' | 'auth.status' | 'app.notice' | 'providers.changed'> = {
+  'providers.changed': (set, _get, e) => {
+    evlog('providers.changed', { refused: e.providers.filter((p) => p.keyRefused).map((p) => p.id) })
+    set({ providers: e.providers })
   },
-
   'plan.usage': (set, _get, e) => set({ planUsage: e.usage }),
 
   'auth.status': (set, _get, e) => {

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { AgentEvent, ModelId } from '@shared/protocol'
+import type { AgentEvent } from '@shared/protocol'
+import type { HelperRun } from '../ports/provider-port'
 import type { SmartRunAdvisor, SmartRunAgentHooks, SmartRunAnalysis, SmartRunContract } from './advisor'
 import type { LiveRun } from './smart-run-types'
 import type { SmartRunStore, SmartRunRecord } from './smart-run-store'
@@ -15,7 +16,7 @@ export interface SmartRunNarrativeHost {
   getRun: (runId: string) => SmartRunRecord | undefined
   updateRun: (runId: string, patch: Parameters<SmartRunStore['update']>[1]) => void
   getProjectPath: (projectId: string) => string | undefined
-  helperModel: () => ModelId
+  helperRun: () => HelperRun | null
   hooks: (run: SmartRunRecord) => SmartRunAgentHooks
   steer: SmartRunAdvisor['steer']
   diagnose: SmartRunAdvisor['diagnose']
@@ -33,7 +34,7 @@ export class SmartRunNarrative {
     const say = openReply(this.host.emit, { projectId: run.projectId, runId }, 'steer')
     const result = await this.host.steer(
       path,
-      this.host.helperModel(),
+      this.host.helperRun(),
       contractOf(run),
       text,
       { live: this.host.isLive(runId), hooks: this.host.hooks(run) },
@@ -60,7 +61,7 @@ export class SmartRunNarrative {
     }
     let streamed = false
     const read = await this.host
-      .diagnose(this.host.helperModel(), contractOf(entry.record), exitCode, entry.tail, (delta) => {
+      .diagnose(this.host.helperRun(), contractOf(entry.record), exitCode, entry.tail, (delta) => {
         streamed = true
         say({ delta })
       })

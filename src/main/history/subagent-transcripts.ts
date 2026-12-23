@@ -3,11 +3,6 @@ import type { HistoryItem, SubAgentMeta } from '@shared/protocol'
 import type { TranscriptFrame } from './transcript-frame'
 import { parseHistory } from './parse-history'
 
-export interface SubAgentSidecar {
-  runs: Record<string, HistoryItem[]>
-  meta: Record<string, SubAgentMeta>
-}
-
 interface MetaAcc {
   model?: string
   tokens: number
@@ -23,7 +18,9 @@ interface SubAgentGroup {
 }
 
 export function parseSubAgentRuns(raw: string): Record<string, HistoryItem[]> {
-  return new SubAgentSidecarParser().parse(raw).runs
+  const parser = new SubAgentSidecarParser()
+  parser.parse(raw)
+  return parser.runs()
 }
 
 export function parseSubAgentMeta(raw: string): Record<string, SubAgentMeta> {
@@ -34,15 +31,22 @@ export class SubAgentSidecarParser {
   private parsed = new Map<string, { key: string; items: HistoryItem[] }>()
   private groups = new Map<string, SubAgentGroup>()
   private seen = new Set<string>()
+  private latest: Record<string, HistoryItem[]> | undefined
 
-  public parse(raw: string): SubAgentSidecar {
+  public parse(raw: string): Record<string, SubAgentMeta> {
     this.groups = new Map()
     this.seen = new Set()
     return this.append(raw)
   }
 
-  public append(raw: string): SubAgentSidecar {
+  public append(raw: string): Record<string, SubAgentMeta> {
     scanInto(this.groups, this.seen, raw)
+    this.latest = undefined
+    return metaOf(this.groups)
+  }
+
+  public runs(): Record<string, HistoryItem[]> {
+    if (this.latest) return this.latest
     const next = new Map<string, { key: string; items: HistoryItem[] }>()
     const runs: Record<string, HistoryItem[]> = {}
     for (const [pid, g] of this.groups) {
@@ -53,7 +57,8 @@ export class SubAgentSidecarParser {
       if (items.length) runs[pid] = items
     }
     this.parsed = next
-    return { runs, meta: metaOf(this.groups) }
+    this.latest = runs
+    return runs
   }
 }
 

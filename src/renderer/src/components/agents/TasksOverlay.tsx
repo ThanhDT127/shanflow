@@ -24,6 +24,12 @@ export function TasksOverlay() {
     if (held) useStore.getState().dismissTool('tasks')
   }, [held])
   if (held || !at) return null
+  if (at === 'full')
+    return (
+      <section className="ladder-dock full bt-full" data-region="panel" aria-label={t('schedules.bg.title')}>
+        <BgTasksSurface />
+      </section>
+    )
   if (at === 'popover')
     return (
       <>

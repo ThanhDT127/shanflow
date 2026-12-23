@@ -1,16 +1,17 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { State } from './types'
 import { asideOpen } from './aside-selectors'
+import { filesFileDocked, tasksOnScreen } from './dock-visibility'
+import { lastTouched } from './last-touched'
 
 export type SurfaceId =
   | 'quitSheet'
   | 'scheduleForm'
   | 'worktreeForm'
-  | 'smartRunSetup'
   | 'smartRunPopup'
-  | 'mcp'
   | 'commandPalette'
   | 'glance'
+  | 'item'
   | 'review'
   | 'filesFile'
   | 'changesOut'
@@ -19,6 +20,7 @@ export type SurfaceId =
   | 'terminalBottom'
   | 'detailsOut'
   | 'tasksOut'
+  | 'boardOut'
   | 'browser'
   | 'magnify'
   | 'settings'
@@ -42,28 +44,42 @@ export const SURFACE_LADDER: readonly SurfaceRung[] = [
   { id: 'quitSheet', isOpen: (s) => s.quitSheet != null, overlay: true },
   { id: 'scheduleForm', isOpen: (s) => s.scheduleForm != null, overlay: true, close: (s) => s.closeScheduleForm() },
   { id: 'worktreeForm', isOpen: (s) => s.wtNaming != null, overlay: true, close: (s) => s.endWorktreeName() },
-  { id: 'mcp', isOpen: (s) => s.mcpOpen, overlay: true, close: (s) => s.closeMcp() },
   { id: 'commandPalette', isOpen: (s) => s.commandPalette, overlay: true, close: (s) => s.closeCommandPalette() },
   { id: 'glance', isOpen: (s) => s.glance != null, overlay: true, close: (s) => s.closeGlance() },
-  { id: 'review', isOpen: onSide((s) => s.reviewDocked), overlay: false, close: (s) => s.closeReview() },
-  { id: 'filesFile', isOpen: onSide((s) => s.filesFile != null && s.filesAt !== 'full'), overlay: false, close: (s) => s.closeFilesFile() },
+  { id: 'item', isOpen: (s) => itemCloser(s) != null, overlay: false, close: (s) => itemCloser(s)!() },
+  { id: 'review', isOpen: onSide((s) => s.reviewDocked), overlay: false, close: (s) => s.hideChanges() },
+  { id: 'filesFile', isOpen: filesFileDocked, overlay: false, close: (s) => s.hideFiles() },
   { id: 'browser', isOpen: (s) => s.browserFull || s.browserFloat, overlay: false, close: (s) => s.closeBrowser() },
   { id: 'magnify', isOpen: (s) => s.magnify != null, overlay: true, close: (s) => s.closeMagnify() },
   { id: 'settings', isOpen: (s) => s.settingsOpen, overlay: true, close: (s) => s.closeSettings() },
   { id: 'focusedConv', isOpen: (s) => s.focusedPeerId != null, overlay: true, close: (s) => s.closeFocusedConv() },
   { id: 'asides', isOpen: asideOpen, overlay: true, close: (s) => s.toggleAsides() },
-  { id: 'agent', isOpen: (s) => s.agentStack.length > 0, overlay: true, close: (s) => s.popAgentTo(s.agentStack.length - 2) },
+  { id: 'agent', isOpen: (s) => s.agentStack.length > 0 && tasksOnScreen(s), overlay: true, close: (s) => s.closeTasks() },
   { id: 'changesOut', isOpen: (s) => s.reviewFull || s.reviewFloat, overlay: false, close: (s) => s.hideChanges() },
   { id: 'filesOut', isOpen: (s) => s.filesAt != null, overlay: false, close: (s) => s.hideFiles() },
   { id: 'terminalOut', isOpen: (s) => s.termAt === 'float' || s.termAt === 'full', overlay: false, close: (s) => s.closeTerminalTool() },
   { id: 'terminalBottom', isOpen: (s) => s.termBottom && focusIn('.term-bottom'), overlay: false, close: (s) => s.closeTerminalTool() },
   { id: 'detailsOut', isOpen: (s) => s.detailsAt === 'float' || s.detailsAt === 'full', overlay: false, close: (s) => s.dismissTool('details') },
-  { id: 'tasksOut', isOpen: (s) => s.tasksAt === 'float', overlay: false, close: (s) => s.closeTasks() },
-  { id: 'smartRunSetup', isOpen: onSide((s) => s.newSmartRunFor != null), overlay: true },
+  { id: 'tasksOut', isOpen: (s) => s.tasksAt === 'float' || s.tasksAt === 'full', overlay: false, close: (s) => s.closeTasks() },
+  { id: 'boardOut', isOpen: (s) => s.boardAt === 'float' || s.boardAt === 'full', overlay: false, close: (s) => s.closeBoard() },
   { id: 'smartRunPopup', isOpen: onSide((s) => s.smartRunPopup != null), overlay: true }
 ]
 
 const focusIn = (sel: string): boolean => document.activeElement?.closest(sel) != null
+
+const ITEM_CLOSERS: Record<string, (s: State) => (() => void) | null> = {
+  changes: (s) => (s.reviewDocked ? s.closeReview : null),
+  files: (s) => (s.filesFile ? s.closeFilesFile : null),
+  tasks: (s) => (s.agentStack.length ? () => s.popAgentTo(s.agentStack.length - 2) : null),
+  asides: (s) => s.closeAsideItem,
+  board: (s) => (s.boardItemOpen !== null ? () => s.openBoardItem(null) : null)
+}
+
+function itemCloser(s: State): (() => void) | null {
+  const at = lastTouched()
+  const tool = at && !at.closest('.lt-slide') ? at.closest<HTMLElement>('.lt-main[data-tool]')?.dataset.tool : undefined
+  return (tool && ITEM_CLOSERS[tool]?.(s)) || null
+}
 
 export function topCmdWSurface(s: State): { id: SurfaceId; close(): void } | null {
   const rung = SURFACE_LADDER.find((r) => r.close && r.isOpen(s))

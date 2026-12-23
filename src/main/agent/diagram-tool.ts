@@ -6,7 +6,7 @@ import { CHECK_MERMAID_ANNOTATIONS, CHECK_MERMAID_CODE, CHECK_MERMAID_DESCRIPTIO
 
 export { checkResultText, checkSafely, type CheckDiagram } from '../diagram-text'
 
-export const CHECK_MERMAID_TOOL = `mcp__${DIAGRAM_SERVER}__check_mermaid`
+export { CHECK_MERMAID_TOOL } from '@shared/tool-kind'
 
 export function createDiagramServer(check: CheckDiagram): McpSdkServerConfigWithInstance {
   return createSdkMcpServer({

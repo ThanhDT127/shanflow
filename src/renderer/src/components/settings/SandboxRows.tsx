@@ -4,9 +4,9 @@ import type { SandboxEdit, SandboxMode, SandboxState } from '@shared/protocol'
 import { useT } from '../../i18n'
 import { useStore } from '../../store'
 import { trace } from '../lib/trace'
-import { SettingRow } from './controls'
-import { Select, Switch } from '../controls'
+import { Segmented, Switch } from '../controls'
 import { opt } from '../../i18n/lazy'
+import { PermBox, PermRow } from './perm/PermParts'
 
 const api = window.api
 const log = trace('settings')
@@ -14,7 +14,7 @@ const log = trace('settings')
 const MODES: { value: SandboxMode; label: string }[] = [
   opt('disabled', 'settings.off'),
   opt('regular', 'settings.on'),
-  opt('auto-allow', 'settings.sandbox.autoAllow')
+  opt('auto-allow', 'settings.perm.sandbox.unasked')
 ]
 
 export function SandboxRows({ projectId }: { projectId: string }) {
@@ -34,27 +34,23 @@ export function SandboxRows({ projectId }: { projectId: string }) {
     api.setSandboxSettings(projectId, e).then(setBox, () => useStore.getState().flashHint(t('settings.sandbox.unsaved'), 4000))
   }
   const on = box.mode !== 'disabled'
-  const note = box.locked ? t('settings.sandbox.locked') : box.mode === 'auto-allow' ? t('settings.sandbox.auto') : undefined
+  const sub = box.locked ? t('settings.sandbox.locked') : box.mode === 'auto-allow' ? t('settings.sandbox.auto') : t('settings.perm.sandbox.sub')
   return (
-    <>
-      <SettingRow label={t('settings.sandbox.label')} teach={t('settings.sandbox.teach')} {...(note ? { consq: note } : {})}>
-        <Select
-          className="cascade-pick"
+    <PermBox>
+      <PermRow title={t('settings.sandbox.label')} sub={sub}>
+        <Segmented
           ariaLabel={t('settings.sandbox.label')}
+          options={MODES.map((o) => ({ ...o, disabled: box.locked }))}
           value={box.mode}
-          disabled={box.locked}
-          options={MODES}
-          onChange={(v) => edit({ mode: v as SandboxMode })}
+          onChange={(v) => edit({ mode: v })}
         />
-      </SettingRow>
+      </PermRow>
       {on && (
-        <SettingRow label={t('settings.sandbox.fallback')} teach={t('settings.sandbox.fallbackTeach')}>
-          <Switch ariaLabel={t('settings.sandbox.fallback')} on={box.fallback} disabled={box.locked} onChange={(v) => edit({ fallback: v })} />
-        </SettingRow>
+        <PermRow title={t('settings.perm.sandbox.fallback')} sub={t('settings.perm.sandbox.fallbackSub')} sep>
+          <Switch ariaLabel={t('settings.perm.sandbox.fallback')} on={box.fallback} disabled={box.locked} onChange={(v) => edit({ fallback: v })} />
+        </PermRow>
       )}
-      {on && box.excluded.length > 0 && (
-        <SettingRow label={t('settings.sandbox.excluded')} teach={t('settings.sandbox.excludedTeach')} consq={box.excluded.join(', ')} />
-      )}
-    </>
+      {on && box.excluded.length > 0 && <PermRow title={t('settings.perm.sandbox.excluded')} sub={box.excluded.join(', ')} sep />}
+    </PermBox>
   )
 }

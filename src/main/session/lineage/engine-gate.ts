@@ -3,7 +3,7 @@ import type { AgentEngine, EngineUnavailableReason, ExternalEngine, PlanUsageBuc
 import { isExternalEngine } from '@shared/engines'
 import { externalEngine, limitFeed, type Ports } from '../../ports'
 
-type EngineGatePorts = Pick<Ports, 'codexEngine' | 'antigravityEngine' | 'planUsageCache'>
+type EngineGatePorts = Pick<Ports, 'codexEngine' | 'antigravityEngine' | 'planUsageCache' | 'providers'>
 
 export class EngineGate {
   public constructor(private readonly ports: EngineGatePorts) {}
@@ -13,6 +13,7 @@ export class EngineGate {
   }
 
   private claude(): EngineUnavailableReason | undefined {
+    if (this.ports.providers?.hasKey('claude')) return undefined
     const usage = this.ports.planUsageCache?.get()?.usage
     const now = Date.now()
     const walled = (b: PlanUsageBucket | null | undefined): boolean =>
@@ -23,11 +24,13 @@ export class EngineGate {
   private async external(engine: ExternalEngine): Promise<EngineUnavailableReason | undefined> {
     const port = externalEngine(this.ports, engine)
     if (!port) return 'missing'
+    const early = engine === 'antigravity' ? limitFeed(this.ports, engine)?.limits() : undefined
+    early?.catch(() => undefined)
     try {
       const { state } = await port.auth()
       if (state === 'missing' || state === 'unsupported' || state === 'cant-start') return 'missing'
       if (state === 'signed-out' || state === 'rejected') return 'signed-out'
-      return (await limitFeed(this.ports, engine)?.limits())?.reached ? 'limit' : undefined
+      return (await (early ?? limitFeed(this.ports, engine)?.limits()))?.reached ? 'limit' : undefined
     } catch {
       return 'missing'
     }

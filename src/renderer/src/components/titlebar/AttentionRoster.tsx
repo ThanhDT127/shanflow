@@ -7,7 +7,7 @@ import type { State } from '../../store/types'
 import type { SessionStatus } from '@shared/protocol'
 import { taskActiveSessions, withActiveTasks } from '../../store/task-active'
 import { useAppPopover } from '../lib/overlay/useAppPopover'
-import { sessionAsk } from '../lib/presence'
+import { sessionAsk, waitsOnYou } from '../lib/presence'
 import { HistoryGlyph } from '../icons'
 import { useNow } from '../lib/useNow'
 import { trace } from '../lib/trace'
@@ -42,7 +42,7 @@ export function AttentionRoster() {
       if (sess.archived || !here.has(sess.projectId)) continue
       const status = withActiveTasks(statuses[sess.id] ?? sess.status, active[sess.id])
       const seen = unseen[sess.id] ?? false
-      if (status === 'awaiting-permission' || status === 'awaiting-input') n.wait++
+      if (waitsOnYou(status)) n.wait++
       else if (status === 'running') n.run++
       else if (status === 'stopped') n.halt++
       rows.push({

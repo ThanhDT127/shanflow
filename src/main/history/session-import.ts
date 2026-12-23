@@ -45,9 +45,11 @@ function sessionsByAgentId(ports: ImportPorts): Map<string, Session> {
   return known
 }
 
+const isAgent = (ports: ImportPorts, id: string): boolean => id.startsWith('agent-') || (ports.transcripts.isWorkflowAgent?.(id) ?? false)
+
 export function importProjectSessions(ports: ImportPorts, project: Project): boolean {
   return batched(ports, () => {
-    const subAgents = ports.sessionStore.listSessions().filter((x) => x.projectId === project.id && x.agentSessionId?.startsWith('agent-'))
+    const subAgents = ports.sessionStore.listSessions().filter((x) => x.projectId === project.id && x.agentSessionId && isAgent(ports, x.agentSessionId))
     for (const s of subAgents) ports.sessionStore.deleteSession(s.id)
     let changed = subAgents.length > 0
     const known = sessionsByAgentId(ports)
@@ -109,7 +111,7 @@ export class ExternalSessionImport {
   private lastBackground = -Infinity
   private interval: ReturnType<typeof setInterval> | undefined
   private unwatch: (() => void) | undefined
-  private readonly following = new Map<string, ReturnType<typeof setTimeout>>()
+  private readonly following = new Map<string, { waiting: Map<string, number>; timer: ReturnType<typeof setTimeout> }>()
 
   public constructor(
     private readonly ports: ImportPorts & Pick<Ports, 'projectStore'>,
@@ -128,28 +130,29 @@ export class ExternalSessionImport {
 
   public unwatchAll(): void {
     this.unwatch?.()
-    for (const timer of this.following.values()) clearTimeout(timer)
+    for (const { timer } of this.following.values()) clearTimeout(timer)
     this.following.clear()
   }
 
   public written(agentSessionId: string, cwd: string): void {
-    if (this.listed(agentSessionId) || this.following.has(agentSessionId)) return
+    if (this.listed(agentSessionId) || [...this.following.values()].some((f) => f.waiting.has(agentSessionId))) return
     const project = this.ports.projectStore.listProjects().find((p) => importRoots(this.ports, p).some((r) => samePath(r.path, cwd)))
-    if (project) this.follow(agentSessionId, project, this.now(), 0)
-    else this.unknownFolder?.(cwd)
+    if (!project) return this.unknownFolder?.(cwd)
+    const follow = this.following.get(project.id)
+    if (follow) follow.waiting.set(agentSessionId, this.now())
+    else this.follow(project, new Map([[agentSessionId, this.now()]]), 0)
   }
 
-  private follow(agentSessionId: string, project: Project, since: number, attempt: number): void {
+  private follow(project: Project, waiting: Map<string, number>, attempt: number): void {
     const delay = RELIST_MS[Math.min(attempt, RELIST_MS.length - 1)]
     const timer = setTimeout(async () => {
-      if (!this.listed(agentSessionId)) await this.project(project, false)
-      if (this.listed(agentSessionId) || this.now() - since >= RELIST_FOR_MS || !this.following.has(agentSessionId)) {
-        this.following.delete(agentSessionId)
-        return
-      }
-      this.follow(agentSessionId, project, since, attempt + 1)
+      if ([...waiting.keys()].some((id) => !this.listed(id))) await this.project(project, false)
+      if (this.following.get(project.id)?.waiting !== waiting) return
+      for (const [id, since] of waiting) if (this.listed(id) || this.now() - since >= RELIST_FOR_MS) waiting.delete(id)
+      if (waiting.size === 0) this.following.delete(project.id)
+      else this.follow(project, waiting, attempt + 1)
     }, delay)
-    this.following.set(agentSessionId, timer)
+    this.following.set(project.id, { waiting, timer })
   }
 
   private listed(agentSessionId: string): boolean {

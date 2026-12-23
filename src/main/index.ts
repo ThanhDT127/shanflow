@@ -3,8 +3,8 @@ import './boot/bootstrap'
 import { app } from 'electron'
 import { join } from 'path'
 import { homedir } from 'os'
-import { type FileContent, sessionRoot } from '@shared/protocol'
 import { SessionManager } from './session/session-manager'
+import { showLostWorktrees } from './session/session-removal'
 import { wireTerminals } from './boot/terminal-wiring'
 import { SmartRunManager } from './smart-run/smart-run-manager'
 import { wireUpdates } from './boot/update-wiring'
@@ -37,18 +37,20 @@ import {
   proposeStdinAnswers,
   steerSmartRun
 } from './agent-adapter'
-import { defaultPorts, toolWindowPorts } from './wiring'
+import { defaultPorts, toolWindowPorts, wireDictation, wirePhone, withPhase3 } from './wiring'
 import { getContextStats } from './stats/context-stats'
 import { getUsageStats } from './stats/usage-stats'
 import { UsageStatsCache } from './stats/usage-stats-cache'
-import { readFileForViewer, resolveWithin } from './file-viewer/file-viewer'
 import { ChangesWatchers } from './changes/changes-watcher'
 import { LocalHistoryCapture, defaultLocalHistoryGit } from './history/local-history'
-import { emit, getMainWindow, hasLiveMainWindow, pushPtyData, reopenMainWindow, showSession, wireMainWindow } from './windows/main-window'
+import { emit, getMainWindow, hasLiveMainWindow, observeForPhone, pushPtyData, reopenMainWindow, shownSession, showSession, wireMainWindow } from './windows/main-window'
 import { wireImages } from './boot/tool-images-wiring'
 import { ToolWindowRegistry } from './windows/tool-windows'
 import { TOOL_WINDOW_SPECS } from './windows/tool-window-specs'
 import { wireSchedules } from './boot/schedule-wiring'
+import { wireBoard } from './boot/board-wiring'
+import { wireRequests } from './boot/request-wiring'
+import { reviewFileReader } from './boot/review-file'
 import { electronTurnNotices } from './platform/turn-notices'
 import { followThemeOnTitleBars } from './windows/window-shared'
 import { installAppMenu, refreshAppMenu } from './menu/install-menu'
@@ -70,7 +72,10 @@ ports.planUsage.recall(ports.planUsageCache?.get()?.usage.modelScoped ?? [])
 const nearLimit = wireNearLimit(ports, emit, ports.planUsage)
 const analytics = wireAnalytics(ports.analytics)
 ports.usage = analytics
-const updates = wireUpdates(ports.machine, emit, analytics, (manifest) => ports.codexEngine?.releaseManifest?.(manifest))
+const updates = wireUpdates(ports.machine, emit, analytics, {
+  automatic: () => ports.settings.getSettings().updateAutomatically !== false,
+  onManifest: (manifest) => ports.codexEngine?.releaseManifest?.(manifest)
+})
 const signedIn = signedInOnce(analytics)
 const claudeSignedIn = claudeSignInCounter(analytics, signedIn, { login: claudeLogin, account: claudeAccount })
 
@@ -84,8 +89,10 @@ const timelineConsumers = new TimelineConsumers({
   resyncCheckpoint: (projectId, files) => void localHistory.resyncCheckpoint(projectId, files)
 })
 
-const sessionEvents = fanOutSessionEvents({ emit, watchRegistry, nearLimit, toolWindows, usage: new UsageEventTap(analytics, ports.sessionStore, signedIn) })
+const requests = wireRequests(ports, emit)
+const sessionEvents = fanOutSessionEvents({ emit, watchRegistry, nearLimit, toolWindows, requests, usage: new UsageEventTap(analytics, ports.sessionStore, signedIn) })
 const agyQuota = limitFeed(ports, 'antigravity')
+if (app.isPackaged) showLostWorktrees(ports)
 const manager: SessionManager = new SessionManager(
   (e) => {
     sessionEvents(e)
@@ -114,7 +121,7 @@ const smartRuns = new SmartRunManager(
       terminalWindow.smartRunEvent(e)
     },
     getProjectPath: (projectId) => ports.projectStore.getProject(projectId)?.path,
-    helperModel: () => ports.settings.getSettings().helperModel,
+    helperRun: () => manager.helperRun(),
     analyze: analyzeSmartRun,
     steer: steerSmartRun,
     proposeAnswers: proposeStdinAnswers,
@@ -131,10 +138,8 @@ ports.folders = {
   },
   projectRemoved: (projectId) => terminalManager.closeIn(projectId)
 }
-
 const usageCache = new UsageStatsCache(join(app.getPath('userData'), 'usage-stats-cache.json'), app.getVersion())
 const quitGate = new QuitGate()
-
 const rendererGone = (): void => {
   terminalManager.detachWhere((projectId) => !terminalWindow.drawsProject(projectId))
   watchRegistry.releaseAll()
@@ -173,23 +178,15 @@ function reconcileLocalHistory(): void {
   for (const p of ports.projectStore.listProjects()) localHistory.start(p.id, p.path)
 }
 
-function readReviewFile(sessionId: string, relPath: string): FileContent {
-  const session = manager.listSessions().find((s) => s.id === sessionId)
-  if (!session) return { kind: 'missing', path: relPath }
-  const abs = resolveWithin(sessionRoot(session), relPath)
-  if (!abs) return { kind: 'missing', path: relPath }
-  return readFileForViewer(abs)
-}
-
-const claudeSignIn = new ClaudeSignInService(() => manager.engine.dropIdle('claude'), probedSignIn)
+const claudeSignIn = new ClaudeSignInService(() => manager.engine.dropIdle('claude'), probedSignIn, () => manager.claudeSignedIn())
 const forgetClaude = (): void => {
   forgetClaudeAccount()
   ports.planUsage.forget()
-  manager.planUsageReader.forget()
+  manager.claudeAccountChanged()
 }
-
 const ctx: HandlerContext = {
   manager,
+  phone: wirePhone({ handlers: withPhase3(() => handlers, () => ctx, emit), emit, observe: observeForPhone, modeOf: (s) => manager.permissionModeOf(s), statusOf: (id) => manager.liveStatus(id), projectOf: (id) => ports.sessionStore.getSession(id)?.projectId, projectOfAgent: (aid) => ports.sessionStore.listSessions().find((s) => s.agentSessionId === aid)?.projectId }),
   sessionStore: ports.sessionStore,
   projectStore: ports.projectStore,
   projectLinkStore: ports.projectLinks!,
@@ -201,6 +198,9 @@ const ctx: HandlerContext = {
   terminalManager,
   smartRuns,
   schedules: schedules.ipc,
+  requests,
+  ...wireBoard({ store: ports.boards!, emit, shownSession, manager, toolWindows }),
+  changes: ports.changes,
   remoteSync: manager.remote,
   updates,
   analytics,
@@ -213,11 +213,13 @@ const ctx: HandlerContext = {
   antigravityEngine: ports.antigravityEngine,
   browser: ports.browser,
   computer: ports.computer,
+  chromeExtension: ports.chromeExtension,
   toolWindows,
+  dictation: wireDictation(emit, (metric) => analytics.count(metric)),
   emit,
   getMainWindow,
-  ...wireImages(),
-  readReviewFile,
+  ...wireImages(ports),
+  readReviewFile: reviewFileReader(manager),
   detectAccount: async () => ({ claude: claudeAccount() }),
   claudeSignIn,
   reconcileLocalHistory,
@@ -226,18 +228,18 @@ const ctx: HandlerContext = {
   preWarmEnabled: process.env.E2E_HEADLESS !== '1',
   ...modelCatalog(ports, {
     claude: () => getSupportedModels(homedir(), ports.planUsage).finally(claudeSignedIn),
-    recheckClaude: () => refreshClaudeCatalog(homedir(), ports.planUsage).finally(claudeSignedIn),
-    providers: () => ports.providers.supportedModelEntries()
+    recheckClaude: (only) => refreshClaudeCatalog(homedir(), ports.planUsage, only).finally(claudeSignedIn)
   }),
   contextStats: (filters) => getContextStats(ports.sessionStore, ports.projectStore, filters),
   usageStats: (filters) =>
-    usageCache.remember(filters, getUsageStats(ports.sessionStore, ports.projectStore, filters, ports.usageTurns)),
+    usageCache.remember(filters, getUsageStats([ports.sessionStore, ports.projectStore], filters, ports.usageTurns, ports.sideChatSpend)),
   cachedUsageStats: (filters) => usageCache.get(filters)
 }
 
 wireEngineEvents(ctx.codexEngine, emit, nearLimit.monitor, manager.projectAdmin)
 wireAccounts(ports, claudeEngineAccount(claudeSignIn, probedSignIn, forgetClaude), nearLimit.monitor, emit)
 ctx.codexEngine.remote.onStatus((status) => emit({ type: 'codex.remote', status }))
+ports.chromeExtension?.onStatus((status) => emit({ type: 'chromeExtension.status', status }))
 ports.antigravityEngine?.sessionRemote?.onStatus((sessionId, status) => emit({ type: 'sync.status', sessionId, status }))
 agyQuota?.onLimits((limits) => emit({ type: 'engine.limits', limits }))
 for (const engine of externalEngines(ports)) {
@@ -245,14 +247,8 @@ for (const engine of externalEngines(ports)) {
   countEngineAuth(engine, analytics, signedIn, engine.engine)
 }
 wireMcpRosterEvents(ports.mcpRosters, emit)
-
 const handlers = allHandlers(ctx)
-
 registerIpcChannels(handlers, (msg, senderId) => terminalWindow.input(msg, senderId), toolWindows)
-
-if (!app.isPackaged && process.env['CCUI_DEBUG_PORT']) {
-  app.commandLine.appendSwitch('remote-debugging-port', process.env['CCUI_DEBUG_PORT'])
-}
 
 const checkUpdates =
   appChannel() === 'dev'

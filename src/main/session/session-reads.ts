@@ -3,7 +3,9 @@ import type { HistoryItem, HistoryPage, Session, SubAgentMeta, TimelineGloss, Us
 import { sessionRoot } from '@shared/protocol'
 import type { Awaitable, HistoryReadOpts, Ports } from '../ports'
 import { mergeNestRecords } from './lineage/nest-records-merge'
+import { markAutoContinued } from './plan/limit-continue-stops'
 import type { AsyncQuestions } from './gates/async-questions'
+import type { EngineWorkflows } from './workflows/engine-workflows'
 import type { CrossAgents } from './cross-agent/cross-agents'
 
 type SessionReadsPorts = Pick<Ports, 'transcripts' | 'timeline' | 'subagents' | 'nestRecords'>
@@ -13,7 +15,10 @@ export class SessionReads {
     private readonly ports: SessionReadsPorts,
     private readonly requireSession: (sessionId: string) => Session,
     private readonly asyncQuestions: Pick<AsyncQuestions, 'seed'>,
-    private readonly crossAgents?: Pick<CrossAgents, 'runsOf' | 'effortOf'>
+    private readonly agents?: {
+      crossAgents: Pick<CrossAgents, 'runsOf' | 'effortOf'>
+      workflows: Pick<EngineWorkflows, 'historyOf' | 'effortOf'>
+    }
   ) {}
 
   public async getHistory(sessionId: string, opts?: HistoryReadOpts): Promise<HistoryPage> {
@@ -23,7 +28,8 @@ export class SessionReads {
     const page = await this.ports.transcripts.getHistory(sessionRoot(session), session.agentSessionId, opts)
     this.asyncQuestions.seed(sessionId, page.items)
     const truncated = !!page.truncatedBytes || !!page.droppedItems
-    return { ...page, items: mergeNestRecords(this.attachGlosses(session.projectId, page.items), records, truncated) }
+    const items = markAutoContinued(this.attachGlosses(session.projectId, page.items), session.autoContinued)
+    return { ...page, items: mergeNestRecords(items, records, truncated) }
   }
 
   private attachGlosses(projectId: string, items: HistoryItem[]): HistoryItem[] {
@@ -45,29 +51,32 @@ export class SessionReads {
 
   public async getSubAgentRuns(sessionId: string): Promise<Record<string, HistoryItem[]>> {
     const session = this.requireSession(sessionId)
-    const cross = this.crossAgents?.runsOf(sessionId) ?? {}
+    const cross = this.agents?.crossAgents.runsOf(sessionId) ?? {}
     if (!session.agentSessionId) return cross
     return { ...(await this.ports.subagents.getRuns(session.agentSessionId)), ...cross }
   }
 
   public getWorkflowAgentHistory(sessionId: string, agentId: string): HistoryItem[] {
     const session = this.requireSession(sessionId)
+    const history = this.agents?.workflows.historyOf(sessionId, agentId)
+    if (history) return history
     if (!session.agentSessionId) return []
     return this.ports.transcripts.getWorkflowAgentHistory(sessionRoot(session), session.agentSessionId, agentId)
   }
 
   public getSubAgentEffort(sessionId: string, agentId: string): string | undefined {
-    const cross = this.crossAgents?.effortOf(agentId)
+    const cross = this.agents?.crossAgents.effortOf(agentId) ?? this.agents?.workflows.effortOf(agentId)
     if (cross) return cross
     const session = this.requireSession(sessionId)
     if (!session.agentSessionId) return undefined
     return this.ports.transcripts.subAgentEffort(sessionRoot(session), session.agentSessionId, agentId)
   }
 
-  public getSubAgentMeta(sessionId: string): Awaitable<Record<string, SubAgentMeta>> {
+  public async getSubAgentMeta(sessionId: string): Promise<Record<string, SubAgentMeta>> {
     const session = this.requireSession(sessionId)
-    if (!session.agentSessionId) return {}
-    return this.ports.subagents.getMeta(session.agentSessionId)
+    const cross = Object.fromEntries(Object.keys(this.agents?.crossAgents.runsOf(sessionId) ?? {}).map((id) => [id, {}]))
+    if (!session.agentSessionId) return cross
+    return { ...(await this.ports.subagents.getMeta(session.agentSessionId)), ...cross }
   }
 
   public async getUsage(sessionId: string): Promise<UsageSnapshot | null> {

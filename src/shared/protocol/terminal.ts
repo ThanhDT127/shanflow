@@ -39,10 +39,23 @@ export interface SmartRunWorktree {
   name: string
 }
 
+export interface SmartRunTyped {
+  steps: string[]
+  type: SmartRunType
+  worktree?: SmartRunWorktree
+  dir?: string
+}
+
+export interface SmartRunFolder {
+  name: string
+  file: string
+}
+
 export interface SmartRunView {
   id: string
   projectId: string
   worktree?: SmartRunWorktree
+  dir?: string
   name: string
   description: string
   type: SmartRunType
@@ -141,10 +154,12 @@ export interface TerminalApi {
 export interface SmartRunApi {
   listSmartRuns(projectId: string): Promise<SmartRunView[]>
   createSmartRun(projectId: string, name: string, description: string, worktree?: SmartRunWorktree): Promise<{ runId: string }>
+  typeSmartRun(projectId: string, typed: SmartRunTyped): Promise<{ runId: string }>
+  smartRunFolders(root: string): Promise<SmartRunFolder[]>
   updateSmartRun(runId: string, patch: SmartRunPatch): Promise<void>
   deleteSmartRun(runId: string): Promise<void>
   reanalyzeSmartRun(runId: string): Promise<void>
-  runSmartRun(runId: string): Promise<void>
+  runSmartRun(runId: string, confirmed?: boolean): Promise<void>
   stopSmartRun(runId: string): Promise<void>
   restartSmartRun(runId: string): Promise<void>
   steerSmartRun(runId: string, text: string): Promise<void>

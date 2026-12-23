@@ -18,6 +18,8 @@ export const terminalBridge: TerminalApi & SmartRunApi = {
 
   listSmartRuns: command('listSmartRuns'),
   createSmartRun: command('createSmartRun'),
+  typeSmartRun: command('typeSmartRun'),
+  smartRunFolders: command('smartRunFolders'),
   updateSmartRun: command('updateSmartRun'),
   deleteSmartRun: command('deleteSmartRun'),
   reanalyzeSmartRun: command('reanalyzeSmartRun'),

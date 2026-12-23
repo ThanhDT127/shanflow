@@ -1,7 +1,25 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { CODEX_CREDENTIALS_REJECTED_MESSAGE, CODEX_LOGIN_EXPIRED_MESSAGE, CODEX_SIGNED_OUT_MESSAGE } from './codex'
+import type { AuthReason } from './protocol'
 
 export const CLAUDE_SIGNED_OUT_TITLE = 'Claude is signed out'
+export const CLAUDE_TERMS_TITLE = 'Claude’s terms have changed'
+export const CLAUDE_ORG_ENDED_TITLE = 'Your organization’s Claude sign-in ended'
+
+export const ANTHROPIC_KEY_REFUSED_TITLE = 'Anthropic turned down the API key'
+export const ANTHROPIC_KEY_MISSING_TITLE = 'This session needs an Anthropic API key'
+export const ANTHROPIC_UNREACHABLE = 'Can’t reach Anthropic — check your connection.'
+export const ANTHROPIC_KEY_OVERRIDDEN =
+  'This session couldn’t use its API key. If a Claude settings file sets ANTHROPIC_AUTH_TOKEN, remove it there and send again.'
+
+const CLAUDE_AUTH_TITLE: Partial<Record<AuthReason, string>> = {
+  'terms': CLAUDE_TERMS_TITLE,
+  'org-ended': CLAUDE_ORG_ENDED_TITLE,
+  'rejected': ANTHROPIC_KEY_REFUSED_TITLE,
+  'no-key': ANTHROPIC_KEY_MISSING_TITLE
+}
+
+export const claudeAuthTitle = (reason: AuthReason | undefined): string =>
+  (reason && CLAUDE_AUTH_TITLE[reason]) ?? CLAUDE_SIGNED_OUT_TITLE
 export const NO_CREDITS_TITLE = 'Your API account is out of credits'
 export const PAST_DUE_TITLE = 'Claude can’t use your subscription'
 
@@ -15,10 +33,10 @@ export const CODEX_SIGN_IN_TITLE: Record<CodexSignInKind, string> = {
   'key': 'Codex turned down the API key'
 }
 
-export function codexSignInKind(message: string, apiKeyLogin: boolean): CodexSignInKind | null {
-  if (message === CODEX_SIGNED_OUT_MESSAGE) return 'signed-out'
-  if (message === CODEX_LOGIN_EXPIRED_MESSAGE) return 'expired'
-  return message === CODEX_CREDENTIALS_REJECTED_MESSAGE && apiKeyLogin ? 'key' : null
+export function codexSignInKind(reason: AuthReason | undefined, apiKeyLogin: boolean): CodexSignInKind | null {
+  if (reason === 'signed-out') return 'signed-out'
+  if (reason === 'expired') return 'expired'
+  return reason === 'rejected' && apiKeyLogin ? 'key' : null
 }
 
 export const AGY_SIGN_IN_TITLE = 'Antigravity is signed out'

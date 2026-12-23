@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "ShanFlow",
+  "version": "1.1.1",
+  "description": "Lets the ShanFlow app's agents use this browser, only in their own tab group.",
+  "homepage_url": "https://shanflow.dev",
+  "minimum_chrome_version": "116",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsaXI3nDag/Yobnbl/LwMhYkbZ1ar+UsXjvFQGaOH+jYwRQFCbJedxDjm35TuPtW2JJYgemY0duZHKN8XDzlFKexWGnI0QrbwY5Q2seXrdESgSSMcjOWfVxxC1FqeG23K4Xau8kae+fNIvh3gxnML+cB+mD+WUoWN3Wlj3J2Wdr9Jp0EzmfndmhzB/UUAN0jtPVwO3lTdsgq3AU7PyON408Gf3CFUZCzTvLLoLeJVb3MzDWRi2qNtnKXmSp2VSINo3ILTIu9LRKU13jXUGoyMwgERawW/IWea5T/HUAEyyN/tznIgtq+UQvkIL9Sli8RakjdJBCEsx866hIlcv9QoYwIDAQAB",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "ShanFlow",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
+  "permissions": [
+    "debugger",
+    "tabs",
+    "tabGroups",
+    "storage",
+    "alarms",
+    "nativeMessaging"
+  ]
+}

@@ -3,5 +3,5 @@ import type { SteerTraits } from '@shared/protocol'
 import type { SteerControl } from './ports'
 
 export function steerTraits(steering: SteerControl): SteerTraits {
-  return { lands: steering.lands, withdrawable: steering.withdraw !== undefined }
+  return { withdrawable: steering.withdraw !== undefined }
 }

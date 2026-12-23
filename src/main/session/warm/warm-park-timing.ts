@@ -3,6 +3,7 @@ import { totalmem } from 'node:os'
 
 export const PARK_TTL_MS = 3_600_000
 export const PARK_LINGER_MS = 5 * 60_000
+export const OLD_LOGIN_RECHECK_MS = 1000
 export const WARM_NOTICE_MS = 15 * 60_000
 export const WARM_MARGIN_MS = 5 * 60_000
 export const EXPIRED_ROSTER_MAX_IDLE_MS = 24 * 3_600_000

@@ -25,7 +25,7 @@ export function ownCard(item: McpItem): ActionCard | undefined {
   const call = appCall(item)
   if (app.isBusWrapUp(call)) return app.wrapUpCard(call)
   if (app.isBusCodeReview(call)) return app.codeReviewCard(call)
-  return app.isBusCrossAgent(call) ? app.crossAgentCard(call) : undefined
+  return app.isBusTask(call) ? app.busTaskCard(call) : undefined
 }
 
 export const busCompletion = (item: McpItem, text: string): ItemCompletion => app.busCompletion(appCall(item), text)

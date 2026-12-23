@@ -13,6 +13,7 @@ export function useClampOverflow(ref: RefObject<HTMLDivElement | null>, body: st
       setOverflows(over)
     }
     if (el.checkVisibility?.({ contentVisibilityAuto: true }) ?? true) measure()
+    if (typeof ResizeObserver === 'undefined') return undefined
     const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()

@@ -1,10 +1,13 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { randomUUID } from 'crypto'
 import { asAgentSessionId, sessionRoot, type AgentEngine, type AgentEvent } from '@shared/protocol'
 import { sessionEngine } from '@shared/engines'
-import type { AppToolServer, Ports, RunCallbacks, TurnCompleteInfo } from '../../ports'
+import type { AgentReport, AppToolServer, ModeInEffect, Ports, RunCallbacks, SubAgentCallbacks, TurnCompleteInfo } from '../../ports'
+import { buildTaskNotification } from '../../transcript'
 import type { CompactionWindowResolver } from '../compact/compaction-window'
 import type { RunRegistry } from '../run-registry'
-import type { CrossAgents } from '../cross-agent/cross-agents'
+import type { EngineWorkflows } from '../workflows/engine-workflows'
+import type { CrossAgentHost, CrossAgents } from '../cross-agent/cross-agents'
 import type { IdleParkController } from '../warm/idle-park'
 import type { WarmParkManager } from '../warm/warm-park'
 import { appToolServers } from './app-tool-servers'
@@ -17,6 +20,7 @@ import { UsageRecorder } from './turn-usage'
 type RunCallbackPorts = Pick<
   Ports,
   | 'browser'
+  | 'claudeSkills'
   | 'computer'
   | 'computerHost'
   | 'diagramValidator'
@@ -37,7 +41,9 @@ export interface RunCallbackParts {
   compaction: CompactionWindowResolver
   idlePark: IdleParkController
   unsend: Pick<StopUnsend, 'settle'>
+  workflows?: Pick<EngineWorkflows, 'start' | 'noteCard'> | undefined
   crossAgents?: Pick<CrossAgents, 'start' | 'noteCard'> | undefined
+  wake?: CrossAgentHost['wake'] | undefined
 }
 
 export class RunCallbackFactory {
@@ -51,7 +57,7 @@ export class RunCallbackFactory {
     private readonly parts: RunCallbackParts
   ) {
     this.usage = new UsageRecorder(ports, (id) => parts.registry.ctx(id)?.predictedReason)
-    this.appTools = appToolServers(seams, ports, config, parts.crossAgents)
+    this.appTools = appToolServers(seams, ports, config, parts)
   }
 
   public forSession(
@@ -90,10 +96,23 @@ export class RunCallbackFactory {
       onAutoCompactAt: (threshold) => compaction.observe(threshold, sessionId),
       onChangePoint: (point) => events.publish('changePoint', sessionId, point),
       onExitPlanModeResolved: (toolUseId, plan) => events.publish('exitPlanResolved', sessionId, toolUseId, plan),
+      onModeInEffect: (report) => this.modeInEffect(sessionId, report),
       onWorktreeMove: (to) => events.publish('worktreeMoved', sessionId, to),
       listSkillNames: (path) => this.ports.files.skillNames(path),
+      onInitSkills: (cwd, names) => this.ports.claudeSkills?.noteInit(cwd, names),
       onRawSdkMessage: (raw) => this.ports.remoteBridge?.tee(sessionId, raw)
     }
+  }
+
+  private agentReported(sessionId: string, report: AgentReport): void {
+    const { taskId, title, status, durationMs } = report
+    this.parts.wake?.(sessionId, buildTaskNotification(report), { taskId, toolUseId: taskId, kind: 'agent', title, status, durationMs })
+  }
+
+  private modeInEffect(sessionId: string, { mode, asked, refused }: ModeInEffect): void {
+    this.ports.settings.saveSessionOptions(sessionId, { permissionMode: mode })
+    this.emit({ type: 'sessions.refreshed' })
+    this.emit({ type: 'note.added', sessionId, note: { id: 'mode-in-effect:' + randomUUID(), kind: 'mode', mode, asked, refused } })
   }
 
   private engineOf(sessionId: string): AgentEngine {
@@ -104,7 +123,10 @@ export class RunCallbackFactory {
   private emit(e: AgentEvent): void {
     if (e.type === 'usage' && this.usage.remember(e)) this.parts.warmPark.reArmAutoCompact(e.sessionId)
     if (e.type === 'question.asked' && e.async) this.seams.gates.asyncQuestions.asked(e.sessionId, e.requestId, e.questions)
-    if (e.type === 'action.started') this.parts.crossAgents?.noteCard(e.sessionId, e.action)
+    if (e.type === 'action.started') {
+      this.parts.crossAgents?.noteCard(e.sessionId, e.action)
+      this.parts.workflows?.noteCard(e.sessionId, e.action)
+    }
     this.seams.emit(e)
     this.seams.events.publish('agentEvent', e)
   }
@@ -136,9 +158,10 @@ export class RunCallbackFactory {
     unsend.settle(sessionId, info)
   }
 
-  private subAgentCallbacks(sessionId: string): Pick<RunCallbacks, 'onSubAgentMessage' | 'subAgentDroppedTokens'> {
+  private subAgentCallbacks(sessionId: string): SubAgentCallbacks {
     const { sessionStore, subagents, transcripts } = this.ports
     return {
+      backgroundAgents: { report: (r) => this.agentReported(sessionId, r), ended: () => this.seams.events.publish('backgroundAgentsEnded', sessionId) },
       onSubAgentMessage: (raw) => {
         const s = sessionStore.getSession(sessionId)
         if (s?.agentSessionId) subagents.record(s.agentSessionId, raw)

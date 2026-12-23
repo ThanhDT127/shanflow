@@ -69,15 +69,21 @@
 .rail-menu .rail-submenu {
   position: absolute;
   left: 100%;
-  top: -5px;
   margin-left: 5px;
   display: none;
   min-width: 150px;
+  max-height: calc(100vh / var(--doc-zoom, 1) - 16px);
+  overflow-y: auto;
   background: var(--card);
   border: 1px solid var(--border-strong);
   border-radius: var(--r-3);
   box-shadow: var(--shadow-3);
   padding: 5px;
+}
+.rail-menu .rail-submenu.to-left {
+  right: 100%;
+  left: auto;
+  margin: 0 5px 0 0;
 }
 .rail-menu .rail-sub:is(:hover, .open) .rail-submenu {
   display: block;

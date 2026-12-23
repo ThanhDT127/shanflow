@@ -7,5 +7,4 @@ export interface BrowserJars {
 
 export interface KeepCookies {
   keeps(projectPath: string): boolean
-  save(projectPath: string, on: boolean): void
 }

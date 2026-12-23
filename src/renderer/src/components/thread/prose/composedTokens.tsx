@@ -7,6 +7,7 @@ import { frefShown } from '../../composer/folder-name'
 import { activateProps, type ActivateEvent } from '../../lib/activate'
 import { splitName } from '../../lib/uniqueSuffix'
 import { useT } from '../../../i18n'
+import { BoardRefBox } from './BoardRefBox'
 
 export function RefBox({ block, onOpen }: { block: ComposerBlock; onOpen?: ((e: ActivateEvent) => void) | undefined }) {
   const t = useT()
@@ -61,5 +62,7 @@ export function composedToken(seg: DocSeg, blocks: ReadonlyMap<string, ComposerB
       const block = blocks.get(seg.id)
       return block ? <RefBox block={block} /> : null
     }
+    case 'board':
+      return <BoardRefBox number={seg.number} title={seg.title} />
   }
 }

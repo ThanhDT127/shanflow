@@ -16,15 +16,12 @@
 .fv-tree-col {
   position: relative;
   flex: none;
+  max-width: calc(100% - 260px);
   display: flex;
   flex-direction: column;
   min-height: 0;
   background: var(--panel);
   border-right: 1px solid var(--border);
-}
-.fv-tree-col > .drag-edge {
-  left: auto;
-  right: -4px;
 }
 .fv-col {
   position: relative;
@@ -73,6 +70,9 @@
   gap: 10px;
   padding: 0 12px 0 10px;
   background: var(--card-2);
+}
+.fv-top-read > .no-drag {
+  align-self: center;
 }
 .fv-split-row > .fv-col:first-child .fv-top-read {
   padding-left: 78px;

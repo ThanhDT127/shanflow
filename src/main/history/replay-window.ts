@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { existsSync } from 'fs'
 import type { HistoryItem, HistoryPage } from '@shared/protocol'
-import { MAX_READ_BYTES, dedupeFrames, readTrailing, transcriptFrames, transcriptPath, warmChain } from '../transcript'
+import { MAX_READ_BYTES, bufferFrames, dedupeFrames, readTrailingBytes, transcriptPath, warmChain, type TrailingBytes } from '../transcript'
 import { loadRewindRoots } from '../transcript/rewind-sidecar'
 import { collectSteps, runYielding } from '../transcript/stream'
 import { loadPlanDecisions } from '../transcript/plan-decision-sidecar'
@@ -24,21 +24,21 @@ export interface ReplayWindowOpts extends ParseHistoryOpts {
 
 const holdsPrompt = (items: HistoryItem[]): boolean => items.some((it) => it.kind === 'user')
 
-const parseWindow = async (raw: string, opts: ParseHistoryOpts): Promise<HistoryItem[]> =>
-  runYielding(replaySteps(dedupeFrames(await runYielding(collectSteps(transcriptFrames(raw)))), opts))
+const parseWindow = async (read: TrailingBytes, opts: ParseHistoryOpts): Promise<HistoryItem[]> =>
+  runYielding(replaySteps(dedupeFrames(await runYielding(collectSteps(bufferFrames(read)))), opts))
 
 export async function readReplayWindow(file: string, opts: ReplayWindowOpts = {}): Promise<HistoryPage> {
   const ceiling = opts.ceilingBytes ?? REPLAY_READ_CEILING_BYTES
   const maxItems = opts.maxItems ?? MAX_HISTORY
   let cap = opts.startBytes ?? MAX_READ_BYTES
-  let read = readTrailing(file, cap)
-  let items = await parseWindow(read.raw, opts)
+  let read = await readTrailingBytes(file, cap)
+  let items = await parseWindow(read, opts)
   const enough = opts.enough ?? ((its: HistoryItem[]) => its.length >= maxItems)
   while (!enough(items) && read.truncatedBytes > 0 && cap < ceiling) {
     const dense = Math.ceil((cap * maxItems * 1.25) / Math.max(items.length, 1))
     cap = Math.min(opts.enough ? cap * 4 : Math.max(cap * 2, dense), ceiling)
-    read = readTrailing(file, cap)
-    items = await parseWindow(read.raw, opts)
+    read = await readTrailingBytes(file, cap)
+    items = await parseWindow(read, opts)
   }
   const droppedItems = Math.max(0, items.length - maxItems)
   return {
@@ -60,7 +60,7 @@ export async function getHistory(
   opts: HistoryReadOpts = {}
 ): Promise<HistoryPage> {
   const file = transcriptPath(projectPath, agentSessionId)
-  if (!existsSync(file)) return { items: [] }
+  if (!existsSync(file)) return { items: [], missing: true }
 
   const deadRoots = loadRewindRoots(agentSessionId)
   if (deadRoots.length) void warmChain(file)

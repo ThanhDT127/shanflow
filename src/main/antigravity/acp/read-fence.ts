@@ -11,7 +11,7 @@ export class ReadFence {
 
   public constructor(
     folders: readonly string[],
-    private readonly toolNames: AgyProfile['toolNames'],
+    protected readonly toolNames: AgyProfile['toolNames'],
     private readonly home: string
   ) {
     this.roots = folders.filter(Boolean).map(real)
@@ -19,8 +19,13 @@ export class ReadFence {
 
   public allows(call: AcpPayload): boolean {
     const kind = kindOf(call, this.toolNames)
-    const line = toolRefOf(call, this.toolNames).args.command_line
-    if (kind === 'execute') return typeof line === 'string' && readOnlyCommand(line, (p) => this.inside(p))
+    if (kind === 'execute') {
+      const raw = (call.rawInput ?? {}) as Record<string, unknown>
+      const cwd = raw.Cwd ?? raw.cwd ?? raw.working_directory ?? '.'
+      if (typeof cwd !== 'string' || !this.inside(cwd)) return false
+      const dir = placed(localPath(cwd), this.roots[0] ?? '', this.home)
+      return this.command(call, dir)
+    }
     const paths = [this.pathOf(call), ...call.locations.map((l) => l.path)].filter(Boolean)
     return (kind === 'read' || kind === 'search') && paths.length > 0 && paths.every((p) => this.inside(p))
   }
@@ -31,10 +36,27 @@ export class ReadFence {
     return typeof path === 'string' ? path : ''
   }
 
-  private inside(path: string): boolean {
-    const at = placed(path, this.roots[0] ?? '', this.home)
+  protected command(call: AcpPayload, cwd: string): boolean {
+    const line = toolRefOf(call, this.toolNames).args.command_line
+    return typeof line === 'string' && readOnlyCommand(line, (p) => this.inside(p, cwd))
+  }
+
+  private inside(path: string, cwd = this.roots[0] ?? ''): boolean {
+    const at = placed(localPath(path), cwd, this.home)
     return this.roots.some((r) => within(r, at))
   }
+}
+
+export function localPath(path: string, platform: NodeJS.Platform = process.platform): string {
+  let p = path
+  if (/^file:\/\//i.test(p)) {
+    try {
+      p = decodeURIComponent(new URL(p).pathname)
+    } catch {
+      return path
+    }
+  }
+  return platform === 'win32' ? p.replace(/^[\\/](?=[A-Za-z]:)/, '') : p
 }
 
 function placed(path: string, cwd: string, home: string): string {

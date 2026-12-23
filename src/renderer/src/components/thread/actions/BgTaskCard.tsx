@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ActionCard, ActionStatus, SupportedModel } from '@shared/protocol'
+import type { ActionCard, SupportedModel } from '@shared/protocol'
 import { CROSS_AGENT_TOOL } from '@shared/tool-kind'
 import { agentEngine } from '../../../tasks/task-engine'
 import { AgentEngineMark, AgentEngineWords } from '../../engines/AgentEngineMark'
@@ -32,10 +32,10 @@ export function BgTaskCard({
   const { card } = item
   const monitor = kind === 'monitor'
   const name = card.subtitle || t('thread.subAgent')
-  const state = cardState(card.status, task)
+  const state = cardState(card, task)
   const running = state === 'running'
   const models = useStore((s) => s.supportedModels)
-  const species = ranOn(card, task, models) ?? speciesLabel(kind, task)
+  const species = ranOn(card, task, models) ?? speciesLabel(kind, task, card)
   const engine = agentEngine(task, card.tool, card.agentType)
   return (
     <button type="button" className={`bgtask ${state}`} onClick={onOpen}>
@@ -72,7 +72,7 @@ function ranOn(card: ActionCard, task: SessionTask | undefined, models: Supporte
   return modelShortLabel(task.model, models)
 }
 
-function speciesLabel(kind: TaskKind, task: SessionTask | undefined): string {
+function speciesLabel(kind: TaskKind, task: SessionTask | undefined, card: ActionCard): string {
   const t = getT()
   switch (kind) {
     case 'monitor':
@@ -84,7 +84,7 @@ function speciesLabel(kind: TaskKind, task: SessionTask | undefined): string {
     case 'workflow':
       return t('thread.bgCard.workflow')
     default:
-      return t(task?.isBackgrounded ? 'thread.bgCard.task' : 'thread.bgCard.subAgent')
+      return t((task ? task.isBackgrounded : card.background) ? 'thread.bgCard.task' : 'thread.bgCard.subAgent')
   }
 }
 
@@ -99,9 +99,10 @@ const STATE_WORD: Record<CardState, MessageKey | ''> = {
 
 const END_STATE: Record<TaskEndState, CardState> = { live: 'running', done: 'done', failed: 'fail', stopped: 'stopped' }
 
-function cardState(status: ActionStatus, task: SessionTask | undefined): CardState {
+function cardState({ status, resultLabel }: ActionCard, task: SessionTask | undefined): CardState {
   if (task) return END_STATE[taskEndState(task)]
-  return status === 'running' ? 'running' : status === 'error' ? 'fail' : 'done'
+  if (status === 'error') return resultLabel === 'interrupted' ? 'stopped' : 'fail'
+  return status === 'running' ? 'running' : 'done'
 }
 
 function verbLine(

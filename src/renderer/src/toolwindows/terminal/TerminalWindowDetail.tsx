@@ -1,17 +1,16 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { lazy, Suspense, useState } from 'react'
 import type { SmartRunView, TerminalInfo } from '@shared/protocol'
-import { TermTitle } from '../../components/dock/terminal/TermTitle'
+import { TermOutcome, TermTitle } from '../../components/dock/terminal/TermTitle'
 import { TermViewActions } from '../../components/dock/terminal/TermViewActions'
 import { disposeHost } from '../../components/dock/terminal/termHosts'
 import { SmartRunMark } from '../../components/smartrun/SmartRunRowView'
 import { RunOutput } from '../../components/smartrun/RunOutput'
 import { asksFirst } from '../../components/smartrun/runMeta'
-import { RunHeadButtons, RunHeadState } from '../../components/smartrun/RunHead'
-import { HEAD_MARK, HeadButton, ItemHead } from '../../components/dock/terminal/ItemHead'
+import { RunEdits, RunHeadButtons, RunHeadState } from '../../components/smartrun/RunHead'
+import { HEAD_MARK, HeadButton, HeadEdits, ItemHead } from '../../components/dock/terminal/ItemHead'
 import {
   openRunAddressInWindow,
-  restartSmartRunInWindow,
   riskWaits,
   runSmartRunInWindow,
   stopSmartRunInWindow
@@ -41,12 +40,12 @@ function ShellDetail({ info }: { info: TerminalInfo }): React.JSX.Element {
     void window.api.toMainWindow({ kind, sessionId: info.sessionId, text })
   return (
     <div className={`tw-detail term-detail${info.exit ? ' exited' : ''}`}>
-      <ItemHead
-        buttons={
-          info.exit && (
+      <ItemHead end={<TermOutcome info={info} />} buttons={null}>
+        <TermTitle info={info} onRename={(name) => void window.api.renameTerminal(info.terminalId, name)} />
+        {info.exit && (
+          <HeadEdits>
             <HeadButton
               label={t('common.remove')}
-              last
               onClick={() => {
                 disposeHost(info.terminalId)
                 void window.api.closeTerminal(info.terminalId)
@@ -54,10 +53,8 @@ function ShellDetail({ info }: { info: TerminalInfo }): React.JSX.Element {
             >
               {HEAD_MARK.trash}
             </HeadButton>
-          )
-        }
-      >
-        <TermTitle info={info} onRename={(name) => void window.api.renameTerminal(info.terminalId, name)} />
+          </HeadEdits>
+        )}
       </ItemHead>
       <div className="term-stage">
         <Suspense fallback={<div className="term-view" />}>
@@ -77,17 +74,13 @@ function RunDetail({ run }: { run: SmartRunView }): React.JSX.Element {
   return (
     <div className="tw-detail term-detail">
       <ItemHead
+        end={<RunHeadState run={run} pending={pending} className="run-state" onOpenAddress={openRunAddressInWindow} />}
         buttons={
           <RunHeadButtons
             run={run}
             pending={pending}
             runWaiting={asksFirst(run) ? riskWaits() : undefined}
-            handlers={{
-              onRun: () => runSmartRunInWindow(run),
-              onStop: () => stopSmartRunInWindow(run),
-              onRestart: () => restartSmartRunInWindow(run),
-              onEdit: () => void window.api.toMainWindow({ kind: 'edit-run', sessionId, runId: run.id })
-            }}
+            handlers={{ onRun: () => runSmartRunInWindow(run), onStop: () => stopSmartRunInWindow(run) }}
           />
         }
       >
@@ -97,7 +90,7 @@ function RunDetail({ run }: { run: SmartRunView }): React.JSX.Element {
         <span className="nm">
           <span className="pname">{run.name}</span>
         </span>
-        <RunHeadState run={run} pending={pending} className="run-state" onOpenAddress={openRunAddressInWindow} />
+        <RunEdits onEdit={() => void window.api.toMainWindow({ kind: 'edit-run', sessionId, runId: run.id })} />
       </ItemHead>
       <RunOutput key={run.id} parts={output ? [{ text: output }] : []} live={live} />
     </div>

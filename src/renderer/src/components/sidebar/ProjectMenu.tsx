@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { useEffect } from 'react'
 import { useStore } from '../../store'
 import type { Project, WorkspaceId } from '@shared/protocol'
 import { Gear } from '../icons'
@@ -10,6 +11,8 @@ import {
   CopyGlyph, FolderGlyph, MoveToWorkspaceGlyph, PlusGlyph, RemoveProjectGlyph, RenameGlyph, TerminalGlyph
 } from './menu-glyphs'
 import { NewHereItems } from './NewHereItems'
+import { RequestGlyph } from '../requests/glyphs'
+import { prHost } from '../review/reviewLogic'
 import { trace } from '../lib/trace'
 import { useT } from '../../i18n'
 
@@ -87,18 +90,22 @@ export function FolderItems({ path, onClose }: { path: string; onClose: () => vo
   )
 }
 
-export function ProjectMenu({ project, pos, onClose, onRename, onNewGroup, onLink, onRemove }: {
+export function ProjectMenu({ project, pos, onClose, onRename, onNewGroup, onRequests, onLink, onRemove }: {
   project: Project
   pos: MenuPos
   onClose: () => void
   onRename: () => void
   onNewGroup: () => void
+  onRequests: () => void
   onLink: () => void
   onRemove: () => void
 }) {
   const selectProject = useStore((s) => s.selectProject)
   const openSettings = useStore((s) => s.openSettings)
   const linkable = useStore((s) => s.projects.some((p) => p.id !== project.id && p.workspaceId === project.workspaceId))
+  const home = useStore((s) => s.requestsHomes[project.id])
+  const loadHome = useStore((s) => s.loadRequestsHome)
+  useEffect(() => void loadHome(project.id), [project.id, loadHome])
   const t = useT()
   const act = (action: string, run: () => void) => (): void => {
     onClose()
@@ -118,6 +125,12 @@ export function ProjectMenu({ project, pos, onClose, onRename, onNewGroup, onLin
         <Gear sw={2} />
         {t('chrome.project.settings')}
       </button>
+      {home && (
+        <button onClick={act('requests', onRequests)}>
+          <RequestGlyph />
+          {t('chrome.requests.menu', prHost(home.host === 'gitlab'))}
+        </button>
+      )}
       <div className="rail-div" />
       <FolderItems path={project.path} onClose={onClose} />
       <div className="rail-div" />

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { CODEX_CREDENTIALS_REJECTED_MESSAGE, CODEX_LOGIN_EXPIRED_MESSAGE, CODEX_SIGNED_OUT_MESSAGE, newerThanTestedNote } from '@shared/codex'
+import { CODEX_CREDENTIALS_REJECTED_MESSAGE, CODEX_LOGIN_EXPIRED_MESSAGE, CODEX_SIGNED_OUT_MESSAGE } from '@shared/codex'
 import type { FailureKind, TurnFailure } from '@shared/protocol'
 import { isContextError } from '../transcript'
 import { authRejected } from './auth-facts'
@@ -50,6 +50,11 @@ export class ImplicitSteerError extends Error {
     super(`turn/start folded into the live turn ${turnId}`)
     this.name = 'ImplicitSteerError'
   }
+}
+
+export function errorCode(err: unknown): string {
+  if (err instanceof RpcError) return String(err.code)
+  return err instanceof CodexUnavailableError ? err.reason : 'no code'
 }
 
 export type RpcErrorKind =
@@ -117,6 +122,7 @@ const TURN_ERRORS: Partial<Record<string, FailureCopy>> = {
 }
 
 export interface FailureCopy {
+  authReason?: TurnFailure['authReason']
   readonly text: string
   readonly mapped: boolean
   readonly failure: FailureKind
@@ -133,7 +139,7 @@ export function turnErrorCopy(err: TurnError | null): FailureCopy {
     return { text: err.message.trim() || USAGE_LIMIT_MESSAGE, mapped: true, failure: 'other' }
   if (authRejected(info)) {
     const text = info === 'unauthorized' ? LOGIN_EXPIRED_MESSAGE : CREDENTIALS_REJECTED_MESSAGE
-    return { text, mapped: true, failure: 'auth' }
+    return { text, mapped: true, failure: 'auth', authReason: info === 'unauthorized' ? 'expired' : 'rejected' }
   }
   if (CHATGPT_MODEL_REFUSED.test(err.message)) return { text: err.message, mapped: false, failure: 'model' }
   const known = typeof info === 'string' ? TURN_ERRORS[info] : undefined
@@ -146,7 +152,7 @@ export function turnErrorMessage(err: TurnError): string {
 
 export function startErrorCopy(err: unknown): FailureCopy {
   if (err instanceof CodexUnavailableError)
-    return { text: unavailableMessage(err), mapped: true, failure: err.reason === 'signed-out' ? 'auth' : 'other' }
+    return { text: unavailableMessage(err), mapped: true, ...(err.reason === 'signed-out' ? { failure: 'auth', authReason: 'signed-out' } : { failure: 'other' }) }
   if (err instanceof ThreadBusyElsewhereError) return { text: err.message, mapped: true, failure: 'other' }
   const text = `Codex couldn’t start this turn: ${err instanceof Error ? err.message : String(err)}`
   return { text, mapped: false, failure: 'other' }
@@ -156,13 +162,6 @@ export function startErrorMessage(err: unknown): string {
   return startErrorCopy(err).text
 }
 
-export function failureNotice(copy: FailureCopy, runningVersion: string | undefined): TurnFailure {
-  return { kind: 'failed', failure: copy.failure, message: failureLine(copy, runningVersion) }
-}
-
-export function failureLine(copy: FailureCopy, runningVersion: string | undefined): string {
-  if (copy.mapped || runningVersion === undefined || versionSkew(runningVersion) === 0) return copy.text
-  const text = copy.text.trimEnd()
-  const sentence = /[.!?]$/.test(text) ? text : `${text}.`
-  return `${sentence} ${newerThanTestedNote(runningVersion, CODEX_TESTED_MAX)}`
+export function failureNotice(copy: FailureCopy): TurnFailure {
+  return { kind: 'failed', ...(copy.authReason && { authReason: copy.authReason }), failure: copy.failure, message: copy.text }
 }

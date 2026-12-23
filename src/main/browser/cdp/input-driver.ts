@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { Point } from '../../ports'
 import { sleep } from '../abort'
+import { browserError } from '../errors'
 import type { GuestHandle } from '../guest-driver'
 import { keyInputs, type KeyStroke } from './key-names'
 import { unlessRefused, type Cdp } from './lease'
@@ -20,6 +21,7 @@ const TYPE_PACE_MS = 15
 const PACED_CHARS = 100
 const DRAG_STEPS = 8
 const WHEEL_STEP = 100
+const KEYDOWN_WAIT_MS = 1000
 const BUTTON_BITS: Record<MouseButton, number> = { left: 1, right: 2 }
 
 const LISTEN = `(() => {
@@ -29,16 +31,25 @@ const LISTEN = `(() => {
     doc = el.contentDocument
   }
   const chord = { doc, event: undefined }
-  doc.defaultView.addEventListener('keydown', (e) => { chord.event = e }, { capture: true, once: true })
+  chord.landed = new Promise((landed) => doc.defaultView.addEventListener('keydown', (e) => { chord.event = e; landed() }, { capture: true, once: true }))
   globalThis.__chord = chord
   return true
 })()`
-const RUN = `((command) => {
+const RUN = `(async (command) => {
   const chord = globalThis.__chord
   globalThis.__chord = undefined
-  if (!chord || !chord.event || chord.event.defaultPrevented) return false
+  if (!chord) return false
+  await Promise.race([chord.landed, new Promise((late) => setTimeout(late, ${KEYDOWN_WAIT_MS}))])
+  if (!chord.event || chord.event.defaultPrevented) return false
   return command === 'paste' || chord.doc.execCommand(command)
 })`
+
+const MENU_OPENING_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'F4'])
+const ON_DROP_DOWN = `(() => {
+  let el = document.activeElement
+  for (let inner = el; inner; inner = el.shadowRoot?.activeElement ?? el.contentDocument?.activeElement) el = inner
+  return el?.tagName === 'SELECT' && !el.multiple && el.size <= 1
+})()`
 
 export class InputDriver {
   public constructor(private readonly t: InputTarget) {}
@@ -92,7 +103,8 @@ export class InputDriver {
     await this.t.handle.synthetic('keys', async () => {
       for (let r = 0; r < repeat; r++) {
         for (const stroke of strokes) {
-          const { command } = stroke
+          const { code, command } = stroke
+          if (MENU_OPENING_KEYS.has(code) && (await this.focusLandsOnDropDown())) throw browserError.dropDown('The focused field', `${code} wasn't pressed.`)
           const listening = command !== undefined && (await this.inWorld(LISTEN))
           for (const event of keyInputs(stroke)) this.t.handle.sendKey(event)
           if (listening) await this.command(command)
@@ -110,6 +122,11 @@ export class InputDriver {
     await this.ourMouse(() => this.mouse('mouseWheel', point, { deltaX, deltaY }))
   }
 
+  private async focusLandsOnDropDown(): Promise<boolean> {
+    await this.landed()
+    return this.inWorld(ON_DROP_DOWN)
+  }
+
   private async command(command: string): Promise<void> {
     if (!(await this.inWorld(`${RUN}(${JSON.stringify(command)})`)) || command !== 'paste') return
     await this.t.handle.pasteText()
@@ -118,7 +135,7 @@ export class InputDriver {
 
   private async inWorld(expression: string): Promise<boolean> {
     const contextId = await this.t.world()
-    const out = await this.t.cdp.send<{ result: { value?: unknown } }>('Runtime.evaluate', { expression, contextId, userGesture: true, returnByValue: true })
+    const out = await this.t.cdp.send<{ result: { value?: unknown } }>('Runtime.evaluate', { expression, contextId, userGesture: true, returnByValue: true, awaitPromise: true })
     return out.result.value === true
   }
 

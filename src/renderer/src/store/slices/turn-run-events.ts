@@ -13,18 +13,19 @@ import { keyFoldedSteer } from '../steer-state'
 const evlog = trace('event')
 
 export const runEvents: EventHandlers<
-  'status' | 'turn.started' | 'turn.handoff' | 'api.retry' | 'api.requesting' | 'steer.folded' | 'steer.returned'
+  'status' | 'turn.started' | 'api.retry' | 'api.requesting' | 'steer.folded' | 'steer.returned'
 > = {
   'status': (set, get, e) => {
     const sid = e.sessionId
     evlog('status', { sid, status: e.status })
     const before = get()
+    const ended = e.status === 'idle' || (!!e.atRest && !!before.runMeta[sid])
     set((s) => ({
       ...statusPatch(s, sid, e.status),
-      ...(e.status === 'idle' ? settleIdlePatch(s, sid) : {}),
+      ...(ended ? settleIdlePatch(s, sid) : {}),
       ...(e.status === 'idle' || e.status === 'running' ? {} : patchPhase(s, sid, { clearingContext: undefined }))
     }))
-    if (e.status === 'idle') afterIdle(get, sid, before)
+    if (ended) afterIdle(get, sid, before)
   },
 
   'turn.started': (set, get, e) => {
@@ -54,18 +55,10 @@ export const runEvents: EventHandlers<
     set((s) => patchPhase(s, sid, { turnDone: undefined }))
   },
 
-  'turn.handoff': (set, _get, e) => {
-    const sid = e.sessionId
-    evlog('turn.handoff', { sid })
-    set((s) => {
-      const meta = s.runMeta[sid]
-      return meta ? { runMeta: { ...s.runMeta, [sid]: { ...meta, handedOff: true } } } : s
-    })
-  },
-
   'api.retry': (set, _get, e) => {
     const sid = e.sessionId
-    set((s) => patchPhase(s, sid, { retrying: { attempt: e.attempt, max: e.maxRetries } }))
+    const resetsAt = e.resetsAt === undefined ? {} : { resetsAt: e.resetsAt }
+    set((s) => patchPhase(s, sid, { retrying: { attempt: e.attempt, max: e.maxRetries, ...resetsAt } }))
   },
 
   'api.requesting': (set, _get, e) => {

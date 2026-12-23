@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useState } from 'react'
-import type { McpServerInfo } from '@shared/protocol'
+import type { McpServerView } from '@shared/protocol'
 import type { PluginsTarget } from '../../store/slices/plugins'
 import { PluginSource } from '../plugins/PluginSource'
 import { FactDot } from '../lib/FactDot'
@@ -70,9 +70,8 @@ const NOT_APPROVED = {
 }
 type NotApproved = (typeof NOT_APPROVED)[keyof typeof NOT_APPROVED]
 
-function notApproved(s: McpServerInfo): NotApproved | undefined {
-  const state = s.approval?.state
-  return state === 'pending' || state === 'rejected' ? NOT_APPROVED[state] : undefined
+function notApproved(s: McpServerView): NotApproved | undefined {
+  return s.state === 'pending-approval' ? NOT_APPROVED.pending : s.state === 'rejected' ? NOT_APPROVED.rejected : undefined
 }
 
 export const shortName = (s: SessionServer): string => (s.plugin ? s.name.slice(`plugin:${s.plugin}:`.length) : s.name)
@@ -87,10 +86,10 @@ export function detailOf(s: SessionServer, mcp: SessionMcp, onPlugin: (target: P
     kind: 'MCP server',
     desc: s.description ?? toolsGloss(mcp.tools(s)),
     status: {
-      line: notApproved(s)?.line ?? (s.projectDisabled ? t('composer.mcp.offInProject') : live),
+      line: notApproved(s)?.line ?? (s.disabledBy === 'project' ? t('composer.mcp.offInProject') : live),
       fail: health === 'fail' || health === 'auth'
     },
-    src: s.plugin ? <PluginSource engine="claude" focus={s.plugin} onOpen={onPlugin} /> : s.scope === 'user' ? '~/.claude.json' : '.mcp.json'
+    src: s.plugin ? <PluginSource engine="claude" focus={s.plugin} onOpen={onPlugin} /> : s.source === 'user' ? '~/.claude.json' : '.mcp.json'
   }
 }
 
@@ -110,7 +109,7 @@ type Peek = (row: HTMLElement) => void
 
 function ServerRow({ s, mcp, onPeek }: { s: SessionServer; mcp: SessionMcp; onPeek: Peek }) {
   const t = useT()
-  if (s.projectDisabled)
+  if (s.disabledBy === 'project')
     return (
       <CapRow on={false} disabled name={s.name} prov={t('composer.mcp.offInProjectTag')} onPeek={onPeek}>
         <Health health={undefined} />
@@ -121,7 +120,7 @@ function ServerRow({ s, mcp, onPeek }: { s: SessionServer; mcp: SessionMcp; onPe
     <CapRow
       on={on}
       name={shortName(s)}
-      prov={s.plugin ? t('composer.cap.prov.plugin') : s.scope === 'project' ? t('composer.cap.prov.project') : undefined}
+      prov={s.plugin ? t('composer.cap.prov.plugin') : s.source === 'project' ? t('composer.cap.prov.project') : undefined}
       onToggle={() => mcp.toggle(s.name)}
       onPeek={onPeek}
     >
@@ -168,7 +167,7 @@ export function McpPanel({ mcp, onManage, onPlugin }: { mcp: SessionMcp; onManag
   const [query, setQuery] = useState('')
   const card = useCapCard()
   const { peek, show, hide } = card
-  const shown = mcp.servers.filter((s) => matches(query, s.name, s.description))
+  const shown = mcp.servers.filter((s) => matches(query, s.name))
   const held = shown.flatMap((s) => {
     const na = notApproved(s)
     return na ? [{ name: s.name, na }] : []
@@ -176,7 +175,7 @@ export function McpPanel({ mcp, onManage, onPlugin }: { mcp: SessionMcp; onManag
   const rows = shown.filter((s) => !notApproved(s))
   const peekedServer = mcp.servers.find((s) => s.name === peek?.key)
   const peeked = peekedServer && detailOf(peekedServer, mcp, onPlugin)
-  const listed = rows.filter((s) => !s.projectDisabled).map((s) => s.name)
+  const listed = rows.filter((s) => s.disabledBy !== 'project').map((s) => s.name)
   const enable = listed.some((n) => mcp.off.has(n))
   return (
     <div className="pill-dropdown add-panel cmenu-mcp" role="group" aria-label={t('composer.mcp.title')}>

@@ -30,6 +30,7 @@ export interface PluginView {
   enabled: boolean
   parts: PluginPart[]
   hooks?: 'trusted' | 'untrusted' | 'changed'
+  scope?: 'project' | 'local'
   failure?: string
 }
 
@@ -43,7 +44,7 @@ export interface PluginMarketplace<P> {
 export interface PluginRoster {
   engine: AgentEngine
   marketplaces: Array<PluginMarketplace<PluginView>>
-  capabilities: { hookTrust: boolean; catalog?: false }
+  capabilities: { hookTrust: boolean; catalog?: boolean; byMarketplace?: false }
 }
 
 export interface PluginOffer {
@@ -52,6 +53,9 @@ export interface PluginOffer {
   marketplace: string
   title?: string
   description?: string
+  author?: string
+  version?: string
+  url?: string
   installed: boolean
   parts?: PluginPart[]
 }

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { BROWSER_SERVER, CODEX_BUS_SERVER, COMPUTER_SERVER, DIAGRAM_APP_SERVER, TERMINAL_SERVER } from '../app-mcp-names'
+import { BOARD_SERVER, BROWSER_SERVER, CHROME_EXT_SERVER, CODEX_BUS_SERVER, COMPUTER_SERVER, DIAGRAM_APP_SERVER, TERMINAL_SERVER } from '../app-mcp-names'
 import { logger } from '../platform/logger'
-import type { AppToolEndpoint, AppToolHost, AppToolLease, AppToolReply, AppToolServer } from '../ports'
+import type { AppToolEndpoint, AppToolHost, AppToolLease, AppToolReply, AppToolServer, TurnAppToolFlags } from '../ports'
 import { EarlyCalls } from './early-calls'
 import type { McpServerSpec, ToolRef } from './step-types'
 
@@ -14,10 +14,10 @@ export class AgyAppTools {
 
   public constructor(private readonly host: AppToolHost | undefined) {}
 
-  public async servers(sessionId: string, nextStepsOff: boolean): Promise<McpServerSpec[]> {
+  public async servers(sessionId: string, flags: Pick<TurnAppToolFlags, 'nextStepsOff' | 'chromeExtension' | 'board'>): Promise<McpServerSpec[]> {
     const lease = await this.lease(sessionId)
     if (!lease) return []
-    lease.hide(nextStepsOff ? ['update_plan', 'wrap_up'] : ['update_plan'])
+    lease.hide(flags.nextStepsOff ? ['update_plan', 'wrap_up'] : ['update_plan'])
     const named = (name: string, endpoint: AppToolEndpoint | undefined): McpServerSpec[] =>
       endpoint ? [{ name, url: endpoint.url, headers: { ...endpoint.headers } }] : []
     return [
@@ -25,7 +25,9 @@ export class AgyAppTools {
       ...named(BROWSER_SERVER, lease.endpointFor(BROWSER_SERVER)),
       ...named(TERMINAL_SERVER, lease.endpointFor(TERMINAL_SERVER)),
       ...named(DIAGRAM_APP_SERVER, lease.endpointFor(DIAGRAM_APP_SERVER)),
-      ...named(COMPUTER_SERVER, lease.endpointFor(COMPUTER_SERVER))
+      ...named(COMPUTER_SERVER, lease.endpointFor(COMPUTER_SERVER)),
+      ...(flags.chromeExtension ? named(CHROME_EXT_SERVER, lease.endpointFor(CHROME_EXT_SERVER)) : []),
+      ...(flags.board ? named(BOARD_SERVER, lease.endpointFor(BOARD_SERVER)) : [])
     ]
   }
 

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ActionCard, ActionKind } from '@shared/protocol'
 import type { MessageKey } from '@shared/i18n'
-import { classify } from '@shared/tool-kind'
+import { AGY_PLAN_HANDBACK_TOOL, AGY_PLAN_HANDOFF_TOOL, chromeToolName, classify } from '@shared/tool-kind'
 import type { ThreadItem } from '../../store/types'
 import { leafName } from './uniqueSuffix'
 import { getT } from '../../i18n'
@@ -36,6 +36,7 @@ export const verb = (kind: ActionKind): string => getT()(DONE[kind] ?? 'chrome.v
 export const gerund = (kind: ActionKind): string => getT()(DOING[kind] ?? 'chrome.verb.workingOn')
 
 export function target(card: ActionCard): string {
+  if (card.tool === 'TaskOutput' && !card.subtitle) return getT()('thread.action.checkedBgCommand')
   if (
     card.kind === 'bash' ||
     card.kind === 'skill' ||
@@ -92,7 +93,9 @@ const TOOL_VERBS: Record<string, VerbKeys> = {
   RefreshMcpTools: pair('chrome.verb.refreshing', 'chrome.verb.refreshedMcp'),
   PushNotification: TRIGGERING,
   RemoteTrigger: TRIGGERING,
-  DesignSync: pair('chrome.verb.syncing', 'chrome.verb.synced')
+  DesignSync: pair('chrome.verb.syncing', 'chrome.verb.synced'),
+  [AGY_PLAN_HANDOFF_TOOL]: pair('chrome.verb.handingPlan', 'chrome.verb.handedPlan'),
+  [AGY_PLAN_HANDBACK_TOOL]: pair('chrome.verb.handingBack', 'chrome.verb.handedBack')
 }
 
 const NAME_VERBS: Record<string, VerbKeys> = {
@@ -101,11 +104,16 @@ const NAME_VERBS: Record<string, VerbKeys> = {
   Plan: pair('chrome.verb.proposing', 'chrome.verb.proposed')
 }
 
-const TOOL_NAMED = new Set(['Browser', 'Chrome'])
+const YOUR_BROWSER = 'Your browser'
+const toolNamed = (card: ActionCard): boolean => card.name === 'Browser' || (card.name !== YOUR_BROWSER && chromeToolName(card.tool) !== undefined)
 
 export function verbsForCard(card: ActionCard): { doing: string; done: string } {
   const byTool = card.tool ? TOOL_VERBS[card.tool] : undefined
-  if (!byTool && TOOL_NAMED.has(card.name)) return { doing: card.name, done: card.name }
+  if (!byTool && toolNamed(card)) return { doing: card.name, done: card.name }
+  if (!byTool && card.name === YOUR_BROWSER) {
+    const name = getT()('chrome.row.yourBrowser')
+    return { doing: name, done: name }
+  }
   const keys = byTool ?? NAME_VERBS[card.name]
   if (!keys) return { doing: gerund(card.kind), done: verb(card.kind) }
   const t = getT()

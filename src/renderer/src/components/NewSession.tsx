@@ -51,6 +51,10 @@ export function NewSession() {
   useEffect(() => {
     void ensureSupportedModels()
   }, [ensureSupportedModels])
+  const recheckClaudeModels = useStore((s) => s.recheckClaudeModels)
+  useEffect(() => {
+    if (selectedId && engine === 'claude') void recheckClaudeModels('outdated')
+  }, [selectedId, engine, recheckClaudeModels])
   const loadEngineAuth = useStore((s) => s.loadEngineAuth)
   useEffect(() => {
     void loadEngineAuth('read')
@@ -61,7 +65,7 @@ export function NewSession() {
   const t = useT()
 
   return (
-    <div className="landing" data-testid={TEST_IDS.newSession} onDrop={onFolderDrop}>
+    <div className="landing" data-region="main" tabIndex={-1} data-testid={TEST_IDS.newSession} onDrop={onFolderDrop}>
       <div className="ns-hero">
         <h1>{t('chrome.newSession.hero')}</h1>
       </div>

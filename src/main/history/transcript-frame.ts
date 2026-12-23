@@ -50,6 +50,8 @@ export interface TranscriptFrame {
   message?: FrameMessage
   origin?: FrameOrigin
   attachment?: { type?: string; prompt?: FrameContentBlock[] | string; source_uuid?: string; origin?: FrameOrigin }
+  operation?: string
+  content?: unknown
 }
 
 export interface FrameOrigin {

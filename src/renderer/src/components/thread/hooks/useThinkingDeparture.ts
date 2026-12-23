@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import type { ThinkingDisplay } from '@shared/protocol'
 import type { ThreadItem } from '../../../store'
 import { withoutHiddenThinking } from '../blocks'
-import { subAgentParentId } from '../units'
+import { subAgentParentId, type Tucked } from '../units'
 
 export const THINK_ERASE_MS = 800
 export const THINK_CLOSE_MS = 300
@@ -13,6 +13,7 @@ const SWAP_DROP_MS = THINK_SWAP_ERASE_MS + 50
 
 export type Departure = 'park' | 'swap' | 'flow'
 export type Departures = Record<string, Departure>
+type Claims = Record<string, boolean>
 
 const NONE: Departures = {}
 
@@ -38,18 +39,6 @@ export const clearSwept = (id: string): void => {
 
 const topLevelOf = (items: ThreadItem[]): ThreadItem[] => items.filter((it) => !subAgentParentId(it))
 
-function classify(
-  top: ThreadItem[],
-  id: string,
-  claims: Record<string, boolean>,
-  streaming: boolean
-): Departure {
-  if (claims[id] === false) return 'flow'
-  const i = top.findIndex((it) => it.id === id)
-  if (i === top.length - 1) return 'park'
-  return streaming && i === top.length - 2 ? 'swap' : 'flow'
-}
-
 function trackDepartures(
   held: Departures,
   gone: Set<string>,
@@ -63,12 +52,33 @@ function trackDepartures(
   return next
 }
 
-function repark(held: Departures, lastId: string | undefined, streaming: boolean): Departures {
-  let next = held
-  for (const id of Object.keys(held)) {
-    if (held[id] !== 'park') continue
-    const to = id !== lastId ? 'swap' : streaming ? undefined : 'flow'
-    if (to) (next === held ? (next = { ...held }) : next)[id] = to
+function openWithTheThoughtBefore(items: ThreadItem[], claims: Claims): Claims {
+  let next = claims
+  let prev: ThreadItem | undefined
+  for (const it of items) {
+    const joins = it.role === 'thinking' && prev?.role === 'thinking' && it.parentId === prev.parentId
+    if (joins && next[prev!.id] && next[it.id] === undefined) next = { ...next, [it.id]: true }
+    prev = it
+  }
+  return next
+}
+
+function parkedAtOpen(end: ThreadItem | undefined, claims: Claims): Departures {
+  return end?.role === 'thinking' && !end.streaming && claims[end.id] === undefined ? { [end.id]: 'park' } : NONE
+}
+
+function repark(held: Departures, items: ThreadItem[], liveEnd: string | undefined, claims: Claims): Departures {
+  const left = Object.keys(held).filter((id) => held[id] === 'park' && id !== liveEnd)
+  if (!left.length) return held
+  const next = { ...held }
+  const top = topLevelOf(items)
+  for (const id of left) {
+    const after = top[top.findIndex((it) => it.id === id) + 1]
+    if (after?.role !== 'thinking') next[id] = 'swap'
+    else {
+      delete next[id]
+      if (after.id === liveEnd) Object.assign(next, parkedAtOpen(after, claims))
+    }
   }
   return next
 }
@@ -76,22 +86,25 @@ function repark(held: Departures, lastId: string | undefined, streaming: boolean
 export function useHiddenThinking(
   items: ThreadItem[],
   posture: ThinkingDisplay,
-  claims: Record<string, boolean>,
+  ownClaims: Claims,
   streaming: boolean
-): { items: ThreadItem[]; departures: Departures; covered: ReadonlySet<string> } {
+): { items: ThreadItem[]; departures: Departures; covered: ReadonlySet<string>; tucked: Tucked | undefined } {
+  const claims = openWithTheThoughtBefore(items, ownClaims)
+  const tucked = posture === 'hidden' ? (it: ThreadItem) => claims[it.id] !== true : undefined
   const bare = posture === 'hidden' ? withoutHiddenThinking(items, claims) : items
-  const [held, setHeld] = useState(NONE)
-  const [seen, setSeen] = useState({ key: '', ids: new Set<string>() })
+  const end = streaming ? items.findLast((it) => !subAgentParentId(it)) : undefined
+  const [held, setHeld] = useState(() => (posture === 'hidden' ? parkedAtOpen(end, claims) : NONE))
+  const [seen, setSeen] = useState({ key: '', ids: new Set<string>(), end: end?.id })
 
   const nowIds = new Set<string>()
   for (const it of bare) if (it.role === 'thinking') nowIds.add(it.id)
   const nowKey = [...nowIds].join('\n')
   let next = held
-  if (nowKey !== seen.key) {
-    setSeen({ key: nowKey, ids: nowIds })
-    next = trackDepartures(held, seen.ids, nowIds, (id) => classify(topLevelOf(items), id, claims, streaming))
+  if (nowKey !== seen.key || end?.id !== seen.end) {
+    setSeen({ key: nowKey, ids: nowIds, end: end?.id })
+    next = trackDepartures(held, seen.ids, nowIds, (id) => (id === seen.end && claims[id] !== false ? 'park' : 'flow'))
   }
-  next = repark(next, items.findLast((it) => !subAgentParentId(it))?.id, streaming)
+  next = repark(next, items, end?.id, claims)
   if (next !== held) setHeld(next)
 
   const timersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>())
@@ -128,9 +141,9 @@ export function useHiddenThinking(
   const swaps = Object.keys(next).filter((id) => next[id] === 'swap')
   const top = swaps.length ? topLevelOf(items) : []
   const coveredKey = swaps
-    .map((id) => top[top.findIndex((it) => it.id === id) + 1])
-    .filter((it) => it?.role === 'assistant')
-    .map((it) => it!.id)
+    .map((id) => top.findIndex((it) => it.id === id))
+    .filter((at) => at >= 0 && top[at + 1]?.role === 'assistant')
+    .map((at) => top[at + 1]!.id)
     .join('\n')
   const covered = useMemo(
     () => (coveredKey ? new Set(coveredKey.split('\n')) : NO_IDS),
@@ -138,10 +151,10 @@ export function useHiddenThinking(
   )
 
   const ids = Object.keys(next)
-  if (posture !== 'hidden' || !ids.length) return { items: bare, departures: next, covered }
+  if (posture !== 'hidden' || !ids.length) return { items: bare, departures: next, covered, tucked }
   const heldSet = new Set(ids)
   const kept = items.filter(
     (it) => it.role !== 'thinking' || it.streaming || claims[it.id] === true || heldSet.has(it.id)
   )
-  return { items: kept, departures: next, covered }
+  return { items: kept, departures: next, covered, tucked }
 }

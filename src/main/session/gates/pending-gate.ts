@@ -89,6 +89,10 @@ export class PendingGate<T, M = undefined> {
     return false
   }
 
+  public sessionIds(): string[] {
+    return [...new Set([...this.pending.values()].map((p) => p.sessionId))]
+  }
+
   public openFor(sessionId: string): Array<{ requestId: string; meta: M }> {
     const open: Array<{ requestId: string; meta: M }> = []
     for (const [id, p] of this.pending) if (p.sessionId === sessionId) open.push({ requestId: id, meta: p.meta })

@@ -10,7 +10,7 @@ import type { CodexServerHandle } from './server/supervisor'
 
 type CheckPlan = 'snapshot' | 'reread' | 'rebind' | 'restart'
 
-const PLANS: Record<EngineRecheck, Record<EngineState, CheckPlan>> = {
+const PLANS: Record<'read' | 'restart', Record<EngineState, CheckPlan>> = {
   read: {
     'ready': 'snapshot',
     'unknown': 'reread',
@@ -61,7 +61,7 @@ export class CodexAuthCheck implements AuthMonitor, AccountObserver {
   }
 
   public check(recheck: EngineRecheck | undefined): Promise<EngineAuth> {
-    if (recheck === undefined) return this.availability.checked() ? Promise.resolve(this.snapshot()) : this.first()
+    if (recheck === undefined || recheck === 'first-run') return this.availability.checked() ? Promise.resolve(this.snapshot()) : this.first()
     if (recheck === 'read' && !this.deps.current()) return this.signedInElsewhere() ? this.first() : Promise.resolve(this.snapshot())
     switch (PLANS[recheck][this.snapshot().state]) {
       case 'snapshot':

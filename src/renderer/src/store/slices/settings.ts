@@ -9,18 +9,21 @@ import type {
   OptionOverrides,
   OptionPatch,
   PermissionMode,
+  ProjectBrowserPick,
+  KeySaveOutcome,
   ProviderId,
   ProviderSettings,
   ProviderStatus,
-  SpeechCloudProvider,
+  RunOnlyEffort,
   SessionOptions,
   SessionSort,
   SupportedModel,
   ThemePref,
   ThinkingMode
 } from '@shared/protocol'
-import { DEFAULT_SETTINGS } from '@shared/protocol'
-import { NEW_OPTS, mergeOverrides } from '@shared/options'
+import { DEFAULT_SETTINGS, isRunOnlyEffort } from '@shared/protocol'
+import { profilesOn } from '@shared/browser-levels'
+import { mergeOverrides } from '@shared/options'
 import { CODEX_DEFAULT_MODEL, CODEX_DEFAULT_THINKING } from '@shared/codex'
 import { ENGINES, EXTERNAL_ENGINES, modelEngine } from '@shared/engines'
 import type { State } from '../types'
@@ -66,18 +69,16 @@ function dropReadBackFirePoint(set: StoreSet, get: StoreGet, sessionId: string):
 }
 
 function nextEphemeralEffort(
-  prev: Record<string, 'max' | 'ultra'>,
+  prev: Record<string, RunOnlyEffort>,
   sid: string,
   thinking: ThinkingMode | null | undefined
-): Record<string, 'max' | 'ultra'> {
-  if (thinking === 'max' || thinking === 'ultra') return { ...prev, [sid]: thinking }
+): Record<string, RunOnlyEffort> {
+  if (isRunOnlyEffort(thinking)) return { ...prev, [sid]: thinking }
   if (!(sid in prev)) return prev
   const next = { ...prev }
   delete next[sid]
   return next
 }
-
-const isWorkflowTier = (t: ThinkingMode): boolean => t === 'max' || t === 'ultra'
 
 export interface SettingsSlice {
   account: AccountFacts
@@ -95,6 +96,10 @@ export interface SettingsSlice {
   autoCompactIdle: boolean
   autoCompactCeiling: number
   suggestNextSteps: boolean
+  autoContinueAtReset: boolean
+  updateAutomatically: boolean
+  browserKeepCookies: boolean
+  browserChrome: boolean
   newSessionEngine: AgentEngine
   codexModel: ModelId
   codexThinking: ThinkingMode
@@ -107,13 +112,9 @@ export interface SettingsSlice {
   notifyOnTurnEnd: boolean
   helperModel: ModelId
   sessionSort: SessionSort
-  speechLanguage: string
-  speechFallbackProvider?: SpeechCloudProvider | undefined
-  speechDeviceId: string
   supportedModels: SupportedModel[]
   providers: ProviderStatus[]
-  mcpDisabled: Record<string, string[]>
-  ephemeralEffort: Record<string, 'max' | 'ultra'>
+  ephemeralEffort: Record<string, RunOnlyEffort>
 
   setNewSessionEngine(engine: AgentEngine): void
   setCodexModel(model: ModelId): void
@@ -125,8 +126,10 @@ export interface SettingsSlice {
   listOutputStyles(sessionId: string): Promise<string[]>
   refreshAccount(): Promise<void>
   ensureSupportedModels(): Promise<void>
+  recheckClaudeModels(only?: 'outdated'): Promise<void>
   setSupportedModels(models: SupportedModel[]): void
-  setProviderKey(provider: ProviderId, key: string): Promise<void>
+  setProviderKey(provider: ProviderId, key: string): Promise<KeySaveOutcome>
+  cancelProviderKey(provider: ProviderId): Promise<void>
   clearProviderKey(provider: ProviderId): Promise<void>
   saveProviderSettings(provider: ProviderId, patch: ProviderSettings): Promise<void>
   toggleTheme(): void
@@ -140,21 +143,22 @@ export interface SettingsSlice {
   setAutoCompactIdle(on: boolean): void
   setAutoCompactCeiling(tokens: number): void
   setSuggestNextSteps(on: boolean): void
+  setAutoContinueAtReset(on: boolean): void
+  setUpdateAutomatically(on: boolean): void
   setNotifyOnNeedsYou(on: boolean): void
   setNotifyOnTurnEnd(on: boolean): void
   setHelperModel(m: ModelId): void
   setSessionSort(m: SessionSort): void
-  setSpeechLanguage(lang: string): void
-  setSpeechFallbackProvider(provider: SpeechCloudProvider): void
-  setSpeechDeviceId(deviceId: string): void
   setThinking(m: ThinkingMode): void
   setSessionOption(sessionId: string, patch: OptionPatch): void
   setProjectSetting(projectId: string, patch: OptionPatch): void
   setDynamicWorkflows(projectId: string, value: 'on' | 'off' | null): void
-  setBrowserKeepCookies(projectId: string, on: boolean): void
-  setBrowserChrome(projectId: string, on: boolean): void
-  toggleSessionMcp(sessionId: string, name: string): void
-  setSessionMcp(sessionId: string, names: string[], on: boolean): void
+  setBrowserKeepCookies(projectId: string, on: boolean | null): void
+  setAppBrowserKeepCookies(on: boolean): void
+  setBrowserChrome(projectId: string, on: boolean | null): void
+  setBrowserPick(projectId: string, pick: ProjectBrowserPick): void
+  forgetBrowserProfile(profileId: string): void
+  setAppBrowserChrome(on: boolean): void
   effectiveOptions(sessionId: string | null, engine?: AgentEngine): SessionOptions
   newOpts: OptionOverrides
   setNewOpts(patch: OptionOverrides): void
@@ -172,12 +176,16 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
   mutedTextContrast: 0,
   model: DEFAULT_SETTINGS.model,
   permissionMode: DEFAULT_SETTINGS.permissionMode,
-  thinking: 'high',
-  autoCompactIdle: false,
+  thinking: DEFAULT_SETTINGS.thinking,
+  autoCompactIdle: true,
   autoCompactCeiling: 0,
   suggestNextSteps: true,
+  autoContinueAtReset: true,
+  updateAutomatically: true,
+  browserKeepCookies: true,
+  browserChrome: true,
   newSessionEngine: 'claude',
-  newOpts: NEW_OPTS,
+  newOpts: {},
   setNewOpts: (patch) => set((s) => ({ newOpts: { ...s.newOpts, ...patch } })),
   codexModel: CODEX_DEFAULT_MODEL,
   codexThinking: CODEX_DEFAULT_THINKING,
@@ -188,11 +196,8 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
   notifyOnTurnEnd: false,
   helperModel: 'haiku',
   sessionSort: 'time',
-  speechLanguage: 'auto',
-  speechDeviceId: '',
   supportedModels: [],
   providers: [],
-  mcpDisabled: {},
   ephemeralEffort: {},
 
   setNewSessionEngine: (newSessionEngine) => {
@@ -206,7 +211,7 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
     bestEffort(api.saveSettings({ codexModel }), 'saveSettings')
   },
   setCodexThinking: (codexThinking) => {
-    if (isWorkflowTier(codexThinking)) return
+    if (isRunOnlyEffort(codexThinking)) return
     set({ codexThinking })
     bestEffort(api.saveSettings({ codexThinking }), 'saveSettings')
   },
@@ -215,7 +220,7 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
     bestEffort(api.saveSettings({ antigravityModel }), 'saveSettings')
   },
   setAntigravityThinking: (antigravityThinking) => {
-    if (isWorkflowTier(antigravityThinking)) return
+    if (isRunOnlyEffort(antigravityThinking)) return
     set({ antigravityThinking })
     bestEffort(api.saveSettings({ antigravityThinking }), 'saveSettings')
   },
@@ -252,6 +257,14 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
       await fetchSupportedModels(get)
     }
   },
+  async recheckClaudeModels(only) {
+    try {
+      const models = await api.recheckClaudeModels(only)
+      if (models.length > 0) get().setSupportedModels(models)
+    } catch (err) {
+      log.warn('recheckClaudeModels-failed', { err: String(err) })
+    }
+  },
   setSupportedModels: (models) => {
     set({ supportedModels: models })
     const s = get()
@@ -265,9 +278,12 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
   },
   async setProviderKey(provider, key) {
     log('api.setProviderKey', { provider })
-    set({ providers: await api.setProviderKey(provider, key) })
-    get().setSupportedModels(await api.getSupportedModels())
+    const { outcome, providers } = await api.setProviderKey(provider, key)
+    set({ providers })
+    if (outcome === 'saved' || outcome === 'unchecked') get().setSupportedModels(await api.getSupportedModels())
+    return outcome
   },
+  cancelProviderKey: (provider) => api.cancelProviderKey(provider),
   async clearProviderKey(provider) {
     log('api.clearProviderKey', { provider })
     set({ providers: await api.clearProviderKey(provider) })
@@ -340,6 +356,14 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
     set({ suggestNextSteps })
     bestEffort(api.saveSettings({ suggestNextSteps }), 'saveSettings')
   },
+  setAutoContinueAtReset: (autoContinueAtReset) => {
+    set({ autoContinueAtReset })
+    bestEffort(api.saveSettings({ autoContinueAtReset }), 'saveSettings')
+  },
+  setUpdateAutomatically: (updateAutomatically) => {
+    set({ updateAutomatically })
+    bestEffort(api.saveSettings({ updateAutomatically }), 'saveSettings')
+  },
   setNotifyOnNeedsYou: (notifyOnNeedsYou) => {
     set({ notifyOnNeedsYou })
     bestEffort(api.saveSettings({ notifyOnNeedsYou }), 'saveSettings')
@@ -358,21 +382,9 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
     set({ sessionSort })
     bestEffort(api.saveSettings({ sessionSort }), 'saveSettings')
   },
-  setSpeechLanguage: (speechLanguage) => {
-    set({ speechLanguage })
-    bestEffort(api.saveSettings({ speechLanguage }), 'saveSettings')
-  },
-  setSpeechFallbackProvider: (speechFallbackProvider) => {
-    set({ speechFallbackProvider })
-    bestEffort(api.saveSettings({ speechFallbackProvider }), 'saveSettings')
-  },
-  setSpeechDeviceId: (speechDeviceId) => {
-    set({ speechDeviceId })
-    bestEffort(api.saveSettings({ speechDeviceId }), 'saveSettings')
-  },
 
   setThinking: (thinking) => {
-    if (isWorkflowTier(thinking)) return
+    if (isRunOnlyEffort(thinking)) return
     log('setThinking', { thinking })
     set({ thinking })
     bestEffort(api.saveSettings({ thinking }), 'saveSettings')
@@ -416,32 +428,44 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
   },
 
   setBrowserKeepCookies: (projectId, on) => {
-    const flag = (keep: boolean) => (s: State) => ({
-      projects: s.projects.map((p) => (p.id === projectId ? { ...p, browserKeepCookies: keep ? undefined : (false as const) } : p))
+    const was = get().projects.find((p) => p.id === projectId)?.browserKeepCookies
+    const flag = (keep: boolean | undefined) => (s: State) => ({
+      projects: s.projects.map((p) => (p.id === projectId ? { ...p, browserKeepCookies: keep } : p))
     })
-    set(flag(on))
-    api.browserSetKeepCookies(projectId, on).catch(() => set(flag(!on)))
+    set(flag(on ?? undefined))
+    api.browserSetKeepCookies(projectId, on).catch(() => set(flag(was)))
+  },
+
+  setAppBrowserKeepCookies: (on) => {
+    set({ browserKeepCookies: on })
+    api.browserSetAppKeepCookies(on).catch(() => set({ browserKeepCookies: !on }))
   },
 
   setBrowserChrome: (projectId, on) => {
     set((s) => ({
-      projects: s.projects.map((p) => (p.id === projectId ? { ...p, browserChrome: on ? undefined : false } : p))
+      projects: s.projects.map((p) => (p.id === projectId ? { ...p, browserChrome: on ?? undefined } : p))
     }))
     bestEffort(api.browserSetChrome(projectId, on), 'browserSetChrome')
   },
 
-  toggleSessionMcp: (sessionId, name) => {
-    const cur = get().mcpDisabled[sessionId] ?? []
-    const next = cur.includes(name) ? cur.filter((n) => n !== name) : [...cur, name]
-    set((s) => ({ mcpDisabled: { ...s.mcpDisabled, [sessionId]: next } }))
-    bestEffort(api.setSessionMcpDisabled(sessionId, next), 'setSessionMcpDisabled')
+  setBrowserPick: (projectId, pick) => {
+    set((s) => ({ projects: s.projects.map((p) => (p.id === projectId ? { ...p, ...pick } : p)) }))
+    bestEffort(api.browserSetPick(projectId, pick), 'browserSetPick')
   },
 
-  setSessionMcp: (sessionId, names, on) => {
-    const cur = get().mcpDisabled[sessionId] ?? []
-    const next = on ? cur.filter((n) => !names.includes(n)) : [...new Set([...cur, ...names])]
-    set((s) => ({ mcpDisabled: { ...s.mcpDisabled, [sessionId]: next } }))
-    bestEffort(api.setSessionMcpDisabled(sessionId, next), 'setSessionMcpDisabled')
+  forgetBrowserProfile: (profileId) => {
+    const kept = (get().chromeExtension?.profiles ?? []).filter((p) => p.id !== profileId)
+    for (const project of get().projects) {
+      if (!project.browserProfiles?.includes(profileId) || profilesOn(project, kept).length) continue
+      get().setBrowserPick(project.id, { browserProfiles: undefined })
+      get().setBrowserChrome(project.id, false)
+    }
+    bestEffort(api.chromeExtensionForget(profileId), 'chromeExtensionForget')
+  },
+
+  setAppBrowserChrome: (browserChrome) => {
+    set({ browserChrome })
+    bestEffort(api.saveSettings({ browserChrome }), 'saveSettings')
   },
 
   effectiveOptions: (sessionId, engine) => effectiveOptions(get(), sessionId, engine)

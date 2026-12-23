@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomUUID } from 'crypto'
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
-import type { WakeTask } from '@shared/protocol'
+import type { AuthReason, WakeTask } from '@shared/protocol'
 import type { PushPromptParams, StartTurnParams, TurnEnd, UnsendCandidate } from '../types'
 import { SteerRegistry, type CancelSteer, type FoldedSteer, type LiveSteer } from './steer-registry'
 import type { FinishedWork } from './turn-work-meter'
@@ -14,6 +14,7 @@ export interface GenerationDeps {
   onTurnComplete: StartTurnParams['onTurnComplete']
   logTiming: (end: GenerationEnd) => void
   drainInput: () => SDKUserMessage[]
+  holdsNotice?: (taskId: string) => boolean
 }
 
 export type GenerationEnd = 'normal' | 'stopped' | 'undelivered' | 'failed' | 'planLimit'
@@ -59,6 +60,10 @@ export class GenerationTracker {
 
   public headStopRequested(): boolean {
     return this.head?.stopRequested ?? false
+  }
+
+  public markHeadTaken(): void {
+    if (this.head) this.head.taken = true
   }
 
   public markHeadProduced(): void {
@@ -128,8 +133,10 @@ export class GenerationTracker {
     return claimed
   }
 
-  public noteWake(wake: WakeTask): void {
+  public noteWake(wake: WakeTask): boolean {
+    if (this.deps.holdsNotice?.(wake.taskId)) return false
     this.wakes.push(wake)
+    return true
   }
 
   public adoptSelfStartedTurn(messageStart: boolean, live: boolean): boolean {
@@ -215,7 +222,7 @@ export class GenerationTracker {
     this.steers.dropTid(tid)
   }
 
-  public complete(end: GenerationEnd = 'normal', message = '', work?: FinishedWork): void {
+  public complete(end: GenerationEnd = 'normal', message = '', work?: FinishedWork, authReason?: AuthReason): void {
     const gen = this.pending.shift()
     if (gen) this.steers.dropTid(gen.tid)
     const tid = gen?.tid ?? this.seedTurnId
@@ -227,6 +234,7 @@ export class GenerationTracker {
     this.deps.onTurnComplete?.({
       turnId: tid,
       ...turnEnd(end, message),
+      ...(authReason ? { authReason } : {}),
       needsContinue: false,
       compacted: false,
       ...(unsend ? { unsend } : {}),
@@ -265,7 +273,9 @@ export class GenerationTracker {
     if (end !== 'stopped' && end !== 'undelivered') return undefined
     if (gen?.produced || gen?.compacted || this.hasPendingTurns()) return undefined
     if (end === 'undelivered') return { undelivered: true }
-    return gen?.checkpointUuid ? { checkpointUuid: gen.checkpointUuid } : undefined
+    if (gen?.checkpointUuid) return { checkpointUuid: gen.checkpointUuid }
+    const neverRecorded = gen && !gen.taken
+    return neverRecorded ? { undelivered: true } : undefined
   }
 }
 

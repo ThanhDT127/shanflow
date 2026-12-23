@@ -52,7 +52,6 @@ export function useReviewState(): ReviewVM {
   const setAllIncluded = useStore((s) => s.setAllReviewIncluded)
   const toggleInclude = useStore((s) => s.toggleReviewInclude)
   const excludeFiles = useStore((s) => s.excludeReviewFiles)
-  const toggleChange = useStore((s) => s.toggleReviewChange)
   const saveRecapMode = useStore((s) => s.saveReviewRecapMode)
 
   const [selectedPath, setSelectedPath] = useState<string | null>(null)
@@ -164,7 +163,6 @@ export function useReviewState(): ReviewVM {
     setAllIncluded,
     toggleInclude,
     excludeFiles,
-    toggleChange,
     openFile: (path, line) => {
       if (away && activeId) void openAtRef({ sessionId: activeId, ref: away, path, line })
       else useStore.getState().browseFile(path, line)

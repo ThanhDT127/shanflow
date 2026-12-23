@@ -2,6 +2,7 @@
 import type { SmartRunView, TerminalInfo, TerminalItemRef } from '@shared/protocol'
 import type { State } from './types'
 import { inFolder, runWorktreeOf } from '../components/smartrun/runFolder'
+import { runRunning, runningFirst, shellRunning } from '../components/dock/terminal/runningFirst'
 
 type ItemsState = Pick<State, 'activeId' | 'sessions' | 'terminals' | 'smartRuns' | 'termSel' | 'termAt'>
 
@@ -28,7 +29,7 @@ function listed(s: ItemsState): { shells: TerminalInfo[]; runs: SmartRunView[] }
   const projectId = s.activeId ? s.sessions.find((x) => x.id === s.activeId)?.projectId : undefined
   if (!projectId) return { shells: NO_SHELLS, runs: NO_RUNS }
   const runs = inFolder(s.smartRuns[projectId] ?? NO_RUNS, runWorktreeOf(s, s.activeId)?.path)
-  return { shells: s.terminals[projectId] ?? NO_SHELLS, runs }
+  return { shells: runningFirst(s.terminals[projectId] ?? NO_SHELLS, shellRunning), runs: runningFirst(runs, runRunning) }
 }
 
 export function termFirst(s: ItemsState): TermShown | null {
@@ -36,12 +37,14 @@ export function termFirst(s: ItemsState): TermShown | null {
   return shells[0] ?? runs[0] ?? null
 }
 
-export function termShown(s: ItemsState): TermShown | null {
+export function termPicked(s: ItemsState): TermShown | null {
   const { shells, runs } = listed(s)
   const sel = s.termSel
-  const hit = sel && (sel.kind === 'shell' ? shells.find((t) => t.terminalId === sel.id) : runs.find((r) => r.id === sel.id))
-  if (hit) return hit
-  return s.termAt === 'full' ? termFirst(s) : null
+  return (sel && (sel.kind === 'shell' ? shells.find((t) => t.terminalId === sel.id) : runs.find((r) => r.id === sel.id))) || null
+}
+
+export function termShown(s: ItemsState): TermShown | null {
+  return termPicked(s) ?? (s.termAt === 'full' ? termFirst(s) : null)
 }
 
 export function selectionAfterRemoving(s: ItemsState, gone: TerminalItemRef): TerminalItemRef | null {

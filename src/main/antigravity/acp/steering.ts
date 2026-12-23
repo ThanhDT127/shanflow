@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { PushPromptParams, SteerControl, SteerStopVerdict } from '../../ports'
 import type { PromptLedger } from '../ledger'
-import type { AgyProfile } from './agy-profile'
 
 export class SteerRefusedError extends Error {
   public constructor(reason: string) {
@@ -19,15 +18,9 @@ export interface SteerHost {
 }
 
 export class AcpSteering implements SteerControl {
-  public readonly lands: AgyProfile['steer']['lands']
   private closed = false
 
-  public constructor(
-    lands: AgyProfile['steer']['lands'],
-    private readonly host: SteerHost
-  ) {
-    this.lands = lands
-  }
+  public constructor(private readonly host: SteerHost) {}
 
   public close(): void {
     this.closed = true

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { EngineSkill, PluginCatalog, PluginInstalled, PluginPart, PluginPartKind, PluginRoster, PluginView } from '@shared/protocol'
+import type { EngineSkill, PluginCatalog, PluginInstalled, PluginMarketplace, PluginOffer, PluginPart, PluginPartKind, PluginRoster, PluginView } from '@shared/protocol'
 import type { EnginePlugins } from '../../ports'
+import type { AgyMarketplace, AgyMarketPlugin } from '../local/agy-data'
 import type { SpawnedAgy } from './process'
 import { runAgyCommand } from './usage'
 
@@ -11,6 +12,7 @@ const MARKETPLACE = 'Installed'
 
 export interface AgyPluginsDeps {
   spawn(argv: string[], cwd: string): SpawnedAgy
+  marketplaces?: () => Promise<AgyMarketplace[]>
   now?: () => number
   timeouts?: Timeouts
 }
@@ -79,6 +81,29 @@ const viewOf = (e: AgyPluginEntry): PluginView => ({
   parts: e.parts
 })
 
+const MARKET_TITLES: Record<string, string> = { 'antigravity-plugins-official': 'Google', 'antigravity-plugins-partners': 'Partners' }
+
+function offerOf(m: AgyMarketplace, p: AgyMarketPlugin, installed: ReadonlySet<string>): PluginOffer {
+  const renamed = m.renames[p.name]
+  return {
+    id: `${p.name}@${m.name}`,
+    name: p.name,
+    marketplace: m.name,
+    ...(p.displayName ? { title: p.displayName } : {}),
+    ...(p.description ? { description: p.description } : {}),
+    ...(p.author ? { author: p.author } : {}),
+    ...(p.version ? { version: p.version } : {}),
+    ...(p.url ? { url: p.url } : {}),
+    installed: installed.has(p.name) || (renamed !== undefined && installed.has(renamed))
+  }
+}
+
+const marketOf = (m: AgyMarketplace, installed: ReadonlySet<string>): PluginMarketplace<PluginOffer> => ({
+  name: m.name,
+  title: MARKET_TITLES[m.name] ?? m.name,
+  plugins: m.plugins.map((p) => offerOf(m, p, installed))
+})
+
 const lastLine = (text: string): string | undefined =>
   text
     .split('\n')
@@ -98,12 +123,14 @@ export class AgyPlugins implements EnginePlugins {
     return {
       engine: 'antigravity',
       marketplaces: list.length ? [{ name: MARKETPLACE, plugins: list.map(viewOf) }] : [],
-      capabilities: { hookTrust: false, catalog: false }
+      capabilities: { hookTrust: false, catalog: true, byMarketplace: false }
     }
   }
 
-  public catalog(): Promise<PluginCatalog> {
-    return Promise.resolve({ engine: 'antigravity', marketplaces: [] })
+  public async catalog(cwd: string): Promise<PluginCatalog> {
+    const [markets, entries] = await Promise.all([this.deps.marketplaces?.() ?? [], this.list(cwd).catch((): AgyPluginEntry[] => [])])
+    const installed = new Set(entries.map((e) => e.name))
+    return { engine: 'antigravity', marketplaces: markets.map((m) => marketOf(m, installed)) }
   }
 
   public setEnabled(cwd: string, id: string, enabled: boolean): Promise<void> {

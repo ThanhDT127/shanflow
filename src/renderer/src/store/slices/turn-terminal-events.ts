@@ -1,13 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { CODEX_CREDENTIALS_REJECTED_MESSAGE, isCodexSession } from '@shared/codex'
-import type { AgentEvent, FailureKind } from '@shared/protocol'
+import { signInFailed, signInWorked } from '../sign-in-state'
+import type { FailureKind } from '@shared/protocol'
 import { appendItem, filterThread, holdsAnchor, nextId, settleSteers, turnPlanIndex } from '../helpers'
 import type { EventHandlers, StoreGet, StoreSet } from './kit'
 import { trace } from '../../components/lib/trace'
 import { resolveUnsend } from './turn-unsend'
 import { releaseHolds } from '../live-hold'
 import { endRunPatch } from '../run-end'
-import { sessionEngineOf } from '../context-window'
 import { patchPhase } from '../run-phase'
 import { without } from '../session-sweep'
 import { noteOwnTurnEnd } from '../history-merge'
@@ -47,7 +46,7 @@ function stopPlan(s: State, sid: string): Partial<State> {
 
 function endTurnPlan(s: State, sid: string): Partial<State> {
   const items = s.threads[sid]
-  const ended = items && endPlans(items, planWaitsOnTask(items, s.tasks[sid]))
+  const ended = items && endPlans(items, planWaitsOnTask(items, s, sid))
   return ended === items ? s : { threads: { ...s.threads, [sid]: ended! } }
 }
 
@@ -68,7 +67,7 @@ export const terminalEvents: EventHandlers<
     set((s) => ({ ...endRunPatch(s, sid, 'stopped'), ...dropAbandonedPlan(s, sid) }))
     set((s) => stopPlan(s, sid))
     set((s) => settleSteers(s, sid))
-    if (!get().unsending[sid]) appendItem(set, sid, { id: `${e.turnId}:stopped`, role: 'notice', turnId: e.turnId, notice: { kind: 'stopped' } })
+    if (!get().unsending[sid]) appendItem(set, sid, { id: e.itemId ?? `${e.turnId}:stopped`, role: 'notice', turnId: e.turnId, notice: { kind: 'stopped' } })
     if (e.checkpointUuid) stampAnchor(set, sid, e.turnId, e.checkpointUuid)
   },
 
@@ -115,27 +114,12 @@ export const terminalEvents: EventHandlers<
       id: e.itemId ?? nextId(),
       role: 'notice',
       turnId: e.turnId,
-      notice: { kind: 'failed', failure: e.failure, message: e.message, ...(e.planLimit ? { planLimit: true } : {}) },
+      notice: { kind: 'failed', failure: e.failure, authReason: e.authReason, message: e.message, ...(e.planLimit ? { planLimit: true } : {}) },
       ...(CARD_FAILURES.has(e.failure) ? { live: true } : {})
     })
     if (e.checkpointUuid) stampAnchor(set, sid, e.turnId, e.checkpointUuid)
     if (e.failure === 'auth') set(signInFailed(get(), e))
   }
-}
-
-const isCodex = (s: State, sid: string): boolean => s.sessions.some((x) => x.id === sid && isCodexSession(x))
-
-function signInWorked(s: State, sid: string): Partial<State> {
-  if (s.codexKeyRejected && isCodex(s, sid)) return { codexKeyRejected: false }
-  return s.authError && sessionEngineOf(s, sid) === 'claude' ? { authError: null } : {}
-}
-
-function signInFailed(s: State, e: Extract<AgentEvent, { type: 'turn.error' }>): Partial<State> {
-  const engine = sessionEngineOf(s, e.sessionId)
-  if (engine === 'claude') return { claudeSignedIn: false }
-  if (engine !== 'codex') return {}
-  const apiKey = s.engineAuth.codex?.account === 'apiKey'
-  return { codexFreshLogin: false, codexKeyRejected: apiKey && e.message === CODEX_CREDENTIALS_REJECTED_MESSAGE }
 }
 
 function stampAnchor(set: StoreSet, sid: string, turnId: string, uuid: string): void {

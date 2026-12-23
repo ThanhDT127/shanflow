@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { CLAUDE_INSTALL_FAILED } from '@shared/protocol'
 import { useStore } from '../../store'
+import { claudeKeySaved } from '../../store/sign-in-state'
 import { sheetProjectId } from './useAgyTerminalRun'
 import { useSheetSignIn, type SheetSignIn, type SheetSignInSpec, type SheetStep } from './useSheetTerminalRun'
 
 export type PlanStep = SheetStep
-export type PlanTerminal = SheetSignIn
+export type PlanTerminal = SheetSignIn & { running: boolean }
 
 const CLAUDE_CODE: SheetSignInSpec = {
   way: 'claude-code',
@@ -17,6 +18,19 @@ const CLAUDE_CODE: SheetSignInSpec = {
   installFailed: CLAUDE_INSTALL_FAILED
 }
 
-export function usePlanTerminal(): PlanTerminal {
-  return useSheetSignIn(CLAUDE_CODE)
+const TO_PLAN: SheetSignInSpec = {
+  ...CLAUDE_CODE,
+  check: async (exitCode) => {
+    if (exitCode !== 0 || !(await CLAUDE_CODE.check(exitCode))) return false
+    useStore.getState().markClaudeSignedIn()
+    return useStore.getState().dropClaudeKey()
+  },
+  signedIn: () => !claudeKeySaved(useStore.getState())
+}
+
+const RUNNING: ReadonlySet<PlanStep['at']> = new Set(['starting', 'installing', 'signing-in'])
+
+export function usePlanTerminal(toPlan = false): PlanTerminal {
+  const run = useSheetSignIn(toPlan ? TO_PLAN : CLAUDE_CODE)
+  return { ...run, running: RUNNING.has(run.step.at) }
 }

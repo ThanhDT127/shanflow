@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'react'
 import { useT } from '../../i18n'
 import { trace } from '../lib/trace'
-import { SettingRow } from './controls'
 import { Switch } from '../controls'
+import { PermRow } from './perm/PermParts'
 
 const api = window.api
 const log = trace('settings')
@@ -21,8 +21,8 @@ export function ComputerUseRow() {
     void api.saveSettings({ computerUse: next ? 'on' : 'off' })
   }
   return (
-    <SettingRow label={t('settings.computerUse.label')} teach={t('settings.computerUse.teach')}>
+    <PermRow title={t('settings.computerUse.label')} sub={t('settings.perm.computerUse')} sep>
       <Switch ariaLabel={t('settings.computerUse.label')} on={on} risk onChange={change} />
-    </SettingRow>
+    </PermRow>
   )
 }

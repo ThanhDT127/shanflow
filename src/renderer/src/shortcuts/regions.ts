@@ -5,7 +5,7 @@ import { overlayAbove } from '../store/surface-ladder'
 import { focusWaitingCard } from '../components/thread/gates/card-keys'
 import { tabbables } from '../components/lib/overlay/useModalFocus'
 
-export const REGIONS = ['sidebar', 'thread', 'composer', 'panel'] as const
+export const REGIONS = ['sidebar', 'thread', 'main', 'composer', 'panel'] as const
 export type Region = (typeof REGIONS)[number]
 
 const shown = (el: HTMLElement): boolean =>
@@ -17,8 +17,10 @@ function regionRoots(): HTMLElement[] {
 
 const nothingFocused = (): boolean => document.activeElement === null || document.activeElement === document.body
 
+const centre = (roots: HTMLElement[]): Region => (roots.some((r) => r.getAttribute('data-region') === 'main') ? 'main' : 'thread')
+
 export function currentRegion(): Region | null {
-  if (nothingFocused()) return 'thread'
+  if (nothingFocused()) return centre(regionRoots())
   return (document.activeElement!.closest('[data-region]')?.getAttribute('data-region') as Region | undefined) ?? null
 }
 
@@ -38,6 +40,7 @@ function enter(root: HTMLElement): void {
       return focusFirst([root.querySelector<HTMLElement>('[contenteditable="true"], textarea'), root])
     case 'sidebar':
       return focusFirst([root.querySelector<HTMLElement>('[role="tree"] [tabindex="0"]'), root])
+    case 'main':
     case 'panel':
       return focusFirst([tabbables(root)[0], root])
   }
@@ -53,7 +56,7 @@ export function focusRegion(name: Region): boolean {
 function currentIndex(roots: HTMLElement[]): number {
   const at = nothingFocused() ? null : document.activeElement!.closest<HTMLElement>('[data-region]')
   if (at) return roots.indexOf(at)
-  return nothingFocused() ? roots.findIndex((r) => r.getAttribute('data-region') === 'thread') : -1
+  return nothingFocused() ? roots.findIndex((r) => r.getAttribute('data-region') === centre(roots)) : -1
 }
 
 export function stepRegion(dir: 1 | -1): void {

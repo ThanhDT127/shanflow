@@ -5,7 +5,7 @@ import { ENGINE_NAME, isExternalEngine } from '@shared/engines'
 import { engineStateWord } from '../engines/engine-words'
 import { getT, useT } from '../../i18n'
 import { useStore } from '../../store'
-import { claudeNeedsSetUp, claudeSignedOut } from '../../store/sign-in-state'
+import { claudeKeyRefused, claudeKeySaved, claudeNeedsSetUp, claudeSignedOut } from '../../store/sign-in-state'
 import { ENGINE_MARK } from '../icons/engine'
 import { planShort } from '../engines/pay-line'
 
@@ -17,16 +17,14 @@ const PLAN_WORD: Record<string, string> = {
 }
 
 const AUTH_WORD: Partial<Record<ClaudeAuthWithoutConnectors, string>> = {
+  'api-key': 'Console',
   bedrock: 'Amazon Bedrock',
   vertex: 'Google Vertex'
 }
 
-const authWord = (auth: ClaudeAuthWithoutConnectors): string | undefined =>
-  auth === 'api-key' ? getT()('settings.account.apiKey') : AUTH_WORD[auth]
-
 export function claudePlanLabel(c?: ClaudeAccount): string | undefined {
   const plan = c?.planName ?? (c?.plan && PLAN_WORD[c.plan.toLowerCase()])
-  return plan || (c?.auth && authWord(c.auth))
+  return plan || (c?.auth && AUTH_WORD[c.auth])
 }
 
 export const claudePlanShort = (c?: ClaudeAccount): string | undefined => claudePlanLabel(c)?.replace(/^Claude /, '')
@@ -41,13 +39,17 @@ function externalStatus(engine: ExternalEngine, auth: EngineAuth | undefined): {
   return { label, warn: codexWarns(state) }
 }
 
-export function useEngineStatus(engine: AgentEngine): { label?: string | undefined; warn: boolean } {
+export function useEngineStatus(engine: AgentEngine): { label?: string | undefined; warn: boolean; why?: string } {
   const signedOut = useStore(claudeSignedOut)
   const setUp = useStore(claudeNeedsSetUp)
+  const onKey = useStore(claudeKeySaved)
+  const refused = useStore(claudeKeyRefused)
   const claude = useStore((s) => s.account.claude)
   const auth = useStore((s) => (isExternalEngine(engine) ? s.engineAuth[engine] : undefined))
   const t = useT()
   if (isExternalEngine(engine)) return externalStatus(engine, auth)
+  if (refused) return { label: t('settings.key.turnedDown'), warn: true, why: t('settings.key.refused') }
+  if (onKey) return { label: t('settings.account.apiKey'), warn: false }
   if (setUp) return { label: engineStateWord('codex', 'missing'), warn: false }
   return signedOut ? { label: t('settings.account.signedOut'), warn: true } : { label: claudePlanLabel(claude), warn: false }
 }

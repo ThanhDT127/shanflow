@@ -10,11 +10,12 @@ import type {
   SendReceipt,
   Session,
   SteerRetractResult,
-  TaskOutputTail
+  StopOptions,
+  TaskOutputTail,
+  UnstoppedTask
 } from '@shared/protocol'
 import { sessionEngine } from '@shared/codex'
-import type { AgentRun, AsideForkParams, CarrySeedParams, SteerControl } from '../../ports'
-import type { Ports } from '../../ports'
+import { externalEngines, type AgentRun, type AsideForkParams, type CarrySeedParams, type Ports, type SteerControl } from '../../ports'
 import type { WarmParkManager } from '../warm/warm-park'
 import type { WarmPoolSpawner } from '../warm/warm-pool-spawner'
 import type { RunRegistry } from '../run-registry'
@@ -24,7 +25,9 @@ import type { TurnRunner } from './turn-runner'
 import type { SendExtras, SteerPush, TurnDispatcher } from './turn-dispatch'
 import type { PromptMirror } from '../remote-sync/prompt-mirror'
 import type { StopFlow } from './stop-flow'
+import type { EngineWorkflows } from '../workflows/engine-workflows'
 import type { CrossAgents } from '../cross-agent/cross-agents'
+import type { NewThreadWarm } from '../warm/new-thread-warm'
 import type { TurnEngineParts, TurnEngineState } from './turn-engine-wiring'
 
 export { PREWARM_DEBOUNCE_MS, WARM_FLOOR } from '../warm/warm-pool-spawner'
@@ -39,7 +42,9 @@ export class TurnEngine {
   private readonly dispatch: TurnDispatcher
   private readonly mirror: PromptMirror
   private readonly stops: StopFlow
+  public readonly workflows: EngineWorkflows
   public readonly crossAgents: CrossAgents
+  public readonly newThreads: NewThreadWarm
 
   public constructor(
     private ports: Ports,
@@ -56,8 +61,11 @@ export class TurnEngine {
     this.mirror = parts.mirror
     this.stops = parts.stops
     this.crossAgents = parts.crossAgents
+    this.workflows = parts.workflows
+    this.newThreads = parts.newThreads
   }
 
+  public backgroundAgents(sessionId?: string): number { return this.status.engineAgents(sessionId) }
   public isRunning(sessionId: string): boolean {
     return this.status.isRunning(sessionId)
   }
@@ -79,6 +87,11 @@ export class TurnEngine {
     for (const id of this.warmPark.parkedSessionIds()) if (this.engineOf(id) === engine) this.warmPark.evict(id)
   }
 
+  public claudeLoginChanged(provider: string): void {
+    this.spawner.discardWarmNew()
+    this.warmPark.claudeLoginChanged(provider)
+  }
+
   public async settleRevive(sessionId: string): Promise<void> {
     await this.spawner.inFlightRevive(sessionId)?.catch(() => null)
   }
@@ -87,9 +100,7 @@ export class TurnEngine {
     return this.status.runningIds()
   }
 
-  public runCount(): number {
-    return this.status.runCount()
-  }
+  public runCount(): number { return this.status.runCount() }
 
   public parkedSessionIds(): string[] {
     return this.status.parkedSessionIds()
@@ -148,14 +159,23 @@ export class TurnEngine {
     this.runner.runTurn({ sessionId, prompt, perCall, images })
   }
 
-  public interrupt(sessionId: string, opts?: { unsend?: boolean }): Promise<void> {
-    this.crossAgents.stopAll(sessionId)
-    return this.stops.interrupt(sessionId, opts)
+  public async interrupt(sessionId: string, opts?: StopOptions): Promise<void> {
+    await this.stops.interrupt(sessionId, opts)
+    if (opts?.endAgents) await this.endBackgroundAgents(sessionId)
   }
 
-  public stopTask(sessionId: string, taskId: string): Promise<void> {
-    if (this.crossAgents.stop(sessionId, taskId)) return Promise.resolve()
-    return this.stops.stopTask(sessionId, taskId)
+  public async endBackgroundAgents(sessionId: string): Promise<void> {
+    await Promise.all(externalEngines(this.ports).map((e) => e.endBackgroundAgents?.(sessionId)))
+  }
+
+  public async stopTask(sessionId: string, taskId: string, endAll = false): Promise<UnstoppedTask | undefined> {
+    if (this.crossAgents.stop(sessionId, taskId) || this.workflows.stop(sessionId, taskId)) return undefined
+    if (endAll && this.isRunning(sessionId)) await this.interrupt(sessionId)
+    const { codexEngine, antigravityEngine } = this.ports
+    const held = codexEngine?.stopBackgroundCommand?.(sessionId, taskId, endAll) || antigravityEngine?.stopBackgroundCommand?.(sessionId, taskId)
+    if (held) return held === true ? undefined : held
+    await this.stops.stopTask(sessionId, taskId)
+    return undefined
   }
 
   public async taskOutput(sessionId: string, taskId: string): Promise<TaskOutputTail | null> {
@@ -241,10 +261,10 @@ export class TurnEngine {
     return this.warmPark.parkedSessionIds().filter((id) => this.isLarge(id))
   }
 
-  public isLarge(sessionId: string): boolean {
+  public isLarge(sessionId: string, risk?: ColdWriteRisk): boolean {
     const { predictor } = this.warmPark
     const session = this.ports.sessionStore.getSession(sessionId)
-    return session !== undefined && predictor.overFloor(session) && predictor.compactionBurnReason(sessionId) === undefined
+    return session !== undefined && predictor.overFloor(session) && predictor.compactionBurnReason(sessionId, {}, risk) === undefined
   }
 
   public largeParkedSessionCount(): number {
@@ -260,6 +280,9 @@ export class TurnEngine {
   }
 
   public dispose(): void {
+    this.crossAgents.dispose()
+    this.workflows.dispose()
+    this.newThreads.discard()
     this.idlePark.disposeTimers()
     this.registry.dispose()
     this.warmPark.dispose()

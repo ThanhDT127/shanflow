@@ -17,6 +17,7 @@ import type { PluginsTarget } from '../../store/slices/plugins'
 import { PluginSource } from '../plugins/PluginSource'
 import { CapCard, CapFoot, CapRow, CapSearch, matches, useCapCard, type CapDetail } from './CapList'
 import { HEALTH_LINE, Health, McpCount, toolsGloss } from './McpPanel'
+import { signInReason } from '../mcp/sign-in-reason'
 import type { RosterMcp } from './useRosterMcp'
 import type { McpHealth } from './useSessionMcp'
 import { getT, useT } from '../../i18n'
@@ -54,7 +55,7 @@ function statusOf(row: McpServerView, mcp: RosterMcp): { line: string; fail: boo
   return { line, fail: state === 'failed' || state === 'needs-auth' }
 }
 
-function detailOf(row: McpServerView, roster: McpRoster, mcp: RosterMcp): CapDetail {
+export function rosterDetailOf(row: McpServerView, roster: McpRoster, mcp: RosterMcp): CapDetail {
   const app = row.source === 'connector'
   return {
     name: row.name,
@@ -63,6 +64,13 @@ function detailOf(row: McpServerView, roster: McpRoster, mcp: RosterMcp): CapDet
     status: statusOf(row, mcp),
     src: srcOf(row, roster)
   }
+}
+
+function connectTip(connect: RosterMcp['connect'][string] | undefined): string {
+  const t = getT()
+  if (typeof connect !== 'object') return t('composer.mcp.opensBrowser')
+  const error = signInReason(connect)
+  return error ? t('composer.mcp.signInFailed', { error }) : t('settings.mcp.signin.didntFinish')
 }
 
 function RosterRow({ row, roster, mcp, onPeek }: { row: McpServerView; roster: McpRoster; mcp: RosterMcp; onPeek: (el: HTMLElement) => void }) {
@@ -78,7 +86,7 @@ function RosterRow({ row, roster, mcp, onPeek }: { row: McpServerView; roster: M
         <button
           type="button"
           className="cap-test"
-          data-tip={typeof connect === 'object' ? t('composer.mcp.signInFailed', { error: connect.error }) : t('composer.mcp.opensBrowser')}
+          data-tip={connectTip(connect)}
           disabled={connect === 'connecting'}
           onClick={() => mcp.signIn(row)}
         >
@@ -150,7 +158,7 @@ export function RosterMcpPanel({ mcp, onManage, onPlugin }: { mcp: RosterMcp; on
       {peek && peeked && roster && (
         <CapCard
           detail={{
-            ...detailOf(peeked, roster, mcp),
+            ...rosterDetailOf(peeked, roster, mcp),
             ...(peeked.plugin ? { src: <PluginSource engine={roster.engine} focus={peeked.plugin} onOpen={onPlugin} /> } : {})
           }}
           top={peek.top}

@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react'
 import type { AgentEngine, PluginCatalog, PluginOffer } from '@shared/protocol'
 import { useT } from '../../i18n'
 import { FilterField } from '../lib/FilterField'
-import { Facts } from '../lib/FactDot'
+import { onFilterEscape } from '../lib/overlay/escape'
+import { FactDot, Facts } from '../lib/FactDot'
 import { bringsLine } from './plugin-copy'
 import { reasonOf } from './usePluginRoster'
 import { Button } from '../controls'
@@ -16,15 +17,36 @@ export interface PluginPickerProps {
   failures: Record<string, string>
   installing: string | null
   onBack(): void
-  onInstall(offer: PluginOffer): void
+  onInstall(offer: PluginOffer, from: string): void
+}
+
+function Origin({ o }: { o: PluginOffer }) {
+  const t = useT()
+  const who = o.author ?? (o.url ? t('settings.plugins.website') : undefined)
+  if (!who && !o.version) return null
+  return (
+    <span className="by">
+      {who &&
+        (o.url ? (
+          <a className="lnk" href={o.url} target="_blank" rel="noreferrer" data-tip={t('settings.opensBrowser')}>
+            {who}
+          </a>
+        ) : (
+          who
+        ))}
+      {who && o.version && <FactDot />}
+      {o.version}
+    </span>
+  )
 }
 
 function Offer({ o, failure, installing, onInstall }: { o: PluginOffer; failure?: string | undefined; installing: boolean; onInstall(): void }) {
   const t = useT()
   return (
-    <div className="plg-offer">
-      <b>{o.name}</b>
+    <div className="plg-offer" data-id={o.id}>
+      <b>{o.title ?? o.name}</b>
       {o.description && <span className="what">{o.description}</span>}
+      <Origin o={o} />
       {!o.installed && o.parts && o.parts.length > 0 && (
         <span className="brings">
           <Facts text={bringsLine({ parts: o.parts })} />
@@ -65,7 +87,8 @@ export function PluginPicker({ engine, projectId, failures, installing, onBack, 
   const markets = catalog?.marketplaces ?? []
   const market = markets.find((m) => m.name === picked) ?? markets[0]
   const needle = q.trim().toLowerCase()
-  const offers = (market?.plugins ?? []).filter((o) => !needle || `${o.name} ${o.description ?? ''}`.toLowerCase().includes(needle))
+  const label = market ? (market.title ?? market.name) : ''
+  const offers = (market?.plugins ?? []).filter((o) => !needle || `${o.name} ${o.title ?? ''} ${o.author ?? ''} ${o.description ?? ''}`.toLowerCase().includes(needle))
 
   const body = (): React.ReactNode => {
     if (failed !== null)
@@ -83,16 +106,16 @@ export function PluginPicker({ engine, projectId, failures, installing, onBack, 
     if (market.failure)
       return (
         <div className="plg-whole">
-          <b>{t('settings.plugins.marketFailed', { name: market.name })}</b>
+          <b>{t('settings.plugins.marketFailed', { name: label })}</b>
           <code>{market.failure}</code>
           <Button small onClick={read}>
             {t('settings.tryAgain')}
           </Button>
         </div>
       )
-    if (market.plugins.length === 0) return <p className="plg-none">{t('settings.plugins.emptyMarket', { name: market.name })}</p>
+    if (market.plugins.length === 0) return <p className="plg-none">{t('settings.plugins.emptyMarket', { name: label })}</p>
     if (offers.length === 0) return <p className="plg-none">{t('settings.plugins.noMatch', { q })}</p>
-    return offers.map((o) => <Offer key={o.id} o={o} failure={failures[o.id]} installing={installing === o.id} onInstall={() => onInstall(o)} />)
+    return offers.map((o) => <Offer key={o.id} o={o} failure={failures[o.id]} installing={installing === o.id} onInstall={() => onInstall(o, label)} />)
   }
 
   return (
@@ -107,11 +130,12 @@ export function PluginPicker({ engine, projectId, failures, installing, onBack, 
         {market && (
           <FilterField
             icon
-            placeholder={t('settings.plugins.filterMarket', { name: market.name })}
+            placeholder={t('settings.plugins.filterMarket', { name: label })}
             aria-label={t('settings.plugins.filterMarketAria')}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onClear={() => setQ('')}
+            onKeyDown={onFilterEscape(q, () => setQ(''))}
           />
         )}
       </div>
@@ -127,7 +151,7 @@ export function PluginPicker({ engine, projectId, failures, installing, onBack, 
                 className={m === market ? 'active' : ''}
                 onClick={() => (setPicked(m.name), setQ(''))}
               >
-                {m.name}
+                {m.title ?? m.name}
               </button>
             ))}
           </div>

@@ -1,0 +1,230 @@
+/* Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0. */
+.bw-size {
+  position: relative;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 40px;
+  padding: 0 var(--sp-2);
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+  container-type: inline-size;
+  font: var(--fw-regular) var(--fs-ui) / 1 var(--font-ui);
+  color: var(--text-2);
+}
+.sz-dev {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  margin-right: 6px;
+}
+.sz-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  min-width: 0;
+  max-width: 132px;
+  padding: 0 6px 0 8px;
+  border: 0;
+  border-radius: var(--r-2);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+}
+.sz-pick span {
+  min-width: 0;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sz-pick svg {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  stroke: var(--text-3);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.sz-pick:hover,
+.sz-dev.open .sz-pick {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.bw-size .bw-menu {
+  left: 0;
+  right: auto;
+  width: 220px;
+}
+.bw-size .bw-menu .mi .ck {
+  flex: none;
+  width: 12px;
+  color: var(--text);
+}
+.bw-size .bw-menu .mi .ck svg {
+  display: none;
+  width: 12px;
+  height: 12px;
+}
+.bw-size .bw-menu .mi.cur .ck svg {
+  display: block;
+}
+.bw-size .bw-menu .mi.cur {
+  color: var(--text);
+}
+.sz-n {
+  flex: none;
+  width: calc(64px * var(--ui-k, 1));
+  height: calc(28px * var(--ui-k, 1));
+  box-sizing: border-box;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background: var(--surface-selected);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  outline: 0;
+}
+.sz-n:hover {
+  box-shadow: inset 0 0 0 99px var(--surface-hover);
+}
+.sz-n:focus {
+  background: var(--card);
+  border-color: var(--focus-line);
+  box-shadow: none;
+}
+.bw-size .sz-n[readonly] {
+  color: var(--text-2);
+  cursor: default;
+}
+.bw-size .sz-n[readonly]:hover,
+.bw-size .sz-n[readonly]:focus {
+  background: var(--surface-selected);
+  border-color: transparent;
+  box-shadow: none;
+}
+.sz-x {
+  color: var(--text-3);
+}
+.sz-pct {
+  margin-left: 2px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.bw-size .ico-btn {
+  display: inline-flex;
+  flex: none;
+  padding: 5px;
+  border: 0;
+  border-radius: var(--r-1);
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.bw-size .ico-btn:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.bw-size .ico-btn svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.bw-size .sz-fit {
+  margin-left: auto;
+  color: var(--text-3);
+}
+.bw-size .sz-fit svg {
+  width: 14px;
+  height: 14px;
+}
+.bw-size [aria-disabled='true'],
+.bw-size [aria-disabled='true']:hover {
+  background: none;
+  color: var(--text-3);
+  opacity: 0.5;
+  cursor: default;
+}
+@container (max-width: 360px) {
+  .sz-pct {
+    display: none;
+  }
+  .sz-pick {
+    max-width: 84px;
+  }
+  .sz-n {
+    width: calc(56px * var(--ui-k, 1));
+  }
+}
+
+.sz-frame {
+  position: absolute;
+  z-index: 3;
+  box-shadow: 0 0 0 1px var(--border);
+  pointer-events: none;
+}
+.sz-h {
+  position: absolute;
+  z-index: 4;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--border);
+  background: var(--card-2);
+  touch-action: none;
+}
+.sz-h::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 1px;
+  background: var(--text-3);
+}
+.sz-h:hover,
+.sz-h.drag {
+  background: var(--card);
+}
+.sz-h:hover::after,
+.sz-h.drag::after {
+  background: var(--text-2);
+}
+.sz-h.r {
+  border-left: 0;
+  border-radius: 0 var(--r-1) var(--r-1) 0;
+  cursor: ew-resize;
+}
+.sz-h.r::after {
+  width: 2px;
+  height: 20px;
+}
+.sz-h.b {
+  border-top: 0;
+  border-radius: 0 0 var(--r-1) var(--r-1);
+  cursor: ns-resize;
+}
+.sz-h.b::after {
+  width: 20px;
+  height: 2px;
+}
+.sz-h.c {
+  border-top: 0;
+  border-left: 0;
+  border-radius: 0 0 var(--r-1) 0;
+  cursor: nwse-resize;
+}
+.sz-h.c::after {
+  display: none;
+}

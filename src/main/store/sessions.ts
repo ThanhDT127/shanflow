@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { asAgentSessionId, type Project, type Session } from '@shared/protocol'
-import { knownEngine } from '@shared/engines'
+import { asAgentSessionId, type AppSettings, type Project, type Session } from '@shared/protocol'
+import { knownEngine, sessionEngine } from '@shared/engines'
+import { STAMPED_OPTIONS, stampedOptions } from '@shared/options'
 import type { Persistence } from './store'
 
 export class SessionsStore {
@@ -8,8 +9,21 @@ export class SessionsStore {
 
   public constructor(
     private readonly persist: Persistence,
-    private readonly sweepEphemeralEffort: (sessionId: string) => void
+    private readonly sweepEphemeralEffort: (sessionId: string) => void,
+    private readonly appSettings?: () => AppSettings
   ) {}
+
+  public stampUnstamped(): void {
+    const unstamped = this.data.sessions.filter((s) => STAMPED_OPTIONS.some((k) => s.options?.[k] === undefined))
+    for (const session of unstamped) this.stamp(session)
+    if (unstamped.length) this.persist.flush()
+  }
+
+  private stamp(session: Session): void {
+    if (!this.appSettings || !knownEngine(session)) return
+    const project = this.data.projects.find((p) => p.id === session.projectId)
+    session.options = stampedOptions(sessionEngine(session), this.appSettings(), project?.settings, session.options)
+  }
 
   private get data(): Persistence['data'] {
     return this.persist.data
@@ -40,7 +54,10 @@ export class SessionsStore {
   public upsertSession(session: Session): void {
     const i = this.data.sessions.findIndex((s) => s.id === session.id)
     if (i >= 0) this.data.sessions[i] = session
-    else this.data.sessions.push(session)
+    else {
+      this.stamp(session)
+      this.data.sessions.push(session)
+    }
     this.persist.flush()
   }
 

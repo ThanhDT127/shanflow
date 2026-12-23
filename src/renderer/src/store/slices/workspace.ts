@@ -102,11 +102,13 @@ function dropProject(set: StoreSet, get: StoreGet, id: ProjectId): void {
       delete smartRunPending[rid]
     }
     const { [id]: _runs, ...smartRuns } = s.smartRuns
+    const { [id]: _board, ...boards } = s.boards
     return {
       projects: s.projects.filter((p) => p.id !== id),
       projectLinks: s.projectLinks.filter((l) => l.a !== id && l.b !== id),
       groups: s.groups.filter((g) => g.projectId !== id),
       smartRuns,
+      boards,
       smartRunNarrative,
       smartRunOutput,
       smartRunPending

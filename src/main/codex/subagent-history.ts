@@ -33,6 +33,8 @@ const log = logger('codex/history')
 const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
 export class CodexSubAgentHistory {
+  public constructor(private readonly atWork: (threadId: string) => boolean = () => false) {}
+
   public async tree(children: string[], reads: ChildReads, cwd: string): Promise<SubAgentTree> {
     const read = new Map<string, ChildRead>()
     let level = children
@@ -42,7 +44,7 @@ export class CodexSubAgentHistory {
       for (const [id, child] of got) read.set(id, child)
       level = got.flatMap(([, child]) => spawnedChildren(child.turns ?? []))
     }
-    return assemble(read, cwd)
+    return assemble(read, cwd, this.atWork)
   }
 
   public async outcomes(rootTurns: Turn[], reads: Pick<ChildReads, 'lastTurn'>): Promise<Map<string, ItemCompletion>> {
@@ -51,7 +53,7 @@ export class CodexSubAgentHistory {
     const out = new Map<string, ItemCompletion>()
     await Promise.all(
       open.map(async (child) => {
-        const outcome = childTurnOutcome(child, await safely(child, 'last turn', () => reads.lastTurn(child)))
+        const outcome = this.atWork(child) ? working(child) : childTurnOutcome(child, await safely(child, 'last turn', () => reads.lastTurn(child)))
         if (outcome) out.set(child, outcome)
       })
     )
@@ -83,10 +85,12 @@ async function pooled<T, R>(items: T[], run: (item: T) => Promise<R>): Promise<R
   return out
 }
 
-function assemble(read: Map<string, ChildRead>, cwd: string): SubAgentTree {
+const working = (actionId: string): ItemCompletion => ({ actionId, status: 'running', output: '' })
+
+function assemble(read: Map<string, ChildRead>, cwd: string, atWork: (threadId: string) => boolean): SubAgentTree {
   const childOutcomes = new Map<string, ItemCompletion>()
   for (const [id, child] of read) {
-    const outcome = childTurnOutcome(id, child.turns?.at(-1))
+    const outcome = atWork(id) ? working(id) : childTurnOutcome(id, child.turns?.at(-1))
     if (outcome) childOutcomes.set(id, outcome)
   }
   const tree: SubAgentTree = { runs: {}, meta: {} }

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { BaseEvent } from './domain'
+import type { PermissionMode } from './models'
 
 export interface MemoryNoteEntry {
   path: string
@@ -58,6 +59,14 @@ export interface NotificationNote {
   priority: 'low' | 'medium'
 }
 
+export interface ModeNote {
+  kind: 'mode'
+  mode: PermissionMode
+  asked: PermissionMode
+  refused: boolean
+  phone?: string
+}
+
 export type SysNote =
   | MemoryNote
   | InfoNote
@@ -67,6 +76,7 @@ export type SysNote =
   | ModelFallbackNote
   | ModelRefusalNote
   | NotificationNote
+  | ModeNote
 
 export type IdentifiedNote = SysNote & { id: string }
 

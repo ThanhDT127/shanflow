@@ -19,6 +19,7 @@ export interface RouterSpec<S> {
   bindings: Bindings<S>
   state: () => S
   escape?: ((e: KeyboardEvent, s: S) => void) | undefined
+  gate?: ((id: string, s: S) => boolean) | undefined
 }
 
 export function commandFor<S>(bindings: Bindings<S>, press: KeyInput): string | undefined {
@@ -35,7 +36,7 @@ export class KeyRouter<S> {
     const id = commandFor(this.spec.bindings, fromDomEvent(e))
     if (!id) return
     const b = this.spec.bindings[id]!
-    const runs = !b.when || b.when(s)
+    const runs = this.allowed(id, s) && (!b.when || b.when(s))
     if (runs || !b.scoped) e.preventDefault()
     log('chord', { id, runs })
     if (runs) b.run(s, e)
@@ -43,10 +44,14 @@ export class KeyRouter<S> {
 
   public run(id: string, s: S = this.spec.state()): boolean {
     const b = this.spec.bindings[id]
-    const runs = !!b && (!b.when || b.when(s))
+    const runs = !!b && this.allowed(id, s) && (!b.when || b.when(s))
     log('command', { id, runs })
     if (runs) b?.run(s)
     return runs
+  }
+
+  private allowed(id: string, s: S): boolean {
+    return this.spec.gate?.(id, s) ?? true
   }
 
   public install(): () => void {

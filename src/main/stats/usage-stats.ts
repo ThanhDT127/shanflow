@@ -15,8 +15,9 @@ import { buildByDay, buildByHour, buildByModel, inScope, type TurnScope } from '
 import { buildByType } from './usage-by-type'
 import { CostTally } from './usage-cost'
 import { buildGuardrails } from './usage-guardrails'
-import { collectEngineRecords, TRANSCRIPT_CAPS, type CapsByEngine, type UsageSources } from './usage-sources'
-import type { ProjectStore, SessionStore } from '../ports'
+import { collectEngineRecords, TRANSCRIPT_CAPS, type CapsByEngine, type UsageSources, type UsageStores } from './usage-sources'
+import { withSideChats } from './side-chat-turns'
+import type { SideChatSpendLog } from '../ports'
 
 export { dayKey } from './local-time'
 
@@ -220,16 +221,16 @@ export async function aggregateUsage(
 }
 
 export async function getUsageStats(
-  sessionStore: Pick<SessionStore, 'listAllSessions'>,
-  projectStore: Pick<ProjectStore, 'listProjects'>,
+  stores: UsageStores,
   filters: UsageFilters = {},
-  sources: UsageSources = {}
+  sources: UsageSources = {},
+  sideChats?: Pick<SideChatSpendLog, 'spends'>
 ): Promise<UsageStats> {
   const { records, capsByEngine } = await collectEngineRecords(
-    [sessionStore, projectStore],
+    stores,
     filters.engine ?? 'claude',
     sources,
     filters.includeArchived !== false
   )
-  return aggregateUsage(records, filters, capsByEngine)
+  return aggregateUsage(sideChats ? withSideChats(records, await sideChats.spends()) : records, filters, capsByEngine)
 }

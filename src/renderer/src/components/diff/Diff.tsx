@@ -6,7 +6,6 @@ import { wordMarks } from './intraline'
 import { useVirtualRows } from '../lib/useRowWindow'
 import { useHighlightReady } from '../../fileviewer/highlight'
 import type { LineRange } from '../../fileviewer/fileFind'
-import { HunkKeepBox, hunkOrdinals, type HunkKeep } from './HunkKeepBox'
 
 export function Diff({
   hunks,
@@ -14,7 +13,6 @@ export function Diff({
   scrollRef,
   flashRow,
   signs = false,
-  hunkKeep,
   find,
   intraline = false
 }: {
@@ -23,16 +21,11 @@ export function Diff({
   scrollRef?: RefObject<HTMLElement | null> | undefined
   flashRow?: number | undefined
   signs?: boolean
-  hunkKeep?: HunkKeep | undefined
   find?: Map<number, LineRange[]> | undefined
   intraline?: boolean
 }) {
   const highlightReady = useHighlightReady()
   const tok = useMemo(() => makeLineTokenizer(lang, highlightReady), [lang, highlightReady])
-  const hunkOrd = useMemo(
-    () => (hunkKeep ? hunkOrdinals(hunks, (l) => l.type === 'hunk') : []),
-    [hunks, hunkKeep]
-  )
   const emph = useMemo(() => (intraline ? wordMarks(hunks) : undefined), [intraline, hunks])
 
   const probeRef = useRef<HTMLDivElement>(null)
@@ -57,7 +50,7 @@ export function Diff({
         const i = lo + k
         const flash = i === flashRow ? ' chg-flash' : ''
         if (l.type === 'hunk') {
-          return <HunkHeaderRow key={i} text={l.text} flash={flash} rowIndex={i} ord={hunkOrd[i]!} hunkKeep={hunkKeep} />
+          return <HunkHeaderRow key={i} text={l.text} flash={flash} rowIndex={i} />
         }
         const cls = l.type === 'add' ? 'add' : l.type === 'del' ? 'del' : 'ctx'
         const gut = l.type === 'add' ? l.newNo : l.type === 'del' ? l.oldNo : l.newNo
@@ -80,22 +73,16 @@ export function Diff({
 function HunkHeaderRow({
   text,
   flash,
-  rowIndex,
-  ord,
-  hunkKeep
+  rowIndex
 }: {
   text: string
   flash: string
   rowIndex: number
-  ord: number
-  hunkKeep?: HunkKeep | undefined
 }): React.JSX.Element {
-  const out = hunkKeep?.isOut(ord) ?? false
   return (
-    <div className={`ln hh${flash}${hunkKeep && out ? ' out' : ''}`} data-row={rowIndex}>
+    <div className={`ln hh${flash}`} data-row={rowIndex}>
       <div className="gut" />
       <div className="txt">
-        {hunkKeep && <HunkKeepBox out={out} onToggle={() => hunkKeep.toggle(ord)} />}
         {text}
       </div>
     </div>

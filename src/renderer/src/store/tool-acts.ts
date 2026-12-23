@@ -3,6 +3,7 @@ import { asProjectId, type BrowserMarksAct, type ToolAct } from '@shared/protoco
 import { trace } from '../components/lib/trace'
 import type { StoreGet, StoreSet } from './slices/kit'
 import { ensureSubAgentRuns } from './slices/subagent-runs'
+import { showProjectChange } from './project-change'
 import { sessionEngineOf } from './context-window'
 import { deriveTaskView, redirectPrefill } from '../tasks/task-view'
 
@@ -29,6 +30,7 @@ export async function runToolAct(set: StoreSet, get: StoreGet, act: ToolAct): Pr
     return get().openSettings(act.section)
   }
   if (act.kind === 'file-commit') return get().showFileCommit(act.path, act.commit)
+  if (act.kind === 'project-change') return showProjectChange(get, act.projectId, act.change)
   if (get().activeId !== act.sessionId) await get().openSession(act.sessionId)
   switch (act.kind) {
     case 'quote':
@@ -45,5 +47,7 @@ export async function runToolAct(set: StoreSet, get: StoreGet, act: ToolAct): Pr
       return redirectFromWindow(set, get, act.sessionId, act.taskId)
     case 'tasks-open':
       return get().showAgentStack(act.stack)
+    case 'open-session':
+      return
   }
 }

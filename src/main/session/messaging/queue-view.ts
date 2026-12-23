@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type {
+  BoardReviewNote,
   ChildReportRow,
   MessageProvenance,
   PageNotesPart,
@@ -19,7 +20,9 @@ export interface QueuedMessage {
   needsResponse?: boolean
   hopsSinceUser: number
   seq: number
+  held?: true
   report?: ChildReportRow[]
+  board?: BoardReviewNote
 }
 
 export interface OwnQueued {

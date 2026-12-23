@@ -16,16 +16,17 @@ import type {
 } from '@shared/protocol'
 import { asProjectId, ownsWorktree } from '@shared/protocol'
 import type { Ports } from '../ports'
-import { listedWorktree, type PersistedWorktree } from '../store/worktrees-meta'
+import { listedWorktree, relisted, type PersistedWorktree } from '../store/worktrees-meta'
 import { worktreeBranch } from '@shared/worktree-names'
 import { requireProject } from './session-lookup'
 import { logger } from '../platform/logger'
 import { isWithinPath, nativePath } from '../platform/path-key'
 import { reconcileWithGit } from './worktree-git-sync'
+import { WorktreeLocks } from './worktree-locks'
 
 const wlog = logger('worktree')
 
-const WORKTREES_DIR = join('.claude', 'worktrees')
+export const WORKTREES_DIR = join('.claude', 'worktrees')
 const NAME_RE = /^[A-Za-z0-9._-]+$/
 
 type DiskWorktree = { path: string; branch: string | null }
@@ -50,10 +51,14 @@ const listedOf = (meta: PersistedWorktree): ProjectWorktree => ({
 const ownsPath = (s: Pick<Session, 'worktree'>, path: string): boolean => ownsWorktree(s) && s.worktree?.path === path
 
 export class WorktreeCoordinator {
+  public readonly locks: WorktreeLocks
+
   public constructor(
     private readonly ports: CoordinatorPorts,
     private readonly emit: (e: AgentEvent) => void
-  ) {}
+  ) {
+    this.locks = new WorktreeLocks(ports)
+  }
 
   public setupForProject(projectId: string): Promise<WorktreeSetupInfo> {
     return this.setup(requireProject(this.ports, projectId))
@@ -68,7 +73,8 @@ export class WorktreeCoordinator {
   }
 
   private listed(projectId: string): ProjectWorktree[] {
-    return this.ports.worktreeMetaStore.listWorktreeMeta(projectId).filter(listedWorktree).map(listedOf)
+    const nested = new Set(this.ports.sessionStore.listAllSessions().filter((s) => s.parentId && ownsWorktree(s)).map((s) => s.worktree!.path))
+    return this.ports.worktreeMetaStore.listWorktreeMeta(projectId).filter((m) => listedWorktree(m) && !nested.has(m.path)).map(listedOf)
   }
 
   public async changedFilesForProject(projectId: string): Promise<number> {
@@ -173,12 +179,8 @@ export class WorktreeCoordinator {
     if (isolation.adoptPath) return this.adopt(project, isolation)
     if (!NAME_RE.test(isolation.name)) throw new Error(`Invalid worktree name: ${isolation.name}`)
     const wtPath = join(project.path, WORKTREES_DIR, isolation.name)
-    const realPath = await this.ports.worktreeGit.add(
-      project.path,
-      wtPath,
-      isolation.branch,
-      isolation.createBranch ? isolation.base : undefined
-    )
+    const base = isolation.createBranch ? isolation.base : undefined
+    const realPath = await this.ports.worktreeGit.add(project.path, wtPath, isolation.branch, base)
     await this.seed(project, realPath, isolation.name)
     const wt: SessionWorktree = {
       path: realPath,
@@ -187,7 +189,7 @@ export class WorktreeCoordinator {
       base: isolation.base,
       createdBranch: isolation.createBranch
     }
-    this.ports.worktreeMetaStore.upsertWorktreeMeta({ projectId: project.id, ...wt, createdAt: Date.now() })
+    this.ports.worktreeMetaStore.upsertWorktreeMeta({ projectId: project.id, ...wt, createdAt: Date.now(), ...(isolation.nested && { nested: true }) })
     this.emitList(project)
     return wt
   }
@@ -216,10 +218,7 @@ export class WorktreeCoordinator {
     let ruling: 'keep' | 'remove' = action === 'remove' ? 'remove' : 'keep'
     if (action === 'auto') {
       const f = await this.factsFor(wt)
-      ruling =
-        f.uncommittedFiles === 0 && f.untrackedFiles === 0 && f.branchOnlyCommits === 0
-          ? 'remove'
-          : 'keep'
+      ruling = f.uncommittedFiles === 0 && f.untrackedFiles === 0 && f.branchOnlyCommits === 0 ? 'remove' : 'keep'
     }
     if (ruling === 'keep') {
       this.markKept(project.id, wt)
@@ -239,6 +238,7 @@ export class WorktreeCoordinator {
     const joined = await reconcileWithGit(this.ports, project)
     if (joined === undefined) return false
     this.emitList(project)
+    void this.locks.sync(project.id, project.path)
     return joined
   }
 
@@ -254,7 +254,8 @@ export class WorktreeCoordinator {
   }
 
   private markKept(projectId: string, wt: SessionWorktree): void {
-    this.ports.worktreeMetaStore.upsertWorktreeMeta({ projectId, ...wt, keptAt: Date.now() })
+    const meta = this.ports.worktreeMetaStore.getWorktreeMeta(wt.path)
+    this.ports.worktreeMetaStore.upsertWorktreeMeta(relisted({ ...wt, ...meta, projectId, keptAt: Date.now() }))
   }
 
   private async entries(project: Project): Promise<WorktreeEntry[]> {
@@ -263,7 +264,7 @@ export class WorktreeCoordinator {
     const result: WorktreeEntry[] = []
     for (const w of managed) {
       const meta = this.ports.worktreeMetaStore.getWorktreeMeta(w.path)
-      if (meta?.agentEntered) continue
+      if (meta?.agentEntered || meta?.nested) continue
       const bound = sessions.find((s) => ownsPath(s, w.path))
       const entry: WorktreeEntry = {
         path: w.path,

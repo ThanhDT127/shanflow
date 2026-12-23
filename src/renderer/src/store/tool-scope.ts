@@ -4,7 +4,7 @@ import type { State } from './types'
 
 type ScopeState = Pick<State, 'activeId' | 'sessions'>
 
-export const PROJECT_TOOLS: readonly ToolWindowTool[] = ['files', 'terminal']
+export const PROJECT_TOOLS: readonly ToolWindowTool[] = ['files', 'terminal', 'board']
 
 export function toolScope(s: ScopeState, tool: ToolWindowTool): ToolScope | null {
   const sessionId = s.activeId
@@ -26,4 +26,10 @@ export function windowHolds(s: ScopeState & Pick<State, 'toolWindows'>, w: ToolW
 
 export function toolInWindow(s: ScopeState & Pick<State, 'toolWindows'>, tool: ToolWindowTool): boolean {
   return s.toolWindows.some((w) => w.tool === tool && windowHolds(s, w))
+}
+
+export const viewerOpen = (s: Pick<State, 'viewerWindows'>, tool: ToolWindowTool): boolean => s.viewerWindows.some((v) => v === tool)
+
+export function railHeld(s: ScopeState & Pick<State, 'toolWindows' | 'viewerWindows'>, tool: ToolWindowTool): boolean {
+  return toolInWindow(s, tool) || viewerOpen(s, tool)
 }

@@ -11,7 +11,7 @@ const log = trace('store')
 
 export interface EngineAuthSlice {
   engineAuth: Partial<Record<ExternalEngine, EngineAuth>>
-  engineChecking: boolean
+  engineChecking: Partial<Record<ExternalEngine, true>>
   loadEngineAuth(recheck?: EngineRecheck, engine?: ExternalEngine): Promise<void>
   checkEngineAgain(recheck: EngineRecheck, engine?: ExternalEngine): Promise<void>
   chooseEngineBinary(): Promise<void>
@@ -64,7 +64,7 @@ const fetchAuth = async (set: StoreSet, get: StoreGet, recheck: EngineRecheck | 
 
 export const createEngineAuthSlice: Slice<EngineAuthSlice> = (set, get) => ({
   engineAuth: {},
-  engineChecking: false,
+  engineChecking: {},
 
   loadEngineAuth: (recheck, engine) => {
     const engines = engine ? [engine] : EXTERNAL_ENGINES
@@ -78,11 +78,21 @@ export const createEngineAuthSlice: Slice<EngineAuthSlice> = (set, get) => ({
   },
 
   checkEngineAgain: async (recheck, engine) => {
-    set({ engineChecking: true })
+    const engines = engine ? [engine] : EXTERNAL_ENGINES
+    const mark = (on: boolean): void =>
+      set((s) => {
+        const next = { ...s.engineChecking }
+        for (const e of engines) {
+          if (on) next[e] = true
+          else delete next[e]
+        }
+        return { engineChecking: next }
+      })
+    mark(true)
     try {
-      await fetchAuth(set, get, recheck, engine ? [engine] : EXTERNAL_ENGINES)
+      await fetchAuth(set, get, recheck, engines)
     } finally {
-      set({ engineChecking: false })
+      mark(false)
     }
   },
 

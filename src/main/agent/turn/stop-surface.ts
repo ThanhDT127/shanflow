@@ -5,6 +5,7 @@ import { logger } from '../../platform/logger'
 import type { StartTurnParams } from '../types'
 import { stopBackgroundTasks, type BackgroundTaskTracker, type StopTaskHandle } from './background-tasks'
 import type { GenerationTracker } from './generations'
+import type { HeldNotices } from './held-notices'
 import type { MessageRouter } from './route'
 
 const CLOSE_ABORT_GRACE_MS = 2000
@@ -19,9 +20,10 @@ export interface StopDeps {
   handle: () => Query | undefined
   input: InputQueue<SDKUserMessage>
   abort: AbortController
-  bgTasks: BackgroundTaskTracker
   generations: GenerationTracker
   router: Pick<MessageRouter, 'suspend' | 'streamingPartial' | 'openingPrompt'>
+  bgTasks: Pick<BackgroundTaskTracker, 'agents'>
+  notices: Pick<HeldNotices, 'expect'>
   onInterruptedPartial: StartTurnParams['onInterruptedPartial']
 }
 
@@ -87,17 +89,19 @@ export class StopSurface {
     this.deps.abort.abort(reason)
   }
 
-  public stopBackgroundTasks(): Promise<number> {
-    return this.stopTasks(this.deps.bgTasks.ids())
+  public stopBackgroundTask(taskId: string): Promise<void> {
+    return this.stopTasks([taskId])
   }
 
-  public async stopBackgroundTask(taskId: string): Promise<void> {
-    await this.stopTasks([taskId])
+  public endBackgroundAgents(): Promise<void> {
+    const ids = this.deps.bgTasks.agents()
+    this.deps.notices.expect(ids)
+    return this.stopTasks(ids)
   }
 
-  private stopTasks(ids: string[]): Promise<number> {
+  private async stopTasks(ids: string[]): Promise<void> {
     const tag = this.deps.sessionId.slice(0, 8)
-    return stopBackgroundTasks(this.deps.handle() as unknown as StopTaskHandle | undefined, ids, {
+    await stopBackgroundTasks(this.deps.handle() as unknown as StopTaskHandle | undefined, ids, {
       info: (m) => tlog.info(`[${tag}] ${m}`),
       warn: (m) => tlog.warn(`[${tag}] ${m}`)
     })

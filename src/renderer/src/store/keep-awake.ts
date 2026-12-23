@@ -16,11 +16,13 @@ export function bindKeepAwake(store: {
   getState(): AwakeState
   subscribe(fn: (s: AwakeState) => void): () => void
 }): void {
-  let held = false
-  store.subscribe((s) => {
+  let held: boolean | undefined
+  const tell = (s: AwakeState): void => {
     const on = keepAwakeWanted(s)
     if (on === held) return
     held = on
     void window.api.setKeepAwake(on)
-  })
+  }
+  tell(store.getState())
+  store.subscribe(tell)
 }

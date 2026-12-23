@@ -52,6 +52,10 @@ export class AsideForks {
     this.tidy(sessionId)
   }
 
+  public loginChanged(): void {
+    for (const sessionId of new Set([...this.pools.keys(), ...this.prepared])) this.tidy(sessionId)
+  }
+
   public answersNow(sessionId: string, ask: AsideAsk): boolean {
     const params = this.slotsOf(sessionId).some((s) => s.up) ? this.host.forkParams(sessionId) : null
     return !!params && !!this.pick(sessionId, ask, params)?.up

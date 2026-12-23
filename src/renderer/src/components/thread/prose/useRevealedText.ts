@@ -10,6 +10,9 @@ function nextBoundary(text: string, from: number): number {
   return TOKEN.exec(text) ? TOKEN.lastIndex : text.length
 }
 
+const BLOCK_MARKS = /^(?:\s*(?:#{1,6}|>|[-*+]|\d+[.)])\s)*/
+const firstWord = (text: string): number => nextBoundary(text, BLOCK_MARKS.exec(text)![0].length)
+
 function capBacklog(text: string, from: number): number {
   const bounds: number[] = []
   for (let b = from; b < text.length; ) bounds.push((b = nextBoundary(text, b)))
@@ -25,7 +28,7 @@ export function useRevealedText(text: string, live: boolean, hold = false, fromS
   if (live) everLive.current = true
   if (!everLive.current) cursor.current = text.length
   if (!hold && cursor.current === 0 && text) {
-    cursor.current = nextBoundary(text, 0)
+    cursor.current = firstWord(text)
     nextAt.current = Date.now() + SWEEP_STEP_MS
   }
 

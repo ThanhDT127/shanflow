@@ -27,13 +27,17 @@ export function HouseTooltip(): React.JSX.Element | null {
     let open = false
     let warmUntil = 0
     let anchor: HTMLElement | null = null
+    const dropped = new MutationObserver(() => anchor?.dataset.tip || hide())
     const show = (el: HTMLElement): void => {
+      if (!el.dataset.tip || (el.dataset.tipCut != null && el.scrollWidth <= el.clientWidth)) return
       open = true
       anchor = el
-      setShown({ el, name: el.dataset.tip ?? '', key: el.dataset.key })
+      dropped.observe(el, { attributes: true, attributeFilter: ['data-tip'] })
+      setShown({ el, name: el.dataset.tip, key: el.dataset.key })
     }
     const hide = (): void => {
       clearTimeout(timer)
+      dropped.disconnect()
       if (open) warmUntil = Date.now() + WARM_MS
       open = false
       setShown(null)
@@ -63,6 +67,7 @@ export function HouseTooltip(): React.JSX.Element | null {
     return () => {
       offEsc()
       clearTimeout(timer)
+      dropped.disconnect()
       window.removeEventListener('pointerover', over)
       window.removeEventListener('pointerout', out)
       window.removeEventListener('focusin', focus)

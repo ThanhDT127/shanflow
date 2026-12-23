@@ -9,9 +9,12 @@ import {
   type Platform
 } from '@shared/protocol'
 import { allBrowserCommands } from './browser'
+import { boardCommands } from './board'
 import { changesBridge } from './changes'
+import { claudeRuleCommands } from './claude-rules'
 import { command, listen } from './command'
 import { composerCommands } from './composer'
+import { dictationCommands } from './dictation'
 import { asideCommands } from './asides'
 import { engineCommands } from './engines'
 import { fileViewerBridge } from './file-viewer'
@@ -19,8 +22,10 @@ import { mcpCommands } from './mcp'
 import { messagingCommands } from './messaging'
 import { organizationCommands } from './organization'
 import { osCommands } from './os'
+import { phoneCommands } from './phone'
 import { projectCommands } from './projects'
 import { remoteSyncCommands } from './remote-sync'
+import { requestCommands } from './requests'
 import { sessionCommands } from './sessions'
 import { sessionToolCommands } from './session-tools'
 import { settingsCommands } from './settings'
@@ -38,21 +43,19 @@ const api: { [K in CommandName]: BridgeFn<K> } & PreloadNonCommand = {
   homeDir: process.env.HOME ?? process.env.USERPROFILE ?? '',
   pathForFile: (file: File) => webUtils.getPathForFile(file),
   rendererReady: command('rendererReady'),
-  getMicPermission: command('getMicPermission'),
-  requestMicPermission: command('requestMicPermission'),
-  openMicPermissionSettings: command('openMicPermissionSettings'),
-  transcribeAudio: command('transcribeAudio'),
   confirmQuit: command('confirmQuit'),
   dismissQuit: command('dismissQuit'),
   quitProcesses: command('quitProcesses'),
   popupAppMenu: (at) => command('popupAppMenu')(at),
 
   ...projectCommands,
+  ...claudeRuleCommands,
   ...sessionCommands,
   ...usageCommands,
   ...organizationCommands,
   ...messagingCommands,
   ...composerCommands,
+  ...dictationCommands,
   ...asideCommands,
   ...sessionToolCommands,
   ...changesBridge,
@@ -63,10 +66,13 @@ const api: { [K in CommandName]: BridgeFn<K> } & PreloadNonCommand = {
   ...fileViewerBridge,
   ...terminalBridge,
   ...remoteSyncCommands,
+  ...phoneCommands,
   ...turnCommands,
   ...updateCommands,
   ...allBrowserCommands,
   ...toolWindowBridge,
+  ...boardCommands,
+  ...requestCommands,
 
   onEvent: listen<AgentEvent>(CHANNELS.event),
   onMenuCommand: listen<string>(CHANNELS.menuCommand)

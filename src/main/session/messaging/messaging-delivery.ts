@@ -18,13 +18,15 @@ import type { RecoveredSteer } from '../turn/turn-events'
 import type { MessagingBroker } from './messaging'
 import type { AgentSessionRow, SessionStarts, StartRequest } from './cross-session-tools'
 import type { Ports } from '../../ports'
-import { UnifiedQueue, type QueuedMessage } from './message-queue'
+import { UnifiedQueue } from './message-queue'
 import { InboxTracker } from './inbox-tracker'
 import { ConversationReader } from './conversation-reader'
 import { SendResolver } from './send-resolver'
 import { PeerLoopGuard } from './peer-loop-guard'
 import { MessageDelivery } from './message-delivery'
 import { ReportDelivery } from './report-delivery'
+import { BoardReviewDelivery, type BoardReviewSend } from './board-review-delivery'
+import { tellSenderDeclined } from './inbound-decline'
 import { isBareCommand } from '@shared/slash-commands'
 import { logger } from '../../platform/logger'
 
@@ -40,6 +42,7 @@ export interface TurnHost {
   liveRun(sessionId: string): AgentRun | undefined
   turnTargetHint(sessionId: string): string | undefined
   isSendTrusted(fromSessionId: string, targetId: string, allApplies: boolean): boolean
+  isBypass(sessionId: string): boolean
 }
 
 export interface TurnStarter {
@@ -49,7 +52,7 @@ export interface TurnStarter {
   mirrorPrompt(sessionId: string, text: string, ids: string[]): void
 }
 
-type MessageHubPorts = Pick<Ports, 'sessionStore' | 'chatStore' | 'projectStore' | 'remoteBridge'>
+type MessageHubPorts = Pick<Ports, 'sessionStore' | 'chatStore' | 'projectStore' | 'remoteBridge' | 'settings'>
 
 export class MessageHub {
   private readonly queue: UnifiedQueue
@@ -57,9 +60,10 @@ export class MessageHub {
   private readonly inbox: InboxTracker
   private readonly conversations: ConversationReader
   private readonly sends: SendResolver
-  private readonly loop = new PeerLoopGuard()
+  private readonly loop = new PeerLoopGuard(() => this.ports.settings.getSettings().checkInAfter)
   private readonly prompted = new Set<string>()
   private readonly reports: ReportDelivery
+  private readonly boardReviews: BoardReviewDelivery
   private starter?: TurnStarter
   private spawner?: SessionStarts
 
@@ -86,7 +90,8 @@ export class MessageHub {
               attachments: p.attachments,
               mention: p.mention,
               clientMsgId: p.clientMsgId,
-              delivery: p.steer ? 'steer' : 'fresh'
+              delivery: p.steer ? 'steer' : 'fresh',
+              now: p.now
             })
             .catch((err: unknown) =>
               dlog.warn(`[${id.slice(0, 8)}] queued prompt delivery failed (${err instanceof Error ? err.message : String(err)})`)
@@ -100,9 +105,10 @@ export class MessageHub {
       delivery: this.delivery,
       loop: this.loop,
       parentOf: (childId) => ports.sessionStore.getSession(childId)?.parentId,
-      busy: (id) => host.isMidTurn(id) || host.isStopped(id) || this.queue.isPaused(id) || host.hasOpenGate(id),
+      busy: (id) => this.busy(id),
       running: (id) => host.isMidTurn(id)
     })
+    this.boardReviews = new BoardReviewDelivery({ queue: this.queue, delivery: this.delivery, loop: this.loop, busy: (id) => this.busy(id) })
     this.inbox = new InboxTracker(emit)
     this.conversations = new ConversationReader(ports)
     this.sends = new SendResolver({
@@ -114,6 +120,7 @@ export class MessageHub {
       loop: this.loop,
       bumpInbox: (targetId, fromId) => this.inbox.bump(targetId, fromId),
       inject: (targetId, msg) => this.delivery.inject(targetId, msg),
+      reportSend: (parentId, row, inTurn) => this.reports.deliverSend(parentId, row, inTurn),
       steerIn: (targetId, msg) => this.delivery.steerIn(targetId, msg)
     })
   }
@@ -138,6 +145,18 @@ export class MessageHub {
 
   public deliverReport(parentId: string, row: ChildReportRow, quiet = false): void {
     this.reports.deliver(parentId, row, quiet)
+  }
+
+  private busy(id: string): boolean {
+    return this.host.isMidTurn(id) || this.host.isStopped(id) || this.queue.isPaused(id) || this.host.hasOpenGate(id)
+  }
+
+  public deliverBoardReview(targetId: string, send: BoardReviewSend): void {
+    this.boardReviews.deliver(targetId, send)
+  }
+
+  public tookSend(childId: string): boolean {
+    return this.reports.tookSend(childId)
   }
 
   public takeHeldReport(sessionId: string): string | undefined {
@@ -200,7 +219,7 @@ export class MessageHub {
   public sendQueuedNow(sessionId: string, clientMsgId: string): void {
     const row = this.queue.ownItem(sessionId, clientMsgId)
     if (row && isBareCommand(row.text) && this.host.liveRun(sessionId)) return
-    this.queue.takeOwn(sessionId, clientMsgId, (item) => this.delivery.deliverOwn(sessionId, item))
+    this.queue.takeOwn(sessionId, clientMsgId, (item) => this.delivery.deliverOwn(sessionId, item, true))
   }
 
   public sendOwnNow(sessionId: string, text: string, answer?: QuestionAnswer): void {
@@ -242,7 +261,7 @@ export class MessageHub {
   }
 
   public async declineInbound(sessionId: string, sendId: string): Promise<void> {
-    this.queue.removeInbound(sessionId, sendId, (msg) => this.declineMessage(sessionId, msg))
+    this.queue.removeInbound(sessionId, sendId, (msg) => tellSenderDeclined({ ports: this.ports, emit: this.emit }, sessionId, msg))
   }
 
   public refreshQueueHold(sessionId: string): void {
@@ -256,18 +275,6 @@ export class MessageHub {
 
   public isQueuePaused(sessionId: string): boolean {
     return this.queue.isPaused(sessionId)
-  }
-
-  private declineMessage(recipientId: string, msg: QueuedMessage): void {
-    if (msg.report) return
-    const recipient = this.ports.sessionStore.getSession(recipientId)
-    if (recipient) {
-      this.ports.chatStore.appendMessage(recipientId, msg.fromId, {
-        fromTitle: recipient.title,
-        text: `${recipient.title} declined your message — “${msg.text.trim()}”`
-      })
-    }
-    this.emit({ type: 'message.declined', sessionId: msg.fromId, sendId: msg.sendId })
   }
 
   public markRead(sessionId: string, peerId?: string): void {

@@ -93,6 +93,11 @@ export interface PageNote {
   shot?: number
 }
 
+export interface SentPageNote {
+  n: number
+  note: string
+}
+
 export interface PageNotesPart {
   notes: PageNote[]
   images: PromptImage[]

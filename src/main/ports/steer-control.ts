@@ -1,8 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ModelId, PermissionMode, PromptImage, SteerRetractOutcome, SteerTraits, ThinkingMode, WakeTask } from '@shared/protocol'
+import type { ModelId, PermissionMode, PromptImage, SteerRetractOutcome, ThinkingMode, WakeTask } from '@shared/protocol'
 
 export interface SteerControl {
-  readonly lands: SteerTraits['lands']
   push(p: PushPromptParams): Promise<void>
   recoverOnStop(): Promise<SteerStopVerdict[]>
   readonly withdraw?: SteerWithdraw | undefined
@@ -25,6 +24,7 @@ export interface PushPromptParams {
   fastMode?: boolean | undefined
   extraDirs?: string[] | undefined
   wake?: WakeTask[] | undefined
+  now?: boolean | undefined
 }
 
 export interface SteerStopVerdict {

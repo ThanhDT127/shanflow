@@ -62,7 +62,7 @@ function HeadStats({ facts, tip }: { facts: Facts; tip: string | undefined }): R
   )
 }
 
-export function DockHead({ rx }: { rx: DockHeadVM }): React.JSX.Element {
+export function DockHead({ rx, lead }: { rx: DockHeadVM; lead?: React.ReactNode }): React.JSX.Element {
   const t = useT()
   const { activeId, changes, toggleTm } = rx
   const facts = headFacts(rx, t)
@@ -72,6 +72,7 @@ export function DockHead({ rx }: { rx: DockHeadVM }): React.JSX.Element {
   const step = useHeadYield(ref, `${factsTip}|${scopeKey}`)
   return (
     <div className={`dock-head${step ? ` y${step}` : ''}`} ref={ref}>
+      {lead}
       {activeId != null && changes?.isGit && <HeadScope rx={rx} sessionId={activeId} tip={step === 2 ? factsTip : undefined} />}
       <HeadStats facts={facts} tip={step === 1 ? factsTip : undefined} />
       <span className="dspacer" />

@@ -6,7 +6,8 @@ import type { BrowserOwn } from './kit'
 
 export interface BrowserHostState {
   sessions: ReadonlyArray<Pick<Session, 'id' | 'projectId' | 'projectPath' | 'engine' | 'agentSessionId'>>
-  projects: ReadonlyArray<{ id: ProjectId; browserKeepCookies?: false | undefined }>
+  projects: ReadonlyArray<{ id: ProjectId; browserKeepCookies?: boolean | undefined }>
+  browserKeepCookies?: boolean
   smartRuns: Record<string, SmartRunView[]>
   smartRunOutput: Record<string, string[]>
   loadSmartRuns(projectId: string): Promise<void>

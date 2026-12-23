@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { State } from './types'
+import type { PlacementMode } from '../components/lib/placement/mode'
 import type { PanelFacet } from './surface-types'
-import { workflowAgentDrillIndex } from './workflow-agent-drill'
+import { isWorkflowPageDrill } from './workflow-agent-drill'
 import { findTask, planFor } from '../tasks/task-fold'
 
 type TermDockState = Pick<
@@ -51,6 +52,10 @@ export function panelOpen(s: Pick<State, 'dockCollapsed' | 'sideHidden'>): boole
   return !s.dockCollapsed && !s.sideHidden
 }
 
+export function hiddenBySide(s: Pick<State, 'sideHidden'>, at: PlacementMode | null): boolean {
+  return s.sideHidden && at != null && at !== 'full' && at !== 'bottom' && at !== 'window'
+}
+
 type FilesShownState = Pick<State, 'filesAt' | 'filesFile' | 'panelFacet' | 'dockCollapsed' | 'sideHidden' | 'activeId' | 'view'>
 
 export function filesFileDocked(s: FilesShownState): boolean {
@@ -86,6 +91,7 @@ type RailState = Pick<
   | 'termBottom'
   | 'detailsAt'
   | 'tasksAt'
+  | 'boardAt'
   | 'asides'
   | 'asidePlacement'
 >
@@ -95,7 +101,9 @@ const FULLS: readonly (readonly [PanelFacet, (s: RailState) => boolean])[] = [
   ['browser', (s) => s.browserFull],
   ['terminal', (s) => s.termAt === 'full'],
   ['details', (s) => s.detailsAt === 'full'],
-  ['files', filesFullShown]
+  ['files', filesFullShown],
+  ['tasks', (s) => s.tasksAt === 'full'],
+  ['board', (s) => s.boardAt === 'full']
 ]
 
 export function fullFacets(s: RailState): PanelFacet[] {
@@ -119,6 +127,7 @@ const FLOATS: readonly (readonly [PanelFacet, (s: RailState) => boolean])[] = [
   ['changes', (s) => s.reviewFloat],
   ['files', (s) => s.filesAt === 'float'],
   ['tasks', (s) => s.tasksAt === 'float'],
+  ['board', (s) => s.boardAt === 'float'],
   ['asides', (s) => s.asidePlacement === 'float' && !!s.activeId && !!s.asides[s.activeId]?.open]
 ]
 
@@ -157,7 +166,7 @@ export function shownPanel(s: SideState): { facet: PanelFacet; at: ShownAt } | n
 
 export function sideFree(s: RailState): boolean {
   const overUp =
-    s.termAt != null || s.detailsAt != null || s.tasksAt != null || s.reviewFloat || s.filesAt === 'float' || s.browserFloat
+    s.termAt != null || s.detailsAt != null || s.tasksAt != null || s.boardAt != null || s.reviewFloat || s.filesAt === 'float' || s.browserFloat
   return s.view === 'session' && !s.sideHidden && !overUp && !panelShown(s)
 }
 
@@ -173,7 +182,7 @@ export function isWorkflowDrill(
   s: Pick<State, 'activeId' | 'tasks' | 'workflowPlans'>,
   id: string
 ): boolean {
-  if (workflowAgentDrillIndex(id) !== undefined) return true
+  if (isWorkflowPageDrill(id)) return true
   const tasks = s.activeId ? s.tasks[s.activeId] : undefined
   const task = findTask(tasks, id)
   const plans = s.activeId ? s.workflowPlans[s.activeId] : undefined
@@ -195,6 +204,26 @@ export function workflowDrillId(
   s: Pick<State, 'activeId' | 'tasks' | 'workflowPlans' | 'agentStack'>
 ): string | undefined {
   const n = s.agentStack.length
-  const id = s.agentStack[workflowAgentDrillIndex(s.agentStack[n - 1]) === undefined ? n - 1 : n - 2]
+  const id = s.agentStack[isWorkflowPageDrill(s.agentStack[n - 1]) ? n - 2 : n - 1]
   return id && isWorkflowDrill(s, id) ? id : undefined
+}
+
+type TasksScreenState = Pick<State, 'tasksAt' | 'panelFacet' | 'dockCollapsed' | 'sideHidden' | 'activeId' | 'view' | 'reviewDocked' | 'placements'>
+
+export function tasksDocked(s: Omit<TasksScreenState, 'tasksAt'>): boolean {
+  return s.panelFacet === 'tasks' && panelOpen(s) && !reviewDockShown(s)
+}
+
+export function tasksOnScreen(s: TasksScreenState): boolean {
+  return s.tasksAt !== null || tasksDocked(s)
+}
+
+type BoardScreenState = Pick<State, 'boardAt' | 'panelFacet' | 'dockCollapsed' | 'sideHidden' | 'activeId' | 'view' | 'reviewDocked' | 'placements'>
+
+export function boardDocked(s: Omit<BoardScreenState, 'boardAt'>): boolean {
+  return s.panelFacet === 'board' && panelOpen(s) && !reviewDockShown(s)
+}
+
+export function boardOnScreen(s: BoardScreenState): boolean {
+  return s.boardAt !== null || boardDocked(s)
 }

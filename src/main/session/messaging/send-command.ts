@@ -13,11 +13,13 @@ export function parseTargetIntent(s: string): { target: string; intent: string }
   return { target: '', intent: stripQuotes(s) }
 }
 
+const BOARD_ITEM_FIRST = /^#\d+ \(board item "/
+
 export function expandSendCommand(prompt: string): string {
   const t = prompt.trim()
   let rest: string | null = null
   if (/^\/send-message\b/.test(t)) rest = t.replace(/^\/send-message\b/, '').trim()
-  else if (/^#\S/.test(t)) rest = t
+  else if (/^#\S/.test(t) && !BOARD_ITEM_FIRST.test(t)) rest = t
   if (rest === null) return prompt
 
   const { target, intent } = parseTargetIntent(rest)

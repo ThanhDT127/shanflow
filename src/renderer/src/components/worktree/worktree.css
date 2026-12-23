@@ -110,7 +110,8 @@
 }
 .wt-form .fld:focus {
   outline: none;
-  box-shadow: var(--ring-input);
+  border-color: var(--focus-line);
+  box-shadow: none;
 }
 .wt-form .pick {
   display: flex;

@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { capsOf, sessionEngine } from '@shared/engines'
 import { relative, resolve } from 'path'
 import type { RewindFileEntry, RewindFileRestore, RewindFilesPreview, Session } from '@shared/protocol'
 import { ownRoot, sessionRoot } from '@shared/protocol'
@@ -28,6 +29,7 @@ export class RewindFilesCoordinator {
       deletions: 0,
       unavailableReason: reason
     })
+    if (!capsOf(sessionEngine(session)).restoreFiles) return unavailable('engine-unsupported')
     const warm = await this.warmHandle(session.id)
     if (!warm?.rewindFiles) return unavailable('session-not-live')
     const probe = await warm.rewindFiles(promptCheckpointUuid, { dryRun: true }).catch(() => null)
@@ -54,6 +56,7 @@ export class RewindFilesCoordinator {
   }
 
   public async restore(session: Session, promptCheckpointUuid: string): Promise<RewindFileRestore> {
+    if (!capsOf(sessionEngine(session)).restoreFiles) return 'skipped'
     const warm = await this.warmHandle(session.id)
     if (!warm?.rewindFiles) return 'skipped'
     try {

@@ -75,11 +75,6 @@ export function targetWord(target: ReviewTarget | undefined): string {
   return t('thread.start.target.uncommitted')
 }
 
-export function worktreeAside(writers: number): string {
-  if (writers === 0) return ''
-  return getT()('thread.start.worktreeAside', { count: writers })
-}
-
 interface UsageWindow {
   used: number
   resetsAt?: string | undefined

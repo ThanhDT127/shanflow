@@ -14,7 +14,8 @@ const ENABLES: ReadonlyArray<readonly [string, object?]> = [
   ['Page.enable'],
   ['DOM.enable'],
   ['Accessibility.enable'],
-  ['Emulation.setFocusEmulationEnabled', { enabled: true }]
+  ['Emulation.setFocusEmulationEnabled', { enabled: true }],
+  ['Page.setInterceptFileChooserDialog', { enabled: true }]
 ]
 
 interface Held {
@@ -68,7 +69,8 @@ export class CdpLease {
       handle.cdp.detach()
       throw e
     }
-    this.held.set(pageId, { sessionId, handle, off })
+    const unmute = handle.muteNativeDialogs()
+    this.held.set(pageId, { sessionId, handle, off: () => (off(), unmute()) })
   }
 
   public release(pageId: string): void {
@@ -86,6 +88,7 @@ export class CdpLease {
 
 function answerDialogs(channel: CdpChannel, dismissed: (type: string, message: string) => void): () => void {
   return channel.onEvent((method, params) => {
+    if (method === 'Page.fileChooserOpened') return dismissed('filechooser', '')
     if (method !== 'Page.javascriptDialogOpening') return
     const { type, message, url } = params as DialogOpening
     const accept = type === 'alert' || outsideHost(url) === null

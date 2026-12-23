@@ -10,12 +10,12 @@ body,
   flex-direction: column;
   background: var(--surface);
 }
-.tw-frame > .ladder-head {
+:is(.tw-frame, .tw-frame:not(.has-aside) > .tw-main) > .ladder-head {
   container-type: inline-size;
   padding-left: 80px;
   -webkit-app-region: drag;
 }
-.tw-frame > .ladder-head :is(button, .vm) {
+:is(.tw-frame, .tw-frame:not(.has-aside) > .tw-main) > .ladder-head :is(button, .vm) {
   -webkit-app-region: no-drag;
 }
 .tw-frame.has-aside {

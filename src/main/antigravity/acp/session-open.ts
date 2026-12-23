@@ -12,6 +12,7 @@ import type { NewSessionParams, SessionState } from './wire/types'
 export interface SessionSettings {
   model?: string | undefined
   thoughtLevel?: string | undefined
+  defaultModel?: string | undefined
 }
 
 export interface OpenRequest {
@@ -25,6 +26,7 @@ export interface OpenRequest {
   compactAt?: number | undefined
   compactDefault?: boolean | undefined
   signal?: AbortSignal | undefined
+  mark?: ((phase: string) => void) | undefined
 }
 
 export interface OpenedAcpSession {
@@ -66,7 +68,7 @@ export async function openAcpSession(conn: AcpConnection, profile: AgyProfile, m
 }
 
 export async function applySettings(conn: AcpConnection, sessionId: string, modes: ModeTable, req: Pick<OpenRequest, 'settings' | 'mode' | 'signal'>): Promise<void> {
-  await modes.configure(conn, sessionId, ['model', req.settings.model], req.signal)
+  await modes.configure(conn, sessionId, ['model', req.settings.model ?? req.settings.defaultModel], req.signal)
   await modes.configure(conn, sessionId, ['thought_level', req.settings.thoughtLevel], req.signal)
   await modes.apply(conn, sessionId, req.mode, req.signal)
 }

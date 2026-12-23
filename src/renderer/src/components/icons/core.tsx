@@ -58,13 +58,6 @@ export const ArrowRight = (p: P) => (
     <path d="M5 12h13M13 6l6 6-6 6" />
   </S>
 )
-export const Mic = (p: P) => (
-  <S sw={1.9} {...p}>
-    <rect x="9" y="3" width="6" height="11" rx="3" />
-    <path d="M5.5 11a6.5 6.5 0 0 0 13 0" />
-    <path d="M12 17.5V21M9 21h6" />
-  </S>
-)
 export const Pause = (p: P) => (
   <S sw={2} {...p}>
     <path d="M8 5v14M16 5v14" />
@@ -185,6 +178,12 @@ export const Compass = (p: P) => (
   <S {...p}>
     <circle cx="12" cy="12" r="9" />
     <path d="m15.5 8.5-2 5-5 2 2-5z" />
+  </S>
+)
+export const CopyPath = (p: P) => (
+  <S {...p}>
+    <rect x="9" y="9" width="11" height="11" rx="2" />
+    <path d="M5 15V5a2 2 0 0 1 2-2h8M13 17.5l3-6" />
   </S>
 )
 export const CopyPlus = (p: P) => (

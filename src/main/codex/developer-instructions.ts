@@ -1,11 +1,13 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { logger } from '../platform/logger'
-import { CODEX_BROWSER_GUIDANCE } from '../prompts/browser-guidance'
+import { CODEX_BROWSER_GUIDANCE, CODEX_OWN_BROWSER_GUIDANCE } from '../prompts/browser-guidance'
 import { DIAGRAM_GUIDANCE } from '../prompts/diagram-guidance'
 import { NESTED_SESSIONS_GUIDANCE, OTHER_SESSIONS_GUIDANCE } from '../prompts/nested-sessions-guidance'
 import { NEXT_STEP_GUIDANCE } from '../prompts/next-step-guidance'
 import { CODEX_PLAN_GUIDANCE } from '../prompts/plan-guidance'
 import { CODEX_TERMINAL_GUIDANCE } from '../prompts/terminal-guidance'
+import { CODEX_BOARD_GUIDANCE } from '../prompts/board-guidance'
+import type { AppToolFlags } from './mcp/thread-mcp-config'
 import type { ConfigLayer } from './server/protocol/v2/ConfigLayer'
 import type { RpcConnection } from './server/rpc'
 
@@ -17,12 +19,12 @@ export interface ThreadInstructions {
 export const CODEX_CODE_REVIEW_LINE =
   'When you report a code review, `report_code_review` is the `mcp__shanflow_bus__report_code_review` tool: call it directly, without searching `ALL_TOOLS` for it first, as `await tools.mcp__shanflow_bus__report_code_review({findings: [...]})` in `exec`.'
 
-const BASE_GUIDANCE = `${DIAGRAM_GUIDANCE}\n\n${OTHER_SESSIONS_GUIDANCE}\n\n${NESTED_SESSIONS_GUIDANCE}\n\n${CODEX_BROWSER_GUIDANCE}\n\n${CODEX_TERMINAL_GUIDANCE}\n\n${CODEX_PLAN_GUIDANCE}\n\n${CODEX_CODE_REVIEW_LINE}`
+const baseGuidance = (chrome: boolean): string =>
+  `${DIAGRAM_GUIDANCE}\n\n${OTHER_SESSIONS_GUIDANCE}\n\n${NESTED_SESSIONS_GUIDANCE}\n\n${chrome ? CODEX_OWN_BROWSER_GUIDANCE : CODEX_BROWSER_GUIDANCE}\n\n${CODEX_TERMINAL_GUIDANCE}\n\n${CODEX_PLAN_GUIDANCE}\n\n${CODEX_CODE_REVIEW_LINE}`
+const BASE_GUIDANCE = baseGuidance(false)
 
 export const CODEX_WRAP_UP_LINE =
   '`wrap_up` is the `mcp__shanflow_bus__wrap_up` tool: call it directly, without searching `ALL_TOOLS` for it first, as `await tools.mcp__shanflow_bus__wrap_up({recap: "..."})` in `exec`.'
-
-export const CODEX_APP_GUIDANCE = `${BASE_GUIDANCE}\n\n${NEXT_STEP_GUIDANCE}\n${CODEX_WRAP_UP_LINE}`
 
 const ADOPTED_INTRO = [
   '## ShanFlow',
@@ -30,9 +32,13 @@ const ADOPTED_INTRO = [
   "- Another client's thread tools, such as send_message_to_thread or handoff_thread, don't exist in ShanFlow: another session is messaged with send_message_to_session (mcp__shanflow_bus)."
 ].join('\n')
 
-const appGuidance = (nextStepsOff: boolean): string => (nextStepsOff ? BASE_GUIDANCE : CODEX_APP_GUIDANCE)
+export const appGuidance = (flags: AppToolFlags = {}): string => {
+  const base = flags.chromeExtension ? baseGuidance(true) : BASE_GUIDANCE
+  const steps = flags.nextStepsOff ? base : `${base}\n\n${NEXT_STEP_GUIDANCE}\n${CODEX_WRAP_UP_LINE}`
+  return flags.board ? `${steps}\n\n${CODEX_BOARD_GUIDANCE}` : steps
+}
 
-export const adoptedGuidance = (nextStepsOff: boolean): string => `${ADOPTED_INTRO}\n\n${appGuidance(nextStepsOff)}`
+export const adoptedGuidance = (flags: AppToolFlags = {}): string => `${ADOPTED_INTRO}\n\n${appGuidance(flags)}`
 
 const READ_TIMEOUT_MS = 5_000
 
@@ -41,10 +47,10 @@ const log = logger('codex/instructions')
 export class DeveloperInstructions {
   private warned = false
 
-  public async forThread(rpc: RpcConnection, cwd: string, nextStepsOff = false): Promise<ThreadInstructions> {
+  public async forThread(rpc: RpcConnection, cwd: string, flags: AppToolFlags = {}): Promise<ThreadInstructions> {
     const layers = await this.readLayers(rpc, cwd)
     const own = effectiveInstructions(layers)
-    const app = appGuidance(nextStepsOff)
+    const app = appGuidance(flags)
     return { text: own === undefined ? app : `${own}\n\n${app}`, layers }
   }
 

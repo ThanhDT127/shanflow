@@ -3,6 +3,7 @@ export interface WorkflowMeta {
   name?: string
   description?: string
   phases: string[]
+  phaseDetails?: string[]
   declared: boolean
 }
 
@@ -28,10 +29,35 @@ function firstString(block: string, key: string): string | undefined {
   return m ? m[2] : undefined
 }
 
-function phaseTitles(block: string): string[] {
+function stringEnd(text: string, from: number): number {
+  for (let i = from + 1; i < text.length; i++) {
+    if (text[i] === '\\') i++
+    else if (text[i] === text[from]) return i
+  }
+  return text.length
+}
+
+function phaseObjects(block: string): string[] {
+  const open = block.search(/phases\s*:\s*\[/)
+  if (open < 0) return []
   const out: string[] = []
-  const re = /title\s*:\s*(['"`])((?:\\.|(?!\1).)*)\1/g
-  for (const m of block.matchAll(re)) if (m[2]) out.push(m[2])
+  let depth = 0
+  let start = 0
+  for (let i = block.indexOf('[', open) + 1; i < block.length && !(depth === 0 && block[i] === ']'); i++) {
+    const ch = block[i]!
+    if (`'"\``.includes(ch)) i = stringEnd(block, i)
+    if (ch === '{' && depth++ === 0) start = i
+    if (ch === '}' && --depth === 0) out.push(block.slice(start, i + 1))
+  }
+  return out
+}
+
+function phaseEntries(block: string): { title: string; detail: string }[] {
+  const out: { title: string; detail: string }[] = []
+  for (const entry of phaseObjects(block)) {
+    const title = firstString(entry, 'title')
+    if (title) out.push({ title, detail: firstString(entry, 'detail') ?? '' })
+  }
   return out
 }
 
@@ -40,10 +66,12 @@ export function parseWorkflowMeta(script: string): WorkflowMeta {
   if (block === undefined) return { phases: [], declared: false }
   const name = firstString(block, 'name')
   const description = firstString(block, 'description')
+  const entries = phaseEntries(block)
   return {
     ...(name !== undefined ? { name } : {}),
     ...(description !== undefined ? { description } : {}),
-    phases: phaseTitles(block),
+    phases: entries.map((p) => p.title),
+    ...(entries.some((p) => p.detail) ? { phaseDetails: entries.map((p) => p.detail) } : {}),
     declared: true
   }
 }

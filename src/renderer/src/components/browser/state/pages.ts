@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { BrowserNavTarget, BrowserPage, BrowserViewportPreset, BrowserZoomStep } from '@shared/protocol'
+import type { BrowserNavTarget, BrowserPage, BrowserSizeChoice, BrowserZoomStep } from '@shared/protocol'
 import type { BrowserEventOf, BrowserHandlers, BrowserOwn, BrowserSlice } from './kit'
 
 export { browserShownId } from './shown'
@@ -17,18 +17,16 @@ export interface BrowserPagesSlice {
   browserPages: Record<string, BrowserPage[]>
   browserFront: Record<string, string | null>
   browserOn: Record<string, string | null>
-  browserListOff: boolean
   browserAddressSeq: number
   browserCursor: Record<string, BrowserCursor>
 
   showBrowserPage(sessionId: string, pageId: string | null): void
-  toggleBrowserList(): void
   newBrowserPage(sessionId: string, address?: string): Promise<void>
   selectAddress(sessionId: string): void
   closeBrowserPage(pageId: string): void
   navigateBrowser(pageId: string, to: BrowserNavTarget): void
   takeOverBrowser(pageId: string): void
-  setBrowserViewport(pageId: string, preset: BrowserViewportPreset | null): void
+  setBrowserViewport(pageId: string, size: BrowserSizeChoice): void
   zoomBrowser(pageId: string, step: BrowserZoomStep): void
   clearBrowserData(projectId: string): void
 }
@@ -37,14 +35,12 @@ export const createBrowserPagesSlice: BrowserSlice<BrowserPagesSlice> = (set, ge
   browserPages: {},
   browserFront: {},
   browserOn: {},
-  browserListOff: false,
   browserAddressSeq: 0,
   browserCursor: {},
 
   showBrowserPage: (sessionId, pageId) => {
     set((s) => ({ browserOn: { ...s.browserOn, [sessionId]: pageId } }))
   },
-  toggleBrowserList: () => set((s) => ({ browserListOff: !s.browserListOff })),
   newBrowserPage: async (sessionId, address) => {
     const opened = await api.browserOpenPage(sessionId, address).catch(() => null)
     if (!opened || !('pageId' in opened)) return
@@ -68,8 +64,8 @@ export const createBrowserPagesSlice: BrowserSlice<BrowserPagesSlice> = (set, ge
   takeOverBrowser: (pageId) => {
     api.browserTakeOver(pageId).catch(() => {})
   },
-  setBrowserViewport: (pageId, preset) => {
-    api.browserSetViewport(pageId, preset).catch(() => {})
+  setBrowserViewport: (pageId, size) => {
+    api.browserSetViewport(pageId, size).catch(() => {})
   },
   zoomBrowser: (pageId, step) => {
     api.browserZoom(pageId, step).catch(() => {})

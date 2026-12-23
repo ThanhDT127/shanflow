@@ -7,11 +7,11 @@ import {
   type EngineScope,
   type McpAuthOutcome,
   type McpConfigScope,
+  type McpServerEdit,
   type McpRoster,
   type McpRosterRead,
   type McpServerConfig,
   type McpServerFull,
-  type McpServerInfo,
   type McpServerStatus
 } from '@shared/protocol'
 import type { AgentRun } from '../ports'
@@ -21,6 +21,7 @@ import { noRoster, portOf, type OwnRoster } from './mcp-own-roster'
 import type { McpApprovalCache } from './mcp-approval-cache'
 import { McpProjectHandles, toggleAll } from './mcp-project-handles'
 import { McpProjectAuth } from './mcp-project-auth'
+import { McpEngineConfigs } from './mcp-engine-configs'
 import { spawnRejectedMcpjson } from '../mcp/mcpjson-spawn-gate'
 import { projectApproval } from '../mcp/project-approval'
 import { withTimeout } from '../platform/with-timeout'
@@ -40,38 +41,20 @@ export interface McpHost {
   discardWarmNew(projectId: string): void
 }
 
-export class McpSessionOverrides {
-  private readonly disabled = new Map<string, string[]>()
-
-  public disabledFor(sessionId: string): string[] {
-    return this.disabled.get(sessionId) ?? []
-  }
-
-  public set(sessionId: string, disabled: string[]): void {
-    if (disabled.length === 0) this.disabled.delete(sessionId)
-    else this.disabled.set(sessionId, disabled)
-  }
-
-  public drop(sessionId: string): void {
-    this.disabled.delete(sessionId)
-  }
-}
-
 type McpCoordinatorPorts = Pick<
   Ports,
-  'projectConfig' | 'agent' | 'projectStore' | 'settings' | 'urlOpener' | 'sessionStore' | 'mcpRosters' | 'usage'
+  'projectConfig' | 'agent' | 'projectStore' | 'settings' | 'urlOpener' | 'sessionStore' | 'mcpRosters' | 'mcpConfigs' | 'usage' | 'providers'
 >
 
 export class McpCoordinator {
   private readonly rosterReader: McpRosterReader
   private readonly handles: McpProjectHandles
   private readonly auth: McpProjectAuth
-  private readonly probes = new Map<string, Promise<McpServerStatus[]>>()
+  public readonly engineConfigs: McpEngineConfigs
 
   public constructor(
     private ports: McpCoordinatorPorts,
     private host: McpHost,
-    private overrides: McpSessionOverrides,
     private readonly approvals: McpApprovalCache
   ) {
     const connectorsOff = (): boolean => ports.settings.getSettings().claudeAiConnectors === false
@@ -79,7 +62,7 @@ export class McpCoordinator {
       projectPath: (id) => host.projectPath(id),
       approval: (path) => approvals.refresh(path),
       sessionStatus: (id) => this.mcpStatus(id),
-      sessionDisabled: (id) => overrides.disabledFor(id),
+      sessionDisabled: (id) => ports.sessionStore.getSession(id)?.options?.mcpOff ?? [],
       connectorsOff
     })
     this.handles = new McpProjectHandles(ports, {
@@ -91,33 +74,17 @@ export class McpCoordinator {
       }
     })
     this.auth = new McpProjectAuth(this.handles, () => host.allRuns(), ports.urlOpener)
+    this.engineConfigs = new McpEngineConfigs(ports)
   }
 
   public roster(projectId: string, scope?: EngineScope, read?: McpRosterRead): Promise<McpRoster> {
     const own = this.ownRoster(scope)
     if (own) return own.port ? own.port.roster(own.cwd, own.thread, read) : Promise.resolve(noRoster(own.engine))
-    return this.rosterReader.roster(projectId, typeof scope === 'string' ? scope : undefined)
+    return this.rosterReader.roster(projectId, typeof scope === 'string' ? scope : undefined, read)
   }
 
   public codexRoster(projectId: string): Promise<McpRoster | null> {
     return this.ports.mcpRosters?.codex?.roster(this.host.projectPath(projectId)) ?? Promise.resolve(null)
-  }
-
-  public async listMcpServers(projectId: string): Promise<McpServerInfo[]> {
-    const path = this.host.projectPath(projectId)
-    return this.withApproval(path, this.ports.projectConfig.listMcpServers(path))
-  }
-
-  public disabledFor(sessionId: string): string[] {
-    return this.overrides.disabledFor(sessionId)
-  }
-
-  public dropSession(sessionId: string): void {
-    this.overrides.drop(sessionId)
-  }
-
-  public setSessionMcpDisabled(sessionId: string, disabled: string[]): void {
-    if (!this.ownRoster(sessionId)) this.overrides.set(sessionId, disabled)
   }
 
   public async setProjectMcpServerEnabled(projectId: string, name: string, enabled: boolean, scope?: EngineScope): Promise<void> {
@@ -187,23 +154,34 @@ export class McpCoordinator {
     return this.withApproval(path, this.ports.projectConfig.listMcpServerConfigs(path))
   }
 
-  private async withApproval<T extends McpServerInfo | McpServerFull>(path: string, rows: T[]): Promise<T[]> {
+  private async withApproval<T extends McpServerFull>(path: string, rows: T[]): Promise<T[]> {
     const approval = await this.approvals.refresh(path)
     return rows.map((s) => (s.scope === 'project' ? { ...s, approval: projectApproval(s.name, approval) } : s))
   }
 
-  public async saveMcpServer(projectId: string, scope: McpConfigScope, name: string, config: McpServerConfig): Promise<void> {
+  public async saveMcpServer(projectId: string, edit: McpServerEdit): Promise<void> {
     const path = this.host.projectPath(projectId)
-    const added = !this.ports.projectConfig.listMcpServers(path).some((s) => s.name === name)
+    const { scope, name, config, before } = edit
+    const servers = await this.listMcpServerConfigs(projectId)
+    const same = before?.name === name && before.scope === scope
+    if (!same && servers.some((s) => s.scope === scope && s.name === name))
+      throw new Error(`A ${scope} server named “${name}” already exists.`)
     await this.ports.projectConfig.saveMcpServer(path, scope, name, config)
-    if (added) this.ports.usage?.count('extension.added', { extension: 'mcp' })
+    this.rosterReader.forget(before ? [name, before.name] : [name])
+    if (!before && !servers.some((s) => s.scope === scope && s.name === name)) this.ports.usage?.count('extension.added', { extension: 'mcp' })
     if (scope === 'project') await this.approvals.decide(path, name, 'approve')
+    if (before && !same) {
+      await this.ports.projectConfig.removeMcpServer(path, before.scope, before.name)
+      if (before.scope === 'project') await this.approvals.decide(path, before.name, 'forget')
+      this.discardStaleWarm(projectId, before.scope)
+    }
     this.discardStaleWarm(projectId, scope)
   }
 
   public async removeMcpServer(projectId: string, scope: McpConfigScope, name: string): Promise<void> {
     const path = this.host.projectPath(projectId)
     await this.ports.projectConfig.removeMcpServer(path, scope, name)
+    this.rosterReader.forget([name])
     if (scope === 'project') await this.approvals.decide(path, name, 'forget')
     this.discardStaleWarm(projectId, scope)
   }
@@ -247,23 +225,6 @@ export class McpCoordinator {
     const found = (await this.listMcpServerConfigs(projectId)).find((s) => s.name === name && s.scope === scope)
     if (!found || !mayRun(found)) return { name, status: 'failed' }
     return this.ports.agent.testMcpServer(name, found.config, path)
-  }
-
-  public mcpProbe(projectId: string): Promise<McpServerStatus[]> {
-    const inFlight = this.probes.get(projectId)
-    if (inFlight) return inFlight
-    const probe = this.runProbe(projectId).finally(() => this.probes.delete(projectId))
-    this.probes.set(projectId, probe)
-    return probe
-  }
-
-  private async runProbe(projectId: string): Promise<McpServerStatus[]> {
-    const path = this.host.projectPath(projectId)
-    const seen = new Set<string>()
-    const servers = (await this.listMcpServerConfigs(projectId))
-      .filter((s) => mayRun(s) && !s.projectDisabled && !seen.has(s.name) && (seen.add(s.name), true))
-      .map((s) => ({ name: s.name, config: s.config }))
-    return this.ports.agent.probeMcpServers(servers, path)
   }
 
   private ownRoster(scope: EngineScope | undefined): OwnRoster | undefined {

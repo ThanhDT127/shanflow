@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ModelId, ProviderId, ProviderSettings, ProviderTier, SupportedModel } from './protocol'
+import type { ModelId, ProviderId, ProviderSettings, ProviderTier } from './protocol'
 
 export interface ProviderDef {
   id: ProviderId
@@ -17,15 +17,14 @@ export interface ProviderDef {
 export const PROVIDER_DEFS: ProviderDef[] = [
   {
     id: 'claude',
-    label: 'Claude API',
+    label: 'Anthropic',
     tier: 'passthrough',
     wire: 'anthropic',
     baseUrl: 'https://api.anthropic.com',
-    defaultModels: ['claude-opus-4-8', 'claude-sonnet-4-6', 'claude-haiku-4-5'],
-    smallModel: 'claude-haiku-4-5',
+    defaultModels: [],
     keyRequired: true,
     authHeader: 'x-api-key',
-    note: 'Anthropic’s own API with your own API key (pay-as-you-go, api.anthropic.com) — separate from the default Claude Code sign-in. Billed on your Anthropic Console account.'
+    note: 'Your own Anthropic API key, for Claude sessions you put on it (FR-116). They use Claude’s own model list.'
   },
   {
     id: 'glm',
@@ -116,10 +115,6 @@ export function parseProviderModel(model: ModelId): { provider: ProviderId | nul
   return { provider: null, model }
 }
 
-export function formatProviderModel(provider: ProviderId, model: string): ModelId {
-  return `${provider}:${model}`
-}
-
 export function effectiveBaseUrl(def: ProviderDef, settings?: ProviderSettings): string {
   return (settings?.baseUrl?.trim() || def.baseUrl).replace(/\/+$/, '')
 }
@@ -143,17 +138,4 @@ export function isSecureUpstream(url: string): boolean {
 export function effectiveModels(def: ProviderDef, settings?: ProviderSettings): string[] {
   const custom = settings?.models?.map((m) => m.trim()).filter(Boolean)
   return custom?.length ? custom : def.defaultModels
-}
-
-export function providerUsable(def: ProviderDef, enabled: boolean, hasKey: boolean): boolean {
-  return enabled && (hasKey || !def.keyRequired)
-}
-
-export function providerModelEntries(def: ProviderDef, settings?: ProviderSettings): SupportedModel[] {
-  return effectiveModels(def, settings).map((m) => ({
-    value: formatProviderModel(def.id, m),
-    displayName: `${m} (${def.label})`,
-    description: `${def.label} model via the local provider proxy (FR-79) — billed on your ${def.label} account; Anthropic cost/cache meters don’t apply.`,
-    supportsEffort: false
-  }))
 }

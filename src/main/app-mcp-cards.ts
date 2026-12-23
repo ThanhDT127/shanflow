@@ -5,16 +5,19 @@ import {
   DELETE_SCHEDULE_TOOL,
   LIST_SCHEDULES_TOOL,
   READ_REPLY_TOOL,
+  STOP_SESSION_TOOL,
   REPORT_CODE_REVIEW_TOOL,
   SAVE_SCHEDULE_TOOL,
   START_SESSION_TOOL,
+  START_WORKFLOW_TOOL,
   WRAP_UP_TOOL,
   isCodeReview,
   isSessionSend,
-  isWrapUp
+  isWrapUp,
+  toolSeat
 } from '@shared/tool-kind'
-import { BROWSER_SERVER, CODEX_BUS_SERVER, COMPUTER_SERVER, OWN_BUS_SERVER, TERMINAL_SERVER } from './app-mcp-names'
-import { sentOnTrust, sentRelation } from './message-card'
+import { BOARD_SERVER, BROWSER_SERVER, CHROME_EXT_SERVER, CODEX_BUS_SERVER, COMPUTER_SERVER, OWN_BUS_SERVER, TERMINAL_SERVER } from './app-mcp-names'
+import { sentMark } from './message-card'
 import { cardDetail, classify, label, resultLabel, summarize, taskCardFields } from './tool-format'
 
 export interface AppMcpCall {
@@ -45,8 +48,10 @@ const CLAUDE_NAMES: ReadonlyMap<string, string> = new Map([
   ['delete_schedule', DELETE_SCHEDULE_TOOL],
   ['wrap_up', WRAP_UP_TOOL],
   ['read_session_reply', READ_REPLY_TOOL],
+  ['stop_session', STOP_SESSION_TOOL],
   ['report_code_review', REPORT_CODE_REVIEW_TOOL],
-  ['run_cross_engine_agent', CROSS_AGENT_TOOL]
+  ['run_cross_engine_agent', CROSS_AGENT_TOOL],
+  ['start_workflow', START_WORKFLOW_TOOL]
 ])
 
 export const appToolName = (call: Pick<AppMcpCall, 'server' | 'tool'>): string =>
@@ -56,11 +61,13 @@ export function busCard({ id, tool, args }: AppMcpCall): ActionCard {
   return { id, kind: 'message', name: label(tool), tool, subtitle: summarize(tool, args), ...cardDetail(tool, args), destructive: false, status: 'running' }
 }
 
-export const isBusCrossAgent = (call: Pick<AppMcpCall, 'server' | 'tool'>): boolean => appToolName(call) === CROSS_AGENT_TOOL
+const BUS_TASKS: ReadonlySet<string> = new Set([CROSS_AGENT_TOOL, START_WORKFLOW_TOOL])
 
-export function crossAgentCard({ id, args }: AppMcpCall): ActionCard {
-  const tool = CROSS_AGENT_TOOL
-  return { id, kind: 'task', name: label(tool), tool, subtitle: summarize(tool, args), destructive: false, status: 'running', ...taskCardFields('task', args) }
+export const isBusTask = (call: Pick<AppMcpCall, 'server' | 'tool'>): boolean => BUS_TASKS.has(appToolName(call))
+
+export function busTaskCard(call: AppMcpCall): ActionCard {
+  const tool = appToolName(call)
+  return { id: call.id, kind: 'task', name: label(tool), tool, subtitle: summarize(tool, call.args), destructive: false, status: 'running', ...taskCardFields('task', call.args) }
 }
 
 export const isBusWrapUp = (call: Pick<AppMcpCall, 'server' | 'tool'>): boolean => isWrapUp(appToolName(call))
@@ -85,11 +92,6 @@ export function busCompletion(call: AppMcpCall, text: string): AppMcpCompletion 
   return { ...base, status: 'done', resultLabel: outcome, ...(outcome === 'not sent' ? {} : { sent: sentMark(text) }) }
 }
 
-function sentMark(text: string): SentMark {
-  const relation = sentRelation(text)
-  return relation ? { relation } : sentOnTrust(text) ? { trusted: true } : {}
-}
-
 export const isBrowserCall = (call: Pick<AppMcpCall, 'server'>): boolean => BROWSER_SERVERS.has(call.server)
 
 export const isTerminalCall = (call: Pick<AppMcpCall, 'server'>): boolean => call.server === TERMINAL_SERVER
@@ -102,7 +104,15 @@ export const isComputerCall = (call: Pick<AppMcpCall, 'server'>): boolean => cal
 
 export const computerCard = (call: AppMcpCall): ActionCard => claudeNamedCard(call, COMPUTER_SERVER)
 
+export const isChromeExtCall = (call: Pick<AppMcpCall, 'server'>): boolean => call.server === CHROME_EXT_SERVER
+
+export const chromeExtCard = (call: AppMcpCall): ActionCard => claudeNamedCard(call, CHROME_EXT_SERVER)
+
+export const isBoardCall = (call: Pick<AppMcpCall, 'server'>): boolean => call.server === BOARD_SERVER
+
+export const boardCard = (call: AppMcpCall): ActionCard => claudeNamedCard(call, BOARD_SERVER)
+
 function claudeNamedCard({ id, tool: name, args }: AppMcpCall, server: string): ActionCard {
   const tool = `mcp__${server}__${name}`
-  return { id, kind: classify(tool), name: label(tool), tool, subtitle: summarize(tool, args), ...cardDetail(tool, args), destructive: false, status: 'running' }
+  return { id, kind: classify(tool), name: label(tool), tool, ...toolSeat(tool), subtitle: summarize(tool, args), ...cardDetail(tool, args), destructive: false, status: 'running' }
 }

@@ -11,6 +11,7 @@ import { effectiveStatus, rosterGlyph } from '../lib/presence'
 import { nearLimitSessionState } from '../lib/near-limit'
 import { quitCompactTip, quitListed, quitRow, quitSize, type QuitRow } from './quit-rows'
 import { trace } from '../lib/trace'
+import { tokensLabel } from '../titlebar/context-readout'
 import type { MessageKey } from '@shared/i18n'
 import { getT, useT } from '../../i18n'
 import { Button } from '../controls'
@@ -148,7 +149,7 @@ export function QuitSessionRow({ row, outcome, sized, mixed, onCompact }: RowPro
         {mixed && <EngineMark engine={row.engine} className="eng" />}
       </span>
       {size && (
-        <span className={`sz${row.compactable && outcome !== 'compacted' ? ' hot' : ''}`} data-tip={t('chrome.ctx.tokens', { n: size })}>
+        <span className={`sz${row.compactable && outcome !== 'compacted' ? ' hot' : ''}`} data-tip={tokensLabel(t, row.tokens ?? 0, quitSize)}>
           {size}
         </span>
       )}

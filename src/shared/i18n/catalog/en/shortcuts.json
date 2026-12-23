@@ -74,6 +74,7 @@
   "rail.changes": "Changes",
   "rail.terminal": "Terminal",
   "rail.tasks": "Background Tasks",
+  "board": "Board",
   "newInPanel": "New in Panel",
   "workflow": "Current Workflow",
   "rail.slot1": "Side Panel Slot 1",
@@ -115,5 +116,6 @@
   "appMenu": "Open the App Menu",
   "devTools": "Developer Tools (Dev Builds)",
   "hide": "Hide ShanFlow",
-  "hideOthers": "Hide Others"
+  "hideOthers": "Hide Others",
+  "dictate": "Dictate"
 }

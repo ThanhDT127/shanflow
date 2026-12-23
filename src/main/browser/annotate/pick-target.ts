@@ -5,9 +5,10 @@ export interface ChainNode {
   tag: string
   role: string
   ignored?: boolean
+  boxed?: boolean
 }
 
-const INLINE = new Set(['span', 'b', 'i', 'em', 'strong', 'small', 'code', 'mark', 'abbr', 'sub', 'sup', 'u', 's', 'font'])
+export const INLINE = new Set(['span', 'b', 'i', 'em', 'strong', 'small', 'code', 'mark', 'abbr', 'sub', 'sup', 'u', 's', 'font'])
 const NO_ELEMENT = new Set(['html', 'body'])
 const REACH = 6
 
@@ -18,7 +19,7 @@ export function pickTarget(chain: readonly ChainNode[]): number | null {
   const near = chain.slice(start, start + REACH).findIndex((c) => !c.ignored && INTERACTIVE.has(c.role))
   if (near >= 0) return start + near
   let i = start
-  while (i < chain.length && INLINE.has(chain[i]!.tag)) i++
+  while (i < chain.length && INLINE.has(chain[i]!.tag) && !chain[i]!.boxed) i++
   const at = chain[i]
   return at && !NO_ELEMENT.has(at.tag) && !isText(at) ? i : null
 }

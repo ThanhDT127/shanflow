@@ -44,7 +44,7 @@ export function useSideFind(toTree: () => void) {
   return { q: text?.trim().toLowerCase() ?? '', text, setText, close, onKeyDown, fieldKey, input, btn }
 }
 
-export function ListLabel({ find }: { find: SideFind }) {
+export function ListLabel({ find, empty }: { find: SideFind; empty: boolean }) {
   const addProject = useStore((s) => s.addProject)
   const t = useT()
   const here = useStore((s) =>
@@ -75,15 +75,17 @@ export function ListLabel({ find }: { find: SideFind }) {
       {
 }
       <span className="sb-ws">{here ?? t('chrome.sidebar.projects')}</span>
-      <span className="lbl-acts">
-        <button ref={find.btn} className="lbl-act" data-tip={t('chrome.recent.filterLabel')} aria-label={t('chrome.recent.filterLabel')} onClick={() => setText('')}>
-          <Search />
-        </button>
-        <SortMenu />
-        <button className="lbl-act" data-tip={t('chrome.sidebar.addProject')} aria-label={t('chrome.sidebar.addProject')} onClick={addProject}>
-          <Plus />
-        </button>
-      </span>
+      {!empty && (
+        <span className="lbl-acts">
+          <button ref={find.btn} className="lbl-act" data-tip={t('chrome.recent.filterLabel')} aria-label={t('chrome.recent.filterLabel')} onClick={() => setText('')}>
+            <Search />
+          </button>
+          <SortMenu />
+          <button className="lbl-act" data-tip={t('chrome.sidebar.addProject')} aria-label={t('chrome.sidebar.addProject')} onClick={addProject}>
+            <Plus />
+          </button>
+        </span>
+      )}
     </div>
   )
 }

@@ -118,14 +118,14 @@ export function registerAppLifecycle(deps: AppLifecycleDeps): AppLifecycle {
     const facts = deps.quitFacts()
     const usageSent = deps.quitting(ending ? 'shutdown' : 'user', facts.running + facts.queued > 0)
     const t = deps.shutdown
-    const codexGone = t.disposeManager()
-    t.closeAppTools()
-    t.disposeDiagramValidator()
-    t.stopLocalHistory()
-    t.disposeTerminals()
-    t.disposeSmartRuns()
-    t.flushTimelineGloss()
-    t.shutdownProviders()
+    const codexGone = step('disposeManager', () => t.disposeManager())
+    step('closeAppTools', () => t.closeAppTools())
+    step('disposeDiagramValidator', () => t.disposeDiagramValidator())
+    step('stopLocalHistory', () => t.stopLocalHistory())
+    step('disposeTerminals', () => t.disposeTerminals())
+    step('disposeSmartRuns', () => t.disposeSmartRuns())
+    step('flushTimelineGloss', () => t.flushTimelineGloss())
+    step('shutdownProviders', () => t.shutdownProviders())
     const holds = [codexGone && 'the Codex app-server', usageSent && 'the last usage batch'].filter(Boolean)
     log.info(`[${process.pid}] will-quit: ${holds.length > 0 ? `holding for ${holds.join(' and ')}` : 'done'}`)
     if (!codexGone && !usageSent) return
@@ -135,4 +135,13 @@ export function registerAppLifecycle(deps: AppLifecycleDeps): AppLifecycle {
   })
 
   return { holdClose: () => !deps.quit.isConfirmed && opensSheet(deps.hasLiveWindow()), machineEnding }
+}
+
+function step<T>(name: string, run: () => T): T | undefined {
+  try {
+    return run()
+  } catch (err) {
+    log.warn(`[${process.pid}] will-quit: ${name} failed: ${err instanceof Error ? err.message : String(err)}`)
+    return undefined
+  }
 }

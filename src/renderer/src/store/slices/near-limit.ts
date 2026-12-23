@@ -45,7 +45,7 @@ export const createNearLimitSlice: Slice<NearLimitSlice> = (set, get) => ({
     const held = queue && !queue.paused ? queue.items.length : 0
     if (held) get().setQueuePaused(sessionId, true)
     log('stop', { sid: sessionId, held })
-    api.interrupt(sessionId).catch(() => {})
+    api.interrupt(sessionId, { endAgents: true }).catch(() => {})
   }
 })
 

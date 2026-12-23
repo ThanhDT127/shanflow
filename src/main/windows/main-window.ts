@@ -9,8 +9,10 @@ import { isDev, openLinksExternally, quitOnCtrlQ, sharedWindowOptions } from './
 import { CrashLoopTracker, memoryNote, pickRendererMemory, type RendererMemory } from './web-containment'
 import { LiveTaskLedger } from './live-task-ledger'
 import { OpenGateLedger } from './open-gate-ledger'
+import { onViewerWindows } from './viewer-windows'
 import { routeAppCommands } from '../menu/app-command'
 import { mainT } from '../i18n/main-translator'
+import { ShownSession } from './shown-session'
 
 const rlog = logger('renderer')
 const wlog = logger('window')
@@ -35,20 +37,31 @@ const emitGate = new EmitGate(
 
 const liveTasks = new LiveTaskLedger()
 const openGates = new OpenGateLedger()
+export const shownSession = new ShownSession()
 
 let shapeEvent = (event: AgentEvent): AgentEvent => event
 
+let phone: { observe(event: AgentEvent): void } = { observe: () => undefined }
+
+export function observeForPhone(sink: { observe(event: AgentEvent): void }): void {
+  phone = sink
+}
+
 export function shapeEvents(shape: (event: AgentEvent) => AgentEvent): void {
-  shapeEvent = shape
+  const before = shapeEvent
+  shapeEvent = (event) => shape(before(event))
 }
 
 export function emit(raw: AgentEvent): void {
   const event = shapeEvent(raw)
   attention.observe(event)
+  phone.observe(event)
   liveTasks.observe(event)
   openGates.observe(event)
   emitGate.emit(event)
 }
+
+onViewerWindows((open) => emit({ type: 'toolWindows.viewers', open }))
 
 export function markRendererReady(): void {
   rendererDead = false
@@ -158,6 +171,7 @@ function sampleRendererMemory(): void {
 
 function onRendererGone(details: Electron.RenderProcessGoneDetails): void {
   emitGate.suspend()
+  shownSession.set(null)
   rlog.error(`render process gone: reason=${details.reason} exitCode=${details.exitCode} ${memoryNote(rendererMemory, Date.now())}`)
   rendererMemory = undefined
   if (details.reason === 'clean-exit') return
@@ -191,36 +205,13 @@ export function createWindow(): void {
   })
 
   hooks.onWebContents(mainWindow.webContents)
-  const mainWebContentsId = mainWindow.webContents.id
-  const mainSession = mainWindow.webContents.session
-  mainSession.setPermissionRequestHandler((wc, permission, callback, details) => {
-    if (wc.id !== mainWebContentsId) {
-      callback(false)
-      return
-    }
-    if (permission === 'media') {
-      const types = (details as { mediaTypes?: string[] } | undefined)?.mediaTypes
-      const audioOnly = !types || (types.includes('audio') && !types.includes('video'))
-      callback(audioOnly)
-      return
-    }
-    callback(false)
-  })
-  mainSession.setPermissionCheckHandler((wc, permission, _origin, details) => {
-    if (!wc || wc.id !== mainWebContentsId) return false
-    if (permission === 'media') {
-      const mediaType = (details as { mediaType?: string } | undefined)?.mediaType
-      return !mediaType || mediaType === 'audio'
-    }
-    return false
-  })
   quitOnCtrlQ(mainWindow.webContents)
   routeAppCommands(mainWindow, (id) => emit({ type: 'menu.command', id }))
   if (e2eHeadless) {
     mainWindow.setOpacity(0)
     mainWindow.setIgnoreMouseEvents(true)
   }
-  mainWindow.on('ready-to-show', () => {
+  mainWindow.once('ready-to-show', () => {
     if (e2eHeadless) mainWindow?.showInactive()
     else mainWindow?.show()
   })
@@ -237,13 +228,15 @@ export function createWindow(): void {
   mainWindow.on('closed', () => {
     clearInterval(memoryTimer)
     mainWindow = null
-    emitGate.reset()
+    emitGate.close()
+    shownSession.set(null)
     hooks.onClosed()
   })
   let loaded = false
   mainWindow.webContents.on('did-start-navigation', (details) => {
     if (isRendererReload(details)) {
       emitGate.suspend()
+      shownSession.set(null)
       if (loaded) hooks.onRendererReload()
       loaded = true
     }

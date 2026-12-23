@@ -10,6 +10,10 @@ export interface SetupInput {
   localAppData: string | undefined
 }
 
+export function setupInputOf(env: NodeJS.ProcessEnv, platform: NodeJS.Platform, home: string): SetupInput {
+  return { platform, home: env.HOME ?? home, localAppData: env.LOCALAPPDATA }
+}
+
 export function installedAgyPath({ platform, home, localAppData }: SetupInput): string {
   if (platform !== 'win32') return posix.join(home, '.local', 'bin', 'agy')
   return win32.join(localAppData ?? win32.join(home, 'AppData', 'Local'), 'agy', 'bin', 'agy.exe')

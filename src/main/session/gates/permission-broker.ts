@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomUUID } from 'crypto'
-import type { AgentEvent, PermissionDecision, PermissionRequest } from '@shared/protocol'
+import { isDenyDecision, type AgentEvent, type PermissionDecision, type PermissionRequest } from '@shared/protocol'
 import type { PermissionOutcome, PolicyStore, SessionStore } from '../../ports'
 import { needsConfirm } from '../../tool-danger'
 import type { StatusFacts } from '../status/status-authority'
@@ -62,14 +62,17 @@ export class PermissionBroker {
   private readonly granted = new Map<string, Set<string>>()
   private readonly planGates = new Map<string, Set<string>>()
   public readonly grants = new CardGrants()
+  private readonly acceptEdits: (sessionId: string) => void
 
   public constructor(
     private emit: (event: AgentEvent) => void,
     private status: Pick<StatusFacts, 'gateOpened' | 'gateSettled'>,
     private policies: Pick<PolicyStore, 'findPolicy'>,
     private sessions: Pick<SessionStore, 'getSession'>,
-    expiry?: GateExpiry
+    opts: { expiry?: GateExpiry | undefined; acceptEdits?: ((sessionId: string) => void) | undefined } = {}
   ) {
+    const { expiry } = opts
+    this.acceptEdits = opts.acceptEdits ?? (() => {})
     this.gate = new PendingGate<PermissionOutcome, PermissionMeta>(
       emit,
       { decision: 'deny', classification: 'user_reject' },
@@ -155,6 +158,7 @@ export class PermissionBroker {
     this.keep(p.sessionId, valid, request)
     this.status.gateSettled(p.sessionId, requestId)
     p.resolve(outcomeFor(valid, request.approvalKind !== undefined, request.approvalKind === 'browserSite'))
+    this.told(p.sessionId, requestId, valid)
     return p.sessionId
   }
 
@@ -162,8 +166,10 @@ export class PermissionBroker {
     if (request.approvalKind === 'browserSite') return
     if (decision === 'allow-all-commands') this.grants.grantAllCommands(sessionId, request.toolName)
     if (decision === 'allow-turn') this.grants.grant(sessionId, 'turn', request)
-    if (decision === 'allow-session')
-      this.grants.grant(sessionId, EDIT_TOOLS.has(request.toolName) ? 'turn' : 'session', request)
+    if (decision !== 'allow-session') return
+    const edit = EDIT_TOOLS.has(request.toolName)
+    this.grants.grant(sessionId, edit ? 'turn' : 'session', request)
+    if (edit && request.approvalKind === undefined) this.acceptEdits(sessionId)
   }
 
   public hold(sessionId: string): boolean {
@@ -185,11 +191,16 @@ export class PermissionBroker {
     if (!h) return undefined
     const valid = validated(decision, h.meta.request)
     plog.info(`[${h.sessionId.slice(0, 8)}] ${h.meta.toolName}: held → ${valid}`)
-    if (valid === 'deny' || valid === 'turn-off') return undefined
+    this.told(h.sessionId, requestId, valid)
+    if (isDenyDecision(valid)) return undefined
     this.keep(h.sessionId, valid, h.meta.request)
     addTo(this.granted, h.sessionId, grantKey(h.meta.toolName, h.meta.request.input))
     const asksAgain = needsConfirm(h.meta.request.danger)
     return { sessionId: h.sessionId, prompt: allowedLater(expiredLabel(h.meta.request), asksAgain) }
+  }
+
+  private told(sessionId: string, requestId: string, decision: PermissionDecision): void {
+    this.emit({ type: 'gate.answered', sessionId, requestId, answer: { kind: 'permission', decision } })
   }
 
   private isReview(sessionId: string): boolean {
@@ -197,11 +208,11 @@ export class PermissionBroker {
   }
 
   public sessionOf(requestId: string): string | undefined {
-    return this.gate.sessionOf(requestId)
+    return this.gate.sessionOf(requestId) ?? this.held.sessionOf(requestId)
   }
 
   public kindOf(requestId: string): 'plan' | 'permission' | undefined {
-    const meta = this.gate.metaOf(requestId)
+    const meta = this.gate.metaOf(requestId) ?? this.held.metaOf(requestId)
     return meta === undefined ? undefined : (meta.request.kind ?? 'permission')
   }
 

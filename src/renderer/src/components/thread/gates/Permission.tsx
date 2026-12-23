@@ -7,6 +7,7 @@ import { EngineApproval } from './EngineApproval'
 import { noteDetail, noteFor } from './approval-copy'
 import { DcRecord } from './DecisionCard'
 import { PlanFork } from './PlanApproval'
+import { PhoneVia } from '../PhoneVia'
 
 type PermItem = Extract<ThreadItem, { role: 'permission' }>
 
@@ -23,6 +24,7 @@ function PermNote({ item }: { item: PermItem }) {
           <b>{detail}</b>
         </>
       )}
+      <PhoneVia id={request.id} />
     </>
   )
   if (status !== 'denied')

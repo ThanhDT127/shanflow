@@ -2,9 +2,12 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { serialize, type RichValue } from './mention'
 import { buildAgentChip, buildFileRef, buildHashChip, buildRef, buildTermRef, hydrateRefs, paintRef, termTagOf } from './tokens'
-import { caretToEnd, fillDoc, insertLine, prependDoc, snapshotDoc, takeBackRestored, unwrapRestored } from './doc'
+import { caretToEnd, fillDoc, insertLine, prependDoc, showLiveWords, snapshotDoc, takeBackRestored, unwrapRestored, type LiveWords } from './doc'
 import { caretOnEdge, type Edge } from './caret-line'
 import { tokenKey } from './token-keys'
+import { caretText, deleteBeforeCaret, insertNodeAtCaret, insertPlainText } from './caret-edit'
+import { buildBoardRef, type BoardRefLook } from './board-ref'
+import { composerBoardResolver, openBoardAtItem } from './board-ref-store'
 import { isComposing } from '../lib/keyboard'
 import { useT } from '../../i18n'
 import type { ComposerBlock, DocSeg, TerminalTag } from '../../store/types'
@@ -35,6 +38,7 @@ export interface RichInputHandle {
   insertAgentChip(deleteCount: number, name: string): void
   insertFileRef(deleteCount: number, path: string, kind: 'file' | 'folder', root?: string): void
   insertTermRef(deleteCount: number, tag: TerminalTag): void
+  insertBoardRef(deleteCount: number, look: BoardRefLook): void
   insertRef(block: ComposerBlock): void
   repaintRef(block: ComposerBlock): void
   replaceRef(id: string, text: string): boolean
@@ -42,6 +46,7 @@ export interface RichInputHandle {
   prepend(segs: DocSeg[], blocks: ComposerBlock[], takeFocus: boolean): HTMLElement | null
   unwrap(wrapper: HTMLElement): void
   takeBack(wrapper: HTMLElement, nodes: ChildNode[]): void
+  dictate(words: LiveWords): void
 }
 
 export interface RichInputProps {
@@ -54,20 +59,11 @@ export interface RichInputProps {
   onPaste(e: ClipboardEvent<HTMLDivElement>): void
   onRefClick(id: string): void
   onTermClick(tag: TerminalTag): void
+  onCaretClick(): void
   onBlur(): void
   onCompositionStart(): void
   onCompositionEnd(): void
   onUndo(): boolean
-}
-
-function insertPlainText(el: HTMLElement | null, text: string) {
-  if (!el) return
-  el.focus()
-  const lines = text.split('\n')
-  lines.forEach((line, i) => {
-    if (i > 0) document.execCommand('insertLineBreak')
-    if (line) document.execCommand('insertText', false, line)
-  })
 }
 
 export const RichInput = forwardRef<RichInputHandle, RichInputProps>(function RichInput(props, ref) {
@@ -98,59 +94,10 @@ export const RichInput = forwardRef<RichInputHandle, RichInputProps>(function Ri
     return () => document.removeEventListener('selectionchange', save)
   }, [])
 
-  function caretText(side: 'before' | 'after'): string {
-    const el = elRef.current
-    const sel = window.getSelection()
-    if (!el || !sel || !sel.rangeCount) return ''
-    const caret = sel.getRangeAt(0)
-    if (!el.contains(caret.endContainer)) return ''
-    const range = document.createRange()
-    if (side === 'before') {
-      range.selectNodeContents(el)
-      range.setEnd(caret.endContainer, caret.endOffset)
-    } else {
-      range.selectNodeContents(el)
-      range.setStart(caret.endContainer, caret.endOffset)
-    }
-    return range.toString()
-  }
-
-  function insertNodeAtCaret(node: Node) {
-    const el = elRef.current
-    if (!el) return
-    const sel = window.getSelection()
-    if (!sel?.rangeCount || !el.contains(sel.getRangeAt(0).commonAncestorContainer)) {
-      el.appendChild(node)
-      return
-    }
-    const range = sel.getRangeAt(0)
-    range.deleteContents()
-    range.insertNode(node)
-    const after = document.createRange()
-    after.setStartAfter(node)
-    after.collapse(true)
-    sel.removeAllRanges()
-    sel.addRange(after)
-  }
-
-  function deleteBeforeCaret(deleteCount: number): void {
-    const sel = window.getSelection()
-    if (!sel || !sel.rangeCount || deleteCount <= 0) return
-    const { startContainer, startOffset } = sel.getRangeAt(0)
-    if (startContainer.nodeType === Node.TEXT_NODE && startOffset >= deleteCount) {
-      ;(startContainer as Text).deleteData(startOffset - deleteCount, deleteCount)
-      const r = document.createRange()
-      r.setStart(startContainer, startOffset - deleteCount)
-      r.collapse(true)
-      sel.removeAllRanges()
-      sel.addRange(r)
-    }
-  }
-
   function insertToken(deleteCount: number, token: HTMLElement): void {
     deleteBeforeCaret(deleteCount)
-    insertNodeAtCaret(token)
-    insertNodeAtCaret(document.createTextNode('\u00a0'))
+    insertNodeAtCaret(elRef.current, token)
+    insertNodeAtCaret(elRef.current, document.createTextNode('\u00a0'))
     props.onInput()
   }
 
@@ -166,7 +113,7 @@ export const RichInput = forwardRef<RichInputHandle, RichInputProps>(function Ri
         caretToEnd(el)
       },
       setDoc: (segs, refs) => {
-        if (elRef.current) fillDoc(elRef.current, segs, refs)
+        if (elRef.current) fillDoc(elRef.current, segs, refs, composerBoardResolver())
       },
       focus: () => elRef.current?.focus(),
       insertQuote: (block) => {
@@ -181,9 +128,9 @@ export const RichInput = forwardRef<RichInputHandle, RichInputProps>(function Ri
         return text.trim() === '' && mentions.length === 0
       },
       caretOn: (edge) =>
-        !!elRef.current && caretOnEdge(elRef.current, edge, () => !caretText(edge === 'first' ? 'before' : 'after').includes('\n')),
-      textBeforeCaret: () => caretText('before'),
-      textAfterCaret: () => caretText('after'),
+        !!elRef.current && caretOnEdge(elRef.current, edge, () => !caretText(elRef.current, edge === 'first' ? 'before' : 'after').includes('\n')),
+      textBeforeCaret: () => caretText(elRef.current, 'before'),
+      textAfterCaret: () => caretText(elRef.current, 'after'),
       caretTextNodeBefore: () => {
         const el = elRef.current
         const sel = window.getSelection()
@@ -213,6 +160,7 @@ export const RichInput = forwardRef<RichInputHandle, RichInputProps>(function Ri
       insertAgentChip: (deleteCount, name) => insertToken(deleteCount, buildAgentChip(name)),
       insertFileRef: (deleteCount, path, kind, root) => insertToken(deleteCount, buildFileRef(path, kind, root)),
       insertTermRef: (deleteCount, tag) => insertToken(deleteCount, buildTermRef(tag)),
+      insertBoardRef: (deleteCount, look) => insertToken(deleteCount, buildBoardRef(look)),
       insertRef: (block) => insertToken(0, buildRef(block)),
       repaintRef: (block) => {
         for (const n of elRef.current?.querySelectorAll('.iref') ?? []) {
@@ -236,9 +184,11 @@ export const RichInput = forwardRef<RichInputHandle, RichInputProps>(function Ri
         return true
       },
       snapshot: () => (elRef.current ? snapshotDoc(elRef.current) : []),
-      prepend: (segs, blocks, takeFocus) => (elRef.current ? prependDoc(elRef.current, segs, blocks, takeFocus) : null),
+      prepend: (segs, blocks, takeFocus) =>
+        elRef.current ? prependDoc(elRef.current, segs, blocks, { takeFocus, resolveBoard: composerBoardResolver() }) : null,
       unwrap: unwrapRestored,
-      takeBack: takeBackRestored
+      takeBack: takeBackRestored,
+      dictate: (words) => void (elRef.current && showLiveWords(elRef.current, words))
     }),
     [props]
   )
@@ -264,11 +214,13 @@ export const RichInput = forwardRef<RichInputHandle, RichInputProps>(function Ri
         props.onInput()
       }}
       onMouseDown={(e) => {
+        props.onCaretClick()
         if ((e.target as Element).closest?.(':is(.iref, .tref) .x')) e.preventDefault()
       }}
       onClick={(e) => {
-        const tok = (e.target as Element).closest?.('.iref, .tref')
+        const tok = (e.target as Element).closest?.('.iref, .tref, .bref')
         if (!(tok instanceof HTMLElement)) return
+        if (tok.classList.contains('bref')) return openBoardAtItem(Number(tok.dataset.number))
         if ((e.target as Element).closest('.x')) {
           tok.remove()
           props.onInput()

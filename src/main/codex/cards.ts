@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { toolSeat } from '@shared/tool-kind'
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path'
 import type { ActionCard, ActionStatus, ChangeType, FileChange, SentMark } from '@shared/protocol'
 import { lineDiff, type LineDiff } from '@shared/line-diff'
@@ -18,7 +19,6 @@ import type { CommandAction } from './server/protocol/v2/CommandAction'
 import type { FileUpdateChange } from './server/protocol/v2/FileUpdateChange'
 import type { PatchChangeKind } from './server/protocol/v2/PatchChangeKind'
 import type { ThreadItem } from './server/protocol/v2/ThreadItem'
-
 export type CommandItem = Extract<ThreadItem, { type: 'commandExecution' }>
 export type FileChangeItem = Extract<ThreadItem, { type: 'fileChange' }>
 type McpItem = Extract<ThreadItem, { type: 'mcpToolCall' }>
@@ -175,7 +175,7 @@ function mcpCard(item: McpItem): ActionCard {
     id: item.id,
     kind: 'other',
     name: item.tool,
-    tool: mcpToolName(item),
+    tool: mcpToolName(item), ...toolSeat(mcpToolName(item)),
     subtitle: `${item.server} · ${item.tool}`,
     destructive: false,
     status: 'running'

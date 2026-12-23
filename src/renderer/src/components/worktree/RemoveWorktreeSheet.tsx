@@ -2,13 +2,13 @@
 import { useShallow } from 'zustand/react/shallow'
 import type { ProjectWorktree, WorktreeFacts } from '@shared/protocol'
 import { useStore } from '../../store'
-import { sessionStatus } from '../../store/session-status'
-import { atRest } from '../lib/burn'
-import { effectiveStatus } from '../lib/presence'
+import type { State } from '../../store/types'
+import { atWork, nestedUnder } from '../../store/nesting'
 import { ConfirmSheet, factsLine, type Fact } from '../sidebar/FamilySheets'
 import { trace } from '../lib/trace'
 import './worktree.css'
 import { getT, useT } from '../../i18n'
+import { richT } from '../../i18n/rich'
 
 const log = trace('sidebar')
 
@@ -30,22 +30,27 @@ export function wtFacts(f: WorktreeFacts): Fact[] {
   return facts
 }
 
-export function sessionFacts(sessions: number, running: number, outside = false): Fact[] {
+function sessionFacts({ sessions, elsewhere, running }: WorktreeSessions, outside = false): Fact[] {
   if (!sessions) return []
   const t = getT()
-  const facts: Fact[] = [[sessions, t(outside ? 'chrome.wt.sessionsLeaveList' : 'chrome.wt.sessionsDeleted', { count: sessions })]]
-  if (running) facts.push([running, t('chrome.wt.stop', { count: running })])
+  const leaving = outside ? 'chrome.wt.sessionsLeaveList' : 'chrome.wt.sessionsDeleted'
+  const what = elsewhere ? richT(t, 'chrome.wt.sessionsDeletedOutside', { outside: <b>{elsewhere}</b> }, { count: sessions }) : t(leaving, { count: sessions })
+  const facts: Fact[] = [[sessions, what]]
+  if (running) facts.push([running, t('chrome.wt.running')])
   return facts
 }
 
-export function useWorktreeSessions(path: string): { sessions: number; running: number } {
-  return useStore(
-    useShallow((s) => {
-      const inside = s.sessions.filter((x) => x.worktree?.path === path)
-      const running = inside.filter((x) => !atRest(effectiveStatus(sessionStatus(s, x.id) ?? x.status, s.tasks[x.id])))
-      return { sessions: inside.length, running: running.length }
-    })
-  )
+interface WorktreeSessions {
+  sessions: number
+  elsewhere: number
+  running: number
+}
+
+export function worktreeSessions(s: State, { path, outside }: ProjectWorktree): WorktreeSessions {
+  const inside = [...s.sessions, ...s.archivedSessions].filter((x) => x.worktree?.path === path)
+  const elsewhere = outside ? [] : nestedUnder(s, inside.map((x) => x.id))
+  const going = [...inside, ...elsewhere]
+  return { sessions: going.length, elsewhere: elsewhere.length, running: going.filter((x) => atWork(s, x)).length }
 }
 
 export function RemoveWorktreeSheet({
@@ -59,9 +64,9 @@ export function RemoveWorktreeSheet({
 }) {
   const removeWorktree = useStore((s) => s.removeWorktree)
   const flashHint = useStore((s) => s.flashHint)
-  const { sessions, running } = useWorktreeSessions(worktree.path)
+  const going = useStore(useShallow((s) => worktreeSessions(s, worktree)))
   const work = wtFacts(facts)
-  const leaving = sessionFacts(sessions, running, worktree.outside)
+  const leaving = sessionFacts(going, worktree.outside)
   const t = useT()
   return (
     <ConfirmSheet
@@ -88,7 +93,7 @@ export function RemoveWorktreeSheet({
           worktree.outside ? 'chrome.wt.keepsAll' : worktree.createdBranch ? 'chrome.wt.deletesAll' : 'chrome.wt.keepsBranch'
         ),
         run: () => {
-          log('worktree-remove', { sessions, running })
+          log('worktree-remove', going)
           removeWorktree(worktree.projectId, worktree.path).catch((e: unknown) =>
             flashHint(e instanceof Error ? e.message : String(e), 6000)
           )

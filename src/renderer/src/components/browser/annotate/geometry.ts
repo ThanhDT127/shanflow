@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { BrowserBox, BrowserPage, BrowserScroll } from '@shared/protocol'
 import { fitBox, slotPoint, type Rect, type Size } from '../hostLayout'
-import type { Point } from '../cursorMotion'
+import type { Point } from '@shared/cursor-motion'
 
 export { pagePoint, pageScale } from '../hostLayout'
 

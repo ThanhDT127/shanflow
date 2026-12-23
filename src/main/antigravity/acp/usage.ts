@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { EngineLimits, EngineLimitWindow } from '@shared/protocol'
+import type { EngineLimits, EngineLimitWindow, PlanUsageSample } from '@shared/protocol'
 import { logger } from '../../platform/logger'
 import type { EngineLimitFeed } from '../../ports'
+import type { WeeklyLimitHistory } from '../../stats/weekly-limit-history'
 import type { SpawnedAgy } from './process'
 
 export const AGY_USAGE_ARGV: readonly string[] = ['usage', '--json']
@@ -99,21 +100,29 @@ export async function runAgyCommand(agy: SpawnedAgy, timeoutMs = RUN_TIMEOUT_MS)
 export interface AgyUsageDeps {
   spawn(argv: string[]): SpawnedAgy
   now?: () => number
+  history?: WeeklyLimitHistory | undefined
 }
+
+export const agyPlanWeek = (limits: EngineLimits): EngineLimitWindow | undefined => limits.windows.find((w) => w.windowMins === WEEK_MINS)
 
 export class AgyUsage implements EngineLimitFeed {
   private last: { at: number; limits: EngineLimits | null } | undefined
   private failure: string | undefined
   private readonly listeners = new Set<(limits: EngineLimits) => void>()
   private inFlight: Promise<EngineLimits | null> | undefined
+  private account = 0
 
   public constructor(private readonly deps: AgyUsageDeps) {}
 
   public limits(): Promise<EngineLimits | null> {
     const now = this.now()
     if (this.last && now - this.last.at < FRESH_MS) return Promise.resolve(this.last.limits)
-    this.inFlight ??= this.read(now).finally(() => (this.inFlight = undefined))
-    return this.inFlight
+    if (this.inFlight) return this.inFlight
+    const reading = this.read(now).finally(() => {
+      if (this.inFlight === reading) this.inFlight = undefined
+    })
+    this.inFlight = reading
+    return reading
   }
 
   public onLimits(listener: (limits: EngineLimits) => void): () => void {
@@ -126,10 +135,18 @@ export class AgyUsage implements EngineLimitFeed {
   }
 
   public forget(): void {
+    this.account++
     this.last = undefined
+    this.inFlight = undefined
+    this.deps.history?.clear()
+  }
+
+  public weeklyHistory(): PlanUsageSample[] {
+    return this.deps.history?.samples() ?? []
   }
 
   private async read(at: number): Promise<EngineLimits | null> {
+    const account = this.account
     let limits: EngineLimits | null = null
     let failure: string | undefined
     try {
@@ -139,9 +156,13 @@ export class AgyUsage implements EngineLimitFeed {
     } catch (err) {
       failure = `agy usage failed: ${err instanceof Error ? err.message : String(err)}`
     }
+    if (account !== this.account) return null
     this.last = { at, limits }
     this.note(failure)
-    if (limits) for (const l of this.listeners) l(limits)
+    if (limits) {
+      this.deps.history?.record(limits)
+      for (const l of this.listeners) l(limits)
+    }
     return limits
   }
 

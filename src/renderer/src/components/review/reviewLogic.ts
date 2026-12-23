@@ -1,10 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type {
   BranchChanges,
-  ChangePick,
   ChangesSummary,
   ChangeType,
-  DiffIgnore,
   FileChange,
   VcsState
 } from '@shared/protocol'
@@ -59,120 +57,6 @@ export function reviewEmptyLine(o: {
   return o.branch ? t('review.empty.noChangesOnBranch', { branch: o.branch }) : t('review.empty.noChangesOnThisBranch')
 }
 
-type Run = [firstOld: number, dels: number, firstNew: number, adds: number]
-
-export function changeRuns(f: FileChange): Run[] {
-  const runs: Run[] = []
-  let run: Run | null = null
-  for (const h of f.hunks) {
-    if (h.type !== 'del' && h.type !== 'add') {
-      if (run) runs.push(run)
-      run = null
-      continue
-    }
-    run ??= [-1, 0, -1, 0]
-    if (h.type === 'del') {
-      if (run[1]++ === 0) run[0] = h.oldNo ?? -1
-    } else if (run[3]++ === 0) run[2] = h.newNo ?? -1
-  }
-  if (run) runs.push(run)
-  return runs
-}
-
-export const countChanges = (f: FileChange): number => changeRuns(f).length
-
-export function supportsChangePick(f: FileChange): boolean {
-  if (f.binary || f.truncated || f.changeType !== 'M') return false
-  return countChanges(f) > 0
-}
-
-export function changeSig(f: FileChange): string {
-  return changeRuns(f)
-    .map((r) => r.join(':'))
-    .join(' ')
-}
-
-export function pruneChangeCuration(
-  leftOut: Record<string, number[]>,
-  sigs: Record<string, string>,
-  files: FileChange[]
-): { leftOutChanges: Record<string, number[]>; changeSigs: Record<string, string> } {
-  const freshSig = new Map(files.map((f) => [f.path, changeSig(f)]))
-  const nextLeftOut: Record<string, number[]> = {}
-  const nextSigs: Record<string, string> = {}
-  for (const [path, out] of Object.entries(leftOut)) {
-    const now = freshSig.get(path)
-    if (now !== undefined && now === sigs[path]) {
-      nextLeftOut[path] = out
-      nextSigs[path] = now
-    }
-  }
-  return { leftOutChanges: nextLeftOut, changeSigs: nextSigs }
-}
-
-export interface CommitSel {
-  included: Set<string>
-  leftOutChanges: Record<string, number[]>
-}
-
-export function toggleChangeState(
-  { included, leftOutChanges }: CommitSel,
-  path: string,
-  index: number,
-  total: number
-): CommitSel {
-  const out = new Set(included.has(path) ? (leftOutChanges[path] ?? []) : Array.from({ length: total }, (_, i) => i))
-  out.has(index) ? out.delete(index) : out.add(index)
-  const nextIncluded = new Set(included)
-  const next = { ...leftOutChanges }
-  if (out.size >= total) {
-    nextIncluded.delete(path)
-    delete next[path]
-  } else if (out.size === 0) {
-    nextIncluded.add(path)
-    delete next[path]
-  } else {
-    nextIncluded.add(path)
-    next[path] = [...out].sort((a, b) => a - b)
-  }
-  return { included: nextIncluded, leftOutChanges: next }
-}
-
-export function leftOutCount(leftOut: Record<string, number[]>, included: Set<string>): number {
-  let n = 0
-  for (const [path, out] of Object.entries(leftOut)) if (included.has(path)) n += out.length
-  return n
-}
-
-export function changePicks(
-  workingFiles: FileChange[],
-  includedPaths: string[],
-  leftOut: Record<string, number[]>,
-  ignore: DiffIgnore = 'none'
-): { picks: ChangePick[]; partial: boolean } {
-  if (ignore !== 'none') {
-    return { picks: includedPaths.map((path) => ({ path, changes: 'all' as const })), partial: false }
-  }
-  const byPath = new Map(workingFiles.map((f) => [f.path, f]))
-  const picks: ChangePick[] = []
-  let partial = false
-  for (const path of includedPaths) {
-    const file = byPath.get(path)
-    const out = leftOut[path] ?? []
-    const total = file ? countChanges(file) : 0
-    if (out.length === 0 || total === 0 || !file || !supportsChangePick(file)) {
-      picks.push({ path, changes: 'all' })
-      continue
-    }
-    const kept: number[] = []
-    for (let i = 0; i < total; i++) if (!out.includes(i)) kept.push(i)
-    if (kept.length === 0) continue
-    picks.push({ path, changes: kept, total })
-    partial = true
-  }
-  return { picks, partial }
-}
-
 export function reconcileIncluded(
   knownPaths: Set<string>,
   included: Set<string>,
@@ -183,12 +67,15 @@ export function reconcileIncluded(
   return { knownPaths: new Set(paths), included: next }
 }
 
+export const prHost = (gitlab?: boolean): { host: 'gitlab' | 'other' } => ({ host: gitlab ? 'gitlab' : 'other' })
+
 export function commitActionReasons(o: {
   turnRunning: boolean
   noneSelected: boolean
   emptyMessage: boolean
   hasRemote: boolean
   gh: boolean
+  gitlab?: boolean | undefined
   branch: string | null
   unpushedCount: number
 }, t: T = getT()): { commit: string | null; push: string | null; pr: string | null } {
@@ -210,7 +97,7 @@ export function commitActionReasons(o: {
     : !o.hasRemote
       ? t('review.reason.noRemote')
       : !o.gh
-        ? t('review.reason.noGh')
+        ? t('review.reason.noGh', prHost(o.gitlab))
         : o.branch == null
           ? t('review.reason.detached')
           : o.unpushedCount > 0

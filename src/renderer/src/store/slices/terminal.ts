@@ -3,9 +3,10 @@ import type { InAppPlacement, OpenTerminalResult, TerminalInfo, TerminalItemRef 
 import { trace } from '../../components/lib/trace'
 import type { PlacementMode } from '../../components/lib/placement/mode'
 import { showQuietly } from '../../components/dock/terminal/termHosts'
-import { termDockShown, terminalOnScreen } from '../dock-visibility'
-import { refOf, selectionAfterRemoving, termShown } from '../term-items'
+import { hiddenBySide, termDockShown, terminalOnScreen } from '../dock-visibility'
+import { type TermShown, refOf, selectionAfterRemoving, termShown } from '../term-items'
 import type { Slice, StoreGet, StoreSet } from './kit'
+import { usage } from '../../usage'
 
 const api = window.api
 const log = trace('store')
@@ -15,13 +16,14 @@ export type OpenTerminalFailure = Extract<OpenTerminalResult, { unavailable: tru
 export interface TerminalSlice {
   terminals: Record<string, TerminalInfo[]>
   termSel: TerminalItemRef | null
+  keepTermShown(item: TermShown): void
   termAt: Exclude<InAppPlacement, 'dock'> | null
   termPop: boolean
   termBottom: boolean
 
   loadTerminals(projectId: string): Promise<void>
   resyncTerminals(): Promise<void>
-  createTerminal(sessionId: string): Promise<OpenTerminalFailure | null>
+  createTerminal(sessionId: string, command?: string): Promise<OpenTerminalFailure | null>
   renameTerminal(projectId: string, terminalId: string, name: string): void
   applyTerminalState(terminalId: string, patch: Partial<Pick<TerminalInfo, 'busy' | 'exit' | 'tracked'>>): void
   addTerminal(info: TerminalInfo): void
@@ -40,6 +42,11 @@ export interface TerminalSlice {
 export const createTerminalSlice: Slice<TerminalSlice> = (set, get) => ({
   terminals: {},
   termSel: null,
+  keepTermShown: (item) => {
+    const sel = get().termSel
+    const ref = refOf(item)
+    if (sel?.kind !== ref.kind || sel.id !== ref.id) set({ termSel: ref })
+  },
   termAt: null,
   termPop: false,
   termBottom: false,
@@ -56,11 +63,12 @@ export const createTerminalSlice: Slice<TerminalSlice> = (set, get) => ({
     const { terminals, termSel } = get()
     if (termSel?.kind === 'shell' && !Object.values(terminals).some((l) => l.some((t) => t.terminalId === termSel.id))) set({ termSel: null })
   },
-  createTerminal: async (sessionId) => {
+  createTerminal: async (sessionId, command) => {
     log('createTerminal', { sessionId })
     const res = await api.openTerminal(sessionId, { cols: 80, rows: 24 }).catch(() => null)
     if (!res) return 'no-pty'
     if ('unavailable' in res) return res.reason
+    if (command) api.sendPtyInput({ terminalId: res.terminalId, kind: 'data', data: command + '\r' })
     const projectId = get().sessions.find((x) => x.id === sessionId)?.projectId
     if (projectId) await get().loadTerminals(projectId)
     get().enterTerminal(res.terminalId)
@@ -105,14 +113,18 @@ export const createTerminalSlice: Slice<TerminalSlice> = (set, get) => ({
     }))
   },
   enterTerminal: (terminalId) => enter(set, get, { kind: 'shell', id: terminalId }),
-  enterSmartRun: (runId) => enter(set, get, { kind: 'run', id: runId }),
+  enterSmartRun: (runId) => {
+    usage.count('smartRun.opened')
+    enter(set, get, { kind: 'run', id: runId })
+  },
   backToTermList: () => set({ termSel: null, smartRunConfirm: null }),
   setTermAt: (placement) => setAt(set, get, placement),
   showTermBottom: () => toBottom(set, get),
   placeTerminal: (m) => place(set, get, m),
   toggleTerminalTool: () => {
     const s = get()
-    if (terminalOnScreen(s)) s.dismissTool('terminal')
+    if (hiddenBySide(s, s.termAt)) s.showSide()
+    else if (terminalOnScreen(s)) s.dismissTool('terminal')
     else s.summonTool('terminal')
   },
   closeTerminalTool: () => get().dismissTool('terminal')

@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { SessionTask, SupportedModel, WfLogLine, WorkflowAgentProgress } from '@shared/protocol'
+import { modelEngine } from '@shared/engines'
 import { formatStopwatch, tokensShort } from '../components/lib/format'
-import { modelFactLabel } from '../components/lib/model-label'
+import { modelFactLabel, modelShortLabel } from '../components/lib/model-label'
 import { getT } from '../i18n'
 import { textRecord } from '../i18n/lazy'
 
@@ -48,6 +49,7 @@ function dedupedAgents(task: SessionTask | undefined): WorkflowAgentProgress[] {
 }
 
 export function wfModelLabel(raw: string, supported: SupportedModel[]): string | undefined {
+  if (modelEngine(raw) !== 'claude') return modelShortLabel(raw, supported)
   return modelFactLabel(raw, supported) ?? modelFactLabel(raw.replace(/-\d{8}$/, ''), supported)
 }
 

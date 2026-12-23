@@ -6,6 +6,7 @@ import { useFollow } from './useFollow'
 import { useThreadWindow } from './useThreadWindow'
 import { SHOW_TURN_STICKY, turnAtTop, usePromptJump, useStickyTurn } from './useStickyTurn'
 import { useThreadNav } from './useThreadNav'
+import { useMessageReveal } from './messageReveal'
 import { useThreadScrollbar } from './useThreadScrollbar'
 import { promptBefore } from './passage'
 import type { ThreadBlocks } from './useThreadBlocks'
@@ -14,10 +15,11 @@ export function useThreadScroll(sessionId: string, items: ThreadItem[], live: bo
   const scrollRef = useRef<HTMLDivElement>(null)
   const colRef = useRef<HTMLDivElement>(null)
 
-  const { follow, atBottom, onScrollUpdate } = useFollow(scrollRef, colRef, sessionId, live)
+  const { follow, atBottom, atEnd, onScrollUpdate } = useFollow(scrollRef, colRef, sessionId, live)
   const { loadEarlier, revealItem, scrolledTo, showWhole } = useThreadWindow(scrollRef, follow, view)
   const sticky = useStickyTurn(sessionId, items, follow)
   const onKeyDown = useThreadNav(follow)
+  useMessageReveal(sessionId, scrollRef, follow, revealItem)
   useThreadScrollbar(scrollRef, (dy) => {
     if (dy < 0) follow.release('wheel')
   })
@@ -43,6 +45,8 @@ export function useThreadScroll(sessionId: string, items: ThreadItem[], live: bo
       onScroll,
       onKeyDown,
       atBottom,
+      atEnd,
+      following: follow.following,
       scrollToBottom: () => follow.engage('latest'),
       revealElement: follow.revealElement,
       revealItem,

@@ -1,19 +1,21 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { TaskEndStatus } from '@shared/protocol'
 import type { SdkMessage } from '../messages'
 import type { StartTurnParams } from '../types'
 import { asTaskFrame, isTerminalTaskStatus } from './sdk-frames'
 
 export class BackgroundTaskTracker {
   private readonly live = new Set<string>()
+  private readonly agentIds = new Set<string>()
 
   public observe(msg: SdkMessage): void {
     const frame = asTaskFrame(msg)
     switch (frame?.subtype) {
       case 'background_tasks_changed':
-        for (const t of frame.tasks) this.live.add(t.task_id)
+        for (const t of frame.tasks) this.add(t.task_id, t.task_type)
         return
       case 'task_started':
-        this.live.add(frame.task_id)
+        this.add(frame.task_id, frame.task_type)
         return
       case 'task_updated':
         if (isTerminalTaskStatus(frame.patch?.status)) this.live.delete(frame.task_id)
@@ -28,12 +30,21 @@ export class BackgroundTaskTracker {
     return [...this.live]
   }
 
+  public agents(): string[] {
+    return [...this.live].filter((id) => this.agentIds.has(id))
+  }
+
+  private add(taskId: string, type: string | undefined): void {
+    this.live.add(taskId)
+    if (type === 'local_agent' || type === 'local_workflow') this.agentIds.add(taskId)
+  }
+
   public get size(): number {
     return this.live.size
   }
 
-  public settleAsFailed(emit: StartTurnParams['emit'], sessionId: string, endTime: number): void {
-    for (const taskId of this.live) emit({ type: 'task.updated', sessionId, taskId, patch: { status: 'failed', endTime } })
+  public settle(emit: StartTurnParams['emit'], sessionId: string, endTime: number, status: TaskEndStatus = 'failed'): void {
+    for (const taskId of this.live) emit({ type: 'task.updated', sessionId, taskId, patch: { status, endTime } })
     this.live.clear()
   }
 }

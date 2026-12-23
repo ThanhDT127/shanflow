@@ -76,12 +76,12 @@ export class LiveAsk implements WebAsker {
     this.deltas.close()
     const lookups = [...this.lookups.values()].map(ended)
     const replaced = this.abort.signal.aborted && !this.stopped
-    if (isAnswer(outcome)) return replaced ? { error: REPLACED } : { ...outcome, lookups }
+    if (isAnswer(outcome)) return replaced ? { reason: 'replaced', error: REPLACED } : { text: outcome.text, tokens: outcome.tokens, lookups }
     if (this.stopped) return { text: this.text.trim(), tokens: 0, lookups, stopped: true }
-    if (replaced) return { error: REPLACED }
-    if (!outcome) return { error: NO_ANSWER }
-    if ('busy' in outcome) return { error: BUSY }
-    return 'unopened' in outcome ? { error: REVIVE_FAILED } : outcome
+    if (replaced) return { reason: 'replaced', error: REPLACED }
+    if (!outcome) return { reason: 'no-answer', error: NO_ANSWER }
+    if ('busy' in outcome) return { reason: 'busy', error: BUSY }
+    return 'unopened' in outcome ? { reason: 'unopened', error: REVIVE_FAILED } : outcome
   }
 
   private write(text: string): void {

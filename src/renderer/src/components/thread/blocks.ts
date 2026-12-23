@@ -101,7 +101,7 @@ export function assistantText(items: ThreadItem[]): string {
   return out.join('\n\n')
 }
 
-export function settleStaleThinking(items: ThreadItem[]): ThreadItem[] {
+export function settleStaleThinking(items: ThreadItem[], live = true): ThreadItem[] {
   let lastTop = -1
   for (let i = items.length - 1; i >= 0; i--) {
     if (!subAgentParentId(items[i]!)) {
@@ -110,7 +110,7 @@ export function settleStaleThinking(items: ThreadItem[]): ThreadItem[] {
     }
   }
   const stale = (it: ThreadItem, i: number): it is Extract<ThreadItem, { role: 'thinking' }> =>
-    it.role === 'thinking' && !subAgentParentId(it) && it.streaming === true && i < lastTop
+    it.role === 'thinking' && !subAgentParentId(it) && it.streaming === true && (i < lastTop || (!live && !it.text))
   if (!items.some(stale)) return items
   return items.flatMap((it, i): ThreadItem[] => (!stale(it, i) ? [it] : it.text ? [{ ...it, streaming: undefined }] : []))
 }

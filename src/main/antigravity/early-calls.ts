@@ -4,8 +4,6 @@ import { CODEX_BUS_SERVER, MESSAGE_BUS_SERVER } from '../app-mcp-names'
 import type { AppToolReply, AppToolServer } from '../ports'
 import type { ToolRef } from './step-types'
 
-const WAITING = new Set(['start_session', 'send_message_to_session', 'save_schedule', 'delete_schedule'])
-
 function keyOf(server: string, tool: string, args: unknown): string {
   return JSON.stringify([server, tool, sorted(args)])
 }
@@ -20,10 +18,10 @@ export class EarlyCalls {
   private readonly held = new Map<string, Promise<string | AppToolReply>[]>()
 
   public run(sessionId: string, servers: readonly AppToolServer[], tool: ToolRef, signal: AbortSignal): Promise<string | AppToolReply> | undefined {
-    if (tool.serverName !== CODEX_BUS_SERVER || !WAITING.has(tool.name)) return undefined
-    const server = servers.find((s) => s.name === MESSAGE_BUS_SERVER)
+    const name = tool.serverName === CODEX_BUS_SERVER ? MESSAGE_BUS_SERVER : tool.serverName
+    const server = servers.find((s) => s.name === name)
     const def = server?.tools.find((t) => t.name === tool.name)
-    if (!server || !def) return undefined
+    if (!server || !def || !(def.waitsOnUser || server.waitsOnUser?.(sessionId))) return undefined
     const parsed = z.object(def.shape).safeParse(tool.args)
     if (!parsed.success) return undefined
     const result = server.call(sessionId, tool.name, parsed.data, signal)

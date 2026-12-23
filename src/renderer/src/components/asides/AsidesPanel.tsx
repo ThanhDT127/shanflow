@@ -1,13 +1,13 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { useStore } from '../../store'
 import type { AsidePage, AsideState } from '../../store/types'
 import { CLOSED_ASIDES, findAside } from '../../store/aside-model'
 import { trace } from '../lib/trace'
 import { PlacementShell } from '../lib/placement/PlacementShell'
 import type { PlacementMode } from '../lib/placement/mode'
-import { useItemSwitcher } from '../lib/placement/ItemSwitcher'
-import { PlusGlyph } from './asideGlyphs'
+import { AsideNav, useAsideSlide } from './useAsideSlide'
+import { SplitLayout, useListSplit, type ListStop } from '../lib/placement/ListStop'
 import { ASIDE_MODES, type AsidePlacement } from '../../store/slices/aside-placement'
 import { useAsideHead } from './AsideHead'
 import { AsideList } from './AsideList'
@@ -20,7 +20,7 @@ const log = trace('app')
 function shownPage(st: AsideState): AsidePage {
   const gone = st.page.at === 'aside' && !findAside(st, st.page.id)
   if (st.page.at !== 'list' && !gone) return st.page
-  return st.loaded && !st.list.length ? { at: 'new' } : { at: 'list', from: st.page.at === 'list' ? st.page.from : undefined }
+  return st.loaded && !st.list.length ? { at: 'new' } : { at: 'list' }
 }
 
 function AsideEmpty() {
@@ -50,6 +50,34 @@ function useAsidesLifecycle(sessionId: string): void {
 
 const escInKeymap = (): boolean => true
 
+function AsidesBody({ sessionId, st, page, stop, slide }: { sessionId: string; st: AsideState; page: AsidePage; stop: ListStop; slide: ReactNode }) {
+  const aside = page.at === 'aside' ? findAside(st, page.id) : undefined
+  if (page.at === 'list') return st.loaded ? <AsideList sessionId={sessionId} list={st.list} from={undefined} /> : <div className="aside-list" />
+  if (page.at === 'new' && st.loaded && !st.list.length)
+    return (
+      <>
+        <AsideEmpty />
+        <AsideFoot sessionId={sessionId} aside={aside} quote={page.quote} />
+      </>
+    )
+  return (
+    <>
+      <SplitLayout
+        tool="asides"
+        stop={stop}
+        list={<AsideNav sessionId={sessionId} list={st.list} from={aside?.id} />}
+        item={
+          <>
+            <AsideConversation sessionId={sessionId} aside={aside} />
+            <AsideFoot sessionId={sessionId} aside={aside} quote={page.quote} />
+          </>
+        }
+      />
+      {!stop.beside && slide}
+    </>
+  )
+}
+
 export function AsidesPanel({ sessionId, placement }: { sessionId: string; placement: AsidePlacement }) {
   const t = useT()
   const st = useStore((s) => s.asides[sessionId]) ?? CLOSED_ASIDES
@@ -62,21 +90,9 @@ export function AsidesPanel({ sessionId, placement }: { sessionId: string; place
   const empty = page.at === 'new' && st.loaded && !st.list.length
   const inAside = page.at !== 'list' && !empty
   const head = useAsideHead(inAside, aside)
-  const openNewAside = useStore((s) => s.openNewAside)
-  const sw = useItemSwitcher(head.title, inAside, {
-    rows: '.a-row, .ax-new',
-    items: '.a-row',
-    current: '.a-row.cur',
-    body: () => (
-      <>
-        <AsideList sessionId={sessionId} list={st.list} from={aside?.id} menu />
-        <button type="button" className="ax-new" onClick={openNewAside}>
-          <PlusGlyph />
-          {t('thread.aside.new')}
-        </button>
-      </>
-    )
-  })
+  const { stop, probe } = useListSplit('asides', placement, inAside)
+  const lt = useAsideSlide(sessionId, st.list, inAside && page, stop)
+  const shown = lt.cover ? { title: t('thread.aside.sideChats'), meta: undefined, actions: undefined } : head
   const onPlacement = (p: PlacementMode): void => {
     if (!(ASIDE_MODES as PlacementMode[]).includes(p)) return
     log('aside-placement', { placement: p })
@@ -94,22 +110,17 @@ export function AsidesPanel({ sessionId, placement }: { sessionId: string; place
       draggable
       resizable
       label={t('thread.aside.sideChats')}
-      title={sw.title}
-      meta={head.meta}
-      actions={head.actions}
-      backTitle={t('thread.aside.all')}
-      {...(head.onBack ? { onBack: head.onBack } : {})}
+      title={<span className="ts-name">{shown.title}</span>}
+      meta={shown.meta}
+      actions={shown.actions}
+      lead={lt.toggle}
       closeInDock
       onClose={toggleAsides}
       closeTitle={t('common.close')}
       overlayAbove={escInKeymap}
     >
-      {page.at === 'list' && st.loaded && <AsideList sessionId={sessionId} list={st.list} from={page.from} />}
-      {page.at === 'list' && !st.loaded && <div className="aside-list" />}
-      {empty && <AsideEmpty />}
-      {page.at !== 'list' && !empty && <AsideConversation sessionId={sessionId} aside={aside} />}
-      {page.at !== 'list' && <AsideFoot sessionId={sessionId} aside={aside} quote={page.quote} />}
-      {sw.menu}
+      <AsidesBody sessionId={sessionId} st={st} page={page} stop={stop} slide={lt.slide} />
+      {probe}
     </PlacementShell>
   )
 }

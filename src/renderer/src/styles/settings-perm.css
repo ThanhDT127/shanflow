@@ -1,0 +1,193 @@
+/* Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0. */
+.prm-eng .sx-tabs {
+  position: static;
+  margin: var(--sp-7) 0 0;
+  padding: 0;
+}
+.prm-eng .sx-tab {
+  height: 36px;
+}
+.prm-eng .sx-tbar,
+.prm-eng .sx-note,
+.prm-eng .sx-g {
+  margin-top: var(--sp-4);
+}
+.prm-eng .sx-tbar .filter-field {
+  height: 28px;
+}
+.prm-eng .sx-gh b {
+  font-weight: var(--fw-regular);
+  color: var(--text-2);
+}
+.prm-eng .sx-gh code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-code-meta);
+  color: var(--text-2);
+}
+.prm-box .sx-head {
+  padding: 12px 14px;
+}
+.prm-sep {
+  border-top: 1px solid var(--border);
+}
+.prm-col {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.prm-modes {
+  display: flex;
+}
+.prm-modes button {
+  flex: 1;
+  justify-content: center;
+}
+.prm-box .prm-warn {
+  color: var(--warn);
+}
+.prm-col > .prm-warn {
+  font-size: var(--fs-label);
+  line-height: var(--lh-ui);
+}
+.prm-ci {
+  font-size: var(--fs-ui);
+  font-weight: var(--fw-medium);
+  line-height: 28px;
+}
+.prm-stp {
+  display: inline-flex;
+  vertical-align: middle;
+  margin: 0 3px;
+  align-items: center;
+  height: 26px;
+  box-sizing: border-box;
+  border: 1px solid var(--field-border);
+  border-radius: var(--r-ctl);
+  font-weight: var(--fw-regular);
+}
+.prm-stp:focus-within {
+  border-color: var(--focus-line);
+}
+.prm-stp.bad {
+  border-color: var(--warn);
+}
+.prm-stp button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.prm-stp button:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+.prm-stp button:disabled {
+  color: var(--text-3);
+  opacity: 0.45;
+  cursor: default;
+}
+.prm-stp input {
+  width: 30px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-ui);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.prm-box .cascade-pick,
+.prm-box .seg {
+  flex: none;
+}
+
+.prm-vd {
+  flex: none;
+  width: 44px;
+  font-size: var(--fs-label);
+  font-weight: var(--fw-medium);
+}
+.prm-vd.allow {
+  color: var(--ok);
+}
+.prm-vd.ask {
+  color: var(--text-2);
+}
+.prm-vd.deny {
+  color: var(--danger);
+}
+.prm-rule {
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-code-meta);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.prm-q {
+  font-size: var(--fs-label);
+  color: var(--text-3);
+}
+
+.prm-add {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: var(--sp-3) 0 0;
+}
+.prm-add .field.prm-add-rule {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+}
+.prm-add .btn {
+  margin-top: 0;
+  flex: none;
+}
+
+.prm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-label);
+}
+.prm-table th {
+  text-align: left;
+  font-weight: var(--fw-medium);
+  color: var(--text-3);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.prm-table td {
+  padding: 8px 12px;
+  color: var(--text-2);
+  border-top: 1px solid var(--border);
+}
+.prm-table tbody tr:first-child td {
+  border-top: 0;
+}
+.prm-table td:first-child {
+  color: var(--text);
+  font-weight: var(--fw-medium);
+}
+.prm-table td.q {
+  color: var(--text-3);
+}
+.prm-table tr.on td {
+  background: var(--surface-hover);
+}
+.prm-eng .sx-note code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-code-meta);
+}

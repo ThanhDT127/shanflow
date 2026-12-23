@@ -8,7 +8,7 @@ export interface RunPhase {
   clearingContext?: true
   recompacted?: true
   turnDone?: true
-  retrying?: { attempt: number; max: number }
+  retrying?: { attempt: number; max: number; resetsAt?: number }
   apiWait?: { since: number }
 }
 

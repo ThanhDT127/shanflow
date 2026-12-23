@@ -4,8 +4,10 @@ import type {
   HookNote,
   InfoNote,
   MemoryNote,
+  ModeNote,
   ModelFallbackNote,
   NotificationNote,
+  PermissionMode,
   PluginNote
 } from '@shared/protocol'
 import { useStore, type ThreadItem } from '../../store'
@@ -14,6 +16,7 @@ import { Brain, Chat, ChevronRight, Plug, Refresh, Spark, Stop, TerminalGlyph, W
 import { trace } from '../lib/trace'
 import { Dot, FactGap, Facts } from '../lib/FactDot'
 import { useThreadSession } from './thread-engine'
+import { DcRecord } from './gates/DecisionCard'
 import type { MessageKey } from '@shared/i18n'
 import { useT } from '../../i18n'
 import { richT } from '../../i18n/rich'
@@ -48,6 +51,8 @@ export const SysNote = memo(function SysNote({ item }: { item: NoteItem }) {
       return <ModelRefusalRow />
     case 'notification':
       return <NotificationRow note={note} />
+    case 'mode':
+      return <ModeRow note={note} />
     default: {
       const _exhaustive: never = note
       return _exhaustive
@@ -232,6 +237,21 @@ function ModelFallbackRow({ note }: { note: WithId<ModelFallbackNote> }) {
 function NotificationRow({ note }: { note: WithId<NotificationNote> }) {
   const t = useT()
   return <ProseRow className="notice" icon={<Chat />} title={t('thread.note.level.notice')} text={note.text} />
+}
+
+const MODE_NAME: Record<PermissionMode, MessageKey> = {
+  default: 'composer.mode.default.short',
+  acceptEdits: 'composer.mode.acceptEdits.short',
+  plan: 'composer.mode.plan.short',
+  auto: 'composer.mode.auto.short',
+  bypass: 'composer.mode.bypass.short'
+}
+
+function ModeRow({ note }: { note: ModeNote }) {
+  const t = useT()
+  if (note.phone) return <DcRecord kind="shield">{richT(t, 'thread.note.modeSetOn', { mode: <b>{t(MODE_NAME[note.mode])}</b> }, { phone: note.phone })}</DcRecord>
+  const key = note.refused ? 'thread.note.modeKept' : 'thread.note.modeChanged'
+  return <DcRecord kind="shield">{richT(t, key, { mode: <b>{t(MODE_NAME[note.mode])}</b> }, { asked: t(MODE_NAME[note.asked]) })}</DcRecord>
 }
 
 function ModelRefusalRow() {

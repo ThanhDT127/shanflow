@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ReactNode } from 'react'
 import type { ActionKind } from '@shared/protocol'
-import { REPORT_CODE_REVIEW_TOOL, TERMINAL_TOOL_PREFIX } from '@shared/tool-kind'
+import { REPORT_CODE_REVIEW_TOOL, TERMINAL_TOOL_PREFIX, isBoardTool } from '@shared/tool-kind'
 import { isBrowserTool, isChromeTool } from '../browser/browserRow'
 import { COMPUTER_GLYPH, isComputerTool } from '../thread/actions/computerRow'
+import { BOARD_GLYPH } from '../thread/board/board-glyph'
 export function Fork() {
   return (
     <svg
@@ -182,6 +183,7 @@ function glyphByName(tool: string): ReactNode | undefined {
   if (own) return own
   if (isBrowserTool(tool) || isChromeTool(tool)) return TOOL_GLYPH.web
   if (isComputerTool(tool)) return COMPUTER_GLYPH
+  if (isBoardTool(tool)) return BOARD_GLYPH
   return tool.startsWith('mcp__') && !tool.startsWith(TERMINAL_TOOL_PREFIX) ? MCP_PLUG : undefined
 }
 

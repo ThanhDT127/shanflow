@@ -3,12 +3,14 @@ import type { AgentEvent } from './agent-event'
 import type { AgentsApi } from './agents'
 import type { AnalyticsApi } from './analytics'
 import type { AsidesApi } from './asides'
-import type { BrowserApi } from './browser'
+import type { BoardApi } from './board'
+import type { BrowserApi, ChromeExtensionApi } from './browser'
 import type { ComputerUseApi } from './computer-use'
 import type { BrowserAnnotateApi } from './browser-annotate'
 import type { BrowserMenuApi } from './browser-menu'
 import type { ChangesApi, ReviewApi, VcsApi } from './changes'
 import type { CommandsApi } from './commands'
+import type { DictationApi } from './dictation'
 import type { ComposerApi } from './composer'
 import type { NearLimitApi } from './cost'
 import type { EngineApi } from './engines'
@@ -23,14 +25,16 @@ import type { GroupApi, WorkspaceApi } from './organization'
 import type { OsApi } from './os'
 import type { PluginsApi } from './plugins'
 import type { ProjectApi, ProjectConfigApi } from './project-config'
+import type { ClaudeRulesApi } from './claude-rules'
 import type { ProjectLinkApi } from './project-links'
 import type { RemoteSyncApi } from './remote-sync'
+import type { RequestsApi } from './requests'
+import type { PhoneApi } from './phone'
 import type { ImageApi, SessionApi } from './session-api'
 import type { SearchApi } from './search'
 import type { SessionToolsApi } from './session-tools'
 import type { TurnApi } from './session-options'
 import type { ProviderApi, SettingsApi } from './settings'
-import type { SpeechApi } from './speech'
 import type { SmartRunApi, TerminalApi } from './terminal'
 import type { TasksWindowApi } from './tasks-window'
 import type { TimeMachineApi } from './time-machine'
@@ -76,15 +80,17 @@ export interface Api
     MessagingApi,
     NestingApi,
     ScheduleApi,
+    BoardApi,
+    RequestsApi,
     ComposerApi,
     AsidesApi,
     ChangesApi,
     VcsApi,
     ReviewApi,
     SettingsApi,
-    SpeechApi,
     ProviderApi,
     ProjectConfigApi,
+    ClaudeRulesApi,
     McpApi,
     PluginsApi,
     ElicitationApi,
@@ -95,11 +101,14 @@ export interface Api
     SmartRunApi,
     CommandsApi,
     RemoteSyncApi,
+    PhoneApi,
     AgentsApi,
     NearLimitApi,
     EngineApi,
     BrowserApi,
+    ChromeExtensionApi,
     ComputerUseApi,
+    DictationApi,
     BrowserMenuApi,
     BrowserAnnotateApi,
     ToolWindowsApi,

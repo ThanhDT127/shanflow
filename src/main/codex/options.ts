@@ -39,10 +39,11 @@ const WIRE_EFFORT: Record<ThinkingMode, string> = {
   high: 'high',
   extra: 'xhigh',
   max: 'high',
-  ultra: 'ultra'
+  ultra: 'ultra',
+  persistent: 'persistent'
 }
 
-const CLAMP_LADDER = ['minimal', 'low', 'medium', 'high', 'xhigh', 'ultra']
+const CLAMP_LADDER = ['minimal', 'low', 'medium', 'high', 'xhigh', 'ultra', 'persistent']
 
 const READ_ONLY: CodexTurnTuple = {
   approvalPolicy: 'on-request',
@@ -150,6 +151,10 @@ export function threadConfig(cwd: string, additionalDirectories: string[]): Reco
     'features.tool_call_mcp_elicitation': true,
     'features.exec_permission_approvals': false
   }
+}
+
+export function skillsConfig(off: string[] | undefined): Record<string, JsonValue> {
+  return off?.length ? { 'skills.config': off.map((path) => ({ path, enabled: false })) } : {}
 }
 
 const trustRootCache = new Map<string, string[]>()

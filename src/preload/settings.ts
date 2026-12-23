@@ -12,6 +12,7 @@ export const settingsCommands: { [K in keyof (SettingsApi & ProviderApi)]: Bridg
   saveDynamicWorkflows: command('saveDynamicWorkflows'),
   listProviders: command('listProviders'),
   setProviderKey: command('setProviderKey'),
+  cancelProviderKey: command('cancelProviderKey'),
   clearProviderKey: command('clearProviderKey'),
   saveProviderSettings: command('saveProviderSettings')
 }

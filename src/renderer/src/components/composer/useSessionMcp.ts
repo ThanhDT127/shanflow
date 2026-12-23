@@ -1,125 +1,59 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useState } from 'react'
-import { useStore } from '../../store'
-import { turnRunning } from '../../store/session-status'
-import type { AgentEngine, McpServerInfo, McpServerStatus, PluginRoster } from '@shared/protocol'
+import type { AgentEngine, McpConfigScope, McpRoster, McpServerState, McpServerStatus, McpServerView } from '@shared/protocol'
 import { capsOf } from '@shared/engines'
 import { activeCaps } from '../../store/context-window'
-import { rosterOf } from '../../store/slices/plugins'
+import { useStore } from '../../store'
+import { turnRunning } from '../../store/session-status'
 import { trace } from '../lib/trace'
-import { undecided } from '../mcp/McpServerState'
-import { usePluginRead } from '../plugins/usePluginRoster'
 import { PLAYGROUND_ID } from '../../store/playground'
 
 const log = trace('composer')
+const NONE: string[] = []
 
 export type McpHealth = 'ok' | 'fail' | 'auth' | 'pending' | 'next' | 'checking'
+export type SessionServer = McpServerView
 
-const HEALTH: Partial<Record<McpServerStatus['status'], McpHealth>> = {
+const HEALTH: Partial<Record<McpServerState, McpHealth>> = {
   connected: 'ok',
   failed: 'fail',
-  'needs-auth': 'auth'
-}
-
-type Status = Record<string, McpServerStatus>
-
-const probed = new Map<string, { at: number; status: Status }>()
-
-function useMcpProbe(open: boolean, projectId: string | undefined, running: boolean) {
-  const [status, setStatus] = useState<Status>(() => (projectId && probed.get(projectId)?.status) || {})
-  const [probing, setProbing] = useState(false)
-
-  useEffect(() => {
-    if (running && projectId) probed.delete(projectId)
-  }, [running, projectId])
-
-  useEffect(() => {
-    if (!open || !projectId) return
-    const last = probed.get(projectId)
-    if (last && Date.now() - last.at < 15_000) {
-      setStatus(last.status)
-      return
-    }
-    setProbing(true)
-    window.api.mcpProbe(projectId).then((list) => {
-      const next = Object.fromEntries(list.map((s) => [s.name, s]))
-      probed.set(projectId, { at: Date.now(), status: next })
-      setStatus(next)
-      setProbing(false)
-    })
-  }, [open, projectId])
-
-  return { status, setStatus, probing }
-}
-
-function usePending(activeId: string | null, running: boolean) {
-  const [pending, setPending] = useState<ReadonlySet<string>>(new Set())
-  useEffect(() => {
-    setPending(new Set())
-  }, [activeId])
-  useEffect(() => {
-    if (running) setPending(new Set())
-  }, [running])
-  const mark = (names: string[], on: boolean): void =>
-    setPending((prev) => {
-      const next = new Set(prev)
-      for (const n of names) {
-        if (on) next.add(n)
-        else next.delete(n)
-      }
-      return next
-    })
-  return { pending, mark }
-}
-
-function useLive(open: boolean, activeId: string | null, skip: boolean): Status | null {
-  const [live, setLive] = useState<Status | null>(null)
-  useEffect(() => setLive(null), [activeId])
-  useEffect(() => {
-    if (!open || !activeId || skip) return
-    let stale = false
-    window.api.mcpStatus(activeId).then((list) => {
-      if (!stale) setLive(list ? Object.fromEntries(list.map((s) => [s.name, s])) : null)
-    })
-    return () => {
-      stale = true
-    }
-  }, [open, activeId, skip])
-  return live
-}
-
-export type SessionServer = McpServerInfo & { plugin?: string }
-
-function pluginServers(roster: PluginRoster | undefined): SessionServer[] {
-  const on = (roster?.marketplaces ?? []).flatMap((m) => m.plugins).filter((p) => p.enabled)
-  return on.flatMap((p) =>
-    p.parts
-      .filter((x) => x.kind === 'mcpServers')
-      .map((x) => ({ name: `plugin:${p.name}:${x.name}`, type: 'stdio', scope: 'user' as const, projectDisabled: false, plugin: p.name }))
-  )
-}
-
-function useServers(projectId: string | undefined): McpServerInfo[] {
-  const [servers, setServers] = useState<McpServerInfo[]>([])
-  useEffect(() => {
-    if (!projectId || projectId === PLAYGROUND_ID) {
-      setServers([])
-      return
-    }
-    window.api.listMcpServers(projectId).then(
-      (list) => {
-        const seen = new Set<string>()
-        setServers(list.filter((s) => (seen.has(s.name) ? false : (seen.add(s.name), true))))
-      },
-      (err) => log.warn('mcp-list-failed', { projectId, err: String(err) })
-    )
-  }, [projectId])
-  return servers
+  'needs-auth': 'auth',
+  starting: 'checking'
 }
 
 export interface NewView {
   projectId: string
   engine: AgentEngine
+}
+
+function useRoster(open: boolean, projectId: string | undefined, sessionId: string | null, atStart: boolean) {
+  const [roster, setRoster] = useState<McpRoster | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    setRoster(null)
+    setFailed(false)
+  }, [projectId, sessionId, atStart])
+  useEffect(() => {
+    if (!open || !projectId || projectId === PLAYGROUND_ID || (!atStart && !sessionId)) return
+    let stale = false
+    const scope = atStart ? undefined : sessionId ?? undefined
+    window.api.mcpRoster(projectId, scope, 'cached').then(
+      (read) => {
+        if (!stale) {
+          setRoster(read)
+          setFailed(false)
+        }
+      },
+      (err: unknown) => {
+        log.warn('mcp-roster-failed', { projectId, err: String(err) })
+        if (!stale) setFailed(true)
+      }
+    )
+    return () => {
+      stale = true
+    }
+  }, [open, projectId, sessionId, atStart])
+  return { roster, failed }
 }
 
 export function useSessionMcp(open: boolean, newView?: NewView) {
@@ -129,52 +63,62 @@ export function useSessionMcp(open: boolean, newView?: NewView) {
   const mcp = useStore((s) => activeCaps(s).mcp)
   const ownsRoster = mcp === 'engine' || (newView !== undefined && capsOf(newView.engine).mcp === 'engine')
   const mcpNone = (newView ? capsOf(newView.engine).mcp : mcp) === 'none'
-  const probes = !ownsRoster && mcp === 'claude-disk'
-  const projectId = useStore((s) => newProjectId ?? (probes ? s.sessions.find((x) => x.id === s.activeId)?.projectId : undefined))
-  const disabled =
-    useStore((s) => (newProjectId ? (s.newCaps?.projectId === newProjectId ? s.newCaps.mcpOff : undefined) : s.activeId ? s.mcpDisabled[s.activeId] : undefined)) ?? []
+  const projectId = useStore((s) => newProjectId ?? s.sessions.find((x) => x.id === s.activeId)?.projectId)
+  const disabled = useStore((s) =>
+    newProjectId
+      ? s.newCaps?.projectId === newProjectId
+        ? s.newCaps.mcpOff
+        : undefined
+      : s.sessions.find((x) => x.id === s.activeId)?.options?.mcpOff
+  ) ?? NONE
   const running = useStore((s) => turnRunning(s, s.activeId))
-  const toggleSessionMcp = useStore((s) => s.toggleSessionMcp)
-  const setSessionMcp = useStore((s) => s.setSessionMcp)
+  const setSessionOption = useStore((s) => s.setSessionOption)
   const setNewCaps = useStore((s) => s.setNewCaps)
   const openMcp = useStore((s) => s.openMcp)
-
-  const configured = useServers(projectId)
-  const plugins = rosterOf(usePluginRead(ownsRoster || mcpNone ? undefined : 'claude', projectId, open))
-  const servers: SessionServer[] = [...configured, ...pluginServers(plugins)]
-  const { status, setStatus, probing } = useMcpProbe(open && !atStart, projectId, running)
-  const { pending, mark } = usePending(activeId, running)
-  const live = useLive(open, activeId, ownsRoster || mcpNone)
+  const read = useRoster(open && !ownsRoster && !mcpNone, projectId, activeId, !!atStart)
+  const servers = read.roster?.servers.filter((row) => row.source !== 'agent') ?? []
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set())
+  const [tested, setTested] = useState<Record<string, McpServerStatus>>({})
   const [testing, setTesting] = useState<string | null>(null)
-  const statusOf = (s: McpServerInfo): McpServerStatus | undefined => (atStart ? undefined : (status[s.name] ?? live?.[s.name]))
-
-  const testConnection = (s: McpServerInfo): void => {
-    if (!projectId) return
-    setTesting(s.name)
-    const live = activeId ? window.api.reconnectMcpServer(activeId, s.name) : Promise.resolve(null)
-    live
-      .then((res) => res ?? window.api.testMcpServer(projectId, s.scope, s.name))
-      .then((res) => {
-        setStatus((prev) => ({ ...prev, [s.name]: res }))
-        mark([s.name], false)
-        setTesting((cur) => (cur === s.name ? null : cur))
-      })
-  }
+  useEffect(() => setPending(new Set()), [activeId])
+  useEffect(() => {
+    if (running) setPending(new Set())
+  }, [running])
 
   const off = new Set(disabled)
-  const isOn = (s: McpServerInfo): boolean => !off.has(s.name) && !s.projectDisabled && !undecided(s)
+  const isOn = (s: SessionServer): boolean =>
+    !off.has(s.name) && s.disabledBy !== 'project' && s.state !== 'pending-approval' && s.state !== 'rejected'
   const health = (s: SessionServer): McpHealth | undefined => {
     if (!isOn(s)) return undefined
     if (atStart || pending.has(s.name)) return 'pending'
-    if (live && !live[s.name]) return 'next'
-    if (s.plugin && !live) return 'pending'
-    if (testing === s.name || probing) return 'checking'
-    return HEALTH[statusOf(s)?.status ?? 'pending'] ?? 'checking'
+    const status = tested[s.name]?.status
+    if (status === 'connected') return 'ok'
+    if (status === 'failed') return 'fail'
+    if (status === 'needs-auth') return 'auth'
+    if (status === 'pending') return 'checking'
+    if (s.state === 'not-running' || s.state === 'unknown') return read.roster?.freshness === 'config-only' ? 'checking' : 'next'
+    return HEALTH[s.state] ?? 'checking'
   }
 
-  const newOff = (names: string[], on: boolean): void => {
+  const writeOff = (names: string[], on: boolean): void => {
     const next = on ? disabled.filter((n) => !names.includes(n)) : [...new Set([...disabled, ...names])]
-    setNewCaps(newProjectId!, { mcpOff: next })
+    if (atStart) setNewCaps(newProjectId!, { mcpOff: next })
+    else if (activeId) setSessionOption(activeId, { mcpOff: next.length ? next : null })
+  }
+  const mark = (names: string[], on: boolean): void => setPending((prev) => {
+    const next = new Set(prev)
+    for (const name of names) on ? next.add(name) : next.delete(name)
+    return next
+  })
+  const testConnection = (s: SessionServer): void => {
+    if (!projectId || s.source === 'plugin' || s.source === 'managed' || s.source === 'connector') return
+    setTesting(s.name)
+    const result = activeId ? window.api.reconnectMcpServer(activeId, s.name) : Promise.resolve(null)
+    result.then((status) => status ?? window.api.testMcpServer(projectId, s.source as McpConfigScope, s.name)).then((status) => {
+      setTested((prev) => ({ ...prev, [s.name]: status }))
+      mark([s.name], false)
+      setTesting((cur) => cur === s.name ? null : cur)
+    })
   }
 
   return {
@@ -185,24 +129,22 @@ export function useSessionMcp(open: boolean, newView?: NewView) {
     off,
     on: servers.filter(isOn).length,
     failed: servers.filter((s) => health(s) === 'fail').length,
-    waiting: servers.filter((s) => s.approval?.state === 'pending').length,
+    waiting: servers.filter((s) => s.state === 'pending-approval').length,
     health,
-    reason: (s: McpServerInfo): string | undefined => statusOf(s)?.error,
-    tools: (s: McpServerInfo): string[] | undefined => statusOf(s)?.tools?.map((t) => t.name),
+    reason: (s: SessionServer): string | undefined => tested[s.name]?.error ?? s.error,
+    tools: (s: SessionServer): string[] | undefined => tested[s.name]?.tools?.map((t) => t.name) ?? s.tools.map((t) => t.name),
     testing,
     testConnection,
     toggle: (name: string): void => {
-      if (atStart) return newOff([name], off.has(name))
-      if (!activeId) return
-      mark([name], off.has(name))
-      toggleSessionMcp(activeId, name)
+      const wasOff = off.has(name)
+      if (!atStart) mark([name], wasOff)
+      writeOff([name], wasOff)
     },
     setMany: (names: string[], next: boolean): void => {
-      if (atStart) return newOff(names, next)
-      if (!activeId) return
-      mark(next ? names.filter((n) => off.has(n)) : names, next)
-      setSessionMcp(activeId, names, next)
+      if (!atStart) mark(next ? names.filter((n) => off.has(n)) : names, next)
+      writeOff(names, next)
     },
+    readFailed: read.failed,
     openManager: (focus?: string): void =>
       openMcp(activeId ? { mode: 'roster', sessionId: activeId, ...(focus ? { focus } : {}) } : undefined)
   }

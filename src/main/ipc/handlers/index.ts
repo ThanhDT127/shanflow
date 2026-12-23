@@ -15,7 +15,6 @@ import { composerHandlers } from './composer'
 import { sessionToolHandlers } from './session-tools'
 import { changesHandlers } from './changes'
 import { settingsHandlers } from './settings'
-import { speechHandlers } from './speech'
 import { providerHandlers } from './providers'
 import { projectConfigHandlers } from './project-config'
 import { osHandlers } from './os'
@@ -30,13 +29,17 @@ import { updateHandlers } from './updates'
 import { usageAnalyticsHandlers } from './usage-analytics'
 import { smartRunHandlers } from './smart-run'
 import { remoteSyncHandlers } from './remote-sync'
+import { phoneHandlers } from './phone'
 import { engineHandlers } from './engines'
 import { browserHandlers } from './browser'
 import { computerHandlers } from './computer'
+import { dictationHandlers } from './dictation'
 import { scheduleHandlers } from './schedules'
 import { menuHandlers } from './menu'
 import { toolWindowHandlers } from './tool-windows'
 import { tasksWindowHandlers } from './tasks-window'
+import { boardHandlers } from './board'
+import { requestHandlers } from './requests'
 
 export {
   lifecycleHandlers,
@@ -54,7 +57,6 @@ export {
   sessionToolHandlers,
   changesHandlers,
   settingsHandlers,
-  speechHandlers,
   providerHandlers,
   projectConfigHandlers,
   osHandlers,
@@ -69,13 +71,17 @@ export {
   usageAnalyticsHandlers,
   smartRunHandlers,
   remoteSyncHandlers,
+  phoneHandlers,
   engineHandlers,
   browserHandlers,
   computerHandlers,
+  dictationHandlers,
   scheduleHandlers,
   menuHandlers,
   toolWindowHandlers,
-  tasksWindowHandlers
+  tasksWindowHandlers,
+  boardHandlers,
+  requestHandlers
 }
 
 export const HANDLER_FACTORIES: ((ctx: HandlerContext) => Partial<HandlerMap>)[] = [
@@ -94,7 +100,6 @@ export const HANDLER_FACTORIES: ((ctx: HandlerContext) => Partial<HandlerMap>)[]
   sessionToolHandlers,
   changesHandlers,
   settingsHandlers,
-  speechHandlers,
   providerHandlers,
   projectConfigHandlers,
   osHandlers,
@@ -109,13 +114,17 @@ export const HANDLER_FACTORIES: ((ctx: HandlerContext) => Partial<HandlerMap>)[]
   usageAnalyticsHandlers,
   smartRunHandlers,
   remoteSyncHandlers,
+  phoneHandlers,
   engineHandlers,
   browserHandlers,
   computerHandlers,
+  dictationHandlers,
   scheduleHandlers,
   menuHandlers,
   toolWindowHandlers,
-  tasksWindowHandlers
+  tasksWindowHandlers,
+  boardHandlers,
+  requestHandlers
 ]
 
 export function allHandlers(ctx: HandlerContext): HandlerMap {
@@ -135,7 +144,6 @@ export function allHandlers(ctx: HandlerContext): HandlerMap {
     ...sessionToolHandlers(ctx),
     ...changesHandlers(ctx),
     ...settingsHandlers(ctx),
-    ...speechHandlers(ctx),
     ...providerHandlers(ctx),
     ...projectConfigHandlers(ctx),
     ...osHandlers(ctx),
@@ -150,12 +158,16 @@ export function allHandlers(ctx: HandlerContext): HandlerMap {
     ...usageAnalyticsHandlers(ctx),
     ...smartRunHandlers(ctx),
     ...remoteSyncHandlers(ctx),
+    ...phoneHandlers(ctx),
     ...engineHandlers(ctx),
     ...browserHandlers(ctx),
     ...computerHandlers(ctx),
+    ...dictationHandlers(ctx),
     ...scheduleHandlers(ctx),
     ...menuHandlers(),
     ...toolWindowHandlers(ctx),
-    ...tasksWindowHandlers(ctx)
+    ...tasksWindowHandlers(ctx),
+    ...boardHandlers(ctx),
+    ...requestHandlers(ctx)
   }
 }

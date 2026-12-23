@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { AGY_MIN_VERSION, agyTooOld } from '@shared/antigravity'
 import type { EngineAuth, EngineState, ExternalEngine } from '@shared/protocol'
 import type { MessageKey } from '@shared/i18n'
 import { getT } from '../../i18n'
@@ -25,12 +26,14 @@ const AGY_WORD: Record<Exclude<EngineState, 'ready'>, MessageKey> = {
 export const engineStateWord = (engine: ExternalEngine, state: EngineState): string =>
   getT()(state === 'ready' ? 'chrome.engine.status.ready' : (engine === 'codex' ? CODEX_WORD : AGY_WORD)[state])
 
+export const agyOutdated = (auth: EngineAuth | undefined): boolean => auth?.engine === 'antigravity' && auth.state === 'unsupported' && agyTooOld(auth.detail)
+
 function agyReason(auth: EngineAuth): string | undefined {
   switch (auth.state) {
     case 'missing':
       return getT()('chrome.engine.agy.install')
     case 'unsupported':
-      return getT()('chrome.engine.agy.unsupported')
+      return agyOutdated(auth) ? getT()('chrome.engine.agy.outdated', { version: auth.detail ?? '', min: AGY_MIN_VERSION }) : getT()('chrome.engine.agy.unsupported')
     case 'cant-start':
       return getT()('chrome.engine.agy.cantStart')
     case 'signed-out':
@@ -54,7 +57,9 @@ export function agyBannerFor(auth: EngineAuth): EngineBanner | undefined {
     case 'missing':
       return { word: t('chrome.engine.agy.notInstalled'), message: t('chrome.engine.agy.setUpHere'), action: 'signIn' }
     case 'unsupported':
-      return { word: t('chrome.engine.agy.cliUnsupported'), message: t('chrome.engine.agy.updateIt'), action: 'settings' }
+      return agyOutdated(auth)
+        ? { word: t('chrome.engine.agy.outdatedWord'), message: t('chrome.engine.agy.updateHere'), action: 'update' }
+        : { word: t('chrome.engine.agy.cliUnsupported'), message: t('chrome.engine.agy.updateIt'), action: 'settings' }
     case 'cant-start':
       return { word: t('chrome.engine.agy.cantStartWord'), message: t('chrome.engine.banner.checkAgain'), action: 'check' }
     default:

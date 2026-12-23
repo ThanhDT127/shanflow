@@ -10,5 +10,6 @@ export const osCommands: { [K in keyof (OsApi & ComputerUseApi)]: BridgeFn<K> } 
   showInTerminal: command('showInTerminal'),
   openInBrowser: command('openInBrowser'),
   setKeepAwake: command('setKeepAwake'),
+  setShownSession: command('setShownSession'),
   getAccount: command('getAccount')
 }

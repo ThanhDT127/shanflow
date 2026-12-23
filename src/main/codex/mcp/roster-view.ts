@@ -12,7 +12,7 @@ export const CODEX_MCP_CAPABILITIES: McpCapabilities = {
   toggleApplies: 'nextOpen',
   disableTiers: ['everywhere'],
   signOut: false,
-  addServer: false,
+  addServer: true,
   testConnection: false
 }
 
@@ -43,7 +43,7 @@ function serverView(row: CodexMcpFacts, view: CodexMcpRosterView): McpServerView
     transport: row.transport === 'http' ? 'http' : 'stdio',
     ...stateOf(row, view.threadId === undefined || view.configOnly === true),
     signIn: row.transport === 'http' ? 'oauth' : 'none',
-    editable: false,
+    editable: row.origin === 'user',
     toggleable: row.switchable,
     ...(blocked ? { toggleBlocked: blocked } : {}),
     ...(row.switchable && !row.enabled ? { disabledBy: 'everywhere' as const } : {}),

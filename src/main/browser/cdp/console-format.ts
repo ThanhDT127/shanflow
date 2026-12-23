@@ -3,6 +3,7 @@ import type { ConsoleQuery } from '../../ports'
 import { clip } from '../errors'
 import { parseUrl } from '../local-page'
 import { count, matchesAny, newest } from '../read-list'
+import { hideSecrets } from './console-secrets'
 import { pageData } from './page-reader'
 
 export interface RemoteObject {
@@ -136,7 +137,7 @@ function logEntry(p: EntryAdded): ConsoleEntry {
 }
 
 function lineOf(e: ConsoleEntry, props: OwnProperties): string {
-  const text = clip(e.args.length > 0 ? messageOf(e.args, props) : e.text, TEXT_CHARS)
+  const text = clip(hideSecrets(e.args.length > 0 ? messageOf(e.args, props) : e.text), TEXT_CHARS)
   const head = `${e.level.padEnd(5)}  ${text}${e.at ? `  ${e.at}` : ''}`
   return [head, ...e.stack.map((frame) => `    at ${frame}`)].join('\n')
 }

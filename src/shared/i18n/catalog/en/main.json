@@ -51,6 +51,7 @@
   "menuItem.rail.terminal": "Terminal",
   "menuItem.rail.tasks": "Background Tasks",
   "menuItem.workflow": "Current Workflow",
+  "menuItem.board": "Board",
   "menuItem.asides": "Side Chats",
   "menuItem.zoomIn": "Bigger",
   "menuItem.zoomOut": "Smaller",
@@ -127,5 +128,8 @@
   "schedule.why.folderMissing": "The project folder is missing.",
   "schedule.why.bypassNotAllowed": "The session is in Bypass.",
   "schedule.why.appQuit": "ShanFlow quit mid-run.",
-  "schedule.why.error": "The session ended on an error."
+  "schedule.why.error": "The session ended on an error.",
+  "alert.plain": "ShanFlow needs you",
+  "alert.waiting": "Waiting on you · {desktop}",
+  "alert.done": "Done · {desktop}"
 }

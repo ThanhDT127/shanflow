@@ -11,7 +11,10 @@ import { useNow } from '../../lib/useNow'
 import { fmtDuration } from '../../lib/format'
 import type { ActionItem } from '../units'
 import { useStore } from '../../../store'
+import { useOpenSteps } from '../thread-engine'
 import { isBrowserTool } from '../../browser/browserRow'
+import { extensionAskRecord } from '@shared/extension-ask'
+import { ExtensionAskLine } from '../gates/ExtensionAskCard'
 import { ToolPics, cardPics } from './ToolPics'
 import { getT, useT } from '../../../i18n'
 
@@ -75,15 +78,20 @@ export const ActionRow = memo(function ActionRow({
 }) {
   const t = useT()
   const { card } = item
-  const [manualOpen, setManualOpen] = useState<boolean>()
+  const openSteps = useOpenSteps()
+  const [manualOpen, setManualOpen] = useState(() => openSteps?.get(item.id))
   const running = card.status === 'running'
   const open = manualOpen ?? (card.kind === 'task' && running)
-  const toggle = (): void => setManualOpen(!open)
+  const toggle = (): void => {
+    openSteps?.set(item.id, !open)
+    setManualOpen(!open)
+  }
   const plan = bodyPlan(item, !!nested)
   const head = rowHeader(item)
   const doorway = useBrowserDoorway(card)
 
-  return (
+  const asked = extensionAskRecord(card, item.output)
+  const row = (
     <div className={`act${open ? ' open' : ''}`}>
       <div className={`act-h${plan ? ' expandable' : ''}`} onClick={plan ? toggle : undefined}>
         <ToolMark kind={card.kind} tool={card.tool} />
@@ -111,4 +119,16 @@ export const ActionRow = memo(function ActionRow({
       {open && plan && <ActionBody item={item} plan={plan} nested={nested} />}
     </div>
   )
+  return asked ? <WithAskLine line={<ExtensionAskLine record={asked} />} row={row} failed={card.status === 'error'} /> : row
 })
+
+function WithAskLine({ line, row, failed }: { line: ReactNode; row: ReactNode; failed: boolean }) {
+  return (
+    <>
+      {!failed && line}
+      {row}
+      {failed && line}
+    </>
+  )
+}
+

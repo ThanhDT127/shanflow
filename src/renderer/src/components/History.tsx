@@ -213,7 +213,7 @@ export function History() {
   const scopeMenu = <ScopeMenu pool={pool} projects={wsProjects} ticks={ticks} onChange={setScope} />
 
   return (
-    <div className="search-surface" tabIndex={-1} onKeyDown={onListKey}>
+    <div className="search-surface" data-region="main" tabIndex={-1} onKeyDown={onListKey}>
       <div className="searchbody">
         <div className="searchcol">
           <div className="search-head">

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { FailureKind } from '@shared/protocol'
-import { subscriptionPastDue } from '@shared/sign-in-title'
+import type { AuthReason, FailureKind } from '@shared/protocol'
+import { ANTHROPIC_KEY_MISSING_TITLE, ANTHROPIC_KEY_OVERRIDDEN, ANTHROPIC_KEY_REFUSED_TITLE, ANTHROPIC_UNREACHABLE, subscriptionPastDue } from '@shared/sign-in-title'
 
 const AUTH_ERR_RE =
   /authentication[_ ](?:error|failed)|invalid authentication credentials|invalid api key|oauth (?:token has expired|session expired)|please run\s+\/login|api error:\s*401/i
@@ -22,9 +22,18 @@ const UNRECOGNIZED_MODEL_RE = /\[claude-code:unrecognized_model\]/
 
 const REFUSAL_ERR_RE = /can[’']t respond to this message|or change your model/i
 
+export function claudeAuthReason(message: string): AuthReason {
+  if (message.includes(ANTHROPIC_KEY_MISSING_TITLE)) return 'no-key'
+  return message.includes(ANTHROPIC_KEY_REFUSED_TITLE) ? 'rejected' : 'signed-out'
+}
+
+export const claudeFailureWords = (message: string): string =>
+  [ANTHROPIC_UNREACHABLE, ANTHROPIC_KEY_OVERRIDDEN].find((words) => message.includes(words)) ?? message
+
 export function claudeFailure(message: string, around = ''): FailureKind {
   const all = `${message}\n${around}`
   if (BILLING_ERR_RE.test(message) || subscriptionPastDue(message)) return 'billing'
+  if (message.includes(ANTHROPIC_UNREACHABLE)) return 'other'
   if (AUTH_ERR_RE.test(all)) return 'auth'
   if (UNRECOGNIZED_MODEL_RE.test(all)) return 'model'
   if (REFUSAL_ERR_RE.test(message)) return 'refusal'

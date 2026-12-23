@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ActionCard, FileChange } from '@shared/protocol'
+import { isPlanHandOff } from '@shared/tool-kind'
 import { target, verbsForCard } from '../../lib/actionVerb'
 import { splitName } from '../../lib/uniqueSuffix'
 import type { ActionItem } from '../units'
@@ -38,6 +39,7 @@ export function rowHeader(item: ActionItem): RowHeader {
 export type Payload =
   | { kind: 'none' }
   | { kind: 'message' }
+  | { kind: 'doc' }
   | { kind: 'diff'; diff: FileChange }
   | { kind: 'term'; cmd: string | undefined; output: string | undefined }
 
@@ -54,6 +56,7 @@ function payloadOf(item: ActionItem, nested: boolean, shown: string | undefined)
   const cmd = card.kind === 'bash' ? (card.detail ?? card.subtitle) : undefined
   const term: Payload = { kind: 'term', cmd, output: shown }
   if (nested) return shown === undefined ? NONE : term
+  if (isPlanHandOff(card.tool)) return shown === undefined ? NONE : { kind: 'doc' }
   if (card.kind === 'message') return { kind: 'message' }
   if (cmd !== undefined) return cmd || shown !== undefined ? term : NONE
   if (diff) return { kind: 'diff', diff }

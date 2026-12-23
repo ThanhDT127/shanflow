@@ -1,0 +1,150 @@
+/* Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0. */
+.dict-seat {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: none;
+}
+.dict-mic {
+  position: relative;
+  width: 28px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--r-1);
+  background: none;
+  color: var(--text-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 16px;
+}
+.dict-mic:hover {
+  color: var(--text-2);
+  background: var(--surface-hover);
+}
+.dict-mic.loading > svg:first-child {
+  transform: scale(0.7);
+}
+.dict-ring {
+  position: absolute;
+  inset: 2px 4px;
+  width: 20px;
+  height: 20px;
+}
+.dict-ring circle {
+  fill: none;
+  stroke-width: 1.5;
+}
+.dict-ring .track {
+  stroke: var(--border-strong);
+}
+.dict-ring .arc {
+  stroke: var(--accent-ink);
+}
+.dict-note {
+  font-size: var(--fs-label);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.dict-cancel {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-label);
+  color: var(--text-2);
+}
+.dict-cancel:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+.dict-seat:has(.dict-cancel) {
+  margin-left: auto;
+}
+.dict-trace {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 16px;
+  margin: 0 10px 0 -4px;
+  color: var(--text-2);
+  mask-image: linear-gradient(to right, transparent, black 28px, black calc(100% - 14px), transparent);
+}
+.dict-trace.settling {
+  color: var(--text-3);
+}
+.dict-trace canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.dict-stop {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-3);
+  background: var(--surface-selected);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.dict-stop::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 2.5px;
+  background: currentColor;
+}
+.dict-stop:hover:enabled {
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+}
+.dict-stop:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.dict-card {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: 340px;
+  z-index: var(--z-popover);
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-3);
+  box-shadow: var(--shadow-2);
+  padding: 14px 16px;
+  white-space: normal;
+}
+.dict-card h4 {
+  margin: 0 0 6px;
+  font-size: var(--fs-ui);
+  font-weight: var(--fw-semibold);
+}
+.dict-card p {
+  margin: 0 0 8px;
+  font-size: var(--fs-ui);
+  color: var(--text-2);
+  line-height: var(--lh-ui);
+}
+.dict-card p.sm {
+  font-size: var(--fs-label);
+  color: var(--text-3);
+}
+.dict-card .acts {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.dict-live,
+.dict-said {
+  color: var(--text-2);
+  font-style: italic;
+}

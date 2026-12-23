@@ -1,7 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { AuthReason } from '@shared/protocol'
 import type { TurnCompleteInfo, TurnEnd } from '../../ports'
 
 export interface TurnFacts {
+  authReason?: AuthReason | undefined
   error?: string | undefined
   interrupted?: true | undefined
   walled?: true | undefined
@@ -45,6 +47,7 @@ export function turnFacts(reported: ReportedEnd | undefined, stopped: boolean): 
       facts.error = reported.message
       break
     case 'failed':
+      if (reported.authReason) facts.authReason = reported.authReason
       facts.error = reported.message
   }
   return facts

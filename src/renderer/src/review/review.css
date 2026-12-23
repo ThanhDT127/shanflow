@@ -952,7 +952,7 @@
   font-weight: 600;
 }
 .rw-commit .ct-sum {
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: var(--fs-micro);
   color: var(--text-3);
 }
@@ -977,29 +977,6 @@
 }
 .rw-commit.open .chev {
   display: none;
-}
-.rw-commit .commit-close {
-  position: absolute;
-  top: 6px;
-  right: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border: 0;
-  background: none;
-  border-radius: var(--r-2);
-  cursor: pointer;
-  color: var(--text-3);
-}
-.rw-commit .commit-close:hover {
-  background: var(--card-2);
-  color: var(--text);
-}
-.rw-commit .commit-close svg {
-  width: 14px;
-  height: 14px;
 }
 .rw-commit .commit-body {
   display: none;
@@ -1131,6 +1108,13 @@
   flex: none;
   min-width: 152px;
 }
+.rw-commit .commit-btns {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: none;
+}
 .rw-commit .commit-fit {
   container: commit-fit / inline-size;
 }
@@ -1143,22 +1127,21 @@
     min-width: 0;
     align-items: flex-end;
   }
-  .rw-commit .commit-fit .commit-actions > .cmt-btn {
-    width: auto;
+  .rw-commit .commit-btns {
+    align-self: flex-end;
   }
   .rw-commit .commit-actions > .build-note,
   .rw-commit .commit-saved {
     align-self: stretch;
   }
 }
-.rw-commit .commit-actions > .cmt-btn,
+.rw-commit .commit-btns > .cmt-btn,
 .rw-commit .push-wrap > .cmt-btn,
 .rw-commit .pr-wrap > .cmt-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 100%;
 }
 .rw-commit .push-wrap {
   position: relative;
@@ -1223,35 +1206,11 @@
   color: var(--text);
   font-weight: 600;
 }
-.rw-commit .cmt-hold {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: var(--fs-label);
-  color: var(--text-3);
-  padding: 0 1px 7px;
-}
-.rw-commit .cmt-hold .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
-  flex: none;
-  animation: holdPulse 1.4s ease infinite;
-}
-@keyframes holdPulse {
-  50% {
-    opacity: 0.35;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .rw-commit .cm-gen.busy,
   .pr-form .pf-gen:disabled {
     animation: none;
     opacity: 0.6;
-  }
-  .rw-commit .cmt-hold .dot {
-    animation: none;
   }
 }
 
@@ -1363,6 +1322,13 @@
 .review-window .rev-head .rw-git {
   -webkit-app-region: no-drag;
 }
+.review-window .rev-files:not(.tm-points) {
+  padding-top: 0;
+}
+.review-window .rev-files :is(.dock-head, .tree-view-row) {
+  margin-inline: calc(-1 * var(--sp-2));
+  padding-inline: var(--sp-4);
+}
 .rev-files.tm-points {
   padding: 0;
   overflow: hidden;
@@ -1370,6 +1336,7 @@
 }
 .pfacet .rev-files.tm-points {
   width: auto;
+  max-width: none;
   flex: 1 1 auto;
   min-height: 0;
   border-right: 0;
@@ -1710,8 +1677,17 @@
   padding-left: 50px;
 }
 .tp-files .rfile .path {
+  display: flex;
   flex: 0 1 auto;
-  min-width: 4ch;
+  min-width: 0;
+}
+.tp-files .rfile .stem {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tp-files .rfile .ext {
+  flex: none;
 }
 .tp-files :is(.fk, .fd) {
   font-size: var(--fs-label);
@@ -1728,11 +1704,7 @@
   white-space: nowrap;
 }
 @container tm-list (max-width: 339px) {
-  .tp-files .fd {
-    display: none;
-  }
-}
-@container tm-list (max-width: 219px) {
+  .tp-files .fd,
   .tp-row .d-files {
     display: none;
   }

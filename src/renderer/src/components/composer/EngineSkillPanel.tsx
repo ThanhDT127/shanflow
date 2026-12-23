@@ -47,8 +47,8 @@ export function EngineSkillPanel({
             on={skills.isOn(s)}
             name={s.name}
             prov={s.plugin ? t('composer.cap.prov.plugin') : TAG[s.scope] && t(TAG[s.scope]!)}
-            fixed={s.readOnly}
-            onToggle={s.readOnly ? undefined : () => skills.toggle(s)}
+            fixed={s.readOnly || (engine === 'codex' && !s.enabled)}
+            onToggle={s.readOnly || (engine === 'codex' && !s.enabled) ? undefined : () => skills.toggle(s)}
             onPeek={show(s.path)}
           >
             {skills.unsaved === s.path && (
@@ -61,7 +61,7 @@ export function EngineSkillPanel({
         {shown.length === 0 && <div className="cap-empty">{t('composer.skills.noMatch')}</div>}
       </div>
       <CapFoot
-        note={{ text: t(fixed ? 'composer.skills.alwaysOn' : 'composer.skills.everyProject') }}
+        note={{ text: t(engine === 'codex' ? 'composer.skills.thisProject' : fixed ? 'composer.skills.alwaysOn' : 'composer.skills.everyProject') }}
         link={t('composer.skills.all')}
         onLink={onManage}
       />

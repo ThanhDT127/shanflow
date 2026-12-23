@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AppToolHost, AppToolLease } from '../../ports'
 import type { JsonValue } from '../server/protocol/serde_json/JsonValue'
-import { appToolsConfig } from './thread-mcp-config'
+import { appToolsConfig, type AppToolFlags } from './thread-mcp-config'
 
 export interface AppToolsOpen {
   readonly config: Record<string, JsonValue>
@@ -21,10 +21,10 @@ export class ThreadAppTools {
 
   public constructor(private readonly host: AppToolHost | undefined) {}
 
-  public async open(sessionId: string, nextStepsOff = false): Promise<AppToolsOpen> {
+  public async open(sessionId: string, flags: AppToolFlags = {}): Promise<AppToolsOpen> {
     const lease = await this.host?.lease(sessionId).catch(() => undefined)
     if (lease === undefined) return NO_APP_TOOLS
-    return { config: appToolsConfig(lease, nextStepsOff), bound: (threadId) => this.bind(threadId, sessionId, lease), discard: () => lease.revoke() }
+    return { config: appToolsConfig(lease, flags), bound: (threadId) => this.bind(threadId, sessionId, lease), discard: () => lease.revoke() }
   }
 
   public attach(threadId: string, runId: string): () => void {

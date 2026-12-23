@@ -5,5 +5,3 @@ import type { PlacementMode } from '../lib/placement/mode'
 export type ReaderPlacement = InAppPlacement
 
 export const REVIEW_RUNGS: PlacementMode[] = ['float', 'dock', 'full', 'window']
-
-export const CHANGES_LIST = { min: 200, max: 400, opening: 280 } as const

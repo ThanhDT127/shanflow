@@ -13,7 +13,7 @@ import { RenameableName } from '../lib/RenameableName'
 import { FactDot, Facts } from '../lib/FactDot'
 import { SmartRunMark } from './SmartRunsGroup'
 import { RunSheet } from './RunSheet'
-import { asksFirst, runDisabledReason, runVerb, stateWord, steerPlaceholder, stopRunTip } from './meta'
+import { runDisabledReason, runVerb, stateWord, steerPlaceholder, stopRunTip } from './meta'
 import { OpenMark } from './SmartRunRowView'
 import { NarrativeBlock } from './AgentReply'
 import { useT } from '../../i18n'
@@ -47,7 +47,6 @@ export function SmartRunPopup(): React.JSX.Element | null {
 function PopupBody({ run }: { run: SmartRunView }): React.JSX.Element {
   const t = useT()
   const openSmartRun = useStore((s) => s.openSmartRun)
-  const openSmartRunConfirm = useStore((s) => s.openSmartRunConfirm)
   const updateSmartRun = useStore((s) => s.updateSmartRun)
   const runSmartRun = useStore((s) => s.runSmartRun)
   const [split, setSplit] = useState<Split>(() =>
@@ -65,10 +64,7 @@ function PopupBody({ run }: { run: SmartRunView }): React.JSX.Element {
     openSmartRun(null)
   }
 
-  const fire = (): void => {
-    if (asksFirst(run)) openSmartRunConfirm(run.id)
-    else runSmartRun(run.id)
-  }
+  const fire = (): void => runSmartRun(run.id)
 
   useEffect(() => {
     function onKey(e: KeyboardEvent): void {
@@ -88,8 +84,7 @@ function PopupBody({ run }: { run: SmartRunView }): React.JSX.Element {
         if (!cur || cur.status === 'running' || runDisabledReason(cur) != null) return
         e.preventDefault()
         log('popup.run', { runId: run.id, via: 'enter' })
-        if (asksFirst(cur)) s.openSmartRunConfirm(run.id)
-        else s.runSmartRun(run.id)
+        s.runSmartRun(run.id)
       }
     }
     window.addEventListener('keydown', onKey)

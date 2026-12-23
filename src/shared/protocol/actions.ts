@@ -19,6 +19,7 @@ export type ActionKind =
 export type ActionStatus = 'running' | 'done' | 'error'
 
 export interface ActionCard {
+  seat?: 'own' | 'plumbing' | 'image'
   id: string
   kind: ActionKind
   name: string

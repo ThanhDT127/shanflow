@@ -12,7 +12,7 @@ import type { AnsweredQuestionEntry } from '../ports'
 import { isAsyncQuestion, RepliedQuestions } from './async-questions'
 import { foldCarried } from './carry-fold'
 import { cardsFor, completionsFor, type ItemCompletion } from './cards'
-import { failureNotice, turnErrorCopy } from './errors'
+import { terminalNotice } from './terminal-notice'
 import type { SpawnItem } from './features'
 import type { TurnWorkRecord } from './m3-seams'
 import type { ThreadItem } from './server/protocol/v2/ThreadItem'
@@ -20,7 +20,7 @@ import type { Turn } from './server/protocol/v2/Turn'
 import type { UserInput } from './server/protocol/v2/UserInput'
 import { spawnedBy, spawnTitle, subAgentCard, subAgentOutcomes } from './subagent-cards'
 import { withTurnPlan, workStamp } from './turn-work'
-import { isContinuation, isEnvelope, isOwnReply, textOf, type UserMessage } from './user-messages'
+import { isContinuation, isEnvelope, isOwnReply, promptImages, textOf, type UserMessage } from './user-messages'
 
 export interface ReplayCtx {
   cwd: string
@@ -28,7 +28,6 @@ export interface ReplayCtx {
   child?: true | undefined
   childOutcomes?: ReadonlyMap<string, ItemCompletion> | undefined
   work?: Readonly<Record<string, TurnWorkRecord>> | undefined
-  serverVersion?: string | undefined
   answered?: ReadonlyMap<string, AnsweredQuestionEntry[]> | undefined
   asyncSettled?: ReadonlyMap<string, AnsweredQuestionEntry> | undefined
 }
@@ -77,6 +76,7 @@ class TurnReplay {
   ) {}
 
   public items(): HistoryItem[] {
+    const last = this.turns.at(-1)
     for (const turn of this.turns) {
       let asked = this.ctx.child ? [] : (this.ctx.answered?.get(turn.id) ?? [])
       for (const item of promptFirst(turn.items)) {
@@ -85,16 +85,16 @@ class TurnReplay {
       }
       for (const [id, text] of this.partials(turn)) this.assistant(id, text)
       this.answered(asked)
+      if (turn === last || turn.error?.codexErrorInfo === 'usageLimitExceeded') this.notice(turn)
     }
-    const last = this.turns.at(-1)
-    if (!this.ctx.child && last?.status === 'failed' && last.error) {
-      const planLimit = last.error.codexErrorInfo === 'usageLimitExceeded' ? { planLimit: true as const } : {}
-      const notice = { ...failureNotice(turnErrorCopy(last.error), this.ctx.serverVersion), ...planLimit }
-      this.push({ kind: 'notice', id: `${last.id}:error`, notice })
-    }
-    if (!this.ctx.child && last?.status === 'interrupted' && last.items.length) this.push({ kind: 'notice', id: `${last.id}:stopped`, notice: { kind: 'stopped' } })
     if (!this.ctx.child) this.stampWork()
     return withTurnPlan(this.out, this.turns, this.ctx.work)
+  }
+
+  private notice(turn: Turn): void {
+    if (this.ctx.child) return
+    const row = terminalNotice(turn)
+    if (row && (row.notice.kind !== 'stopped' || turn.items.length)) this.push({ kind: 'notice', ...row })
   }
 
   private stampWork(): void {
@@ -132,7 +132,7 @@ class TurnReplay {
 
   private prompt(content: UserInput[], turn: Turn, id: string, answer?: QuestionAnswer): void {
     const at = turn.startedAt !== null ? { at: turn.startedAt * 1000 } : {}
-    const images = content.flatMap((c) => (c.type === 'image' && 'url' in c ? [c.url] : []))
+    const images = promptImages(content)
     for (const row of promptItems(textOf(content), images, { id, at, anchor: id === turn.id ? id : undefined, answer })) this.push(row)
   }
 

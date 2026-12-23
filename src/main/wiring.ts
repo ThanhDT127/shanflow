@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { app } from 'electron'
+import { app, safeStorage } from 'electron'
 import { join } from 'node:path'
-import type { AppToolHost, BrowserPort, Ports, SavedSites, SystemLanguages, ToolWindowPorts, TranscriptStore } from './ports'
+import type { AppToolHost, BrowserPort, Ports, ProjectStore, SavedSites, SystemLanguages, ToolWindowPorts, TranscriptStore } from './ports'
 import { AppMcpHost } from './app-mcp/host'
 import { BrowserService } from './browser/browser-service'
 import { ProjectSavedSites } from './browser/saved-sites'
@@ -9,16 +9,22 @@ import { ElectronGuestHost, type BrowserEmbedder } from './browser/electron/gues
 import { browserToolHooks, browserWindowOptions } from './browser/electron/window-hooks'
 import { ElectronBrowserJars } from './browser/electron/jar'
 import { ProjectKeepCookies } from './browser/keep-cookies'
+import type { ChromeBridge } from './browser/chrome/bridge'
+import { openChromeBridge } from './browser/chrome/open-bridge'
+import { shownStorePages } from './browser/chrome/store-pages'
+import { registeredProjects } from './browser/chrome/host-registration'
+import { browserHostRun } from './boot/browser-host-run'
 import { createStores, type Stores } from './store/store'
 import { ChatStore } from './store/chat-store'
 import { NestRecordsStore } from './store/nest-records'
 import { AsideRecordsStore } from './store/aside-records'
+import { SideChatSpendStore } from './store/side-chat-spend-store'
 import { ScheduleJsonStore } from './store/schedule-store'
+import { BoardJsonStore } from './store/board-store'
 import { importLegacyChats } from './store/chat-legacy-import'
 import { createStagingService } from './attachments/staging'
 import {
   testMcpServer,
-  probeMcpServers,
   forkAgentSession,
   renameAgentSession,
   draftCommitMessage,
@@ -27,12 +33,14 @@ import {
   recapChanges,
   makeBridgeAdapter,
   readMcpjsonSettingsSources,
+  readRuleSources,
   readSandboxSources,
   openMcpRosterHandle,
   runClaudeMcpCli,
   claudeAuthWithoutConnectors,
   claudeAiSignedIn,
   claudeLogin,
+  watchEngineProcesses, offersFastMode,
   PlanUsageMemory
 } from './agent-adapter'
 import { readMcpApproval } from './mcp/approval-record'
@@ -40,6 +48,9 @@ import { writeMcpjsonDecision } from './mcp/approval-writer'
 import { isLocalSettingsTracked } from './mcp/local-settings-tracked'
 import { electronUrlOpener } from './platform/external-url-opener'
 import { electronSystemLanguages } from './platform/system-languages'
+import { PhoneService, keychainVault, type PhoneWiring } from './phone-service'
+export { withPhase3 } from './boot/phone-phase3-wiring'
+export { wireDictation } from './dictation/wiring'
 import { ElectronToolWindowHost } from './windows/electron-tool-window-host'
 import { wireTerminalWindowKeys } from './windows/terminal-window-keys'
 import { JsonToolWindowFrames } from './store/tool-window-frames'
@@ -68,17 +79,12 @@ import {
 } from './history/history'
 import { getWorkflowAgentHistory, subAgentDroppedTokens, subAgentEffort } from './history/workflow-agent-transcript'
 import { recordInterruptedPartial, getInterruptedPartials, deleteInterruptedPartials, copyInterruptedPartials } from './interrupted'
-import {
-  recordAnsweredQuestion,
-  getAnsweredQuestions,
-  deleteAnsweredQuestions,
-  copyAnsweredQuestions
-} from './answered-questions'
+import { recordAnsweredQuestion, getAnsweredQuestions, deleteAnsweredQuestions, copyAnsweredQuestions } from './answered-questions'
 import { getChanges, getBranchChanges } from './changes/changes-service'
 import { gitBranch, initRepo, listBranches } from './changes/git-exec'
-import { branchTipChanges, commitChanges, fileLog, gitLog } from './changes/git-history'
-import { diffFileWithBranch, fileAtRef, listBranchesAt } from './changes/branch-compare'
-import { addWorktree, carryChanges, changedFileCount, listWorktrees, removeWorktree, seedWorktree, worktreeFacts } from './vcs/worktree'
+import { branchTipChanges, commitChanges, commitsNamed, fileLog, gitLog } from './changes/git-history'
+import { currentText, diffFileWithBranch, fileAtRef, listBranchesAt } from './changes/branch-compare'
+import { addWorktree, agentRepo, carryChanges, changedFileCount, listWorktrees, lockWorktree, removeWorktree, seedWorktree, unlockWorktree, worktreeFacts, worktreeFolders } from './vcs/worktree'
 import * as vcs from './vcs/vcs'
 import * as pr from './vcs/pr'
 import * as vcsPush from './vcs/push'
@@ -93,9 +99,11 @@ import { createComputerDesktop } from './computer/platform'
 import { electronComputerHost } from './computer/electron-host'
 import { createProviderKeys, createProviderManager } from './provider/create-manager'
 import type { ProviderManager } from './provider/manager'
+import { executeWorkflow } from './workflow/execute'
 import { createDiagramValidator } from './diagram/create-validator'
 import type { WorkerDiagramValidator } from './diagram/worker-validator'
 import { projectConfigPort } from './project/project-config-port'
+import { claudeRulesPort } from './project/claude-rules'
 import { persistInsightsFacts } from './stats/persist-facts'
 import { PlatformMachineIdentity } from './platform/machine-identity'
 import type { MachineIdentity } from './ports'
@@ -155,9 +163,10 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
   const providerKeys = createProviderKeys()
   const engines = wireEngines({ stores, appTools, claudeTranscripts, planUsage, resolveEnv })
   const machine = new PlatformMachineIdentity(app.getPath('userData'))
+  const chromeExtension = chromeExtensionPort()
   return {
     sessionStore: stores.sessions,
-    projectStore: stores.projects,
+    projectStore: registeredProjects(stores.projects, stores.settings, { ...browserHostRun(), bridge: chromeExtension }),
     projectLinks: stores.projectLinks,
     policyStore: stores.policies,
     worktreeMetaStore: stores.worktreesMeta,
@@ -174,31 +183,31 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
       generateGloss,
       recapChanges,
       testMcpServer,
-      probeMcpServers,
       openMcpRosterHandle,
       authWithoutConnectors: claudeAuthWithoutConnectors,
-      claudeAiSignedIn,
-      claudeLogin
+      claudeAiSignedIn, claudeLogin, offersFastMode
     },
     timeline: new TimelineStore(join(app.getPath('userData'), 'timeline')),
     ...engines.ports,
     diagramValidator: createDiagramValidator(),
+    workflowScript: executeWorkflow,
     appTools,
     ...browserPorts(stores),
     mcpApproval: {
-      read: (projectPath) =>
-        readMcpApproval(projectPath, { sources: readMcpjsonSettingsSources, isTracked: isLocalSettingsTracked }),
+      read: (projectPath) => readMcpApproval(projectPath, { sources: readMcpjsonSettingsSources, isTracked: isLocalSettingsTracked }),
       decide: writeMcpjsonDecision
     },
     urlOpener: electronUrlOpener,
     chatStore: new ChatStore(chatRoot),
     nestRecords: new NestRecordsStore(join(app.getPath('userData'), 'nest-records')),
     asideRecords: new AsideRecordsStore(join(app.getPath('userData'), 'asides')),
+    sideChatSpend: new SideChatSpendStore(join(app.getPath('userData'), 'asides', 'spend.jsonl')),
     schedules: new ScheduleJsonStore(join(app.getPath('userData'), 'scheduled-tasks.json')),
+    boards: new BoardJsonStore(join(app.getPath('userData'), 'boards'), (id) => stores.projects.getProject(id)?.path),
     interrupted: { record: recordInterruptedPartial, delete: deleteInterruptedPartials, copy: copyInterruptedPartials },
     answeredQuestions: { record: recordAnsweredQuestion, delete: deleteAnsweredQuestions, copy: copyAnsweredQuestions },
-    changes: { getChanges, gitBranch, listBranches, getBranchChanges, gitLog, commitChanges, branchTipChanges, fileLog, listBranchesAt, diffFileWithBranch, fileAtRef },
-    worktreeGit: { list: listWorktrees, add: addWorktree, remove: removeWorktree, facts: worktreeFacts, seed: seedWorktree, init: initRepo, changedFiles: changedFileCount, carry: carryChanges },
+    changes: { getChanges, gitBranch, listBranches, getBranchChanges, gitLog, commitsNamed, commitChanges, branchTipChanges, fileLog, listBranchesAt, diffFileWithBranch, currentText, fileAtRef },
+    worktreeGit: { agentRepo, list: listWorktrees, add: addWorktree, remove: removeWorktree, facts: worktreeFacts, seed: seedWorktree, folders: worktreeFolders, lock: lockWorktree, unlock: unlockWorktree, init: initRepo, changedFiles: changedFileCount, carry: carryChanges },
     vcs: {
       probe: vcs.probe,
       commit: vcs.commit,
@@ -207,7 +216,6 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
         await ignorePaths(cwd, paths)
         invalidateFileCaches(cwd)
       },
-      commitPicks: vcs.commitPicks,
       push: vcsPush.push,
       runPushFix: vcsPush.runPushFix,
       createPr: pr.createPr,
@@ -221,9 +229,11 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
     projectConfig: projectConfigPort({ mcpCli: runClaudeMcpCli, sandbox: readSandboxSources }),
     pty: createNodePtyAdapter({ integrationDir: join(app.getPath('userData'), 'shell-integration') }),
     bashRules: new SettingsBashRules(process.env.CLAUDE_CONFIG_DIR ?? join(app.getPath('home'), '.claude')),
+    claudeRules: claudeRulesPort({ sources: readRuleSources, claudeDir: process.env.CLAUDE_CONFIG_DIR ?? join(app.getPath('home'), '.claude') }),
     ...computerPorts(),
+    chromeExtension,
     planUsage,
-    providers: createProviderManager(stores.settings, providerKeys),
+    providers: createProviderManager(stores, providerKeys, watchEngineProcesses),
     machine,
     analytics: analyticsAdapters(app.getPath('userData'), __API_URL__, machine),
     systemLanguages: electronSystemLanguages
@@ -235,6 +245,13 @@ function computerPorts(): Pick<Ports, 'computer' | 'computerHost'> {
   if (!computer) return {}
   app.on('will-quit', () => computer.close())
   return { computer, computerHost: electronComputerHost() }
+}
+
+function chromeExtensionPort(): ChromeBridge {
+  const folder = app.isPackaged ? join(process.resourcesPath, 'chrome-extension') : join(app.getAppPath(), 'chrome-extension')
+  const bridge = openChromeBridge(browserHostRun(), folder, shownStorePages())
+  app.on('will-quit', () => void bridge.stop())
+  return bridge
 }
 
 function browserPorts(stores: Stores): { browser: BrowserPort; browserHost: BrowserEmbedder; savedSites: SavedSites } {
@@ -258,4 +275,12 @@ export function toolWindowPorts(
     frames: new JsonToolWindowFrames(app.getPath('userData')),
     hooks: { browser: browserToolHooks(browser, browserHost), ...hooks }
   }
+}
+
+export function wirePhone(deps: PhoneWiring): PhoneService {
+  const phone = new PhoneService({ ...deps, dev: !app.isPackaged, userData: app.getPath('userData'), vault: keychainVault(safeStorage), appVersion: app.getVersion() })
+  app.on('will-quit', () => phone.stop())
+  void app.whenReady().then(() => phone.start())
+  deps.observe(phone)
+  return phone
 }

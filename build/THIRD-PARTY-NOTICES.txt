@@ -79,7 +79,11 @@ folder also holds Microsoft's unmodified Visual C++ runtime (vcruntime140.dll), 
 Microsoft's own terms.
 
 OpenAI Codex
-Copyright 2025 OpenAI
+Copyright 2025 OpenAI
+
+This project includes code derived from [Ratatui](https://github.com/ratatui/ratatui), licensed under the MIT license.
+Copyright (c) 2016-2022 Florian Dehau
+Copyright (c) 2023-2025 The Ratatui Developers
 
                                  Apache License
                            Version 2.0, January 2004
@@ -283,9 +287,60 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 
+================================================================================
+transcribe.cpp — https://github.com/handy-computer/transcribe.cpp
+The speech recognizer behind dictation (transcribe-cpp and its platform package).
+================================================================================
+
+transcribe.cpp is licensed under the MIT License, and so are the parts it carries:
+  - transcribe.cpp, Copyright (c) 2026 The transcribe.cpp authors
+  - ggml (https://github.com/ggml-org/ggml), Copyright (c) 2023-2026 The ggml authors
+  - Silero VAD (https://github.com/snakers4/silero-vad), Copyright (c) 2020-present Silero Team
+The licence text is given in full in the generated part below. It also carries miniz
+(https://github.com/richgel999/miniz):
+
+Copyright 2013-2014 RAD Game Tools and Valve Software
+Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC
+
+All Rights Reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+On Windows, three files of the Microsoft Visual C++ runtime (msvcp140.dll, vcruntime140.dll and
+vcruntime140_1.dll) sit beside it. They are Microsoft's redistributable code, unchanged,
+Copyright (c) Microsoft Corporation, under the Microsoft Visual Studio licence terms.
+
+Dictation's speech models are not packed into the application. They download from
+downloads.shanflow.dev on the user's first use, each pinned by SHA-256, with their licences in full
+beside them (LICENSES.txt). Neither was retrained; the conversions are by handy-computer, not by the
+models' authors:
+  - Speech model: Cohere Transcribe 2.0 Nano, by Cohere Labs, Apache License 2.0
+    (https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano). Changed from the original:
+    converted to GGUF and quantized to 8 bits
+    (https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf).
+  - Speech detector: Silero VAD 6.2, Copyright (c) 2020-present Silero Team, MIT License
+    (https://github.com/snakers4/silero-vad). Changed from the original: converted to GGUF
+    (https://huggingface.co/handy-computer/silero-vad-v6.2-gguf).
+
 === BEGIN GENERATED DEPENDENCY NOTICES (scripts/licence-notices.mjs) ===
 
-Generated from the installed tree; 274 packages ship inside this application.
+Generated from the installed tree; 286 packages ship inside this application.
 Each block lists the packages under one licence, their copyright notices, then that licence in full.
 
 ------------------------------------------------------------------------------
@@ -405,6 +460,109 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
+MIT — 41 packages
+
+  @antfu/install-pkg 1.1.0  https://github.com/antfu/install-pkg#readme
+  @asamuzakjp/css-color 5.1.11  https://github.com/asamuzaK/cssColor#readme
+  @asamuzakjp/dom-selector 7.1.1  https://github.com/asamuzaK/domSelector#readme
+  @asamuzakjp/generational-cache 1.0.1  https://github.com/asamuzaK/generationalCache
+  @babel/runtime 7.29.7  https://babel.dev/docs/en/next/babel-runtime
+  @braintree/sanitize-url 7.1.2  https://github.com/braintree/sanitize-url#readme
+  @exodus/bytes 1.15.1  https://github.com/ExodusOSS/bytes
+  @formatjs/fast-memoize 3.1.8  https://github.com/formatjs/formatjs#readme
+  @formatjs/icu-messageformat-parser 3.5.23  https://github.com/formatjs/formatjs
+  @formatjs/icu-skeleton-parser 2.1.13  https://github.com/formatjs/formatjs
+  @formatjs/intl 6.2.1  https://formatjs.github.io
+  @iconify/types 2.0.0  https://github.com/iconify/iconify
+  @iconify/utils 3.1.4  https://iconify.design/docs/libraries/utils/
+  @modelcontextprotocol/sdk 1.29.0  https://modelcontextprotocol.io
+  @upsetjs/venn.js 2.0.0  https://github.com/upsetjs/venn.js
+  bidi-js 1.0.3  https://github.com/lojjic/bidi-js
+  cose-base 1.0.3  https://github.com/iVis-at-Bilkent/cose-base#readme
+  dayjs 1.11.21  https://day.js.org
+  es-toolkit 1.49.0  https://es-toolkit.dev
+  escape-string-regexp 5.0.0  sindresorhus/escape-string-regexp
+  hachure-fill 0.5.2  https://github.com/pshihn/hachure-fill#readme
+  json-schema-to-ts 3.1.1  https://github.com/ThomasAribart/json-schema-to-ts#readme
+  layout-base 2.0.1  https://github.com/iVis-at-Bilkent/layout-base#readme
+  package-manager-detector 1.7.0  https://github.com/antfu-collective/package-manager-detector#readme
+  path-data-parser 0.1.0  https://github.com/pshihn/path-data-parser#readme
+  points-on-curve 0.2.0  https://github.com/pshihn/bezier-points#readme
+  points-on-path 0.2.1  https://github.com/pshihn/points-on-path#readme
+  react 19.2.7  https://react.dev/
+  react-dom 19.2.7  https://react.dev/
+  roughjs 4.6.6  https://roughjs.com
+  safer-buffer 2.1.2  https://github.com/ChALkeR/safer-buffer
+  scheduler 0.27.0  https://react.dev/
+  stylis 4.4.0  https://github.com/thysultan/stylis.js
+  tiny-typed-emitter 2.1.0  https://github.com/binier/tiny-typed-emitter
+  tinyexec 1.2.4  https://github.com/tinylibs/tinyexec#readme
+  transcribe-cpp 0.6.0  https://github.com/handy-computer/transcribe.cpp#readme
+  ts-algebra 2.0.0  https://github.com/ThomasAribart/ts-algebra#readme
+  ts-dedent 2.3.0  https://github.com/tamino-martinius/node-ts-dedent
+  undici 6.27.0  https://undici.nodejs.org
+  zod 4.4.3  https://zod.dev
+  zustand 5.0.14  https://github.com/pmndrs/zustand
+
+  Copyright (c) 2013 Ben Frederickson
+  Copyright (c) 2014-present Sebastian McKenzie and other contributors
+  Copyright (c) 2016-present Sultan Tarimo
+  Copyright (c) 2017 Braintree
+  Copyright (c) 2018 Nikita Skovoroda <chalkerx@gmail.com>
+  Copyright (c) 2018 Tamino Martinius
+  Copyright (c) 2018-present, iamkun
+  Copyright (c) 2019 - present, iVis@Bilkent.
+  Copyright (c) 2019 Paul Henschel
+  Copyright (c) 2019 Preet Shihn
+  Copyright (c) 2019 iVis@Bilkent
+  Copyright (c) 2020 Preet
+  Copyright (c) 2020 Preet Shihn
+  Copyright (c) 2020 Thomas Aribart
+  Copyright (c) 2020 Zurab Benashvili (binier) <zura.bena@gmail.com>
+  Copyright (c) 2020-PRESENT Anthony Fu <https://github.com/antfu>
+  Copyright (c) 2021 - 2022 Vjacheslav Trushkin / Iconify OÜ
+  Copyright (c) 2021 Anthony Fu <https://github.com/antfu>
+  Copyright (c) 2021 Jason Johnston
+  Copyright (c) 2021 Samuel Gratzl
+  Copyright (c) 2021-PRESENT Vjacheslav Trushkin
+  Copyright (c) 2023 FormatJS
+  Copyright (c) 2023 Preet Shihn
+  Copyright (c) 2023 asamuzaK (Kazz)
+  Copyright (c) 2024 Anthropic, PBC
+  Copyright (c) 2024 Tinylibs
+  Copyright (c) 2024 Viva Republica, Inc.
+  Copyright (c) 2024 asamuzaK (Kazz)
+  Copyright (c) 2024-2025 Exodus Movement
+  Copyright (c) 2025 Colin McDonnell
+  Copyright (c) 2026 The transcribe.cpp authors
+  Copyright (c) 2026 asamuzaK (Kazz)
+  Copyright (c) Matteo Collina and Undici contributors
+  Copyright (c) Meta Platforms, Inc. and affiliates.
+  Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)
+
+MIT License
+
+Copyright (c) 2021 Anthony Fu <https://github.com/antfu>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+------------------------------------------------------------------------------
 MIT — 39 packages
 
   @types/d3 7.4.3  https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3
@@ -470,102 +628,6 @@ MIT License
     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE
-
-------------------------------------------------------------------------------
-MIT — 36 packages
-
-  @antfu/install-pkg 1.1.0  https://github.com/antfu/install-pkg#readme
-  @asamuzakjp/css-color 5.1.11  https://github.com/asamuzaK/cssColor#readme
-  @asamuzakjp/dom-selector 7.1.1  https://github.com/asamuzaK/domSelector#readme
-  @asamuzakjp/generational-cache 1.0.1  https://github.com/asamuzaK/generationalCache
-  @babel/runtime 7.29.7  https://babel.dev/docs/en/next/babel-runtime
-  @braintree/sanitize-url 7.1.2  https://github.com/braintree/sanitize-url#readme
-  @exodus/bytes 1.15.1  https://github.com/ExodusOSS/bytes
-  @iconify/types 2.0.0  https://github.com/iconify/iconify
-  @iconify/utils 3.1.4  https://iconify.design/docs/libraries/utils/
-  @modelcontextprotocol/sdk 1.29.0  https://modelcontextprotocol.io
-  @upsetjs/venn.js 2.0.0  https://github.com/upsetjs/venn.js
-  bidi-js 1.0.3  https://github.com/lojjic/bidi-js
-  cose-base 1.0.3  https://github.com/iVis-at-Bilkent/cose-base#readme
-  dayjs 1.11.21  https://day.js.org
-  es-toolkit 1.49.0  https://es-toolkit.dev
-  escape-string-regexp 5.0.0  sindresorhus/escape-string-regexp
-  hachure-fill 0.5.2  https://github.com/pshihn/hachure-fill#readme
-  json-schema-to-ts 3.1.1  https://github.com/ThomasAribart/json-schema-to-ts#readme
-  layout-base 2.0.1  https://github.com/iVis-at-Bilkent/layout-base#readme
-  package-manager-detector 1.7.0  https://github.com/antfu-collective/package-manager-detector#readme
-  path-data-parser 0.1.0  https://github.com/pshihn/path-data-parser#readme
-  points-on-curve 0.2.0  https://github.com/pshihn/bezier-points#readme
-  points-on-path 0.2.1  https://github.com/pshihn/points-on-path#readme
-  react 19.2.7  https://react.dev/
-  react-dom 19.2.7  https://react.dev/
-  roughjs 4.6.6  https://roughjs.com
-  safer-buffer 2.1.2  https://github.com/ChALkeR/safer-buffer
-  scheduler 0.27.0  https://react.dev/
-  stylis 4.4.0  https://github.com/thysultan/stylis.js
-  tiny-typed-emitter 2.1.0  https://github.com/binier/tiny-typed-emitter
-  tinyexec 1.2.4  https://github.com/tinylibs/tinyexec#readme
-  ts-algebra 2.0.0  https://github.com/ThomasAribart/ts-algebra#readme
-  ts-dedent 2.3.0  https://github.com/tamino-martinius/node-ts-dedent
-  undici 6.27.0  https://undici.nodejs.org
-  zod 4.4.3  https://zod.dev
-  zustand 5.0.14  https://github.com/pmndrs/zustand
-
-  Copyright (c) 2013 Ben Frederickson
-  Copyright (c) 2014-present Sebastian McKenzie and other contributors
-  Copyright (c) 2016-present Sultan Tarimo
-  Copyright (c) 2017 Braintree
-  Copyright (c) 2018 Nikita Skovoroda <chalkerx@gmail.com>
-  Copyright (c) 2018 Tamino Martinius
-  Copyright (c) 2018-present, iamkun
-  Copyright (c) 2019 - present, iVis@Bilkent.
-  Copyright (c) 2019 Paul Henschel
-  Copyright (c) 2019 Preet Shihn
-  Copyright (c) 2019 iVis@Bilkent
-  Copyright (c) 2020 Preet
-  Copyright (c) 2020 Preet Shihn
-  Copyright (c) 2020 Thomas Aribart
-  Copyright (c) 2020 Zurab Benashvili (binier) <zura.bena@gmail.com>
-  Copyright (c) 2020-PRESENT Anthony Fu <https://github.com/antfu>
-  Copyright (c) 2021 - 2022 Vjacheslav Trushkin / Iconify OÜ
-  Copyright (c) 2021 Anthony Fu <https://github.com/antfu>
-  Copyright (c) 2021 Jason Johnston
-  Copyright (c) 2021 Samuel Gratzl
-  Copyright (c) 2021-PRESENT Vjacheslav Trushkin
-  Copyright (c) 2023 Preet Shihn
-  Copyright (c) 2023 asamuzaK (Kazz)
-  Copyright (c) 2024 Anthropic, PBC
-  Copyright (c) 2024 Tinylibs
-  Copyright (c) 2024 Viva Republica, Inc.
-  Copyright (c) 2024 asamuzaK (Kazz)
-  Copyright (c) 2024-2025 Exodus Movement
-  Copyright (c) 2025 Colin McDonnell
-  Copyright (c) 2026 asamuzaK (Kazz)
-  Copyright (c) Matteo Collina and Undici contributors
-  Copyright (c) Meta Platforms, Inc. and affiliates.
-  Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)
-
-MIT License
-
-Copyright (c) 2021 Anthony Fu <https://github.com/antfu>
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 
 ------------------------------------------------------------------------------
 ISC — 28 packages
@@ -802,6 +864,21 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
 IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
+MIT — 5 packages
+
+  @koromix/koffi-darwin-arm64 3.5.1  https://koffi.dev/
+  @transcribe-cpp/darwin-arm64-metal 0.6.0  https://github.com/handy-computer/transcribe.cpp
+  @xterm/headless 6.0.0  https://github.com/xtermjs/xterm.js
+  lazy-val 1.0.5  https://github.com/develar/lazy-val
+  standardwebhooks 1.0.0  https://github.com/standard-webhooks/standard-webhooks/tree/main/libraries/javascript
+
+  Copyright (c) Niels Martignène
+  Copyright (c) Standard Webhooks
+  Copyright (c) Vladimir Krivosheev
+
+  (no licence file in the package; declared MIT)
+
+------------------------------------------------------------------------------
 BlueOak-1.0.0 — 3 packages
 
   minipass 7.1.3  https://github.com/isaacs/minipass
@@ -911,18 +988,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ------------------------------------------------------------------------------
 MIT — 3 packages
 
-  @xterm/headless 6.0.0  https://github.com/xtermjs/xterm.js
-  lazy-val 1.0.5  https://github.com/develar/lazy-val
-  standardwebhooks 1.0.0  https://github.com/standard-webhooks/standard-webhooks/tree/main/libraries/javascript
-
-  Copyright (c) Standard Webhooks
-  Copyright (c) Vladimir Krivosheev
-
-  (no licence file in the package; declared MIT)
-
-------------------------------------------------------------------------------
-MIT — 3 packages
-
   cytoscape 3.34.0  http://js.cytoscape.org
   cytoscape-cose-bilkent 4.1.0  https://github.com/cytoscape/cytoscape.js-cose-bilkent
   cytoscape-fcose 2.2.0  https://github.com/iVis-at-Bilkent/cytoscape.js-fcose
@@ -975,6 +1040,36 @@ INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
 LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE
 OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
+
+------------------------------------------------------------------------------
+MIT — 2 packages
+
+  @jitl/quickjs-ffi-types 0.32.0  https://github.com/justjake/quickjs-emscripten
+  quickjs-emscripten-core 0.32.0  https://github.com/justjake/quickjs-emscripten
+
+  quickjs-emscripten copyright (c) 2019-2024 Jake Teton-Landis
+
+The MIT License
+
+quickjs-emscripten copyright (c) 2019-2024 Jake Teton-Landis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ------------------------------------------------------------------------------
 MIT-0 — 2 packages
@@ -1929,6 +2024,47 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ------------------------------------------------------------------------------
 BSD-3-Clause — 1 package
 
+  intl-messageformat 12.2.1  https://github.com/formatjs/formatjs
+
+  Copyright (c) 2023, Oath Inc.
+
+Copyright (c) 2023, Oath Inc.
+
+Licensed under the terms of the New BSD license. See below for terms.
+
+Redistribution and use of this software in source and binary forms,
+with or without modification, are permitted provided that the following
+conditions are met:
+
+- Redistributions of source code must retain the above
+  copyright notice, this list of conditions and the
+  following disclaimer.
+
+- Redistributions in binary form must reproduce the above
+  copyright notice, this list of conditions and the
+  following disclaimer in the documentation and/or other
+  materials provided with the distribution.
+
+- Neither the name of Oath Inc. nor the names of its
+  contributors may be used to endorse or promote products
+  derived from this software without specific prior
+  written permission of Oath Inc.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS
+IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+------------------------------------------------------------------------------
+BSD-3-Clause — 1 package
+
   rw 1.3.3  https://github.com/mbostock/rw
 
   Copyright (c) 2014-2016, Michael Bostock
@@ -2068,6 +2204,63 @@ ISC — 1 package
   Copyright (c) Louis-Dominique Dubeau <ldd@lddubeau.com>
 
   (no licence file in the package; declared ISC)
+
+------------------------------------------------------------------------------
+MIT — 1 package
+
+  @jitl/quickjs-singlefile-cjs-release-sync 0.32.0  https://github.com/justjake/quickjs-emscripten
+
+  Copyright (c) 2017-2021 Charlie Gordon
+  Copyright (c) 2017-2021 Fabrice Bellard
+  quickjs-emscripten copyright (c) 2019-2024 Jake Teton-Landis
+
+quickjs-emscripten:
+The MIT License
+
+quickjs-emscripten copyright (c) 2019-2024 Jake Teton-Landis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+quickjs:
+QuickJS Javascript Engine
+
+Copyright (c) 2017-2021 Fabrice Bellard
+Copyright (c) 2017-2021 Charlie Gordon
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 MIT — 1 package
@@ -2266,6 +2459,36 @@ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
 LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+------------------------------------------------------------------------------
+MIT — 1 package
+
+  koffi 3.5.1  https://koffi.dev/
+
+  Copyright (C) 2026  Niels Martignène <niels.martignene@protonmail.com>
+
+MIT License
+
+Copyright (C) 2026  Niels Martignène <niels.martignene@protonmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the “Software”), to deal in
+the Software without restriction, including without limitation the rights to use,
+copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the
+Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 MIT — 1 package
@@ -2956,14 +3179,14 @@ OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ------------------------------------------------------------------------------
 SEE LICENSE IN LICENSE.md — 1 package
 
-  @anthropic-ai/claude-agent-sdk-darwin-arm64 0.3.322
+  @anthropic-ai/claude-agent-sdk-darwin-arm64 0.3.354
 
 © Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
 
 ------------------------------------------------------------------------------
 SEE LICENSE IN README.md — 1 package
 
-  @anthropic-ai/claude-agent-sdk 0.3.322  https://github.com/anthropics/claude-agent-sdk-typescript
+  @anthropic-ai/claude-agent-sdk 0.3.354  https://github.com/anthropics/claude-agent-sdk-typescript
 
   Copyright (c) Anthropic <support@anthropic.com>
 

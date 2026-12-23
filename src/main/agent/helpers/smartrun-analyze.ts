@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { query, type McpSdkServerConfigWithInstance, type PermissionResult } from '@anthropic-ai/claude-agent-sdk'
 import { tmpdir } from 'os'
-import type { ModelId, SmartRunAnswerOption } from '@shared/protocol'
+import type { SmartRunAnswerOption } from '@shared/protocol'
+import type { HelperRun } from '../../ports/provider-port'
 import { resolveClaudeBinary, sdkSpawnEnv } from '../env'
 import { logger } from '../../platform/logger'
 import { resultIndicatesFailure, type SdkMessage, type SdkResultFrame } from '../messages'
@@ -68,7 +69,7 @@ export class FenceGate {
 
 interface HelperQuery {
   prompt: string
-  model: ModelId
+  run: HelperRun | null
   projectPath?: string
   timeoutMs: number
   maxTurns?: number
@@ -86,6 +87,8 @@ interface HelperReply {
 }
 
 async function runHelperQuery(q: HelperQuery): Promise<HelperReply | null> {
+  const { run } = q
+  if (!run) return null
   const abort = new AbortController()
   const timer = setTimeout(() => abort.abort(), q.timeoutMs)
   if (q.signal?.aborted) abort.abort()
@@ -96,7 +99,7 @@ async function runHelperQuery(q: HelperQuery): Promise<HelperReply | null> {
       prompt: q.prompt,
       options: {
         cwd: q.projectPath ?? tmpdir(),
-        model: q.model || 'haiku',
+        model: run.model,
         includePartialMessages: gate !== null,
         thinking: { type: 'disabled' },
         persistSession: false,
@@ -107,7 +110,7 @@ async function runHelperQuery(q: HelperQuery): Promise<HelperReply | null> {
         ...(q.outputFormat ? { outputFormat: q.outputFormat } : {}),
         abortController: abort,
         pathToClaudeCodeExecutable: resolveClaudeBinary(),
-        env: sdkSpawnEnv(HELPER_ENV, 'classify'),
+        env: sdkSpawnEnv({ ...HELPER_ENV, ...run.env }, 'classify'),
         tools: READ_TOOLS,
         canUseTool: async (toolName, input): Promise<PermissionResult> => {
           if (q.runTools && RUN_TOOL_NAMES.includes(toolName)) return { behavior: 'allow', updatedInput: input }
@@ -237,7 +240,7 @@ export function buildAnalyzePrompt(
 
 export async function analyzeSmartRun(
   projectPath: string,
-  model: ModelId,
+  run: HelperRun | null,
   brief: { name: string; description: string },
   onFrame: (frame: AgentFrame) => void,
   signal?: AbortSignal
@@ -246,7 +249,7 @@ export async function analyzeSmartRun(
   const facts = factsBlockOf(fingerprintBlock(fingerprint))
   const reply = await runHelperQuery({
     prompt: buildAnalyzePrompt(brief, { facts, platform: process.platform }),
-    model,
+    run,
     projectPath,
     timeoutMs: 120_000,
     maxTurns: INSPECT_MAX_TURNS,
@@ -296,7 +299,7 @@ export function buildSteerPrompt(
 
 export async function steerSmartRun(
   projectPath: string,
-  model: ModelId,
+  run: HelperRun | null,
   contract: SmartRunContract,
   text: string,
   { live, hooks }: { live: boolean; hooks: SmartRunAgentHooks },
@@ -305,7 +308,7 @@ export async function steerSmartRun(
   const facts = factsBlockOf(fingerprintBlock(collectFingerprint(projectPath)))
   const reply = await runHelperQuery({
     prompt: buildSteerPrompt(contract, text, live, { facts, platform: process.platform }),
-    model,
+    run,
     projectPath,
     timeoutMs: 120_000,
     maxTurns: INSPECT_MAX_TURNS,
@@ -344,14 +347,14 @@ const PROPOSE_SCHEMA: Record<string, unknown> = {
 }
 
 export async function proposeStdinAnswers(
-  model: ModelId,
+  run: HelperRun | null,
   prompt: string,
   outputTail: string
 ): Promise<SmartRunAssist | null> {
   const ask = buildProposePrompt(prompt, outputTail)
   const reply = await runHelperQuery({
     prompt: ask,
-    model,
+    run,
     timeoutMs: 30_000,
     outputFormat: { type: 'json_schema', schema: PROPOSE_SCHEMA },
     what: 'propose-answers'
@@ -391,13 +394,13 @@ export function buildDiagnosePrompt(
 }
 
 export async function diagnoseSmartRunFailure(
-  model: ModelId,
+  run: HelperRun | null,
   contract: SmartRunContract,
   exitCode: number | null,
   outputTail: string,
   onDelta: (text: string) => void
 ): Promise<string | null> {
   const prompt = buildDiagnosePrompt(contract, exitCode, outputTail)
-  const reply = await runHelperQuery({ prompt, model, timeoutMs: 45_000, onDelta, what: 'diagnose' })
+  const reply = await runHelperQuery({ prompt, run, timeoutMs: 45_000, onDelta, what: 'diagnose' })
   return reply === null ? null : reply.text.trim() || null
 }

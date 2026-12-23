@@ -7,12 +7,14 @@ import {
   SCHEMA_VERSION,
   type AgentEvent,
   type BrowserSavedSite,
+  type ClaudeRule,
   type InstructionFileKey,
   type MemoryInfo,
   type PermissionRuleInfo,
   type Project,
-  type ProjectAutomation,
+  type ProjectBrowserPick,
   type ProjectVcs,
+  type RuleVerdict,
   type SandboxEdit,
   type SandboxState
 } from '@shared/protocol'
@@ -37,11 +39,13 @@ export interface ProjectAdminHost {
   discardWarmNewFor(projectId: string): void
   projectPath(projectId: string): string
   reconcileWorktrees(project: Project): Promise<boolean>
+  freeWorktrees(project: Project): void
 }
 
 type ProjectAdminPorts = Pick<
   Ports,
   | 'browser'
+  | 'claudeRules'
   | 'folders'
   | 'chatStore'
   | 'interrupted'
@@ -53,6 +57,7 @@ type ProjectAdminPorts = Pick<
   | 'projectStore'
   | 'savedSites'
   | 'sessionStore'
+  | 'settings'
   | 'subagents'
   | 'timeline'
   | 'transcripts'
@@ -151,7 +156,7 @@ export class ProjectAdmin {
   }
 
   public removeProject(projectId: string): void {
-    for (const s of this.ports.sessionStore.listSessions().filter((s) => s.projectId === projectId)) {
+    for (const s of this.ports.sessionStore.listAllSessions().filter((s) => s.projectId === projectId)) {
       this.host.sweepSessionState(s.id)
       this.ports.chatStore.deleteConversations(s.id)
       this.ports.nestRecords?.delete(s.id)
@@ -167,6 +172,7 @@ export class ProjectAdmin {
     this.ports.folders?.projectRemoved(projectId)
     const project = this.ports.projectStore.getProject(projectId)
     if (project) {
+      this.host.freeWorktrees(project)
       this.ports.savedSites?.forgetProject(project.path)
       this.ports.browser
         ?.clearData(project.path)
@@ -183,13 +189,32 @@ export class ProjectAdmin {
     return this.ports.savedSites?.remove(this.host.projectPath(projectId), host) ?? []
   }
 
-  public async browserSetKeepCookies(projectId: string, on: boolean): Promise<void> {
-    await this.ports.browser?.setKeepCookies(this.host.projectPath(projectId), on)
+  public async browserSetKeepCookies(projectId: string, on: boolean | null): Promise<void> {
+    const keep = on ?? this.ports.settings.getSettings().browserKeepCookies ?? true
+    await this.keepCookies([this.host.projectPath(projectId)], keep, () => {
+      const project = this.ports.projectStore.getProject(projectId)
+      if (project) this.ports.projectStore.upsertProject({ ...project, browserKeepCookies: on ?? undefined })
+    })
   }
 
-  public browserSetChrome(projectId: string, on: boolean): void {
+  public async browserSetAppKeepCookies(on: boolean): Promise<void> {
+    const following = this.ports.projectStore.listProjects().filter((p) => p.browserKeepCookies === undefined)
+    await this.keepCookies(following.map((p) => p.path), on, () => this.ports.settings.saveSettings({ browserKeepCookies: on }))
+  }
+
+  private async keepCookies(paths: string[], on: boolean, save: () => void): Promise<void> {
+    if (this.ports.browser) await this.ports.browser.setKeepCookies(paths, on, save)
+    else save()
+  }
+
+  public browserSetChrome(projectId: string, on: boolean | null): void {
     const project = this.ports.projectStore.getProject(projectId)
-    if (project) this.ports.projectStore.upsertProject({ ...project, browserChrome: on ? undefined : false })
+    if (project) this.ports.projectStore.upsertProject({ ...project, browserChrome: on ?? undefined })
+  }
+
+  public browserSetPick(projectId: string, pick: ProjectBrowserPick): void {
+    const project = this.ports.projectStore.getProject(projectId)
+    if (project) this.ports.projectStore.upsertProject({ ...project, ...pick })
   }
 
   public async browserClearData(projectId: string): Promise<void> {
@@ -210,14 +235,6 @@ export class ProjectAdmin {
 
   public createInstructionFile(projectId: string, key: InstructionFileKey): string {
     return this.ports.projectConfig.createInstructionFile(this.host.projectPath(projectId), key)
-  }
-
-  public getProjectAutomation(projectId: string): ProjectAutomation {
-    return this.ports.projectConfig.getProjectAutomation(this.host.projectPath(projectId))
-  }
-
-  public scaffoldConfigEntry(projectId: string, kind: 'command' | 'agent'): string {
-    return this.ports.projectConfig.scaffoldConfigEntry(this.host.projectPath(projectId), kind)
   }
 
   public getProjectVcs(projectId: string): Promise<ProjectVcs> {
@@ -244,5 +261,27 @@ export class ProjectAdmin {
   public removePermissionRule(projectId: string, toolName: string): PermissionRuleInfo[] {
     this.ports.policyStore.removePolicy(this.host.projectPath(projectId), toolName)
     return this.listPermissionRules(projectId)
+  }
+
+  private rulePath(projectId: string | null): string | null {
+    return projectId ? this.host.projectPath(projectId) : null
+  }
+
+  public async readClaudeRules(projectId: string | null): Promise<ClaudeRule[]> {
+    return (await this.ports.claudeRules?.read(this.rulePath(projectId))) ?? []
+  }
+
+  public addClaudeRule(projectId: string, verdict: RuleVerdict, rule: string): Promise<ClaudeRule[]> {
+    this.ports.claudeRules?.add(this.host.projectPath(projectId), verdict, rule)
+    return this.readClaudeRules(projectId)
+  }
+
+  public removeClaudeRule(projectId: string | null, rule: ClaudeRule): Promise<ClaudeRule[]> {
+    this.ports.claudeRules?.remove(this.rulePath(projectId), rule)
+    return this.readClaudeRules(projectId)
+  }
+
+  public claudeSettingsFile(): string | undefined {
+    return this.ports.claudeRules?.userFile()
   }
 }

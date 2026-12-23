@@ -9,7 +9,7 @@ export interface AsideUnopened {
 export const UNOPENED: AsideUnopened = { unopened: true }
 
 function forkKey(params: AsideForkParams): string {
-  return JSON.stringify([params.resume, params.resumeAt, params.model, params.thinking])
+  return JSON.stringify([params.resume, params.resumeAt, params.model, params.thinking, params.provider])
 }
 
 let uses = 0

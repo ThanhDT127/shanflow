@@ -87,6 +87,11 @@ export function ContextMeter() {
           onClick={toggleOpen}
           aria-haspopup="true"
           aria-expanded={open}
+          aria-label={
+            readout.known
+              ? t('chrome.ctx.meterLabel', { tokens, window: fmtCount(readout.window), pct: readout.pct })
+              : t('chrome.ctx.meterLabelUnknown', { tokens })
+          }
         >
           <span className="num">{tokens}</span>
           {readout.known && (

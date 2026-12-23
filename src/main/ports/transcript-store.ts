@@ -50,4 +50,5 @@ export interface TranscriptStore {
   rewindBefore?(agentSessionId: string, anchor: string, projectPath: string): Promise<RewindFate>
   discoverExternal?(projectPath: string, opts: { mayStart: boolean }): Promise<ExternalSession[] | null>
   watchExternal?(onSession: (agentSessionId: string, cwd: string) => void): () => void
+  isWorkflowAgent?(agentSessionId: string): boolean
 }

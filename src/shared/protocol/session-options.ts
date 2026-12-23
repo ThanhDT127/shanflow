@@ -19,6 +19,9 @@ export interface SessionOptions {
   autoCompactCeiling: number
   thinkingDisplay?: ThinkingDisplay | undefined
   skills?: string[] | undefined
+  skillsOff?: string[] | undefined
+  codexSkillsOff?: string[] | undefined
+  mcpOff?: string[] | undefined
   fallbackModel?: ModelId | undefined
   network?: NetworkMode | undefined
   codexModel?: ModelId | undefined
@@ -30,6 +33,7 @@ export interface SessionOptions {
   antigravityCompactAt?: number | undefined
   outputStyle?: string | undefined
   fastMode?: boolean | undefined
+  browserProfile?: string | undefined
 }
 
 export type OptionOverrides = Partial<SessionOptions>
@@ -55,7 +59,6 @@ export interface SteerRetractResult {
 }
 
 export interface SteerTraits {
-  lands: 'fold' | 'settle'
   withdrawable: boolean
 }
 
@@ -75,14 +78,21 @@ export type SendReceipt =
   | { kind: 'queued' }
   | { kind: 'command'; command: SendCommand | 'loop'; usage?: true }
 
+export interface StopOptions {
+  unsend?: boolean
+  endAgents?: boolean
+}
+
+export type UnstoppedTask = { why: 'running' } | { why: 'ask'; commands: number; turn: boolean }
+
 export interface TurnApi {
   stageAttachment(sessionId: string, name: string, mediaType: string, dataBase64: string): Promise<PromptFile>
   stageAttachmentPath(sessionId: string, path: string, mediaType: string): Promise<PromptFile>
   unstageAttachment(sessionId: string, id: string): Promise<void>
   sendPrompt(sessionId: string, prompt: string, params?: SendPromptParams): Promise<SendReceipt>
   runCommand(sessionId: string, command: SendCommand): Promise<SendReceipt>
-  interrupt(sessionId: string, opts?: { unsend?: boolean }): Promise<void>
-  stopTask(sessionId: string, taskId: string): Promise<void>
+  interrupt(sessionId: string, opts?: StopOptions): Promise<void>
+  stopTask(sessionId: string, taskId: string, endAll?: boolean): Promise<UnstoppedTask | undefined>
   getTaskOutput(sessionId: string, taskId: string): Promise<TaskOutputTail | null>
   retractSteer(sessionId: string, clientMsgId: string): Promise<SteerRetractResult>
   sendSteersNow(sessionId: string): Promise<void>

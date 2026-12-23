@@ -19,7 +19,7 @@ export async function gh(args: string[], opts: { cwd?: string; timeoutMs?: numbe
 
 const cache = new Map<string, { val: boolean; at: number }>()
 
-async function cached(key: string, probe: () => Promise<boolean>): Promise<boolean> {
+export async function cached(key: string, probe: () => Promise<boolean>): Promise<boolean> {
   const hit = cache.get(key)
   if (hit && Date.now() - hit.at < GH_TTL_MS) return hit.val
   const val = await probe()

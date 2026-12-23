@@ -1,0 +1,37 @@
+// Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+export type RequestHost = 'github' | 'gitlab'
+
+export type RequestState = 'open' | 'draft' | 'merged' | 'closed'
+
+export type RequestsUnread = 'no-tool' | 'signed-out' | 'offline'
+
+export interface CreatedRequest {
+  url: string
+  host: RequestHost
+  number: number
+  sessionId: string
+  projectId: string
+  createdAt: number
+  title?: string | undefined
+  state?: RequestState | undefined
+}
+
+export interface CreatedRequests {
+  requests: CreatedRequest[]
+  unread: Partial<Record<RequestHost, RequestsUnread | undefined>>
+}
+
+export type RequestScope = { sessionId: string } | { projectId: string }
+
+export interface RequestsHome {
+  host: RequestHost
+  url: string
+}
+
+export interface RequestsApi {
+  listRequests(): Promise<CreatedRequests>
+  refreshRequests(scope: RequestScope): Promise<void>
+  requestsHome(projectId: string): Promise<RequestsHome | null>
+}
+
+export type RequestsEvent = { type: 'requests.changed' } & CreatedRequests

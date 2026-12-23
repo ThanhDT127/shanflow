@@ -6,8 +6,8 @@ import type {
   McpServerFull,
   McpServerInfo,
   MemoryInfo,
-  ProjectAutomation,
   ProjectVcs,
+  ScaffoldKind,
   SandboxEdit,
   SandboxState,
   SkillUse
@@ -28,8 +28,7 @@ export interface ProjectConfigService {
   readSkillUsage(): Record<string, SkillUse>
   saveMcpServer(projectPath: string, scope: McpConfigScope, name: string, config: McpServerConfig): Promise<void>
   removeMcpServer(projectPath: string, scope: McpConfigScope, name: string): Promise<void>
-  getProjectAutomation(projectPath: string): ProjectAutomation
-  scaffoldConfigEntry(projectPath: string, kind: 'command' | 'agent'): string
+  scaffoldConfigEntry(root: string, kind: ScaffoldKind): string
   getMemoryInfo(projectPath: string): MemoryInfo
   createInstructionFile(projectPath: string, key: InstructionFileKey): string
   getProjectVcs(projectPath: string): Promise<ProjectVcs>

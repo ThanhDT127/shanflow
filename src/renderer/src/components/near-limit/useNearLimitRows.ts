@@ -6,7 +6,7 @@ import { useStore } from '../../store'
 import { shownStatuses } from '../../store/session-status'
 import { nearLimitOrder, nearLimitRow, type NearLimitListing } from '../lib/near-limit'
 
-const LIST_REFRESH_MS = 5_000
+const LIST_REFRESH_MS = 30_000
 
 export function useNamedEngine(engine: AgentEngine): AgentEngine | undefined {
   return useStore((s) => namedNearLimitEngine(engine, s.engineAuth))

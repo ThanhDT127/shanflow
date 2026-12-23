@@ -1,37 +1,50 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { EngineState, UsageDimValue } from '@shared/protocol'
+import type { ClaudeRefusal, EngineState, UsageDimValue } from '@shared/protocol'
 import { EXTERNAL_ENGINES } from '@shared/engines'
 import type { Slice, StoreGet, StoreSet } from './kit'
+import type { State } from '../types'
 import { trace } from '../../components/lib/trace'
 import { usage } from '../../usage'
-import { signInNeed } from '../sign-in-state'
+import { claudeKeySaved, claudeSignedOut, signInNeed } from '../sign-in-state'
 
 const api = window.api
 const log = trace('store')
 
+type SignOutFlags = { signOut?: true | undefined; switching?: true | undefined }
 export type SignInTarget =
-  | { engine: 'claude'; signOut?: true | undefined }
-  | { engine: 'codex'; tab?: 'chatgpt' | 'apiKey' | undefined; signOut?: true | undefined }
-  | { engine: 'antigravity'; verify?: true | undefined; signOut?: true | undefined }
+  | ({ engine: 'claude'; tab?: 'apiKey' | undefined; toPlan?: true | undefined } & SignOutFlags)
+  | ({ engine: 'codex'; tab?: 'chatgpt' | 'apiKey' | undefined } & SignOutFlags)
+  | ({ engine: 'antigravity'; verify?: true | undefined } & SignOutFlags)
 
 export interface SignInSlice {
   claudeSignedIn: boolean | null
   claudeCodeInstalled: boolean
   codexFreshLogin: boolean
   codexKeyRejected: boolean
+  claudeRefused: ClaudeRefusal | null
   signIn: SignInTarget | null
+  keySheet: boolean
+  keyStuck: boolean
   checkClaudeSignIn(recheck?: 'read'): Promise<boolean | null>
   markClaudeSignedIn(): void
   markCodexSignedIn(): void
   signOut(engine: 'claude' | 'codex'): Promise<boolean>
   openSignIn(entry: UsageDimValue<'entry'>, target?: SignInTarget): void
   closeSignIn(): void
+  openKeyForm(entry: UsageDimValue<'entry'>): void
+  closeKeySheet(): void
+  dropClaudeKey(): Promise<boolean>
 }
 
 const signedIn = (set: StoreSet, get: StoreGet, email?: string, fresh = false): void => {
   const { claudeSignedIn: was, authError } = get()
   const shown = get().account.claude?.email
-  set((s) => ({ claudeSignedIn: true, authError: null, signIn: s.signIn?.engine === 'claude' ? null : s.signIn }))
+  set((s) => ({
+    claudeSignedIn: true,
+    authError: null,
+    claudeRefused: s.claudeRefused === 'org-ended' ? null : s.claudeRefused,
+    signIn: s.signIn?.engine === 'claude' && !s.signIn.signOut && !s.signIn.toPlan ? null : s.signIn
+  }))
   if (!fresh && was !== false && !authError && !(email && shown && email !== shown)) return
   void get().refreshAccount()
   api
@@ -50,7 +63,10 @@ export const createSignInSlice: Slice<SignInSlice> = (set, get) => ({
   claudeCodeInstalled: false,
   codexFreshLogin: false,
   codexKeyRejected: false,
+  claudeRefused: null,
   signIn: null,
+  keySheet: false,
+  keyStuck: false,
 
   checkClaudeSignIn: (recheck) => {
     inFlight ??= Promise.resolve()
@@ -86,16 +102,36 @@ export const createSignInSlice: Slice<SignInSlice> = (set, get) => ({
   },
   openSignIn: (entry, target = { engine: 'claude' }) => {
     if (!('signOut' in target)) usage.count('signIn.opened', { engine: target.engine, need: signInNeed(get(), target.engine), entry })
-    set({ signIn: target })
+    set({ signIn: target, keyStuck: false })
   },
   closeSignIn: () => {
     set({ signIn: null })
     void get().checkClaudeSignIn()
     void get().loadEngineAuth('read')
+  },
+  openKeyForm: (entry) => {
+    if (claudeSignedOut(get()) && !claudeKeySaved(get())) get().openSignIn(entry, { engine: 'claude', tab: 'apiKey' })
+    else set({ keySheet: true })
+  },
+  closeKeySheet: () => set({ keySheet: false }),
+  dropClaudeKey: async () => {
+    const dropped = await get()
+      .clearProviderKey('claude')
+      .then(() => true)
+      .catch((err: unknown) => {
+        log.warn('dropClaudeKey-failed', { err: String(err) })
+        return false
+      })
+    set({ keyStuck: !dropped })
+    if (dropped) get().closeSignIn()
+    return dropped
   }
 })
 
 const REREAD: ReadonlySet<EngineState | undefined> = new Set(['signed-out', 'rejected', 'unknown'])
+
+const awaitsClaudeSignIn = (s: State): boolean =>
+  s.signIn?.engine === 'claude' ? !s.signIn.signOut : claudeSignedOut(s) && !claudeKeySaved(s)
 
 let unwatch: (() => void) | null = null
 
@@ -104,7 +140,7 @@ export function watchSignIn(get: StoreGet): void {
   void get().checkClaudeSignIn('read')
   void get().loadEngineAuth('read')
   const onFocus = (): void => {
-    if (get().signIn?.engine === 'claude') void get().checkClaudeSignIn()
+    if (awaitsClaudeSignIn(get())) void get().checkClaudeSignIn()
     if (EXTERNAL_ENGINES.some((e) => REREAD.has(get().engineAuth[e]?.state))) void get().loadEngineAuth('read')
     else if (get().engineAuth.codex?.state === 'ready') void get().loadEngineAuth('read', 'codex')
   }

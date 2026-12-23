@@ -4,12 +4,13 @@ import type { ModelId } from '@shared/protocol'
 import { WRAP_UP_TOOL } from '@shared/tool-kind'
 import { CHECK_MERMAID_GUIDANCE, DIAGRAM_GUIDANCE } from '../../prompts/diagram-guidance'
 import { CLAUDE_NESTED_SESSIONS_GUIDANCE, OTHER_SESSIONS_GUIDANCE } from '../../prompts/nested-sessions-guidance'
-import { CLAUDE_CHROME_GUIDANCE } from '../../prompts/browser-guidance'
+import { CLAUDE_CHROME_GUIDANCE, CLAUDE_OWN_BROWSER_GUIDANCE } from '../../prompts/browser-guidance'
 import { CLAUDE_TERMINAL_GUIDANCE } from '../../prompts/terminal-guidance'
 import { CLAUDE_FILE_EDIT_GUIDANCE } from '../../prompts/file-edit-guidance'
 import { NEXT_STEP_GUIDANCE } from '../../prompts/next-step-guidance'
 import { CLAUDE_PLAN_GUIDANCE } from '../../prompts/plan-guidance'
-import { BROWSER_SERVER, COMPUTER_SERVER, DIAGRAM_SERVER, MESSAGE_BUS_SERVER, TERMINAL_SERVER } from '../../app-mcp-names'
+import { CLAUDE_BOARD_GUIDANCE } from '../../prompts/board-guidance'
+import { BOARD_SERVER, BROWSER_SERVER, CHROME_EXT_SERVER, COMPUTER_SERVER, DIAGRAM_SERVER, MESSAGE_BUS_SERVER, TERMINAL_SERVER } from '../../app-mcp-names'
 import { resolveClaudeBinary } from '../env'
 import type { createMessageBus } from '../message-bus'
 
@@ -34,6 +35,8 @@ export interface CachePrefixInputs {
   browser?: McpSdkServerConfigWithInstance | undefined
   terminal?: McpSdkServerConfigWithInstance | undefined
   computer?: McpSdkServerConfigWithInstance | undefined
+  chromeExt?: McpSdkServerConfigWithInstance | undefined
+  board?: McpSdkServerConfigWithInstance | undefined
   disallowedTools?: string[] | undefined
   skills?: string[] | undefined
   chrome?: boolean | undefined
@@ -59,7 +62,9 @@ function promptAppend(inputs: CachePrefixInputs): string {
     APP_PROMPT_APPEND,
     CLAUDE_PLAN_GUIDANCE,
     ...(inputs.nextStepsOff ? [] : [NEXT_STEP_GUIDANCE]),
-    ...(inputs.chrome ? [CLAUDE_CHROME_GUIDANCE] : [])
+    ...(inputs.chrome ? [CLAUDE_CHROME_GUIDANCE] : []),
+    ...(inputs.chromeExt ? [CLAUDE_OWN_BROWSER_GUIDANCE] : []),
+    ...(inputs.board ? [CLAUDE_BOARD_GUIDANCE] : [])
   ].join('\n\n')
 }
 
@@ -78,7 +83,9 @@ export function cachePrefixOptions(inputs: CachePrefixInputs): CachePrefixOption
       ...(inputs.diagram ? { [DIAGRAM_SERVER]: inputs.diagram } : {}),
       ...(inputs.browser ? { [BROWSER_SERVER]: inputs.browser } : {}),
       ...(inputs.terminal ? { [TERMINAL_SERVER]: inputs.terminal } : {}),
-      ...(inputs.computer ? { [COMPUTER_SERVER]: inputs.computer } : {})
+      ...(inputs.computer ? { [COMPUTER_SERVER]: inputs.computer } : {}),
+      ...(inputs.chromeExt ? { [CHROME_EXT_SERVER]: inputs.chromeExt } : {}),
+      ...(inputs.board ? { [BOARD_SERVER]: inputs.board } : {})
     },
     pathToClaudeCodeExecutable: resolveClaudeBinary(),
     tools: SESSION_TOOLS,

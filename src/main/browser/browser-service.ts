@@ -6,7 +6,7 @@ import {
   type BrowserNavTarget,
   type BrowserOpenResult,
   type BrowserPage,
-  type BrowserViewportPreset,
+  type BrowserSizeChoice,
   type BrowserZoomStep,
   type SessionStatus
 } from '@shared/protocol'
@@ -182,8 +182,8 @@ export class BrowserService implements BrowserPort, GuestOwner {
     this.agent.takeOver(pageId)
   }
 
-  public setViewport(pageId: string, preset: BrowserViewportPreset | null): void {
-    this.sizes.user(pageId, preset)
+  public setViewport(pageId: string, size: BrowserSizeChoice): void {
+    this.sizes.user(pageId, size)
   }
 
   public zoom(pageId: string, step: BrowserZoomStep): void {
@@ -212,9 +212,9 @@ export class BrowserService implements BrowserPort, GuestOwner {
     return this.agent.turnOf(sessionId)
   }
 
-  public async setKeepCookies(projectPath: string, on: boolean): Promise<void> {
-    await this.jars.setKeepCookies(projectPath, on)
-    if (!on) this.menu.unkept(projectPath)
+  public async setKeepCookies(projectPaths: string[], on: boolean, save: () => void): Promise<void> {
+    await this.jars.setKeepCookies(projectPaths, on, save)
+    if (!on) for (const path of projectPaths) this.menu.unkept(path)
   }
 
   public async clearData(projectPath: string): Promise<void> {

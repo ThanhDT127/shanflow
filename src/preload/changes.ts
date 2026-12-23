@@ -37,7 +37,6 @@ export const changesBridge: ChangesApi & VcsApi & ReviewApi & TimeMachineApi = {
   trackFiles: command('trackFiles'),
   ignoreFiles: command('ignoreFiles'),
   commitChanges: command('commitChanges'),
-  commitPicks: command('commitPicks'),
   pushBranch: command('pushBranch'),
   runPushFix: command('runPushFix'),
   createPr: command('createPr'),
@@ -47,6 +46,7 @@ export const changesBridge: ChangesApi & VcsApi & ReviewApi & TimeMachineApi = {
   enterTimeMachine: command('enterTimeMachine'),
   leaveTimeMachine: command('leaveTimeMachine'),
   readTimelinePointDiff: command('readTimelinePointDiff'),
+  readTimelineFile: command('readTimelineFile'),
   requestPointGloss: command('requestPointGloss'),
   onTimeline: listen<TimelinePush>(CHANNELS.timeline)
 }

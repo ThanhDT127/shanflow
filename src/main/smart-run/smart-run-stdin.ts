@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { AgentEvent, ModelId, SmartRunAnswerOption } from '@shared/protocol'
+import type { AgentEvent, SmartRunAnswerOption } from '@shared/protocol'
+import type { HelperRun } from '../ports/provider-port'
 import type { SmartRunAssist } from './advisor'
 import type { LiveRun } from './smart-run-types'
 import { openReply } from './smart-run-reply'
@@ -21,8 +22,8 @@ export interface SmartRunStdinHost {
   snapshot: (projectId: string) => void
   isCurrent: (runId: string, entry: LiveRun) => boolean
   recordRelayedAnswer: (entry: LiveRun, text: string) => void
-  helperModel: () => ModelId
-  proposeAnswers: (model: ModelId, prompt: string, outputTail: string) => Promise<SmartRunAssist | null>
+  helperRun: () => HelperRun | null
+  proposeAnswers: (run: HelperRun | null, prompt: string, outputTail: string) => Promise<SmartRunAssist | null>
 }
 
 export class SmartRunStdin {
@@ -72,7 +73,7 @@ export class SmartRunStdin {
     const assist =
       memoed ??
       (await this.host
-        .proposeAnswers(this.host.helperModel(), prompt, entry.tail.slice(-PROMPT_TAIL_CAP))
+        .proposeAnswers(this.host.helperRun(), prompt, entry.tail.slice(-PROMPT_TAIL_CAP))
         .catch(() => null))
     if (!this.host.isCurrent(runId, entry) || entry.awaitingPrompt !== prompt) return
     if (assist && !memoed) {

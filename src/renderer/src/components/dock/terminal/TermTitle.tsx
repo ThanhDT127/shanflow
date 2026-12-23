@@ -8,23 +8,25 @@ import { useT } from '../../../i18n'
 
 export function TermTitle({ info, onRename }: { info: TerminalInfo; onRename: (name: string) => void }): React.JSX.Element {
   const t = useT()
-  const { exit } = info
-  const crashed = exit != null && exit.code != null && exit.code !== 0
   return (
-    <>
-      <RenameableName
-        name={info.name}
-        editTitle={t('files.terminal.rename')}
-        onCommit={onRename}
-        after={<WorktreeTag name={info.worktree} bare={info.worktree === info.name} />}
-      />
-      {exit && (
-        <span className="td-out">
-          <span className={`exit-tag${crashed ? ' crash' : ''}`}>
-            <Facts text={exitTitle(exit.code)} />
-          </span>
-        </span>
-      )}
-    </>
+    <RenameableName
+      name={info.name}
+      editTitle={t('files.terminal.rename')}
+      onCommit={onRename}
+      after={<WorktreeTag name={info.worktree} bare={info.worktree === info.name} />}
+    />
+  )
+}
+
+export function TermOutcome({ info }: { info: TerminalInfo }): React.JSX.Element | null {
+  const { exit } = info
+  if (!exit) return null
+  const crashed = exit.code != null && exit.code !== 0
+  return (
+    <span className="td-out">
+      <span className={`exit-tag${crashed ? ' crash' : ''}`}>
+        <Facts text={exitTitle(exit.code)} />
+      </span>
+    </span>
   )
 }

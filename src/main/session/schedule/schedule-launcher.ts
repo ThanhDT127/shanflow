@@ -18,6 +18,7 @@ import type {
 import { ownsWorktree } from '@shared/protocol'
 import { capsOf, isExternalEngine, modelEngine, planAllowed, sessionEngine } from '@shared/engines'
 import { engineDefaults } from '@shared/options'
+import { childrenOf } from '@shared/nesting'
 import { parseProviderModel } from '@shared/providers'
 import { externalEngine, externalEngines, type Ports, type ProjectDefaults, type RepeatSessionInfo, type RepeatSessionState, type RunSession, type ScheduleLauncher } from '../../ports'
 import { buildRepeatFrame, buildRunFrame, scheduledNest, sendsUnframed } from '../../transcript'
@@ -38,7 +39,7 @@ const ENGINE_MISSING: ReadonlySet<EngineState> = new Set(['missing', 'unsupporte
 export interface ScheduleLauncherDeps {
   ports: Pick<Ports, 'sessionStore' | 'projectStore' | 'settings' | 'codexEngine' | 'antigravityEngine' | 'usage'>
   lifecycle: Pick<SessionLifecycle, 'createSession' | 'deleteSession' | 'archiveSession'>
-  engine: Pick<TurnEngine, 'runTurn' | 'sendPrompt' | 'isRunning'>
+  engine: Pick<TurnEngine, 'runTurn' | 'sendPrompt' | 'isRunning' | 'parkedRun'>
   config: Pick<TurnConfigResolver, 'effectiveOptions'>
   worktrees: Pick<WorktreeCoordinator, 'setup' | 'factsFor'>
   unattended: Pick<UnattendedSessions, 'mark'>
@@ -69,17 +70,21 @@ export class SessionScheduleLauncher implements ScheduleLauncher {
     return this.deps.engine.isRunning(sessionId)
   }
 
+  public sessionBusy(sessionId: string): boolean {
+    return this.turnRunning(sessionId) || this.deps.queued().includes(sessionId)
+  }
+
   public sessionState(sessionId: string): RepeatSessionState {
     const session = this.deps.ports.sessionStore.getSession(sessionId)
     if (!session) return 'gone'
     if (session.archived) return 'archived'
     if (this.deps.config.effectiveOptions(session).permissionMode === 'bypass') return 'bypass'
-    return this.turnRunning(sessionId) || this.deps.queued().includes(sessionId) ? 'busy' : 'idle'
+    return this.sessionBusy(sessionId) ? 'busy' : 'idle'
   }
 
   public async launchTask(task: ScheduledTask, run: ScheduledRun): Promise<SessionId> {
     const isolation = await this.isolationFor(task)
-    const setup = { engine: task.engine ?? 'claude', options: taskOptions(task) }
+    const setup = { engine: task.engine ?? 'claude', options: { ...taskOptions(task), ...this.lastBrowser(task.id) } }
     const session = await this.deps.lifecycle.createSession(task.projectId, task.name, isolation, setup)
     const kept = task.target.kind === 'kept-session'
     if (!kept) session.scheduledRun = { taskId: task.id, runId: run.id }
@@ -124,12 +129,27 @@ export class SessionScheduleLauncher implements ScheduleLauncher {
     )
   }
 
+  private lastBrowser(taskId: string): Pick<OptionOverrides, 'browserProfile'> {
+    const runs = this.deps.ports.sessionStore.listAllSessions().filter((s) => s.scheduledRun?.taskId === taskId)
+    const latest = runs.filter((s) => s.options?.browserProfile).sort((a, b) => b.createdAt - a.createdAt)[0]
+    return latest ? { browserProfile: latest.options?.browserProfile } : {}
+  }
+
   public runSessions(taskId: string): RunSession[] {
     return this.deps.ports.sessionStore.listAllSessions().flatMap((s) => {
       const run = s.scheduledRun
       if (run?.taskId !== taskId) return []
-      return [{ id: s.id, runId: run.runId, createdAt: s.createdAt, archived: s.archived, continued: !!run.continued }]
+      return [{ id: s.id, runId: run.runId, createdAt: s.createdAt, archived: s.archived, continued: !!run.continued, nestedBusy: this.nestedOf(s.id).some((c) => this.atWork(c)) }]
     })
+  }
+
+  private nestedOf(sessionId: string): Session[] {
+    return childrenOf(this.deps.ports.sessionStore.listAllSessions(), sessionId)
+  }
+
+  private atWork(s: Session): boolean {
+    const background = this.deps.engine.parkedRun(s.id)?.backgroundTaskCount?.() ?? 0
+    return !s.archived && (s.status.startsWith('awaiting') || background > 0 || this.sessionBusy(s.id))
   }
 
   public note(sessionId: string, note: ScheduleNote): void {
@@ -181,7 +201,7 @@ export class SessionScheduleLauncher implements ScheduleLauncher {
   private modelListed(model: string): boolean {
     const engine = modelEngine(model)
     if (isExternalEngine(engine)) return this.engineListed(engine, model)
-    if (parseProviderModel(model).provider) return true
+    if (parseProviderModel(model).provider) return false
     return this.deps.modelSupported?.(model) ?? true
   }
 
@@ -196,13 +216,18 @@ export class SessionScheduleLauncher implements ScheduleLauncher {
   }
 
   private async cleanOwnWorktree(session: Session): Promise<boolean> {
-    if (!session.worktree || !ownsWorktree(session)) return false
+    if (!session.worktree || !ownsWorktree(session) || this.sharesWorktree(session) || this.nestedOf(session.id).length) return false
     try {
       const f = await this.deps.worktrees.factsFor(session.worktree)
       return f.uncommittedFiles === 0 && f.untrackedFiles === 0 && f.branchOnlyCommits === 0
     } catch {
       return false
     }
+  }
+
+  private sharesWorktree(session: Session): boolean {
+    const others = this.deps.ports.sessionStore.listAllSessions().filter((s) => s.id !== session.id && ownsWorktree(s))
+    return others.some((s) => s.worktree?.path === session.worktree?.path)
   }
 
   private async lastReply(sessionId: string): Promise<string | undefined> {

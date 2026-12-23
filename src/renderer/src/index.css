@@ -26,12 +26,18 @@
 @import './styles/fold.css';
 @import './styles/workflow-monitor.css';
 @import './styles/composer.css';
+@import './styles/dictation.css';
 @import './styles/changes.css';
 @import './styles/details-panel.css';
+@import './styles/requests.css';
 @import './styles/dock.css';
 @import './styles/asides.css';
 @import './styles/home.css';
 @import './styles/settings.css';
+@import './styles/settings-ext.css';
+@import './styles/settings-perm.css';
+@import './styles/settings-phone.css';
+@import './styles/settings-pgen.css';
 @import './styles/mcp.css';
 @import './styles/mcp-list.css';
 @import './styles/plugins.css';
@@ -62,6 +68,7 @@
 @import './styles/review.css';
 @import './styles/browser.css';
 @import './styles/browser-menu.css';
+@import './styles/browser-size.css';
 @import './styles/browser-suggest.css';
 @import './styles/browser-annotate.css';
 @import './styles/browser-window.css';
@@ -69,3 +76,8 @@
 @import './styles/turn-notices.css';
 @import './styles/code-review.css';
 @import './styles/code-review-changes.css';
+@import './styles/board.css';
+@import './styles/board-item.css';
+@import './styles/board-settings.css';
+@import './styles/board-picker.css';
+@import './styles/board-thread.css';

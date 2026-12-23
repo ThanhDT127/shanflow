@@ -3,13 +3,17 @@ import { join } from 'node:path'
 import type { BrowserHistoryEntry } from '@shared/protocol'
 import { atomicWriteSync, loadJsonFileSync } from '../platform/atomic-write'
 import type { BrowserHistoryRows } from '../ports'
+import { logger } from '../platform/logger'
 
 const WRITE_MS = 500
+const RETRY_MS = 30_000
+const blog = logger('browser-history')
 
 export class BrowserHistoryStore implements BrowserHistoryRows {
   private readonly path: string
   private data: Record<string, BrowserHistoryEntry[]> | null = null
   private timer: ReturnType<typeof setTimeout> | null = null
+  private failing = false
 
   public constructor(dir: string) {
     this.path = join(dir, 'browser-history.json')
@@ -39,11 +43,19 @@ export class BrowserHistoryStore implements BrowserHistoryRows {
     return this.data
   }
 
-  private writeSoon(): void {
+  private writeSoon(delay = WRITE_MS): ReturnType<typeof setTimeout> {
     if (this.timer) clearTimeout(this.timer)
     this.timer = setTimeout(() => {
       this.timer = null
-      atomicWriteSync(this.path, JSON.stringify(this.data))
-    }, WRITE_MS)
+      try {
+        atomicWriteSync(this.path, JSON.stringify(this.data))
+        this.failing = false
+      } catch (err) {
+        if (!this.failing) blog.error('browser history not saved; retrying', err)
+        this.failing = true
+        this.writeSoon(RETRY_MS).unref?.()
+      }
+    }, delay)
+    return this.timer
   }
 }

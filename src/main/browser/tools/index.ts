@@ -11,6 +11,7 @@ import type {
   BrowserTurn
 } from '../../ports'
 import { BROWSER_SERVER } from '../../app-mcp-names'
+import { opensSites } from '../site-access'
 import { BrowserToolError, browserError } from '../errors'
 import { computer } from './computer-tool'
 import type { BrowserToolDeps, BrowserToolSpec, ToolOutput } from './context'
@@ -84,7 +85,7 @@ async function callTool(port: BrowserPort, deps: BrowserToolDeps, call: ToolCall
     reply = { text: failure.message, error: failure.errorClass }
   }
   const text = [reply.text, ...port.agent.notes(call.origin)].filter(Boolean).join('\n')
-  return { ...reply, text: withFooter(text, tabContext(port.agent.pages(call.origin))) }
+  return { ...reply, text: withFooter(text, tabContext(port.agent.pages(call.origin, deps.modeOf(call.origin) === 'bypass'))) }
 }
 
 async function runTool(port: BrowserPort, deps: BrowserToolDeps, call: ToolCall): Promise<ToolOutput> {
@@ -112,6 +113,7 @@ function contextOf(
     engine: deps.engineOf(call.origin),
     signal,
     bypass: mode === 'bypass',
+    opensSites: opensSites(mode),
     askSite: (site, op) => deps.askSite(call.origin, { ...site, tool: call.tool }, AbortSignal.any([signal, op])),
     askScript: (script, op) => deps.askScript(call.origin, script, AbortSignal.any([signal, op])),
     askUpload: async (upload, op) =>

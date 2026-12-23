@@ -9,16 +9,11 @@ import { trace } from '../lib/trace'
 import { EFFORT_OPTIONS } from './options'
 import { SetGroup, SettingRow } from './controls'
 import { withCurrent } from './engine-controls'
-import { useCodexRoster } from './useCodexRoster'
-import { PluginsRow } from './PluginsRow'
 import { EngineCompactGroup } from './EngineCompactRow'
-import { FactDot, Facts } from '../lib/FactDot'
+import { FactDot } from '../lib/FactDot'
 import { Select } from '../controls'
 
-const api = window.api
 const log = trace('settings')
-
-
 
 function NewSessionRows() {
   const codexModel = useStore((s) => s.codexModel)
@@ -59,38 +54,6 @@ function NewSessionRows() {
   )
 }
 
-const rosterLine = (none: string, names: string[] | null): string => (names ? names.join(' · ') || none : '')
-
-function ToolsGroup({ project, active }: { project?: Project | undefined; active: boolean }) {
-  const roster = useCodexRoster(project?.id, active)
-  const names = roster && roster.filter((s) => s.source !== 'project').map((s) => s.name)
-  const t = useT()
-  return (
-    <SetGroup label={t('settings.tab.tools')}>
-      <div className="set-row cfg-row">
-        <div className="info">
-          <span className="lbl-row">
-            <b>{t('settings.plugins.detail.mcpServers')}</b>
-          </span>
-          <span>
-            <Facts text={rosterLine(t('settings.skills.focus.none'), names)} />
-          </span>
-        </div>
-        <div className="ctl">
-          <button
-            type="button"
-            className="reset-link"
-            onClick={() => void api.openCodexConfig()}
-          >
-            ~/.codex/config.toml ↗
-          </button>
-        </div>
-      </div>
-      <PluginsRow engine="codex" projectId={project?.id} active={active} />
-    </SetGroup>
-  )
-}
-
 function PrivacyGroup() {
   const t = useT()
   return (
@@ -108,12 +71,11 @@ function PrivacyGroup() {
   )
 }
 
-export function CodexDefaults({ project, active }: { project?: Project | undefined; active: boolean }) {
+export function CodexDefaults(_: { project?: Project | undefined; active: boolean }) {
   return (
     <>
       <NewSessionRows />
       <EngineCompactGroup engine="codex" />
-      <ToolsGroup project={project} active={active} />
       <PrivacyGroup />
     </>
   )

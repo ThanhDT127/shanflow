@@ -7,12 +7,14 @@ export function RenameableName({
   name,
   editTitle,
   onCommit,
-  after
+  after,
+  tail
 }: {
   name: string
   editTitle: string
   onCommit: (name: string) => void
   after?: React.ReactNode
+  tail?: React.ReactNode
 }): React.JSX.Element {
   const [draft, setDraft] = useState<string | null>(null)
 
@@ -42,6 +44,7 @@ export function RenameableName({
       <span
         className="pname"
         data-tip={name}
+        data-tip-cut=""
         onDoubleClick={(e) => {
           e.stopPropagation()
           setDraft(name)
@@ -61,6 +64,7 @@ export function RenameableName({
       >
         <Edit sw={1.6} />
       </button>
+      {tail}
     </span>
   )
 }

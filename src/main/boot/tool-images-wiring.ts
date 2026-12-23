@@ -2,12 +2,20 @@
 import { app } from 'electron'
 import { join } from 'path'
 import { readImageData } from '../allowed-root'
+import { ExtensionBrowserNames } from '../browser/chrome/browser-names'
 import { ToolImages } from '../history/tool-images'
+import type { Ports } from '../ports'
 import { imageThumbnail } from '../platform/image-thumbnail'
 import { shapeEvents } from '../windows/main-window'
 
-export function wireImages(): { readImageData: typeof readImageData; toolImages: ToolImages } {
-  return { readImageData, toolImages: wireToolImages() }
+export function wireImages(ports: Pick<Ports, 'chromeExtension' | 'projectStore' | 'sessionStore'>): {
+  readImageData: typeof readImageData
+  toolImages: ToolImages
+  extBrowsers: ExtensionBrowserNames
+} {
+  const extBrowsers = new ExtensionBrowserNames(ports.chromeExtension, ports.sessionStore, ports.projectStore)
+  shapeEvents((e) => extBrowsers.event(e))
+  return { readImageData, toolImages: wireToolImages(), extBrowsers }
 }
 
 function wireToolImages(): ToolImages {

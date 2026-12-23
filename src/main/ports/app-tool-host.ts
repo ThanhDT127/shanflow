@@ -2,6 +2,7 @@
 import type { ZodRawShape } from 'zod'
 
 export interface AppToolDef {
+  waitsOnUser?: true
   name: string
   description: string
   shape: ZodRawShape
@@ -29,6 +30,7 @@ export interface AppToolServer {
   name: string
   tools: readonly AppToolDef[]
   refusals?: AppToolRefusals
+  waitsOnUser?(originSessionId: string): boolean
   call(
     originSessionId: string,
     tool: string,

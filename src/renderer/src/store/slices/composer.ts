@@ -4,6 +4,7 @@ import type { ComposerBlock, ComposerDoc, DocSeg, Forecast, SkillInfo, State } f
 import { joinDocs, textDoc } from '../composer-doc'
 import { fromPalette } from '../skills'
 import type { EventHandlers, Slice } from './kit'
+import { createDictationSlice, type DictationSlice } from './dictation'
 
 const api = window.api
 
@@ -52,7 +53,8 @@ export interface ComposerSlice {
   openContextPanel(): void
 }
 
-export const createComposerSlice: Slice<ComposerSlice> = (set, get) => ({
+export const createComposerSlice: Slice<ComposerSlice & DictationSlice> = (set, get, store) => ({
+  ...createDictationSlice(set, get, store),
   drafts: {},
   imageDrafts: {},
   fileDrafts: {},
@@ -142,8 +144,8 @@ export const createComposerSlice: Slice<ComposerSlice> = (set, get) => ({
   },
 
   async loadSkills(projectId) {
-    const sid = get().sessions.find((s) => s.projectId === projectId)?.id
-    const items = sid ? await api.listPalette(sid).catch(() => []) : []
+    const items = await api.listProjectPalette(projectId).catch(() => null)
+    if (!items) return
     set((s) => ({ skills: { ...s.skills, [projectId]: fromPalette(items) } }))
   },
 

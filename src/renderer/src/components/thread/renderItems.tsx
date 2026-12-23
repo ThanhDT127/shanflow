@@ -13,7 +13,7 @@ import { Elicitation } from './gates/Elicitation'
 import { Denial } from './gates/Denial'
 import { SentRow, SendReceipt, BlockedCard } from './gates/Messaging'
 import { Disambiguation } from './gates/SessionPick'
-import { isSessionSend, isSessionStart } from '@shared/tool-kind'
+import { isBoardTool, isSessionSend, isSessionStart } from '@shared/tool-kind'
 import { SendConfirm } from './gates/SendConfirm'
 import { StartCard } from './gates/StartCard'
 import { StartRecords } from './gates/StartRecords'
@@ -31,21 +31,23 @@ import { isRunCard } from '../../tasks/task-transcript'
 import { isTaskLive } from '../../tasks/task-status'
 import { findTask, planFor } from '../../tasks/task-fold'
 import { assertNever } from '../lib/assertNever'
+import { COMPACTING } from './hooks/useCompactionLine'
 import { useCoveredBySwap } from './hooks/useThinkingDeparture'
 import { BgTaskCard } from './actions/BgTaskCard'
 import { WakeRows } from './actions/WakeRow'
 import { WorkflowCard } from '../agents/WorkflowCard'
 import { runGate } from '../../tasks/gate'
 import { workflowLaunchError } from '../../tasks/workflow-anchor'
-import { type ActionItem, type StretchEnd, coalesceThinking, toUnits, topLevel } from './units'
+import { type ActionItem, type StretchEnd, type Tucked, coalesceThinking, toUnits, topLevel } from './units'
 import { seamForAction } from './actions/seam'
 import { MarkdownText } from './MarkdownText'
 import { NoticeRow } from './NoticeRow'
-import { CompactionDivider } from './turn/CompactionDivider'
+import { CompactionDivider, LiveCompactionDivider } from './turn/CompactionDivider'
 import { useThreadSession } from './thread-engine'
 import { CodeReviewUpdate } from './review/CodeReviewUpdate'
 import { isReviewUpdate } from './review/code-reviews'
 import { useT } from '../../i18n'
+import { BoardToolRow } from './board/BoardToolRow'
 
 type SilentItem = Extract<ThreadItem, { role: 'user' | 'note' | 'scope' | 'rewound' | 'wake' | 'nestRecord' | 'carried' }>
 const SILENT_ROLES: ReadonlySet<ThreadItem['role']> = new Set(['user', 'note', 'scope', 'rewound', 'wake', 'nestRecord', 'carried'])
@@ -54,7 +56,13 @@ const isSilent = (it: ThreadItem): it is SilentItem => SILENT_ROLES.has(it.role)
 function actionRow(item: ActionItem): ReactElement {
   if (isReviewUpdate(item)) return <CodeReviewUpdate item={item} />
   if (isSessionStart(item.card.tool)) return <StartRecords item={item} />
+  if (isBoardTool(item.card.tool)) return <BoardToolRow item={item} />
   return isSessionSend(item.card.tool) ? <SendReceipt item={item} /> : <ActionRow item={item} />
+}
+
+function CompactionLine({ item, forkBefore }: { item: Extract<ThreadItem, { role: 'assistant' }>; forkBefore: string | null | undefined }) {
+  if (item === COMPACTING) return <LiveCompactionDivider />
+  return <CompactionDivider compact={item.compact} text={item.text} forkBefore={forkBefore} />
 }
 
 const AssistItem = memo(function AssistItem({
@@ -71,7 +79,7 @@ const AssistItem = memo(function AssistItem({
   switch (item.role) {
     case 'assistant':
       return item.compact ? (
-        <CompactionDivider compact={item.compact} text={item.text} forkBefore={forkBefore} />
+        <CompactionLine item={item} forkBefore={forkBefore} />
       ) : (
         <MarkdownText text={item.text} streaming={streaming} hold={covered} revealKey={item.id} />
       )
@@ -82,7 +90,7 @@ const AssistItem = memo(function AssistItem({
     case 'planRecord':
       return <PlanDecision item={item} />
     case 'thinking':
-      return <ThinkingRow item={item} live={streaming} />
+      return <ThinkingRow item={item} />
     case 'action':
       return actionRow(item)
     case 'sent':
@@ -130,16 +138,18 @@ export function renderItems(
     streaming,
     lineFork,
     lineForkBefore,
-    end
+    end,
+    tucked
   }: {
     onDrillIn?: ((taskId: string) => void) | undefined
     streaming?: boolean | undefined
     end?: StretchEnd | undefined
+    tucked?: Tucked | undefined
     lineFork?: string | undefined
     lineForkBefore?: string | null | undefined
   } = {}
 ) {
-  const units = toUnits(topLevel(coalesceThinking(items)), end)
+  const units = toUnits(topLevel(coalesceThinking(items)), end, tucked)
 
   return units.map((u, j) => {
     if (u.kind === 'group')

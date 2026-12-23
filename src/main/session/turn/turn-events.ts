@@ -40,9 +40,10 @@ export interface TurnEventMap {
   gateCancelled: [sessionId: string, requestId: string]
   permissionOpened: [sessionId: string, request: PermissionRequest]
   sessionStatus: [sessionId: string, status: SessionStatus]
-  userPrompted: [sessionId: string]
+  userPrompted: [sessionId: string, auto?: true]
   turnEnded: [sessionId: string, facts: TurnFacts, finish: TurnFinish]
   parkedReplyEnded: [sessionId: string]
+  backgroundAgentsEnded: [sessionId: string]
   stopRequested: [sessionId: string]
   runDetached: [sessionId: string]
   stopHoldChanged: [sessionId: string]
@@ -66,6 +67,7 @@ export class TurnEvents {
     userPrompted: [],
     turnEnded: [],
     parkedReplyEnded: [],
+    backgroundAgentsEnded: [],
     stopRequested: [],
     runDetached: [],
     stopHoldChanged: [],

@@ -406,7 +406,6 @@
   height: 12px;
   stroke-width: 2.25;
 }
-.bw-find input:focus-visible {
-  border-radius: var(--r-1);
-  box-shadow: var(--ring-input);
+.bw-find:focus-within {
+  border-color: var(--focus-line);
 }

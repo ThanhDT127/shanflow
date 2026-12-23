@@ -23,7 +23,7 @@ export interface TurnFacts {
   runs: readonly string[]
 }
 
-export type ScheduleErrorCode = 'invalid' | 'not-found' | 'bypass-session'
+export type ScheduleErrorCode = 'invalid' | 'not-found'
 
 export class ScheduleError extends Error {
   public constructor(

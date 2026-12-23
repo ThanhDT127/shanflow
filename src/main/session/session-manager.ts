@@ -1,23 +1,25 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type {
-  AgentEngine, AgentEvent, MoveToWorktreeResult, OptionOverrides, QuitFacts, RewindFilesPreview, RewindResult,
-  Session, SessionOptions, SessionSetup, IsolationSetup, WorktreeCloseAction
+  AgentEngine, AgentEvent, MoveToWorktreeResult, OptionOverrides, PermissionMode, QuitFacts, RewindFilesPreview, RewindResult,
+  Session, SessionOptions, SessionSetup, SessionStatus, IsolationSetup
 } from '@shared/protocol'
 import { GateRegistry } from './gates/gate-registry'
 import { PlanDecisionCoordinator } from './plan/plan-decision-coordinator'
 import { MessageHub } from './messaging/messaging-delivery'
 import { McpCoordinator } from './mcp-coordinator'
 import { TurnConfigResolver } from './turn/turn-config'
+import { applySessionMode } from './session-mode'
 import { AsideCoordinator } from './aside-coordinator'
 import { TimelineCoordinator, type TimelinePushBody } from './timeline-coordinator'
 import { RewindFilesCoordinator } from './rewind-files-coordinator'
 import { WorktreeCoordinator } from './worktree-coordinator'
 import { WorktreeMove } from './worktree-move'
 import type { RemoteSyncCoordinator } from './remote-sync/remote-sync-coordinator'
+import { sessionEngine } from '@shared/codex'
 import { remoteOpenFacts, RemoteSyncRouter } from './remote-sync/remote-sync-router'
 import { ForeignTurnAttach } from './turn/foreign-turn'
 import type { WarmParkManager } from './warm/warm-park'
-import { externalEngines, type Ports } from '../ports'
+import { externalEngine, externalEngines, type HelperRun, type Ports } from '../ports'
 import type { SessionWatcher } from './session-watcher'
 import type { TurnEngine } from './turn/turn-engine'
 import type { ProjectAdmin } from './project-admin'
@@ -25,15 +27,22 @@ import type { VcsFacade } from './vcs-facade'
 import type { PlanUsageReader } from './plan/plan-usage-reader'
 import type { SessionReads } from './session-reads'
 import type { SessionLifecycle } from './session-lifecycle'
+import { SessionRemoval } from './session-removal'
 import type { Lineage } from './lineage/lineage-wiring'
 import type { ComposerReads } from './composer-reads'
 import type { AppSkillReads } from './app-skill-reads'
 import type { PluginCoordinator } from './plugin-coordinator'
+import { HooksCoordinator } from './hooks-coordinator'
 import type { StatusAuthority } from './status/status-authority'
 import { buildSessionCollaborators } from './session-collaborators'
+import type { LimitContinue } from './plan/limit-continue'
+import { followClaudeLogin } from './claude-login'
 import { SessionSweepRegistry } from './session-sweep'
 import { SessionScheduleLauncher } from './schedule/schedule-launcher'
 import { ScheduleCoreRef, type ScheduleSessionCore } from './schedule/schedule-core'
+import type { BoardReviewEnded } from '@shared/board/board-rules'
+import { BoardCoreRef, type BoardCore } from './board/board-core'
+import { answerBoardReview } from './board/board-review-answer'
 import type { ScheduleLauncher } from '../ports'
 
 export { PREWARM_DEBOUNCE_MS, WARM_FLOOR } from './turn/turn-engine'
@@ -60,12 +69,16 @@ export class SessionManager {
   public readonly vcs: VcsFacade
   public readonly projectAdmin: ProjectAdmin
   private readonly lifecycle: SessionLifecycle
+  private readonly removal: SessionRemoval
   private readonly lineage: Lineage
   public readonly composerReads: ComposerReads
   public readonly appSkills: AppSkillReads
   public readonly plugins: PluginCoordinator
+  public readonly hooks: HooksCoordinator
+  private readonly limitContinue: LimitContinue
   private readonly sweeps = new SessionSweepRegistry()
   private readonly scheduleCore = new ScheduleCoreRef()
+  private readonly boardCore = new BoardCoreRef()
 
   public constructor(
     private emit: (event: AgentEvent) => void,
@@ -80,7 +93,8 @@ export class SessionManager {
       onReviewSignal,
       onTimelinePush,
       sweepSessionState: (id) => this.sweepSessionState(id),
-      scheduleCore: this.scheduleCore
+      scheduleCore: this.scheduleCore,
+      boardCore: this.boardCore
     })
     this.engine = c.engine
     this.statusAuthority = c.statusAuthority
@@ -104,10 +118,14 @@ export class SessionManager {
     this.vcs = c.vcs
     this.projectAdmin = c.projectAdmin
     this.lifecycle = c.lifecycle
+    this.removal = new SessionRemoval(ports, { ...c, emit })
     this.lineage = c.lineage
     this.composerReads = c.composerReads
     this.appSkills = c.appSkills
     this.plugins = c.plugins
+    this.hooks = new HooksCoordinator(ports)
+    this.limitContinue = c.limitContinue
+    followClaudeLogin(ports, { ...c, scheduleCore: this.scheduleCore })
     this.registerSweeps()
     for (const project of ports.projectStore.listProjects()) {
       void this.worktrees.reconcile(project).catch(() => {})
@@ -122,7 +140,7 @@ export class SessionManager {
 
   public quitFacts(): QuitFacts {
     return {
-      running: this.engine.runCount(),
+      running: this.engine.runCount() + this.engine.backgroundAgents() + this.engine.crossAgents.running + this.engine.workflows.running,
       queued: this.messages.pendingCount(),
       large: this.engine.largeParkedSessionCount()
     }
@@ -148,11 +166,20 @@ export class SessionManager {
     this.scheduleCore.current = core
   }
 
+  public connectBoard(core: BoardCore): void {
+    this.boardCore.current = core
+  }
+
+  public boardReviewEnded(_projectId: string, ended: BoardReviewEnded): string | undefined {
+    return answerBoardReview({ messages: this.messages, ports: this.ports }, ended)
+  }
+
   public dispose(): void {
     this.remoteSync.disposeAll()
     this.dropForeignTurns()
     this.dropAgyForeign()
     this.asides.dispose()
+    this.limitContinue.dispose()
     this.engine.dispose()
     this.watcher.stop()
     this.projectAdmin.unwatchExternal()
@@ -172,6 +199,7 @@ export class SessionManager {
   }
 
   public listSessions(): Session[] { return this.lifecycle.listSessions() }
+  public liveStatus(sessionId: string): SessionStatus | undefined { return this.statusAuthority.current(sessionId) }
   public createSession(projectId: string, title?: string, isolation?: IsolationSetup, setup?: SessionSetup): Promise<Session> { return this.lifecycle.createSession(projectId, title, isolation, setup) }
   public resumeSession(sessionId: string): Session { return this.lifecycle.resumeSession(sessionId) }
   public forkSession(sessionId: string, promptCheckpointUuid?: string, engine?: AgentEngine): Promise<Session> { return this.lifecycle.forkSession(sessionId, promptCheckpointUuid, engine) }
@@ -181,22 +209,38 @@ export class SessionManager {
   public archiveSession(sessionId: string): Promise<void> { return this.lifecycle.archiveSession(sessionId) }
   public unarchiveSession(sessionId: string): Promise<void> { return this.lifecycle.unarchiveSession(sessionId) }
   public listArchivedSessions(): Session[] { return this.lifecycle.listArchivedSessions() }
-  public deleteSession(sessionId: string, worktree?: WorktreeCloseAction): Promise<void> { return this.lifecycle.deleteSession(sessionId, worktree) }
-
-  public async removeWorktree(projectId: string, path: string): Promise<void> {
-    const inside = this.ports.sessionStore.listAllSessions().filter((s) => s.projectId === projectId && s.worktree?.path === path)
-    for (const s of inside) if (this.engine.isRunning(s.id)) await this.engine.interrupt(s.id)
-    const keepFiles = this.worktrees.isOutside(path)
-    for (const s of inside) await this.lifecycle.deleteSession(s.id, undefined, keepFiles)
-    await this.worktrees.removeListed(projectId, path)
-    this.emit({ type: 'sessions.refreshed' })
-  }
+  public deleteSessions(sessionIds: string[], withWorktrees = false): Promise<void> { return this.removal.delete(sessionIds, withWorktrees) }
+  public deletableWorktrees(sessionIds: string[]): string[] { return this.removal.deletableWorktrees(sessionIds) }
+  public removeWorktree(projectId: string, path: string): Promise<void> { return this.removal.removeWorktree(projectId, path) }
   public moveToWorktree(sessionId: string, name: string): Promise<MoveToWorktreeResult> {
     return new WorktreeMove(this.ports, { engine: this.engine, worktrees: this.worktrees }).move(sessionId, name)
   }
   public moveSession(sessionId: string, targetProjectId: string): void { this.lifecycle.moveSession(sessionId, targetProjectId) }
   public detachSession(childId: string): void { this.lifecycle.detachSession(childId) }
+  public permissionModeOf(session: Session): PermissionMode { return this.config.effectiveOptions(session).permissionMode }
+  public optionsOf(session: Session): SessionOptions { return this.config.effectiveOptions(session) }
+  public helperRun(): HelperRun | null { return this.config.helperRun() }
+  public claudeAccountChanged(): void {
+    this.planUsageReader.forget()
+    this.claudeSignedIn()
+  }
+  public claudeSignedIn(): void {
+    if (!this.ports.providers?.hasKey('claude')) this.scheduleCore.current?.loginChanged('claude')
+  }
+  public setSessionMode(id: string, mode: PermissionMode): { appliesNextTurn: boolean } {
+    const run = this.engine.liveRun(id)
+    applySessionMode(this.ports, (s) => this.engine.liveRun(s), id, mode)
+    return { appliesNextTurn: !!run && !run.applyLiveMode }
+  }
   public hasActiveTurn(sessionId: string): boolean { return this.engine.isRunning(sessionId) }
+
+  public warmSession(sessionId: string): void {
+    const session = this.ports.sessionStore.getSession(sessionId)
+    const engine = session && sessionEngine(session)
+    if (!engine || engine === 'claude' || this.engine.isRunning(sessionId)) return
+    const facts = remoteOpenFacts(this.ports.sessionStore, this.config, sessionId)
+    if (facts) externalEngine(this.ports, engine)?.preWarm?.(facts)
+  }
 
   public hasActiveTurnInProject(projectId: string): boolean {
     for (const id of this.engine.runningIds())
@@ -210,16 +254,18 @@ export class SessionManager {
 
   private registerSweeps(): void {
     this.sweeps.register('engine', 'engine.detachRun', (id) => this.engine.detachRun(id))
-    this.sweeps.register('content', 'mcp.dropSession', (id) => this.mcp.dropSession(id))
     this.sweeps.register('content', 'messages.dropSession', (id) => this.messages.dropSession(id))
     this.sweeps.register('content', 'lineage.dropSession', (id) => this.lineage.dropSession(id))
+    this.sweeps.register('content', 'workflows.dropSession', (id) => this.engine.workflows.dropSession(id))
     this.sweeps.register('content', 'crossAgents.dropSession', (id) => this.engine.crossAgents.dropSession(id))
     this.sweeps.register('content', 'gates.clearTrust', (id) => this.gates.clearTrust(id))
     this.sweeps.register('content', 'gates.unattended.clear', (id) => this.gates.unattended.clear(id))
     this.sweeps.register('content', 'gates.cardGrants.revoke', (id) => this.gates.cardGrants.revoke(id))
     this.sweeps.register('content', 'gates.asyncQuestions.drop', (id) => this.gates.asyncQuestions.drop(id))
+    this.sweeps.register('content', 'gates.extensionAsks.forget', (id) => this.gates.extensionAsks.forget(id))
     this.sweeps.register('content', 'statusAuthority.release', (id) => this.statusAuthority.release(id))
     this.sweeps.register('content', 'asides.dropSession', (id) => this.asides.dropSession(id))
+    this.sweeps.register('content', 'limitContinue.forget', (id) => this.limitContinue.forget(id))
     this.sweeps.register('content', 'remoteSync.dropSession', (id) => this.remoteSync.dropSession(id))
     this.sweeps.register('content', 'engine.dropSession', (id) => this.engine.dropSession(id))
     this.sweeps.register('content', 'externalEngines.dropSession', (id) => {

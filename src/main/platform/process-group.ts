@@ -47,11 +47,15 @@ export function spawnProcessGroup(command: string, args: string[], options: Proc
   return { child, killTree }
 }
 
+export function endWindowsTree(pid: number): void {
+  spawn('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true }).on('error', () => undefined)
+}
+
 function killGroup(pid: number, signal: NodeJS.Signals): boolean {
   if (!isSinglePid(pid)) return false
   try {
     if (process.platform === 'win32') {
-      spawn('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true })
+      endWindowsTree(pid)
     } else {
       process.kill(-pid, signal)
     }

@@ -4,6 +4,7 @@ import { ReviewBody } from '../components/review/ReviewBody'
 import { useReviewWindowState } from './useReviewWindowState'
 import { WorktreeLabel } from '../components/review/WorktreeLabel'
 import { useT } from '../i18n'
+import { toolListWidth } from '../components/lib/placement/widths'
 
 export function ReviewApp(): React.JSX.Element {
   const t = useT()
@@ -18,7 +19,7 @@ export function ReviewApp(): React.JSX.Element {
       </div>
     )
   return (
-    <div className="review-shell review-window">
+    <div className="review-shell review-window" style={{ '--lt-list-w': toolListWidth('changes').css } as React.CSSProperties}>
       {}
       <header className="review-header">
         <span className="chg-title">{rx.tmOn ? t('review.window.history') : t('review.window.changes')}</span>

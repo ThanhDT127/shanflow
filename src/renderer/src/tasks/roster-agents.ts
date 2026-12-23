@@ -3,7 +3,8 @@ import type { ActionCard, SessionTask } from '@shared/protocol'
 import type { ThreadItem } from '../store/thread-types'
 import { taskKind } from './task-kind'
 import { isRunCard } from './task-transcript'
-import { isTaskLive, taskEndState } from './task-status'
+import { taskEndState } from './task-status'
+import { workflowRunningAt } from './task-owner'
 import { isUserTurnStart } from './task-fold'
 import { getT } from '../i18n'
 
@@ -134,22 +135,6 @@ class RosterBuilder {
     }
     return undefined
   }
-}
-
-function workflowRunningAt(at: number | undefined, workflows: readonly SessionTask[]): SessionTask | undefined {
-  if (at === undefined) return undefined
-  let owner: SessionTask | undefined
-  let ownerStart = -Infinity
-  for (const w of workflows) {
-    if (w.startedAt === undefined || w.startedAt > at) continue
-    const end = w.endTime ?? (isTaskLive(w) ? undefined : w.updatedAt)
-    if (end !== undefined && end < at) continue
-    if (w.startedAt > ownerStart) {
-      owner = w
-      ownerStart = w.startedAt
-    }
-  }
-  return owner
 }
 
 export function rosterRowKey(t: SessionTask, tasks: readonly SessionTask[]): string {

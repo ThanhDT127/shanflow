@@ -5,16 +5,16 @@ import { ENGINE_NAME } from '@shared/codex'
 import { useStore } from '../../../store'
 import { sessionEngineOf } from '../../../store/context-window'
 import { isShell, termShown, terminalsFull } from '../../../store/term-items'
+import { runningFirst, shellRunning } from './runningFirst'
 import type { OpenTerminalFailure } from '../../../store/slices/terminal'
 import { trace } from '../../lib/trace'
 import { useKill } from './KillConfirm'
 import { useShellState } from './termLive'
 import { TermRow } from './TermRow'
-import { GroupHead } from './GroupHead'
+import { GroupHead, NewTerminalRow } from './GroupHead'
 import { keyTip } from '../../lib/chords'
 import type { MessageKey } from '@shared/i18n'
 import { useT } from '../../../i18n'
-import { TerminalToolGlyph } from '../../icons'
 
 const log = trace('terminal')
 
@@ -60,15 +60,11 @@ export function TerminalsGroup({ sessionId, projectId }: { sessionId: string; pr
 
   return (
     <div className="term-group" role="group" aria-label={t('files.terminal.group')}>
-      <GroupHead
-        icon={<TerminalToolGlyph />}
-        label={t('files.terminal.group')}
-        add={{ label: t('files.terminal.new'), onClick: () => void onNew(), disabled: newReason, keys: keyTip('newInPanel') }}
-      />
-      {terminals.map((term) => (
+      <GroupHead label={t('files.terminal.group')} count={terminals.length} />
+      {runningFirst(terminals, shellRunning).map((term) => (
         <TerminalRow key={term.terminalId} info={term} />
       ))}
-      {terminals.length === 0 && <div className="grp-empty">{t('files.terminal.empty')}</div>}
+      <NewTerminalRow label={t('files.terminal.new')} disabled={newReason} keys={keyTip('newInPanel')} onNew={() => void onNew()} />
       {note && (
         <div className="term-note" role="status">
           {t(note)}

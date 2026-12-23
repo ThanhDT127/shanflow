@@ -2,8 +2,9 @@
 import type { CodeReviewOpenFinding } from './code-review'
 import type { FireReason, ScheduleId, ScheduleNote } from './schedule'
 import type { SessionId } from './brand'
-import type { AgentEngine, BaseEvent } from './domain'
+import type { AgentEngine, BaseEvent, WorktreeFacts } from './domain'
 import type { ModelId, PermissionMode, ThinkingMode } from './models'
+import type { ClaudeRefusal } from './notice'
 
 export type NestKind = 'task' | 'review'
 
@@ -34,6 +35,7 @@ export interface StartProposal {
   target?: ReviewTarget | undefined
   plan: StartSetup
   worktreeBranch?: string | undefined
+  worktreeName?: string | undefined
   unavailable?: { engine: AgentEngine; reason: EngineUnavailableReason } | undefined
 }
 
@@ -59,7 +61,7 @@ export type ChildOutcome =
   | { kind: 'stopped' }
   | { kind: 'failed' }
   | { kind: 'limit'; resetsAt?: number | undefined }
-  | { kind: 'signed-out' }
+  | { kind: 'signed-out'; reason?: ClaudeRefusal | undefined }
 
 export interface ChildReportRow {
   childId: SessionId
@@ -69,6 +71,18 @@ export interface ChildReportRow {
   gist: string
   findings?: CodeReviewOpenFinding[] | undefined
   report?: number | undefined
+  sent?: ChildSend | undefined
+  worktree?: ChildWorktree | undefined
+}
+
+export interface ChildWorktree extends Omit<WorktreeFacts, 'branchOnlyCommits'> {
+  branch: string
+  path: string
+}
+
+export interface ChildSend {
+  subject?: string | undefined
+  needsResponse?: true | undefined
 }
 
 export type UserNest =

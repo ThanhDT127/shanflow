@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { DiffLine } from './actions'
 import type { ChangeType, FileChange } from './changes'
 import type { BaseEvent } from './domain'
 
@@ -36,6 +37,11 @@ export interface TimelinePointDiff {
   files: FileChange[]
 }
 
+export interface TimelineFileText {
+  text: string
+  hunks: DiffLine[]
+}
+
 export type TimelinePush =
   | { kind: 'snapshot'; sessionId: string; projectName: string; points: TimelinePoint[] }
   | { kind: 'append'; sessionId: string; point: TimelinePoint }
@@ -45,6 +51,7 @@ export interface TimeMachineApi {
   enterTimeMachine(sessionId: string): Promise<void>
   leaveTimeMachine(sessionId: string): Promise<void>
   readTimelinePointDiff(sessionId: string, pointId: string): Promise<TimelinePointDiff>
+  readTimelineFile(sessionId: string, pointId: string, path: string): Promise<TimelineFileText | null>
   requestPointGloss(sessionId: string, pointId: string): Promise<{ accepted: boolean }>
   onTimeline(handler: (payload: TimelinePush) => void): () => void
 }

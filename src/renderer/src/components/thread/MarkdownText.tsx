@@ -31,7 +31,7 @@ import { threadShown } from './prose/thread-shown'
 import { useThreadSession } from './thread-scope'
 import { useT } from '../../i18n'
 
-const REMARK_PLUGINS = [remarkGfm, remarkChatBreaks]
+export const REMARK_PLUGINS = [remarkGfm, remarkChatBreaks]
 const DOC_REMARK_PLUGINS = [remarkGfm]
 
 type SpawnAttrs = Pick<ComponentProps<'div'>, 'className' | 'style'> & { 'data-sa'?: string; 'data-dur'?: string }
@@ -134,7 +134,7 @@ function CodeText({
   )
 }
 
-const MARKDOWN_COMPONENTS: Components = {
+export const MARKDOWN_COMPONENTS: Components = {
   pre: PreBlock,
   code: CodeText,
   span: ({ node: _node, ...props }) => <span ref={syncSpawnMount} {...props} />,
@@ -152,7 +152,7 @@ const MARKDOWN_COMPONENTS: Components = {
   )
 }
 
-const HUGE_TEXT = 50_000
+export const HUGE_TEXT = 50_000
 const PREVIEW = 2_000
 
 function HugeText({ text }: { text: string }) {

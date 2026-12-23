@@ -18,7 +18,9 @@ import {
   CodexDownloads,
   CodexEngine,
   CodexEngineMcpRoster,
+  CodexMcpServers,
   CodexMcpSignIn,
+  CodexHooks,
   CodexPalette,
   CodexPlugins,
   CodexSessionImport,
@@ -26,6 +28,9 @@ import {
 } from './codex-adapter'
 import { AntigravityEngine } from './antigravity-adapter'
 import { codexTurnWorkStore } from './codex-turn-work'
+import { SavedClaudeSkills } from './composer/claude-skill-catalog'
+import { ClaudeHooks } from './project/claude-hooks'
+import { skillNames } from './composer/composer-sources'
 import { routeStartTurn, claudeOnlyRevive, claudeOnlyAsideFork } from './engine/turn-hinge'
 import { EngineTranscripts } from './engine/engine-transcripts'
 import { EngineSubAgents } from './engine/engine-subagents'
@@ -53,8 +58,11 @@ export type EnginePorts = Pick<
   | 'crossAgents'
   | 'usageTurns'
   | 'mcpRosters'
+  | 'mcpConfigs'
   | 'enginePalette'
   | 'enginePlugins'
+  | 'engineHooks'
+  | 'claudeSkills'
 >
 
 export function wireEngines(deps: EngineWiringDeps): { turns: AgentTurns; ports: EnginePorts } {
@@ -88,19 +96,22 @@ export function wireEngines(deps: EngineWiringDeps): { turns: AgentTurns; ports:
     appVersion: app.getVersion(),
     env: agyEnv,
     appTools,
-    answeredQuestions: getAnsweredQuestions
+    answeredQuestions: getAnsweredQuestions,
+    limitHistory: stores.engineLimitHistory
   })
   const turns: AgentTurns = {
     startTurn: routeStartTurn((p) => startTurn(p, claudeRuns), codex.startTurn.bind(codex), { antigravity: agy.startTurn.bind(agy) }),
     reviveRun: claudeOnlyRevive((p) => reviveRun(p, claudeRuns)),
     openAsideFork: claudeOnlyAsideFork(openAsideFork)
   }
+  const claudePlugins = new ClaudePlugins()
   const transcripts = new EngineTranscripts(claudeTranscripts, codex.transcripts, { antigravity: agy.transcripts })
   const ports: EnginePorts = {
     transcripts,
     subagents: new EngineSubAgents(
       { record: recordSubAgentMessage, getRuns: getSubAgentRuns, getMeta: getSubAgentMeta, delete: deleteSubAgentRuns },
-      codex.transcripts
+      codex.transcripts,
+      { antigravity: agy.transcripts }
     ),
     carry: new CarryRouter({
       history: transcripts,
@@ -117,11 +128,22 @@ export function wireEngines(deps: EngineWiringDeps): { turns: AgentTurns; ports:
       codex: new CodexEngineMcpRoster(
         codex.mcp,
         new CodexMcpSignIn({ rpc: () => codex.rpc(), opener: electronUrlOpener, refreshApps: () => codex.mcp.refreshApps() })
-      )
+      ),
+      antigravity: agy.mcp
     },
+    mcpConfigs: { codex: new CodexMcpServers(() => codex.rpc()), antigravity: agy.mcpConfig },
     enginePalette: { codex: new CodexPalette(() => codex.rpc()), antigravity: agy.palette },
+    claudeSkills: new SavedClaudeSkills({
+      file: join(app.getPath('userData'), 'claude-skills.json'),
+      disk: skillNames,
+      roster: (cwd) => claudePlugins.roster(cwd)
+    }),
+    engineHooks: {
+      claude: new ClaudeHooks((cwd, scope) => claudePlugins.config(cwd, scope)),
+      codex: new CodexHooks(() => codex.rpc())
+    },
     enginePlugins: {
-      claude: new ClaudePlugins(),
+      claude: claudePlugins,
       codex: new CodexPlugins(() => codex.rpc(), () => codex.mcp.heldApps()),
       antigravity: agy.plugins
     }

@@ -15,6 +15,6 @@ export function reportMessage(rows: ChildReportRow[], hops: number): Omit<Queued
 }
 
 export function withRow(rows: readonly ChildReportRow[], row: ChildReportRow): ChildReportRow[] {
-  const at = rows.findIndex((r) => r.childId === row.childId)
+  const at = row.sent ? -1 : rows.findIndex((r) => r.childId === row.childId && !r.sent)
   return at < 0 ? [...rows, row] : rows.map((r, i) => (i === at ? row : r))
 }

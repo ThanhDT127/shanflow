@@ -31,6 +31,10 @@ export interface BrowserViewport {
   preset?: BrowserViewportPreset
 }
 
+export const BROWSER_SIZE_RANGE = { min: 200, max: 3840 } as const
+
+export type BrowserSizeChoice = BrowserViewportPreset | BrowserViewport | null
+
 export interface BrowserPage {
   id: string
   sessionId: string
@@ -87,14 +91,75 @@ export interface BrowserApi {
   browserGuestAttached(pageId: string, webContentsId: number): Promise<void>
   browserCursorArrived(seq: number): Promise<void>
   browserTakeOver(pageId: string): Promise<void>
-  browserSetViewport(pageId: string, preset: BrowserViewportPreset | null): Promise<void>
+  browserSetViewport(pageId: string, size: BrowserSizeChoice): Promise<void>
   browserZoom(pageId: string, step: BrowserZoomStep): Promise<void>
   browserSnapshot(pageId: string): Promise<BrowserImage | null>
   browserSavedSites(projectId: string): Promise<BrowserSavedSite[]>
   browserForgetSite(projectId: string, host: string): Promise<BrowserSavedSite[]>
-  browserSetKeepCookies(projectId: string, on: boolean): Promise<void>
-  browserSetChrome(projectId: string, on: boolean): Promise<void>
+  browserSetKeepCookies(projectId: string, on: boolean | null): Promise<void>
+  browserSetAppKeepCookies(on: boolean): Promise<void>
+  browserSetChrome(projectId: string, on: boolean | null): Promise<void>
+  browserSetPick(projectId: string, pick: ProjectBrowserPick): Promise<void>
   browserClearData(projectId: string): Promise<void>
+}
+
+export interface ChromeExtensionApi {
+  chromeExtensionStatus(): Promise<ChromeExtensionStatus>
+  chromeExtensionShowFolder(): Promise<void>
+  chromeExtensionOpenStore(store: ExtensionStore): Promise<void>
+  chromeExtensionAnswerAsk(requestId: string, answer: ExtensionAskPress): Promise<void>
+  chromeExtensionRename(profileId: string, name: string): Promise<boolean>
+  chromeExtensionForget(profileId: string): Promise<void>
+}
+
+export type ExtensionStore = 'chrome' | 'edge'
+
+export type ExtensionAskPress = ExtensionStore | 'in-app' | { profile: string }
+
+export type ExtensionAskOutcome = 'connected' | 'in-app' | 'dismissed' | { profile: string }
+
+export type ExtensionAskAbout = 'pick' | { missing: string }
+
+export type ExtensionAskEvent =
+  | (BaseEvent & { type: 'extension.asked'; requestId: string; about?: ExtensionAskAbout })
+  | (BaseEvent & { type: 'extension.closed'; requestId: string; outcome: ExtensionAskOutcome })
+
+export const EXTENSION_BROWSERS = ['Chrome', 'Edge', 'Brave'] as const
+export type ExtensionBrowser = (typeof EXTENSION_BROWSERS)[number]
+
+export interface ProfileMark {
+  profile: string
+  call: string
+  at: number
+  browser?: ExtensionBrowser
+}
+
+export type ClaudeBrowser = 'shanflow' | 'claude-in-chrome'
+
+export interface ProjectBrowserPick {
+  browserProfiles?: string[] | undefined
+  claudeBrowser?: ClaudeBrowser | undefined
+}
+
+export interface BrowserProfile {
+  id: string
+  label: string
+  name?: string
+  browser?: ExtensionBrowser
+  needsUpdate?: true
+  pickedAt?: number
+  connected: boolean
+}
+
+export interface ChromeExtensionStatus {
+  connected: boolean
+  known: boolean
+  browser?: ExtensionBrowser | undefined
+  folder: string
+  stores?: ExtensionStore[] | undefined
+  installed?: ExtensionStore[] | undefined
+  profiles: BrowserProfile[]
+  turnedAway: (ExtensionBrowser | null)[]
 }
 
 export type BrowserEvent =

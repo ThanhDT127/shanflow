@@ -138,10 +138,12 @@ export class ClaudeSignInService {
   private readonly console = new ConsoleSignIn()
   private readonly listeners = new Set<IdentityListener>()
   private installing = false
+  private lastRead: boolean | undefined
 
   public constructor(
     private readonly signedOut: () => void = () => undefined,
-    private readonly saved: () => { email?: string | undefined } | undefined = () => undefined
+    private readonly saved: () => { email?: string | undefined } | undefined = () => undefined,
+    private readonly signedIn: () => void = () => undefined
   ) {}
 
   public onIdentity(listener: IdentityListener): () => void {
@@ -153,7 +155,10 @@ export class ClaudeSignInService {
     const saved = this.saved()
     if (recheck === 'read' && saved) return { signedIn: true, claudeCode: claudeCodeInstalled(), ...(saved.email ? { email: saved.email } : {}) }
     const s = await readClaudeSignIn()
-    if (s) this.seen(s.signedIn, s.email)
+    if (!s) return null
+    this.seen(s.signedIn, s.email)
+    if (s.signedIn && this.lastRead !== true) this.signedIn()
+    this.lastRead = s.signedIn
     return s
   }
 
@@ -167,7 +172,10 @@ export class ClaudeSignInService {
 
   public async startConsole(): Promise<ClaudeSignInOutcome> {
     const outcome = await this.console.start()
-    if (outcome.ok && !(await this.status())) this.seen(true)
+    if (!outcome.ok) return outcome
+    this.lastRead = true
+    if (!(await this.status())) this.seen(true)
+    this.signedIn()
     return outcome
   }
 
@@ -191,6 +199,7 @@ export class ClaudeSignInService {
 
   public terminalEnded(end: { code: number | null; closed: boolean; text?: string }): UsageDimValue<'why'> | null {
     const installed = claudeCodeInstalled()
+    if (end.code === 0 && !end.closed) this.signedIn()
     const line = signInEndLine(end, this.installing, installed)
     if (line) (end.closed ? log.info : log.warn)(line)
     const failed = line !== undefined && !end.closed && endStep(end, this.installing, installed) === 'sign-in'

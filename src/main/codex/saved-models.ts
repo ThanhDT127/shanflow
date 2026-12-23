@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { mkdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { CODEX_DEFAULT_MODEL } from '@shared/codex'
 import type { SupportedModel } from '@shared/protocol'
 import { atomicWriteSync } from '../platform/atomic-write'
 import { logger } from '../platform/logger'
@@ -36,7 +37,13 @@ export class SavedCodexModels {
     if (!this.file) return []
     try {
       const raw = JSON.parse(readFileSync(this.file, 'utf8')) as unknown
-      return Array.isArray(raw) ? raw.filter(isEntry) : []
+      const models = Array.isArray(raw) ? raw.filter(isEntry) : []
+      const entry = models.find((m) => m.value === CODEX_DEFAULT_MODEL)
+      if (entry && !entry.shortLabel) {
+        const label = /^(.+) · Codex default$/.exec(entry.description)?.[1]
+        if (label) entry.shortLabel = label
+      }
+      return models
     } catch {
       return []
     }

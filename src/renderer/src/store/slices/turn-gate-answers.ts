@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { PermissionDecision, PlanDecision } from '@shared/protocol'
+import { isDenyDecision, type PermissionDecision, type PlanDecision } from '@shared/protocol'
 import type { ThreadItem } from '../thread-types'
 import type { StoreGet, StoreSet } from './kit'
 import { answerCard } from '../answer-card'
@@ -19,24 +19,36 @@ export interface GateAnswers {
   answerQuestion(sessionId: string, requestId: string, answers: string[][] | null): Promise<void>
 }
 
-const pendingPermission =
+export const pendingPermission =
   (requestId: string) =>
   (it: ThreadItem): it is PermItem =>
     it.role === 'permission' && it.request.id === requestId && it.status === 'pending'
 
-const pendingQuestion =
+export const pendingQuestion =
   (requestId: string) =>
   (it: ThreadItem): it is QuestionItem =>
     it.role === 'question' && it.requestId === requestId && it.status === 'pending'
 
+export const settledPermission = (it: PermItem, decision: PermissionDecision): PermItem => ({
+  ...it,
+  status: isDenyDecision(decision) ? 'denied' : 'allowed',
+  decision
+})
+
+export const settledQuestion = (it: QuestionItem, answers: string[][] | null): QuestionItem => ({
+  ...it,
+  status: 'answered',
+  answers: maskSecretAnswers(it.questions, answers),
+  at: Date.now()
+})
+
 export const gateAnswers = (set: StoreSet, get: StoreGet): GateAnswers => ({
   answer: async (requestId, decision) => {
     log('answerPermission', { requestId, decision })
-    const status = decision === 'deny' || decision === 'turn-off' ? 'denied' : 'allowed'
     await answerCard(
       set,
       pendingPermission(requestId),
-      (it) => ({ ...it, status, decision }),
+      (it) => settledPermission(it, decision),
       () => api.answerPermission(requestId, decision)
     )
   },
@@ -65,7 +77,7 @@ export const gateAnswers = (set: StoreSet, get: StoreGet): GateAnswers => ({
     await answerCard(
       set,
       pendingQuestion(requestId),
-      (it) => ({ ...it, status: 'answered', answers: maskSecretAnswers(it.questions, answers), at: Date.now() }),
+      (it) => settledQuestion(it, answers),
       send
     )
   }

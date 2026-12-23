@@ -32,8 +32,8 @@ const binaryInfo = (path: string, version: string, source: BinarySource | undefi
 })
 
 const newsOf = (a: EngineAuth): string => {
-  const { checkedAt: _when, binary, ...facts } = a
-  return JSON.stringify([facts.state, facts.account, facts.plan, facts.email, facts.detail, facts.restartPending, facts.modelCount, facts.download, binary])
+  const { checkedAt: _when, ...facts } = a
+  return JSON.stringify(facts)
 }
 
 export class CodexAvailability {

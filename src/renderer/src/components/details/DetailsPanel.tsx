@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useState } from 'react'
-import { isolatedIn, sessionRoot, type Session } from '@shared/protocol'
-import { isClaudeSession } from '@shared/engines'
+import { isolatedIn, PHONE_AVAILABLE, sessionRoot, type Session } from '@shared/protocol'
 import { parseProviderModel } from '@shared/providers'
 import { useStore } from '../../store'
+import { vcsOf } from '../../store/slices/review-vcs'
 import { asideTokens } from '../../store/aside-selectors'
 import { sessionEngineOf } from '../../store/context-window'
 import { remoteOffered } from '../../store/remote-status'
@@ -14,14 +14,21 @@ import { useSessionMcp } from '../composer/useSessionMcp'
 import { ContextPanel } from '../titlebar/ContextPanel'
 import { contextReadout, fmtCount } from '../titlebar/context-readout'
 import { RemoteSwitch } from '../titlebar/RemoteControl'
+import { MobileRow } from './MobileRow'
 import { Beside } from './Beside'
 import { AddedFolderRows } from './AddedFolderRows'
 import { FoldersPanel } from '../composer/FoldersPanel'
 import { useFolders } from '../composer/folders'
-import { CardPop, ConnectorsSection, McpPop, SchedulePop, SchedulesSection, type OpenCtl } from './DetailsLists'
+import { useRosterMcp } from '../composer/useRosterMcp'
+import { CardPop, McpSection, McpPop, SchedulePop, SchedulesSection, claudeRows, type OpenCtl } from './DetailsLists'
+import { EngineCardPop, EngineMcpPop, engineRows } from './EngineMcp'
+import { useRowSignIns } from '../mcp/useRowSignIns'
 import { keyTip } from '../lib/chords'
 import { useT } from '../../i18n'
 import { Button } from '../controls'
+import { prHost } from '../review/reviewLogic'
+import { ProjectRequests } from '../requests/ProjectRequests'
+import { RequestsSection } from '../requests/RequestsSection'
 
 const G = ({ children }: { children: React.ReactNode }) => (
   <svg className="g" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
@@ -80,6 +87,7 @@ function WhereRows({ session, ctl }: { session: Session; ctl: OpenCtl }) {
       )}
       <AddedFolderRows session={session} ctl={ctl} />
       {remote && <RemoteSwitch sessionId={session.id} />}
+      {PHONE_AVAILABLE && <MobileRow sessionId={session.id} />}
     </section>
   )
 }
@@ -103,7 +111,7 @@ function CostRow({ sessionId, ctl }: { sessionId: string; ctl: OpenCtl }) {
         className="dtl-row"
         aria-haspopup="dialog"
         aria-expanded={ctl.isOpen('cost')}
-        data-tip={t('chrome.details.tokensEstimate', { n: fmtCount(total.tokens) })}
+        data-tip={t('chrome.details.tokensEstimate', { count: total.tokens, n: fmtCount(total.tokens) })}
         onClick={(e) => ctl.toggle('cost', e.currentTarget)}
       >
         <span className="t">{t('chrome.details.cost')}</span>
@@ -139,7 +147,7 @@ function CostPop({ sessionId, close }: { sessionId: string; close: () => void })
 function ChangesSection({ session }: { session: Session }) {
   const sid = session.id
   const ch = useStore((s) => s.changes[sid])
-  const vcs = useStore((s) => s.reviewVcs.vcs)
+  const vcs = useStore((s) => vcsOf(s, sid))
   const watch = useStore((s) => s.watchSessionChanges)
   const unwatch = useStore((s) => s.unwatchSessionChanges)
   const probe = useStore((s) => s.probeReviewVcs)
@@ -154,7 +162,7 @@ function ChangesSection({ session }: { session: Session }) {
   if (!ch?.isGit) return null
   const own = !!isolatedIn(session)
   const files = ch.files.length
-  const why = !vcs ? null : !vcs.remote ? t('chrome.details.noRemote') : !vcs.gh ? t('chrome.details.needsGh') : null
+  const why = !vcs ? null : !vcs.remote ? t('chrome.details.noRemote') : !vcs.gh ? t('chrome.details.needsGh', prHost(vcs.gitlab)) : null
   return (
     <section className="dtl-sec">
       <div className="dtl-sh" data-tip={own ? undefined : t('chrome.details.othersEdits')}>
@@ -183,10 +191,10 @@ function ChangesSection({ session }: { session: Session }) {
             aria-disabled={!!why}
             data-tip={why ?? undefined}
             onClick={() => {
-              if (!why) void openReview('commit')
+              if (!why) void openReview('pr')
             }}
           >
-            {t('chrome.details.draftPr')}
+            {t('chrome.details.draftPr', prHost(vcs?.gitlab))}
           </Button>
         )}
       </div>
@@ -196,7 +204,16 @@ function ChangesSection({ session }: { session: Session }) {
 
 export function DetailsPanel({ sessionId }: { sessionId: string }) {
   const session = useStore((s) => s.sessions.find((x) => x.id === sessionId))
+  const engine = useStore((s) => sessionEngineOf(s, sessionId))
+  const claude = engine === 'claude'
   const mcp = useSessionMcp(true)
+  const roster = useRosterMcp(!claude)
+  const signIns = useRowSignIns(session?.projectId, sessionId, sessionId)
+  const reread = roster.roster
+  useEffect(() => {
+    if (reread) signIns.reported(reread.servers)
+  }, [reread])
+  const openMcp = useStore((s) => s.openMcp)
   const folders = useFolders(sessionId)
   const [open, setOpen] = useState<{ key: string; anchor: HTMLElement } | null>(null)
   useEffect(() => setOpen(null), [sessionId])
@@ -205,7 +222,6 @@ export function DetailsPanel({ sessionId }: { sessionId: string }) {
     if (!anchored) setOpen(null)
   }, [anchored])
   if (!session) return null
-  const claude = isClaudeSession(session)
   const close = (): void => setOpen(null)
   const ctl: OpenCtl = {
     isOpen: (key) => open?.key === key,
@@ -213,8 +229,9 @@ export function DetailsPanel({ sessionId }: { sessionId: string }) {
   }
   const pop = (key: string): React.ReactNode => {
     if (key === 'cost') return <CostPop sessionId={sessionId} close={close} />
-    if (key === 'mcp') return <McpPop mcp={mcp} close={close} />
-    if (key.startsWith('card:')) return <CardPop mcp={mcp} name={key.slice(5)} />
+    if (key === 'mcp') return claude ? <McpPop mcp={mcp} close={close} /> : <EngineMcpPop mcp={roster} sessionId={sessionId} close={close} />
+    if (key.startsWith('card:')) return claude ? <CardPop mcp={mcp} name={key.slice(5)} /> : <EngineCardPop mcp={roster} name={key.slice(5)} />
+    if (key === 'requests') return <ProjectRequests projectId={session.projectId} onClose={close} />
     if (key.startsWith('dir:')) return <FoldersPanel folders={folders} />
     return <SchedulePop session={session} id={key.slice(4)} close={close} />
   }
@@ -222,9 +239,14 @@ export function DetailsPanel({ sessionId }: { sessionId: string }) {
     <div className="dtl-body">
       <WhereRows session={session} ctl={ctl} />
       {claude && <CostRow sessionId={sessionId} ctl={ctl} />}
-      {claude && <ConnectorsSection mcp={mcp} ctl={ctl} />}
+      <McpSection
+        rows={claude ? claudeRows(mcp, signIns) : engineRows(roster, signIns)}
+        ctl={ctl}
+        {...(engine === 'antigravity' ? { onEdit: () => openMcp({ mode: 'roster', sessionId }) } : {})}
+      />
       <SchedulesSection session={session} ctl={ctl} />
       <ChangesSection session={session} />
+      <RequestsSection key={sessionId} sessionId={sessionId} projectId={session.projectId} wholeOpen={ctl.isOpen('requests')} onWhole={(anchor) => ctl.toggle('requests', anchor)} />
       {open && (
         <Beside anchor={open.anchor} onClose={close} className={open.key.startsWith('card:') ? 'dtl-card' : undefined}>
           {pop(open.key)}

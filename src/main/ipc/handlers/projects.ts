@@ -15,7 +15,8 @@ const plog = logger('projects')
 export async function removeProjects(ctx: HandlerContext, projectIds: readonly string[]): Promise<void> {
   ctx.schedules.removeForProjects([...projectIds])
   const ids = new Set(projectIds)
-  const running = ctx.manager.listSessions().filter((s) => ids.has(s.projectId) && ctx.manager.engine.isRunning(s.id))
+  const sessions = [...ctx.manager.listSessions(), ...ctx.manager.listArchivedSessions()]
+  const running = sessions.filter((s) => ids.has(s.projectId) && ctx.manager.engine.isRunning(s.id))
   const stops = await Promise.allSettled(running.map((s) => ctx.manager.engine.interrupt(s.id)))
   for (const r of stops) if (r.status === 'rejected') plog.warn(`interrupt before removal failed: ${r.reason}`)
   for (const projectId of projectIds) {
@@ -28,6 +29,7 @@ export async function removeProjects(ctx: HandlerContext, projectIds: readonly s
       .discard(projectId)
       .catch((e) => plog.warn(`localHistory.discard(${projectId}) failed: ${e}`))
     ctx.manager.projectAdmin.removeProject(projectId)
+    ctx.requests.forgetProject(projectId)
     ctx.toolWindows.closeForProject(projectId)
   }
 }

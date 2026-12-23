@@ -5,6 +5,7 @@ interface ApiRetryFrame {
   attempt: number
   max_retries: number
   retry_delay_ms: number
+  usage_limit?: { resets_at: number }
 }
 interface ThinkingTokensFrame {
   estimated_tokens: number
@@ -82,7 +83,8 @@ export class LiveFactMapper {
       sessionId: this.sessionId,
       attempt: m.attempt,
       maxRetries: m.max_retries,
-      delayMs: m.retry_delay_ms
+      delayMs: m.retry_delay_ms,
+      ...(m.usage_limit ? { resetsAt: m.usage_limit.resets_at * 1000 } : {})
     })
   }
 

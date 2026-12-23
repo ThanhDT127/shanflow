@@ -282,6 +282,10 @@ html[data-theme='light'] .tool-ic.web {
   border-left: 2px solid var(--msg);
   padding: 2px 0 2px 10px;
 }
+.act-doc {
+  border-left: 2px solid var(--border);
+  padding: 2px 0 2px 10px;
+}
 .act-target {
   flex: 1;
   min-width: 0;

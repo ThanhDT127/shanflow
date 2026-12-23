@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { indentOf } from './line-indent'
 import type { FileContent } from '@shared/protocol'
 import { toLines, useHighlightReady, whenHighlightReady, type Line } from './highlight'
 import type { LineRange } from './fileFind'
@@ -33,7 +34,6 @@ export function CodeView({
   const target = content.line
   const probeRef = useRef<HTMLDivElement>(null)
   const noWindow = useRef<HTMLElement | null>(null)
-  const [hot, setHot] = useState<number | null>(null)
   const markers = useMemo(
     () => (git?.conflict ? conflictLines(content.text ?? '') : null),
     [git?.conflict, content.text]
@@ -102,9 +102,9 @@ export function CodeView({
             <div key={n} data-n={n} className={`fv-line${hl ? ' hl' : ''}${markers?.has(n) ? ' conflict-mark' : ''}`}>
               <span className="fv-gut">
                 {n}
-                {git && <GutterMarks n={n} git={git} hot={hot} onHot={setHot} />}
+                {git && <GutterMarks n={n} git={git} />}
               </span>
-              <span className="fv-txt">
+              <span className="fv-txt" style={wrap ? ({ '--indent': indentOf(tokens) } as CSSProperties) : undefined}>
                 {marks ? markLine(tokens, marks) : tokens.map(plainToken)}
               </span>
             </div>

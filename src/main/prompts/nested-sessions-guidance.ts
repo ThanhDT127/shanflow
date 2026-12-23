@@ -15,6 +15,12 @@ const CROSS_AGENT = P.render('cross-agent')
 const CROSS_AGENT_RULES = P.render('cross-agent-rules')
 const CROSS_AGENT_LOAD_FIRST = P.render('cross-agent-load-first')
 
-export const NESTED_SESSIONS_GUIDANCE = `${INTRO}\n${RULES}\n\n${CROSS_AGENT}\n${CROSS_AGENT_RULES}`
+const WORKFLOW = P.render('workflow')
+const WORKFLOW_CLAUDE = P.render('workflow-claude')
+const WORKFLOW_RULES = P.render('workflow-rules')
 
-export const CLAUDE_NESTED_SESSIONS_GUIDANCE = `${INTRO}\n${LOAD_FIRST}\n${RULES}\n\n${CROSS_AGENT}\n${CROSS_AGENT_LOAD_FIRST}\n${CROSS_AGENT_RULES}`
+export const EXTERNAL_WORKFLOW_GUIDANCE = `${WORKFLOW}\n- Use start_workflow for every workflow.\n${WORKFLOW_RULES}`
+
+export const NESTED_SESSIONS_GUIDANCE = `${INTRO}\n${RULES}\n\n${CROSS_AGENT}\n${CROSS_AGENT_RULES}\n\n${EXTERNAL_WORKFLOW_GUIDANCE}`
+
+export const CLAUDE_NESTED_SESSIONS_GUIDANCE = `${INTRO}\n${LOAD_FIRST}\n${RULES}\n\n${CROSS_AGENT}\n${CROSS_AGENT_LOAD_FIRST}\n${CROSS_AGENT_RULES}\n\n${WORKFLOW}\n${WORKFLOW_CLAUDE}\n${WORKFLOW_RULES}`

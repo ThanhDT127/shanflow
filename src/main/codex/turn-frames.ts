@@ -21,7 +21,7 @@ export interface TurnFramesHost {
   adoptChild(parentThreadId: string, childThreadId: string): void
   childTurnStarted(turn: ChildTurn): void
   onTurnEnd(turn: Turn): void
-  handOff(): void
+  agentsEnded(): void
   seedUsage(usage: ThreadTokenUsage, threadId: string): void
 }
 
@@ -31,7 +31,6 @@ export interface ChildTurn {
 }
 
 const PENDING_CHILD_GRACE_MS = 5_000
-export const CONTINUATION_GRACE_MS = 250
 
 const log = logger('codex/turn')
 
@@ -40,16 +39,11 @@ export class TurnFrames {
   private readonly liveChildTurns = new Map<string, string>()
   private readonly adopted = new Set<string>()
   private readonly pendingChildren = new Map<string, ReturnType<typeof setTimeout>>()
-  private readonly continuations = new Set<string>()
-  private readonly extraTurns = new Map<string, ChildTurn>()
   private readonly waiters = new Waiters()
   private threadId: string | undefined
   private codexTurnId: string | undefined
-  private parentTurn: Turn | undefined
-  private continuationGrace: ReturnType<typeof setTimeout> | undefined
-  private ended = false
+  private parentOver = false
   private lost = false
-  private handedOff = false
 
   public constructor(private readonly host: TurnFramesHost) {}
 
@@ -74,7 +68,7 @@ export class TurnFrames {
 
   public serverLost(): void {
     this.lost = true
-    this.cancelContinuationGrace()
+    this.liveChildTurns.clear()
     for (const child of [...this.pendingChildren.keys()]) this.endGrace(child)
     this.waiters.poke()
   }
@@ -84,20 +78,23 @@ export class TurnFrames {
   }
 
   public childTurns(): ChildTurn[] {
-    const children = [...this.liveChildTurns].map(([threadId, turnId]) => ({ threadId, turnId }))
-    return [...children, ...this.extraTurns.values()]
+    return [...this.liveChildTurns].map(([threadId, turnId]) => ({ threadId, turnId }))
+  }
+
+  public workingAgents(): string[] {
+    return [...new Set([...this.liveChildTurns.keys(), ...this.pendingChildren.keys()])]
   }
 
   public terminal(timeoutMs: number): Promise<void> {
-    return this.waiters.until(() => (this.parentTurn !== undefined && !this.extraTurns.size) || this.lost, timeoutMs)
+    return this.waiters.until(() => this.parentOver || this.lost, timeoutMs)
   }
 
   public parentEnded(): boolean {
-    return this.parentTurn !== undefined
+    return this.parentOver
   }
 
   public parentLive(): boolean {
-    return this.codexTurnId !== undefined && this.parentTurn === undefined
+    return this.codexTurnId !== undefined && !this.parentOver
   }
 
   public childTurnsEnded(threads: string[], timeoutMs: number): Promise<void> {
@@ -130,7 +127,7 @@ export class TurnFrames {
   private routeParent(n: ServerNotification, threadId: string): void {
     if (n.method === 'turn/completed') return this.parentCompleted(n.params.turn)
     const { turnId } = frameIds(n)
-    if (turnId === undefined || this.isOwnTurn(turnId)) {
+    if (turnId === undefined || turnId === this.codexTurnId) {
       this.host.ownFrame(n)
       this.adoptSpawns(n)
       this.emitAll(this.host.normalizer.accept(n))
@@ -138,23 +135,8 @@ export class TurnFrames {
     } else if (n.method === 'item/completed') {
       this.emitAll(this.host.normalizer.acceptLateCompletion(n.params.item))
     } else if (n.method === 'turn/started') {
-      this.adoptContinuation(threadId, turnId)
-    }
-  }
-
-  private isOwnTurn(turnId: string): boolean {
-    return turnId === this.codexTurnId || this.continuations.has(turnId)
-  }
-
-  private adoptContinuation(threadId: string, turnId: string): void {
-    if (this.ended || this.parentTurn === undefined || this.extraTurns.size > 0) {
       log.info(`thread ${threadId} started turn ${turnId}, which the app did not request`)
-      return
     }
-    this.cancelContinuationGrace()
-    this.continuations.add(turnId)
-    this.extraTurns.set(turnId, { threadId, turnId })
-    this.host.childTurnStarted({ threadId, turnId })
   }
 
   private routeChild(n: ServerNotification, threadId: string): void {
@@ -166,10 +148,9 @@ export class TurnFrames {
       this.host.childTurnStarted({ threadId, turnId: n.params.turn.id })
     } else if (n.method === 'turn/completed' && this.liveChildTurns.get(threadId) === n.params.turn.id) {
       this.liveChildTurns.delete(threadId)
-      if (this.parentTurn && !this.ended) this.startContinuationGrace()
     }
     this.host.subAgents.childFrame(n, threadId)
-    if (n.method === 'turn/completed') this.maybeEnd()
+    if (n.method === 'turn/completed') this.agentEnded()
   }
 
   private adoptSpawns(n: ServerNotification): void {
@@ -194,7 +175,7 @@ export class TurnFrames {
 
   private graceExpired(child: string): void {
     this.pendingChildren.delete(child)
-    this.maybeEnd()
+    this.agentEnded()
   }
 
   private endGrace(child: string): void {
@@ -202,43 +183,15 @@ export class TurnFrames {
     this.pendingChildren.delete(child)
   }
 
-  private startContinuationGrace(): void {
-    clearTimeout(this.continuationGrace)
-    this.continuationGrace = setTimeout(() => {
-      this.continuationGrace = undefined
-      this.maybeEnd()
-    }, CONTINUATION_GRACE_MS)
-  }
-
-  private cancelContinuationGrace(): void {
-    clearTimeout(this.continuationGrace)
-    this.continuationGrace = undefined
-  }
-
   private parentCompleted(turn: Turn): void {
-    if (turn.id !== this.codexTurnId && !this.extraTurns.delete(turn.id)) return
-    this.parentTurn = turn
-    this.maybeEnd()
-  }
-
-  private maybeEnd(): void {
-    const turn = this.parentTurn
-    if (!turn || this.ended) return
-    if (turn.status === 'completed' && this.holding()) return this.handOff()
-    this.ended = true
-    this.cancelContinuationGrace()
-    for (const child of [...this.pendingChildren.keys()]) this.endGrace(child)
+    if (turn.id !== this.codexTurnId || this.parentOver) return
+    this.parentOver = true
+    if (turn.status !== 'completed') for (const child of [...this.pendingChildren.keys()]) this.endGrace(child)
     this.host.onTurnEnd(turn)
   }
 
-  private handOff(): void {
-    if (this.handedOff || (this.liveChildTurns.size === 0 && this.pendingChildren.size === 0)) return
-    this.handedOff = true
-    this.host.handOff()
-  }
-
-  private holding(): boolean {
-    return this.liveChildTurns.size > 0 || this.pendingChildren.size > 0 || this.extraTurns.size > 0 || this.continuationGrace !== undefined
+  private agentEnded(): void {
+    if (this.parentOver && !this.workingAgents().length) this.host.agentsEnded()
   }
 
   private emitAll(events: AgentEvent[]): void {

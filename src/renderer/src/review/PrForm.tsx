@@ -7,6 +7,7 @@ import { PrPeoplePicker } from './PrPeoplePicker'
 import { MarkdownText } from '../components/thread/MarkdownText'
 import { keyNameTip } from '../components/lib/chords'
 import { ESC } from '../components/lib/keyHint'
+import { prHost } from '../components/review/reviewLogic'
 import { useT } from '../i18n'
 
 const BranchGlyph = (): React.JSX.Element => (
@@ -50,6 +51,7 @@ function titleFromBranch(branch: string | null): string {
 }
 
 export function PrForm({
+  gitlab,
   branch,
   branches,
   busy,
@@ -61,6 +63,7 @@ export function PrForm({
   onLoadBranches,
   onLoadParticipants
 }: {
+  gitlab?: boolean | undefined
   branch: string | null
   branches: BranchInfo[] | null
   participants: PrParticipant[] | null
@@ -73,6 +76,7 @@ export function PrForm({
   onLoadParticipants: () => void
 }): React.JSX.Element {
   const t = useT()
+  const h = prHost(gitlab)
   const [title, setTitle] = useState(() => titleFromBranch(branch))
   const [body, setBody] = useState('')
   const [base, setBase] = useState<string | null>(null)
@@ -117,7 +121,7 @@ export function PrForm({
   const canSubmit = !busy && title.trim() !== ''
 
   return (
-    <div className="pr-form" role="dialog" aria-label={t('review.pr.open')}>
+    <div className="pr-form" role="dialog" aria-label={t('review.pr.open', h)}>
       <div className="pf-lbl">
         {t('review.pr.title')}
         <button
@@ -126,8 +130,8 @@ export function PrForm({
           disabled={draftBusy}
           aria-disabled={draftBusy}
           onClick={generate}
-          data-tip={t('review.pr.generate.tip')}
-          aria-label={t('review.pr.generate.label')}
+          data-tip={t('review.pr.generate.tip', h)}
+          aria-label={t('review.pr.generate.label', h)}
         >
           <GenerateGlyph />
           {draftBusy ? t('review.pr.generating') : t('review.pr.generate')}
@@ -137,8 +141,8 @@ export function PrForm({
         className="pf-in"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        placeholder={t('review.pr.titlePlaceholder')}
-        aria-label={t('review.pr.titlePlaceholder')}
+        placeholder={t('review.pr.titlePlaceholder', h)}
+        aria-label={t('review.pr.titlePlaceholder', h)}
       />
 
       <div className="pf-lbl">
@@ -164,8 +168,8 @@ export function PrForm({
           rows={6}
           value={body}
           onChange={(e) => setBody(e.target.value)}
-          placeholder={t('review.pr.bodyPlaceholder')}
-          aria-label={t('review.pr.bodyLabel')}
+          placeholder={t('review.pr.bodyPlaceholder', h)}
+          aria-label={t('review.pr.bodyLabel', h)}
         />
       )}
 
@@ -229,7 +233,7 @@ export function PrForm({
           aria-disabled={!canSubmit}
           onClick={submit}
         >
-          {busy ? t('review.pr.submitting') : draft ? t('review.pr.createDraft') : t('review.pr.submit')}
+          {busy ? t('review.pr.submitting') : draft ? t('review.pr.createDraft', h) : t('review.pr.submit', h)}
         </button>
       </div>
     </div>

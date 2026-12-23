@@ -42,6 +42,16 @@ export function usePinnedAt(
     })
   }, [ref, pos, corner])
 
+  useLayoutEffect(() => {
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const keepFootInWindow = new ResizeObserver(() => {
+      const lowest = Math.max(4, window.innerHeight - ref.current!.offsetHeight * docZoom() - 8) / docZoom()
+      setStyle((was) => (was.top > lowest ? { ...was, top: lowest } : was))
+    })
+    keepFootInWindow.observe(ref.current!)
+    return () => keepFootInWindow.disconnect()
+  }, [ref])
+
   return style
 }
 
@@ -123,6 +133,9 @@ export function RailMenu({
   )
 }
 
+const SUB_TOP = -5
+const WINDOW_GAP = 8
+
 const OPENS_SUB = new Set(['ArrowRight', 'Enter', ' '])
 
 export function RailSubMenu({
@@ -139,10 +152,21 @@ export function RailSubMenu({
   children: React.ReactNode
 }) {
   const [open, setOpen] = useState(false)
+  const [toLeft, setToLeft] = useState(false)
+  const [top, setTop] = useState(SUB_TOP)
   const trigger = useRef<HTMLButtonElement>(null)
   const sub = useRef<HTMLDivElement>(null)
+  const place = (): void => {
+    const z = docZoom()
+    const { offsetWidth, offsetHeight } = sub.current!
+    const row = trigger.current!.getBoundingClientRect()
+    setToLeft(row.right + offsetWidth * z + WINDOW_GAP > window.innerWidth)
+    setTop(Math.min(SUB_TOP, (window.innerHeight - WINDOW_GAP - row.top) / z - offsetHeight))
+  }
   useLayoutEffect(() => {
-    if (open) focusChecked(sub.current!, SUB)
+    if (!open) return
+    place()
+    focusChecked(sub.current!, SUB)
   }, [open])
 
   const onKeyDown = (e: KeyboardEvent): void => {
@@ -164,6 +188,7 @@ export function RailSubMenu({
     <div
       className={`rail-sub${open ? ' open' : ''}${className ? ` ${className}` : ''}`}
       onKeyDown={onKeyDown}
+      onPointerEnter={place}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false)
       }}
@@ -174,7 +199,7 @@ export function RailSubMenu({
         {value}
         <span className="rail-chev">›</span>
       </button>
-      <div ref={sub} className="rail-submenu" role="menu" aria-label={label}>
+      <div ref={sub} className={`rail-submenu${toLeft ? ' to-left' : ''}`} role="menu" aria-label={label} style={{ top }}>
         {children}
       </div>
     </div>

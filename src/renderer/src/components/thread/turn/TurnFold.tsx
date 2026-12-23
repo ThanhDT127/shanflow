@@ -16,13 +16,14 @@ const FOLDS = clickable()
 
 const picked = new Map<string, boolean>()
 const sessionPick = new Map<string, boolean>()
-const clickOpened = new Set<string>()
+const HINT_SEEN = 'answerLineHintSeen'
+let hinted: string | undefined
 let under: WorkedSections | undefined
 function settle(setting: WorkedSections): void {
   if (under !== undefined && under !== setting) {
     picked.clear()
     sessionPick.clear()
-    clickOpened.clear()
+    hinted = undefined
   }
   under = setting
 }
@@ -55,7 +56,7 @@ export function useTurnFold(anchorId: string): TurnFold {
     shut: picked.get(anchorId) ?? sessionPick.get(sid),
     anchorY: undefined as number | undefined,
     refocus: false,
-    hint: clickOpened.has(anchorId)
+    hint: hinted === anchorId
   }))
   if (seen !== setting) {
     setSeen(setting)
@@ -69,11 +70,12 @@ export function useTurnFold(anchorId: string): TurnFold {
     refocus: click.refocus,
     hint: !shut && click.hint,
     toggle: (anchorY, refocus, byFind) => {
-      const hint = shut && !byFind
+      if (!shut && !byFind && hinted === anchorId) localStorage.setItem(HINT_SEEN, '1')
+      const hint = shut && !byFind && hinted === undefined && localStorage.getItem(HINT_SEEN) === null
       picked.set(anchorId, !shut)
       if (!byFind) sessionPick.set(sid, !shut)
-      if (hint) clickOpened.add(anchorId)
-      else clickOpened.delete(anchorId)
+      if (hint) hinted = anchorId
+      else if (hinted === anchorId) hinted = undefined
       setClick({ shut: !shut, anchorY, refocus, hint })
     }
   }

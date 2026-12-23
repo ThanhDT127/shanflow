@@ -6,6 +6,7 @@ import { Copy, Check, ExpandArrows, Folder } from '../../icons'
 import { useStore } from '../../../store'
 import { useCopyFeedback } from '../../lib/clipboard'
 import { InlineImage } from '../prose/InlineImage'
+import { MarkdownText } from '../MarkdownText'
 import { FileLink, fullWindowTip } from './FileLink'
 import { Diff } from '../../diff/Diff'
 import type { ActionItem } from '../units'
@@ -107,6 +108,12 @@ function ActionPayload({ item, payload }: { item: ActionItem; payload: Payload }
   switch (payload.kind) {
     case 'message':
       return <div className="act-msg">{item.output}</div>
+    case 'doc':
+      return (
+        <div className="dc-doc plan-doc act-doc">
+          <MarkdownText text={item.output} />
+        </div>
+      )
     case 'diff':
       return <DiffBox card={item.card} diff={payload.diff} />
     case 'term':

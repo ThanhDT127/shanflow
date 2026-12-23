@@ -15,7 +15,8 @@ function costLine(snap: TerminalSnapshot | null | undefined): string {
   if (snap === null) return getT()('composer.termPeek.closedCost')
   const { text, cut } = snap.excerpt
   const lines = text ? text.split('\n').length : 0
-  const params = { count: lines, n: String(lines), tokens: fmtTokens(Math.ceil(text.length / CHARS_PER_TOKEN)) }
+  const tokenCount = Math.ceil(text.length / CHARS_PER_TOKEN)
+  const params = { count: lines, n: String(lines), tokenCount, tokens: fmtTokens(tokenCount) }
   return getT()(cut ? 'composer.termPeek.costCut' : 'composer.termPeek.cost', params)
 }
 

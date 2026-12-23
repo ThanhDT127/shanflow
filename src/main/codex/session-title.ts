@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ModelId } from '@shared/protocol'
 import { logger } from '../platform/logger'
-import { userMcpOff } from './cross-agent'
+import { errorCode } from './errors'
+import { closeEphemeral, userMcpOff } from './cross-agent'
 import type { CodexModelCatalog } from './models'
 import { clampEffort, threadConfig } from './options'
 import { failClosedReply } from './server-requests'
@@ -40,6 +41,8 @@ export class CodexSessionTitles {
   public async title(ask: TitleAsk): Promise<string | null> {
     const reply = new TitleReply()
     let threadId: string | undefined
+    let turnId: string | undefined
+    let detach: (() => void) | undefined
     let rpc: RpcConnection | undefined
     try {
       rpc = await this.deps.rpc()
@@ -55,30 +58,32 @@ export class CodexSessionTitles {
         config: { ...threadConfig(ask.cwd, []), ...(await userMcpOff(rpc, ask.cwd)) }
       })
       threadId = thread.id
-      const detach = this.deps.router.attach(thread.id, reply)
-      reply.onSettled(() => {
-        detach()
-        this.deps.router.forget(thread.id)
-      })
+      detach = this.deps.router.attach(thread.id, reply)
       const input = [{ type: 'text' as const, text: titleInput(ask.prompt), text_elements: [] }]
       const effort = clampEffort('low', model ? catalog.effortsFor(ask.model) : undefined)
-      await rpc.request('turn/start', { threadId: thread.id, input, effort })
+      turnId = (await rpc.request('turn/start', { threadId: thread.id, input, effort })).turn.id
       const answer = await reply.done.within(TITLE_WAIT_MS, null)
-      if (answer === null) log.info(`[${ask.sessionId.slice(0, 8)}] no session title: ${reply.why ?? `no reply in ${TITLE_WAIT_MS / 1000}s`}`)
+      if (answer === null) log.info(`[${ask.sessionId.slice(0, 8)}] no session title: ${reply.why ?? `no reply in ${TITLE_WAIT_MS / 1000}s`}`, reply.detail ?? '')
       return cleanTitle(answer)
     } catch (err) {
-      log.info(`[${ask.sessionId.slice(0, 8)}] session title failed: ${err instanceof Error ? err.message : String(err)}`)
+      log.info(`[${ask.sessionId.slice(0, 8)}] session title failed (${errorCode(err)})`, err instanceof Error ? err.message : String(err))
       return null
     } finally {
-      if (rpc && threadId) void rpc.request('thread/unsubscribe', { threadId }).catch(() => undefined)
       reply.settle(null)
+      if (rpc && threadId) {
+        const id = threadId
+        void closeEphemeral(rpc, id, reply.ended ? undefined : turnId).finally(() => {
+          detach?.()
+          this.deps.router.forget(id)
+        })
+      }
     }
   }
 
   public async name(threadId: string, title: string): Promise<void> {
     const rpc = await this.deps.rpc()
     await rpc.request('thread/name/set', { threadId, name: title }).catch((err: unknown) => {
-      log.info(`thread/name/set ${threadId} failed: ${err instanceof Error ? err.message : String(err)}`)
+      log.info(`thread/name/set ${threadId} failed (${errorCode(err)})`, err instanceof Error ? err.message : String(err))
     })
   }
 }
@@ -93,15 +98,18 @@ export function cleanTitle(text: string | null): string | null {
 class TitleReply implements ThreadListener {
   public readonly done = new Deferred<string | null>()
   public why: string | undefined
+  public detail: string | undefined
+  public ended = false
   private answer: string | null = null
   private settled = false
-  private readonly onEnd: Array<() => void> = []
 
   public onNotification(n: ServerNotification): void {
     if (n.method === 'item/completed' && n.params.item.type === 'agentMessage') this.answer = n.params.item.text
     else if (n.method === 'turn/completed') {
+      this.ended = true
       const { status, error } = n.params.turn
-      if (status !== 'completed') this.why = `turn ${status}${error ? `: ${error.message}` : ''}`
+      if (status !== 'completed') this.why = `turn ${status}`
+      this.detail = error?.message
       this.settle(status === 'completed' ? this.answer : null)
     }
   }
@@ -111,18 +119,14 @@ class TitleReply implements ThreadListener {
   }
 
   public onServerLost(err: Error): void {
+    this.ended = true
     this.why = err.message
     this.settle(null)
-  }
-
-  public onSettled(release: () => void): void {
-    this.onEnd.push(release)
   }
 
   public settle(title: string | null): void {
     if (this.settled) return
     this.settled = true
     this.done.resolve(title)
-    for (const release of this.onEnd.splice(0)) release()
   }
 }

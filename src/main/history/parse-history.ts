@@ -2,30 +2,23 @@
 import type { CompactFacts, HistoryItem, PlanStep, WakeTask } from '@shared/protocol'
 import { isSessionStart } from '@shared/tool-kind'
 import { AgentNames } from '../agent-names'
-import {
-  cardDetail,
-  classify,
-  extractText,
-  isToolDenial,
-  label,
-  resultLabel,
-  showsOutput,
-  summarize,
-  taskCardFields
-} from '../tool-format'
-import { isDestructive } from '../tool-danger'
-import { sentOnTrust, sentRelation } from '../message-card'
+import { extractText, isToolDenial } from '../tool-format'
+import { toolCard, toolResult } from '../tool-card'
+import { sentMark } from '../message-card'
 import {
   TaskPlanAccumulator,
+  MessageBlocks,
+  type MessageBlock,
   blockItemId,
+  claudeAuthReason,
   claudeFailure,
+  claudeFailureWords,
   classifyQueuedCommandFrame,
   classifyUserFrame,
   type ClassifiedUserFrame,
   TurnWorkTally,
   dedupeTranscriptFrames,
   frameAt as parseAt,
-  imageDataUrls,
   parseWorkflowMeta,
   pruneDeadBranches,
   stopPlanItem,
@@ -36,6 +29,8 @@ import type { PlanDecisionEntry } from '../transcript/plan-decision-sidecar'
 import type { FrameContentBlock, TranscriptFrame } from './transcript-frame'
 import type { AnsweredQuestionEntry } from '../ports'
 import { diffFromToolUse } from './history-diff'
+import { ReplayEnds } from './replay-ends'
+import { HeldPrompts } from './held-prompts'
 import { promptId, promptItem } from './prompt-item'
 import { hydrateThinking, type ThinkingSidecar } from '../transcript/thinking-sidecar'
 
@@ -80,7 +75,8 @@ export function* replaySteps(frames: TranscriptFrame[], opts: ParseHistoryOpts):
     user: (obj) => state.onUserFrame(obj),
     assistant: (obj) => state.onAssistantFrame(obj),
     attachment: (obj) => state.onAttachmentFrame(obj),
-    system: (obj) => state.onSystemFrame(obj)
+    system: (obj) => state.onSystemFrame(obj),
+    'queue-operation': (obj) => state.onQueueFrame(obj)
   }
   for (const obj of pruneDeadBranches(frames, opts.deadRoots ?? [])) {
     if (!isEngineFiller(obj)) handlers[obj.type ?? '']?.(obj)
@@ -97,11 +93,12 @@ class ReplayState {
   private readonly workflowPhases = new Map<string, number>()
   private readonly plan = new TaskPlanAccumulator()
   private readonly agentNames = new AgentNames()
-  private readonly persistedIds = new Set<string>()
+  private readonly ends = new ReplayEnds()
+  private readonly held = new HeldPrompts()
   private planIdx = -1
   private readonly exitPlanIds = new Set<string>()
-  private readonly thinkingOrdinals = new Map<string, number>()
-  private readonly blockCounts = new Map<string, number>()
+  private readonly blocks = new MessageBlocks()
+  private lastMessageId = ''
   private boundary: CompactFacts | undefined
   private work: { userIdx: number; tally: TurnWorkTally } | null = null
 
@@ -110,23 +107,24 @@ class ReplayState {
     private readonly cwd?: string
   ) {}
 
-  private onThinkingBlock(block: FrameContentBlock, messageId: string, id: string): void {
-    const ordinal = this.thinkingOrdinals.get(messageId) ?? 0
-    this.thinkingOrdinals.set(messageId, ordinal + 1)
-    const { text, ms } = hydrateThinking(block, this.sidecars.sidecar, messageId, ordinal)
-    if (text.trim()) this.items.push({ kind: 'thinking', id, text, ...(ms > 0 ? { durationMs: ms } : {}) })
+  private onThinkingBlock(block: FrameContentBlock, messageId: string, { id, note, thinkingOrdinal }: MessageBlock, at: number | undefined): void {
+    const { text, ms } = hydrateThinking(block, this.sidecars.sidecar, messageId, thinkingOrdinal)
+    if (!text.trim()) return
+    if (note) return this.pushNote(id, text, at)
+    this.items.push({ kind: 'thinking', id, text, ...(ms > 0 ? { durationMs: ms } : {}) })
   }
 
-  private nextBlockId(owner: string): string {
-    const index = this.blockCounts.get(owner) ?? 0
-    this.blockCounts.set(owner, index + 1)
-    return blockItemId(owner, index)
+  private pushNote(id: string, text: string, at: number | undefined): void {
+    const last = this.items.at(-1)
+    if (last?.kind === 'thinking' && last.text === text) this.items.pop()
+    this.pushAssistant(id, text, at)
   }
 
   public onUserFrame(obj: TranscriptFrame): void {
     const at = parseAt(obj)
     const frame = classifyUserFrame(obj)
     if (!frame) return
+    const held = this.held.take()
     for (const block of frame.toolResults) this.onToolResult(obj, block)
     switch (frame.kind) {
       case 'compact-summary':
@@ -137,16 +135,19 @@ class ReplayState {
         this.settleWork()
         break
       case 'interrupt':
-        this.touchWork(at)
-        this.restorePartial(obj.interruptedMessageId, typeof obj.message?.content === 'string' ? at : undefined)
-        this.items.push({ kind: 'notice', id: String(obj.uuid), notice: { kind: 'stopped' } })
-        stopPlanItem(this.items[this.planIdx])
+        this.ends.onInterrupt(false)
+        this.onStop(obj, at)
         break
       case 'prompt':
-        this.onPrompt(frame, obj, at)
+        this.onPrompt(frame, obj, at, held)
         break
       case 'wake':
+        this.ends.onWake(frame.wake!)
         this.pushWake(frame.wake!, String(obj.uuid), at)
+        break
+      case 'tool-denial':
+        if (this.ends.onInterrupt(true)) this.onStop(obj, at)
+        else this.touchWork(at)
         break
       case 'carried':
         this.items.push({ kind: 'carried', id: String(obj.uuid), ...frame.carry! })
@@ -156,36 +157,50 @@ class ReplayState {
     }
   }
 
-  private onPrompt(frame: ClassifiedUserFrame, obj: TranscriptFrame, at: number | undefined): void {
+  private onStop(obj: TranscriptFrame, at: number | undefined): void {
+    this.touchWork(at)
+    this.restorePartial(obj.interruptedMessageId, typeof obj.message?.content === 'string' ? at : undefined)
+    this.items.push({ kind: 'notice', id: String(obj.uuid), notice: { kind: 'stopped' } })
+    stopPlanItem(this.items[this.planIdx])
+  }
+
+  private onPrompt(frame: ClassifiedUserFrame, obj: TranscriptFrame, at: number | undefined, held: boolean): void {
     const id = promptId(obj)
     if (frame.carried) {
       this.settleWork()
       this.items.push(promptItem(frame.carried, at, reportItemId(id)))
     }
-    this.pushPrompt(frame, obj, at, true)
+    this.pushPrompt(frame, obj, at, !held || !this.work)
     frame.framed?.forEach((app, n) => this.items.push(promptItem(app, at, `${id}:${n + 1}`)))
     if (frame.framed && this.work) this.work.userIdx = this.items.length - 1
   }
 
   public onAttachmentFrame(obj: TranscriptFrame): void {
+    this.ends.onAttachment(obj)
     const frame = classifyQueuedCommandFrame(obj)
     if (frame) this.pushPrompt(frame, obj, parseAt(obj))
   }
 
+  public onQueueFrame(obj: TranscriptFrame): void {
+    this.held.onQueue(obj)
+    if (obj.operation === 'enqueue') this.ends.onQueued(obj.content)
+  }
+
   public onAssistantFrame(obj: TranscriptFrame): void {
+    this.held.onReply()
     const content = obj.message?.content
     if (!Array.isArray(content)) return
     const at = parseAt(obj)
     const messageId = typeof obj.message?.id === 'string' ? obj.message.id : ''
-    if (messageId) this.persistedIds.add(messageId)
+    this.lastMessageId = messageId
     this.work?.tally.reply(obj.message, at)
     const owner = messageId || String(obj.uuid)
     for (const block of content) {
-      const id = this.nextBlockId(owner)
+      const next = this.blocks.next(owner, block?.type)
       if (block?.type === 'thinking') {
-        this.onThinkingBlock(block, messageId, id)
+        this.onThinkingBlock(block, messageId, next, at)
       } else if (block?.type === 'text' && typeof block.text === 'string') {
-        if (block.text.trim()) this.pushText(id, obj, block.text, at)
+        if (block.text.trim()) this.pushText(next.id, obj, block.text, at)
       } else if (block?.type === 'tool_use') {
         this.onToolUse(block, at)
       }
@@ -222,32 +237,14 @@ class ReplayState {
       if (plan.steps) this.setPlan(plan.steps, id)
       return
     }
-    const kind = classify(name)
     this.agentNames.onToolUse(name, id, block.input)
+    this.ends.onToolUse(name, id, block.input)
     const diff = diffFromToolUse(name, block.input, this.cwd)
-    const output =
-      kind === 'message' && typeof block.input?.message === 'string'
-        ? block.input.message
-        : kind === 'task' && typeof block.input?.prompt === 'string'
-          ? `Prompt:\n${block.input.prompt.trim()}`
-          : ''
-    const resultLabelValue = diff ? `+${diff.additions} −${diff.deletions}` : undefined
+    const { card, output } = toolCard(name, id, block.input, this.agentNames.resolve)
+    card.status = 'done'
+    if (diff) card.resultLabel = `+${diff.additions} −${diff.deletions}`
     this.items.push({
-      kind: 'action',
-      id,
-      card: {
-        id,
-        kind,
-        name: label(name),
-        tool: name,
-        subtitle: summarize(name, block.input, this.agentNames.resolve),
-        ...cardDetail(name, block.input, this.agentNames.resolve),
-        destructive: isDestructive(name, block.input ?? {}),
-        status: 'done',
-        ...(resultLabelValue !== undefined ? { resultLabel: resultLabelValue } : {}),
-        ...taskCardFields(kind, block.input)
-      },
-      output,
+      kind: 'action', id, card, output,
       ...(diff !== undefined ? { diff } : {})
     })
     this.actionIndex.set(id, this.items.length - 1)
@@ -263,6 +260,9 @@ class ReplayState {
     this.agentNames.onToolResult(block.tool_use_id ?? '', extractText(block.content))
     applyResult(this.items, this.actionIndex, block, isToolDenial(obj.toolUseResult))
     this.markSent(block, parseAt(obj))
+    const action = this.items[this.actionIndex.get(block.tool_use_id ?? '') ?? -1]
+    const denied = this.ends.onToolResult(block, obj.toolUseResult, action?.kind === 'action' ? action.card : undefined)
+    if (denied) this.items.push(denied)
   }
 
   private markSent(block: FrameContentBlock, at: number | undefined): void {
@@ -274,10 +274,7 @@ class ReplayState {
     }
     if (item.card.kind !== 'message') return
     if (item.card.resultLabel !== 'sent' && item.card.resultLabel !== 'queued') return
-    const text = extractText(block.content)
-    const relation = sentRelation(text)
-    const skipped = relation ? { relation } : sentOnTrust(text) ? { trusted: true as const } : {}
-    item.sent = { ...(at !== undefined ? { at } : {}), ...skipped }
+    item.sent = { ...(at !== undefined ? { at } : {}), ...sentMark(extractText(block.content)) }
   }
 
   private pushPrompt(
@@ -354,7 +351,8 @@ class ReplayState {
   private pushText(id: string, obj: TranscriptFrame, text: string, at: number | undefined): void {
     if (!obj.isApiErrorMessage && obj.error === undefined) return this.pushAssistant(id, text, at)
     const wall = obj.error === 'rate_limit' && !text.startsWith('API Error') ? { planLimit: true as const } : {}
-    this.items.push({ kind: 'notice', id, notice: { kind: 'failed', failure: claudeFailure(text), message: text, ...wall } })
+    const failure = claudeFailure(text)
+    this.items.push({ kind: 'notice', id, notice: { kind: 'failed', failure, ...(failure === 'auth' && { authReason: claudeAuthReason(text) }), message: claudeFailureWords(text), ...wall } })
     stopPlanItem(this.items[this.planIdx])
   }
 
@@ -371,10 +369,12 @@ class ReplayState {
   }
 
   private restorePartial(interruptedMessageId: unknown, at?: number): void {
-    if (typeof interruptedMessageId !== 'string') return
-    const text = this.sidecars.partials[interruptedMessageId]
-    if (text && !this.persistedIds.has(interruptedMessageId))
-      this.pushAssistant(blockItemId(interruptedMessageId, 0), text, at)
+    const messageId = typeof interruptedMessageId === 'string' ? interruptedMessageId : this.lastMessageId
+    this.lastMessageId = ''
+    const written = this.blocks.count(messageId)
+    const id = blockItemId(messageId, written)
+    const text = this.sidecars.partials[id] ?? (written ? undefined : this.sidecars.partials[messageId])
+    if (text) this.pushAssistant(id, text, at)
   }
 }
 
@@ -388,24 +388,10 @@ function applyResult(
   if (idx === undefined) return
   const item = items[idx]
   if (!item || item.kind !== 'action') return
-  const text = extractText(block.content)
-  item.card.status = block.is_error ? 'error' : 'done'
-  if (block.is_error) {
-    delete item.card.resultLabel
-    if (text && !denied) item.output = text
-  } else {
-    const label = resultLabel(item.card.kind, text)
-    if (label !== undefined) item.card.resultLabel = label
-    else delete item.card.resultLabel
-    const images = imageDataUrls(block.content)
-    if (images.length) item.card.images = images
-    if (text && showsOutput(item.card.kind)) {
-      item.output =
-        item.card.kind === 'task' && item.output
-          ? `${item.output}\n\nResult:\n${text}`
-          : text
-    }
-  }
+  const { patch, output } = toolResult(item.card.kind, block, denied, !!item.output)
+  delete item.card.resultLabel
+  Object.assign(item.card, patch)
+  item.output += output
 }
 
 function replayedCompaction(meta: TranscriptFrame['compactMetadata']): CompactFacts | undefined {

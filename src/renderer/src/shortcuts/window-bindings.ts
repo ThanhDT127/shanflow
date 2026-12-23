@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { runCommand, type Binding, type Bindings } from './router'
 import { findCommands, findSteps, openFind } from './findTargets'
+import { applyDocZoom, docZoom, stepZoom } from '../fontScale'
 
 export function runMenuCommands(): () => void {
   return window.api.onMenuCommand((id) => void runCommand(id))
@@ -57,8 +58,18 @@ export interface ReviewKeys {
   askPush(): void
 }
 
+const zoomReview = (dir: 1 | -1 | 0): Binding<ReviewKeys> => ({
+  run: () => {
+    const pct = stepZoom(Math.round(docZoom() * 100), dir)
+    applyDocZoom(pct)
+  }
+})
+
 export const REVIEW_BINDINGS: Bindings<ReviewKeys> = {
   ...findCommands,
+  zoomIn: zoomReview(1),
+  zoomOut: zoomReview(-1),
+  zoomReset: zoomReview(0),
   close: { run: () => window.close() },
   push: { run: (s) => s.askPush() }
 }

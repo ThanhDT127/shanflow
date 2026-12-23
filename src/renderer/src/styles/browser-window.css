@@ -19,6 +19,6 @@
   background: var(--surface);
   pointer-events: auto;
 }
-.tw-frame:has(.brw-hole) .tw-aside {
+.tw-frame:has(.brw-hole) :is(.tw-aside, .list-edge) {
   pointer-events: auto;
 }

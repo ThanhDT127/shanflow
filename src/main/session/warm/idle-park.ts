@@ -84,7 +84,8 @@ export class IdleParkController {
   private parkIfIdle(sessionId: string): void {
     const run = this.registry.liveRun(sessionId)
     if (!run?.isOpenAndEmpty?.()) return
-    if (this.seams.gates.hasOpenGate(sessionId)) {
+    const spared = this.registry.isStopped(sessionId) && !!run.hasBackgroundTasks?.()
+    if (this.seams.gates.hasOpenGate(sessionId) && !spared) {
       this.gateBailedSessions.add(sessionId)
       return
     }

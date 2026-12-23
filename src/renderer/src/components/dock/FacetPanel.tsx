@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { ChangesListPane } from '../review/ChangesListPane'
+import { ChangesFlow } from '../review/ChangesFlow'
 
 export function FacetPanel(): React.JSX.Element {
-  return <ChangesListPane placement="dock" />
+  return <ChangesFlow placement="dock" />
 }

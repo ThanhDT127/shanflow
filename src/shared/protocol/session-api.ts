@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ProjectId, SessionId } from './brand'
-import type { AgentEngine, IsolationSetup, Session, WorktreeCloseAction } from './domain'
+import type { AgentEngine, IsolationSetup, Session } from './domain'
 import type { HistoryItem, HistoryPage, SubAgentMeta } from './history'
 import type { UsageSnapshot } from './analytics'
 import type { SupportedModel } from './models'
@@ -10,7 +10,7 @@ export interface RewindFilesPreview {
   files: RewindFileEntry[]
   insertions: number
   deletions: number
-  unavailableReason?: 'nothing-to-restore' | 'session-not-live' | 'unclassified'
+  unavailableReason?: 'engine-unsupported' | 'nothing-to-restore' | 'session-not-live' | 'unclassified'
 }
 
 export interface RewindFileEntry {
@@ -51,6 +51,8 @@ export interface SessionApi {
   ): Promise<RewindResult>
   previewRewindFiles(sessionId: string, promptCheckpointUuid: string): Promise<RewindFilesPreview>
   warmNewSession(projectId: string, options?: OptionOverrides): Promise<void>
+  warmSession(sessionId: string): Promise<void>
+  warmNewThread(projectId: string, setup: SessionSetup): Promise<void>
   getHistory(sessionId: string, opts?: { all?: boolean; tail?: boolean }): Promise<HistoryPage>
   getSubAgentRuns(sessionId: string): Promise<Record<string, HistoryItem[]>>
   getSubAgentMeta(sessionId: string): Promise<Record<string, SubAgentMeta>>
@@ -58,13 +60,13 @@ export interface SessionApi {
   getSubAgentEffort(sessionId: string, agentId: string): Promise<string | undefined>
   getUsage(sessionId: string): Promise<UsageSnapshot | null>
   getSupportedModels(): Promise<SupportedModel[]>
-  recheckClaudeModels(): Promise<SupportedModel[]>
+  recheckClaudeModels(only?: 'outdated'): Promise<SupportedModel[]>
   repairSession(sessionId: string): Promise<number>
   renameSession(sessionId: string, title: string): Promise<void>
   archiveSession(sessionId: string): Promise<void>
   unarchiveSession(sessionId: string): Promise<void>
   listArchivedSessions(): Promise<Session[]>
-  deleteSession(sessionId: string, worktree?: WorktreeCloseAction): Promise<void>
+  deleteSessions(sessionIds: string[], withWorktrees: boolean): Promise<void>
   moveSession(sessionId: SessionId, targetProjectId: ProjectId): Promise<void>
 }
 

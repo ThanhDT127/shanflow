@@ -22,6 +22,7 @@ export interface RemoteControlDeps {
   recycleWhenIdle(): void
   cancelRecycle(): void
   connected?(handle: CodexServerHandle): void
+  desktopRunning?(): Promise<boolean>
   respawnMs?: number | undefined
   pollMs?: number | undefined
 }
@@ -39,6 +40,7 @@ export class CodexRemoteControl implements EngineFeed {
   private connectedGeneration: number | undefined
   private environmentId: string | undefined
   private devices: RemoteDevice[] = []
+  private desktopOpen = false
   private chain: Promise<unknown> = Promise.resolve()
   private respawn: ReturnType<typeof setTimeout> | undefined
   private disposed = false
@@ -188,7 +190,7 @@ export class CodexRemoteControl implements EngineFeed {
     const fresh = this.connectedGeneration !== handle.generation
     this.connectedGeneration = handle.generation
     this.environmentId = reply.environmentId ?? undefined
-    this.set(serverStatus('connected', true, this.devices))
+    this.set(this.connectedStatus())
     void this.enqueue(() => this.refreshDevices(handle))
     if (fresh) this.deps.connected?.(handle)
   }
@@ -196,12 +198,18 @@ export class CodexRemoteControl implements EngineFeed {
   private async refreshDevices(handle: CodexServerHandle): Promise<void> {
     const environmentId = this.environmentId
     if (environmentId === undefined) return
-    const page = await this.call('remoteControl/client/list', () =>
-      handle.rpc.requestRemote('remoteControl/client/list', { environmentId, limit: DEVICE_PAGE })
-    )
-    if (!page || !this.live(handle)) return
-    this.devices = page.data.map(toDevice)
-    if (this.current.state === 'connected') this.set(remoteState('connected', { devices: this.devices }))
+    const [page, desktopOpen] = await Promise.all([
+      this.call('remoteControl/client/list', () => handle.rpc.requestRemote('remoteControl/client/list', { environmentId, limit: DEVICE_PAGE })),
+      this.deps.desktopRunning?.() ?? false
+    ])
+    if (!this.live(handle)) return
+    if (page) this.devices = page.data.map(toDevice)
+    this.desktopOpen = desktopOpen
+    if (this.current.state === 'connected') this.set(this.connectedStatus())
+  }
+
+  private connectedStatus(): RemoteSyncStatus {
+    return remoteState('connected', { devices: this.devices, ...(this.desktopOpen ? { desktopOpen: true } : {}) })
   }
 
   private async startPairing(): Promise<CodexPairingResult> {

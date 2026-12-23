@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { sessionRoot, type DiffLine, type InlineDoc, type ViewerProject } from '@shared/protocol'
-import type { GlancePic, GlanceTarget, State } from '../types'
-import { imageDoc } from '../../components/thread/prose/inlineDoc'
+import type { GlanceMessage, GlancePic, GlanceTarget, State } from '../types'
+import { imageDoc, messageDoc } from '../../components/thread/prose/inlineDoc'
 import { resolveViewerPath } from '../../components/lib/viewerPath'
 import type { Slice } from './kit'
 import { filesRoot, filesWorktree } from '../files-root'
@@ -16,6 +16,7 @@ export interface GlanceSlice {
   glanceInline(label: string, doc: InlineDoc, line?: number): void
   glanceDiff(path: string, diff: DiffLine[], line?: number): void
   glancePics(pics: GlancePic[], at: number): void
+  glanceMessages(list: GlanceMessage[], at: number): void
   glanceStep(dir: 1 | -1): void
   closeGlance(): void
   promoteGlance(): void
@@ -61,11 +62,17 @@ export const createGlanceSlice: Slice<GlanceSlice> = (set, get) => ({
         if (url && g?.walk?.pics === pics && g.walk.at === at) set({ glance: { ...g, inline: imageDoc(url) } })
       })
   },
+  glanceMessages: (list, at) => {
+    const m = list[at]!
+    set({ glance: { path: m.label, inline: messageDoc(m.id, m.text), messages: { list, at } } })
+  },
   glanceStep: (dir) => {
-    const walk = get().glance?.walk
-    if (!walk) return
-    const at = walk.at + dir
-    if (at >= 0 && at < walk.pics.length) get().glancePics(walk.pics, at)
+    const { walk, messages } = get().glance ?? {}
+    const at = (walk ?? messages)?.at
+    if (at === undefined) return
+    const to = at + dir
+    if (walk && to >= 0 && to < walk.pics.length) get().glancePics(walk.pics, to)
+    if (messages && to >= 0 && to < messages.list.length) get().glanceMessages(messages.list, to)
   },
   closeGlance: () => set({ glance: null }),
   promoteGlance: () => {

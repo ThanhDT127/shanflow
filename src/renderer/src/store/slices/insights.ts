@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { usageFilterKey, type UsageFilters, type UsageStats } from '@shared/protocol'
+import { usageFilterKey, type AgentEngine, type PlanUsageSample, type UsageFilters, type UsageStats } from '@shared/protocol'
 import type { Slice } from './kit'
 
 const api = window.api
@@ -12,10 +12,12 @@ export interface InsightsSlice {
   usageStatsLoading: boolean
   usageFilters: UsageFilters
   usageProjectId: string | null
+  planHistory: Partial<Record<AgentEngine, PlanUsageSample[]>>
 
   openDashboard(): void
   openUsage(projectId: string): void
   loadUsageStats(patch?: Partial<UsageFilters>): Promise<void>
+  loadPlanHistory(engine: AgentEngine): Promise<void>
 }
 
 export const createInsightsSlice: Slice<InsightsSlice> = (set, get) => ({
@@ -23,6 +25,7 @@ export const createInsightsSlice: Slice<InsightsSlice> = (set, get) => ({
   usageStatsLoading: false,
   usageFilters: { window: '30d', model: null, includeArchived: true, engine: 'all' },
   usageProjectId: null,
+  planHistory: {},
 
   openDashboard() {
     set({ view: 'dashboard', usageProjectId: null, activeId: null, agentStack: [], magnify: null, focusedPeerId: null, changesScope: null })
@@ -53,6 +56,14 @@ export const createInsightsSlice: Slice<InsightsSlice> = (set, get) => ({
     } catch {
       if (seq !== statsSeq) return
       set({ usageStatsLoading: false })
+    }
+  },
+
+  async loadPlanHistory(engine) {
+    try {
+      const samples = await (engine === 'claude' ? api.getPlanUsageHistory() : api.getEngineLimitHistory(engine))
+      if (samples) set((s) => ({ planHistory: { ...s.planHistory, [engine]: samples } }))
+    } catch {
     }
   }
 })

@@ -100,6 +100,7 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
   { id: 'picker', label: 'Open a Picker', group: 'composer', mac: [], gesture: { mac: '/ @ # $', win: '/ @ # $' }, synonyms: ['slash', 'mention', 'command'] },
   { id: 'pickerInsert', label: 'Insert the Picked Item', group: 'composer', mac: [ENTER, { key: 'Tab' }] },
   { id: 'undoRestore', label: 'Take Back a Restored Draft', group: 'composer', mac: [{ ...A, key: 'z' }], synonyms: ['undo'] },
+  { id: 'dictate', label: 'Dictate', group: 'composer', mac: [{ ...AS, key: 'd' }], router: true, synonyms: ['voice', 'speech', 'microphone'] },
   { id: 'attach', label: 'Attach Files…', group: 'composer', mac: [{ ...A, key: 'u' }], router: true, menu: { name: 'file', accessKey: 'A' } },
   { id: 'mode', label: 'Permission Mode…', group: 'composer', mac: [{ ...AS, key: 'm' }], router: true, menu: { name: 'session', accessKey: 'M' }, synonyms: ['ask', 'accept edits', 'plan', 'bypass'] },
   { id: 'model', label: 'Model…', group: 'composer', mac: [{ ...AS, key: 'i' }], router: true, menu: { name: 'session', accessKey: 'O' } },
@@ -112,7 +113,8 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
   { id: 'rail.files', label: 'Files', group: 'panels', mac: [{ ...A, key: 'e' }], router: true, menu: { name: 'view', accessKey: 'F' } },
   { id: 'rail.changes', label: 'Changes', group: 'panels', mac: [{ ...A, key: 'd' }], router: true, menu: { name: 'view', accessKey: 'G' }, synonyms: ['diff', 'review'] },
   { id: 'rail.terminal', label: 'Terminal', group: 'panels', mac: [{ ctrl: true, code: 'Backquote' }], router: true, forcedFromPage: true, menu: { name: 'view', accessKey: 'T' }, synonyms: ['shell'] },
-  { id: 'rail.tasks', label: 'Background Tasks', group: 'panels', mac: [{ ...AS, key: 'j' }], router: true, forcedFromPage: true, menu: { name: 'view', accessKey: 'K' } },
+  { id: 'rail.tasks', label: 'Background Tasks', group: 'panels', mac: [{ ...AS, key: 'u' }], router: true, forcedFromPage: true, menu: { name: 'view', accessKey: 'K' } },
+  { id: 'board', label: 'Board', group: 'panels', mac: [{ ...AS, key: 'l' }], router: true, forcedFromPage: true, menu: { name: 'view', accessKey: 'O' }, synonyms: ['tracking', 'kanban', 'items'] },
   { id: 'newInPanel', label: 'New in Panel', group: 'panels', mac: [{ ...A, key: 't' }], router: true, forcedFromPage: true, synonyms: ['new terminal', 'new page', 'new side chat'] },
   { id: 'workflow', label: 'Current Workflow', group: 'panels', mac: [{ ...AS, key: 't' }], router: true, forcedFromPage: true, menu: { name: 'view', accessKey: 'W' }, synonyms: ['workflow', 'workflows'] },
   ...[1, 2, 3, 4, 5].map(

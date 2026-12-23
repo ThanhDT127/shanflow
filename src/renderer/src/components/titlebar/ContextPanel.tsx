@@ -8,7 +8,8 @@ import { burnChipTitle, type lastBurnOf } from '../lib/burn'
 import { modelShortLabel } from '../lib/model-label'
 import { PROVIDERS, parseProviderModel } from '@shared/providers'
 import { CeilingControl } from './CeilingControl'
-import { fmtCount, type ContextReadout } from './context-readout'
+import { compactionTitle } from './CodexContextPanel'
+import { fmtCount, tokensLabel, type ContextReadout } from './context-readout'
 import { FactDot } from '../lib/FactDot'
 import { useT } from '../../i18n'
 import { NODE, withNodes } from '../../i18n/rich'
@@ -74,14 +75,7 @@ export function ContextPanel({
           <button
             type="button"
             className="ctxp-row ctxp-go"
-            data-tip={[
-              lastCompaction.preTokens != null && lastCompaction.postTokens != null
-                ? `${fmtCount(lastCompaction.preTokens)} → ${fmtCount(lastCompaction.postTokens)}`
-                : null,
-              lastCompaction.initiator
-            ]
-              .filter(Boolean)
-              .join(' · ') || t('chrome.ctx.compactionRecord')}
+            data-tip={compactionTitle(lastCompaction)}
             onClick={() => reach('compaction-record')}
           >
             <span className="k">{t('chrome.ctx.lastCompaction')}</span>
@@ -110,7 +104,7 @@ export function ContextPanel({
               className="v num"
               data-tip={asideSpent > 0 ? t('chrome.ctx.estimateAside', { n: fmtCount(asideSpent) }) : t('chrome.ctx.estimate')}
             >
-              {t('chrome.ctx.tokens', { n: fmtCount(totalTokens) })}
+              {tokensLabel(t, totalTokens)}
               <FactDot />
               {providerOf ? t('chrome.ctx.billedVia', { provider: PROVIDERS[providerOf].label }) : `$${usage.costUsd.toFixed(2)}`}
             </span>

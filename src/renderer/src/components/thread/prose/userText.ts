@@ -3,6 +3,7 @@ import type { TerminalOutputPart } from '@shared/protocol'
 import { isSharePath } from '@shared/share-path'
 import { terminalToken } from '@shared/terminal-output'
 import { agentMentionsIn } from '../../lib/user-wire'
+import { boardRefsIn } from '../../composer/board-ref-text'
 
 type Span = { start: number; end: number }
 type PathMark = Span & { kind: 'path'; raw: string }
@@ -13,6 +14,7 @@ export type Mark =
   | (Span & { kind: 'session'; id: string; name: string })
   | (Span & { kind: 'agent'; name: string })
   | (Span & { kind: 'url'; href: string })
+  | (Span & { kind: 'board'; number: number; title: string })
 
 const TOKEN_RE = /(?<![^\s([{<"'`])(?:[#$]"[^"\n]+"|[^\s([{<"'`]\S*)/g
 const QUOTED = /^[#$]"[^"\n]+"$/
@@ -68,7 +70,10 @@ export function scanUserText(
   peers: ReadonlyMap<string, string>,
   terminals: readonly TerminalOutputPart[]
 ): Mark[] {
-  const marks: Mark[] = agentMentionsIn(text).map((a) => ({ ...a, kind: 'agent' }))
+  const marks: Mark[] = [
+    ...boardRefsIn(text).map((b): Mark => ({ ...b, kind: 'board' })),
+    ...agentMentionsIn(text).map((a): Mark => ({ ...a, kind: 'agent' }))
+  ]
   for (const m of text.matchAll(TOKEN_RE)) {
     const mark = tokenMark(m[0], m.index, peers, terminals)
     if (mark) marks.push(mark)

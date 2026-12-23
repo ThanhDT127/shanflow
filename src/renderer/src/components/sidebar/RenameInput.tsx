@@ -4,10 +4,14 @@ import { isComposing } from '../lib/keyboard'
 
 export function RenameInput({
   value,
+  label,
+  invalid,
   onCommit,
   onCancel
 }: {
   value: string
+  label?: string
+  invalid?: boolean
   onCommit: (v: string) => void
   onCancel: () => void
 }) {
@@ -30,6 +34,8 @@ export function RenameInput({
     <input
       ref={ref}
       className="rename-input"
+      aria-label={label}
+      aria-invalid={invalid}
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onKeyDown={key}

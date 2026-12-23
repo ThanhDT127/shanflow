@@ -33,6 +33,22 @@ export function withGap(entries: CarriedEntry[], omitted: number): CarriedEntry[
   return [...entries.slice(0, at), { kind: 'gap', count: omitted }, ...entries.slice(at)]
 }
 
+const SHOWN_CHARS = 6_000
+
+const sizeOf = (entry: CarriedEntry): number => (entry.kind === 'gap' ? 0 : entry.text.length + (entry.kind === 'tool' ? (entry.body?.length ?? 0) : 0))
+
+export function firstShown(entries: CarriedEntry[], chars: number): number {
+  let at = entries.length
+  let used = 0
+  while (at > 0) {
+    const next = used + sizeOf(entries[at - 1]!)
+    if (next > chars && at < entries.length) break
+    used = next
+    at--
+  }
+  return at
+}
+
 function Entry({ entry }: { entry: CarriedEntry }) {
   const t = useT()
   switch (entry.kind) {
@@ -45,7 +61,12 @@ function Entry({ entry }: { entry: CarriedEntry }) {
         </div>
       )
     case 'tool':
-      return <div className="tl">{entry.text}</div>
+      return (
+        <div className="tl">
+          {entry.text}
+          {entry.body && <pre>{entry.body}</pre>}
+        </div>
+      )
     case 'summary':
       return (
         <div className="sum">
@@ -53,7 +74,7 @@ function Entry({ entry }: { entry: CarriedEntry }) {
         </div>
       )
     case 'gap':
-      return <div className="gap">{t('thread.carried.gap', { count: entry.count })}</div>
+      return <div className="gap">{t(entry.steps ? 'thread.carried.gapSteps' : 'thread.carried.gap', { count: entry.count })}</div>
   }
 }
 
@@ -82,9 +103,12 @@ export function CarriedLine({ item }: { item: CarriedItem }) {
   const sessionId = useThreadSession()
   const facts = useStore((s) => s.sessions.find((x) => x.id === sessionId)?.carried)
   const [open, setOpen] = useState(false)
+  const [chars, setChars] = useState(SHOWN_CHARS)
+  const entries = withGap(item.entries, facts?.omitted ?? 0)
+  const from = firstShown(entries, chars)
   return (
     <>
-      <button type="button" className={`compact-mark${open ? ' is-open' : ''}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className={`compact-mark is-carried${open ? ' is-open' : ''}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span className="cm-t">
           <span className="cm-w">{t('thread.carried.title', { engine: ENGINE_NAME[item.from] })}</span>
           <span className="cm-sep" />
@@ -107,8 +131,13 @@ export function CarriedLine({ item }: { item: CarriedItem }) {
               </dd>
             </dl>
             <div className="ct">
-              {withGap(item.entries, facts?.omitted ?? 0).map((entry, i) => (
-                <Entry key={i} entry={entry} />
+              {from > 0 && (
+                <button type="button" className="more" onClick={() => setChars((c) => c + SHOWN_CHARS)}>
+                  {t('thread.carried.earlier')}
+                </button>
+              )}
+              {entries.slice(from).map((entry, i) => (
+                <Entry key={from + i} entry={entry} />
               ))}
             </div>
           </div>

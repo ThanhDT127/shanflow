@@ -10,11 +10,12 @@ const log = trace('thread')
 const fmtMb = (bytes: number): string => `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 
 const gapSize = (gap: HistoryGap): string =>
-  gap.bytes > 0 ? fmtMb(gap.bytes) : getT()('thread.history.items', { count: String(gap.items) })
+  gap.bytes > 0 ? fmtMb(gap.bytes) : getT()('thread.history.items', { count: gap.items })
 
 export function HistoryNotices({ sessionId }: { sessionId: string }) {
   const t = useT()
-  const historyError = useStore((s) => s.historyState[sessionId] === 'error')
+  const historyState = useStore((s) => s.historyState[sessionId])
+  const historyError = historyState === 'error'
   const historyGap = useStore((s) => s.historyGap[sessionId])
   const [loadingGap, setLoadingGap] = useState(false)
 
@@ -45,6 +46,11 @@ export function HistoryNotices({ sessionId }: { sessionId: string }) {
           >
             {t('common.retry')}
           </button>
+        </div>
+      )}
+      {historyState === 'missing' && (
+        <div className="history-gap">
+          <span>{t('thread.history.missing')}</span>
         </div>
       )}
       {historyGap && (

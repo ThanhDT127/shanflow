@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type {
   AgentEvent,
+  AuthReason,
   AgentQuestion,
   AgentSummary,
   ApprovalFacts,
@@ -15,7 +16,9 @@ import type {
   PermissionMode,
   PlanUsage,
   PromptImage,
+  SendDelivery,
   SlashCommand,
+  TaskEndStatus,
   TaskOutputTail,
   WakeTask
 } from '@shared/protocol'
@@ -88,9 +91,19 @@ export interface TurnChangePoint {
   files: TurnChangeFile[]
 }
 
+export interface AsideUsage {
+  model?: string | undefined
+  inputTotal: number
+  cacheRead: number
+  cacheWrite: number
+  output: number
+  promptTokens?: number | undefined
+}
+
 export interface AsideAnswer {
   text: string
   tokens: number
+  usage?: AsideUsage | undefined
 }
 
 export interface AsideBusy {
@@ -105,10 +118,36 @@ export interface TurnStatusReporter {
 export interface PeerSendOptions {
   title?: string | undefined
   needsResponse?: boolean | undefined
+  delivery?: SendDelivery | undefined
   signal?: AbortSignal | undefined
 }
 
-export interface RunCallbacks {
+export interface ModeInEffect {
+  mode: PermissionMode
+  asked: PermissionMode
+  refused: boolean
+}
+
+export interface AgentReport {
+  taskId: string
+  title: string
+  status: Exclude<TaskEndStatus, 'stopped'>
+  result: string
+  durationMs: number
+}
+
+export interface BackgroundAgentSink {
+  report(report: AgentReport): void
+  ended(): void
+}
+
+export interface SubAgentCallbacks {
+  onSubAgentMessage?: ((raw: unknown) => void) | undefined
+  subAgentDroppedTokens?: ((agentId: string) => number) | undefined
+  backgroundAgents?: BackgroundAgentSink | undefined
+}
+
+export interface RunCallbacks extends SubAgentCallbacks {
   emit: (event: AgentEvent) => void
   status: TurnStatusReporter
   requestPermission: (req: ToolPermissionRequest) => Promise<PermissionOutcome>
@@ -126,8 +165,6 @@ export interface RunCallbacks {
   appTools: readonly AppToolServer[]
   onAgentSessionId: (agentSessionId: string) => void
   onStartFailed?: (() => void) | undefined
-  onSubAgentMessage?: ((raw: unknown) => void) | undefined
-  subAgentDroppedTokens?: ((agentId: string) => number) | undefined
   onRawSdkMessage?: (raw: unknown) => void
   onInterruptedPartial?: ((id: string, text: string) => void) | undefined
   onTurnComplete?: ((info: TurnCompleteInfo) => void) | undefined
@@ -136,8 +173,10 @@ export interface RunCallbacks {
   onAutoCompactAt?: ((threshold: number) => void) | undefined
   onChangePoint?: ((point: TurnChangePoint) => void) | undefined
   onExitPlanModeResolved?: ((toolUseId: string, plan: string) => void) | undefined
+  onModeInEffect?: ((report: ModeInEffect) => void) | undefined
   onWorktreeMove?: ((to: EnteredWorktree | null) => void) | undefined
   listSkillNames?: ((projectPath: string) => Set<string>) | undefined
+  onInitSkills?: ((cwd: string, names: string[]) => void) | undefined
   checkDiagram?: ((code: string) => Promise<DiagramCheck>) | undefined
 }
 
@@ -147,7 +186,10 @@ export interface ReviveRunParams extends TurnConfig, RunCallbacks {
   spawnEnv?: Record<string, string> | undefined
   resume?: string | undefined
   resumeAt?: string | undefined
+  codexSkillsOff?: string[] | undefined
 }
+
+export type ResolvedTurnConfig = TurnConfig & Pick<ReviveRunParams, 'codexSkillsOff'>
 
 export interface StartTurnParams extends ReviveRunParams {
   prompt: string
@@ -160,7 +202,7 @@ export interface StartTurnParams extends ReviveRunParams {
 
 export type UnsendCandidate = { checkpointUuid: string } | { undelivered: true }
 
-export type TurnEnd = { end: 'completed' | 'interrupted' } | { end: 'failed' | 'planLimit'; message: string }
+export type TurnEnd = { end: 'completed' | 'interrupted' } | { end: 'failed' | 'planLimit'; message: string; authReason?: AuthReason | undefined }
 
 export type TurnCompleteInfo = TurnEnd & {
   turnId: string
@@ -183,7 +225,7 @@ export interface AgentRun {
   done: Promise<{ needsContinue: boolean; compacted: boolean; carry?: PushPromptParams[] | undefined; deliberatelyEnded?: boolean }>
   steering?: SteerControl | undefined
   applyLiveMode?: ((mode: PermissionMode) => Promise<void>) | undefined
-  close?: (() => void) | undefined
+  close?: ((tasksEnd?: TaskEndStatus) => void) | undefined
   isOpenAndEmpty?: (() => boolean) | undefined
   hasPendingTurns?: (() => boolean) | undefined
   pendingGenerationStreaming?: (() => boolean) | undefined
@@ -192,8 +234,9 @@ export interface AgentRun {
   kill(): void
   hasBackgroundTasks?(): boolean
   backgroundTaskCount?(): number
-  reapBackgroundTasks?(): Promise<number>
   stopBackgroundTask?(taskId: string): Promise<void>
+  endBackgroundAgents?(): Promise<void>
+  stopsTurn?(taskId: string): boolean
   readTaskOutput?(taskId: string): Promise<TaskOutputTail | null>
   mcpServerStatus?(): Promise<McpServerStatus[]>
   reconnectMcpServer?(name: string): Promise<void>

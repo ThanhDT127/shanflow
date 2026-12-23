@@ -1,15 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { execFile } from 'child_process'
 import { promisify } from 'util'
-import { mkdtempSync, rmSync } from 'fs'
-import { tmpdir } from 'os'
-import { join } from 'path'
-import type { ChangePick, UnpushedCommit, VcsState } from '@shared/protocol'
+import type { UnpushedCommit, VcsState } from '@shared/protocol'
 import { isGitRepo, gitBranch } from '../changes/git-exec'
 import { DIFF } from '../changes/diff-parse'
 import { logger } from '../platform/logger'
-import { stagePick } from './partial-commit'
 import { ghInstalled } from './push/gh'
+import { glabInstalled, isGitLabRemote } from './gitlab'
 import { assertGit } from './git-available'
 
 const exec = promisify(execFile)
@@ -18,16 +15,6 @@ const vlog = logger('vcs')
 async function git(cwd: string, args: string[]): Promise<string> {
   assertGit()
   const { stdout } = await exec('git', args, { cwd, maxBuffer: 32 * 1024 * 1024 })
-  return stdout
-}
-
-async function gitIndexed(cwd: string, indexFile: string, args: string[]): Promise<string> {
-  assertGit()
-  const { stdout } = await exec('git', args, {
-    cwd,
-    maxBuffer: 32 * 1024 * 1024,
-    env: { ...process.env, GIT_INDEX_FILE: indexFile }
-  })
   return stdout
 }
 
@@ -75,16 +62,19 @@ async function headShort(cwd: string): Promise<string | null> {
 
 export async function probe(cwd: string): Promise<VcsState> {
   if (!(await isGitRepo(cwd))) {
-    return { git: false, remote: false, gh: false, branch: null, unpushed: [], head: null }
+    return { git: false, remote: false, gh: false, gitlab: false, branch: null, unpushed: [], head: null }
   }
-  const [branch, remote, gh, head] = await Promise.all([
+  const [branch, remote, gitlab, head] = await Promise.all([
     gitBranch(cwd),
     hasOriginRemote(cwd),
-    ghInstalled(),
+    isGitLabRemote(cwd),
     headShort(cwd)
   ])
-  const unpushed = remote ? await unpushedCommits(cwd) : []
-  return { git: true, remote, gh, branch, unpushed, head }
+  const [gh, unpushed] = await Promise.all([
+    gitlab ? glabInstalled() : ghInstalled(),
+    remote ? unpushedCommits(cwd) : []
+  ])
+  return { git: true, remote, gh, gitlab, branch, unpushed, head }
 }
 
 async function renameSources(cwd: string, paths: string[]): Promise<string[]> {
@@ -108,35 +98,6 @@ export async function commit(cwd: string, paths: string[], message: string): Pro
 export async function track(cwd: string, paths: string[]): Promise<void> {
   if (paths.length === 0) throw new Error('No files to add')
   await git(cwd, ['add', '--', ...paths])
-}
-
-async function currentHead(cwd: string): Promise<string | null> {
-  try {
-    return (await git(cwd, ['rev-parse', '--verify', '--quiet', 'HEAD'])).trim()
-  } catch {
-    return null
-  }
-}
-
-export async function commitPicks(cwd: string, chosen: ChangePick[], message: string): Promise<void> {
-  if (chosen.length === 0) throw new Error('No files selected to commit')
-  if (chosen.every((p) => p.changes === 'all')) {
-    return commit(cwd, chosen.map((p) => p.path), message)
-  }
-  const sources = await renameSources(cwd, chosen.map((p) => p.path))
-  const picks = [...chosen, ...sources.map((path): ChangePick => ({ path, changes: 'all' }))]
-  const baseRef = await currentHead(cwd)
-  const scratch = mkdtempSync(join(tmpdir(), 'ccc-stage-'))
-  const indexFile = join(scratch, 'index')
-  try {
-    if (baseRef) await gitIndexed(cwd, indexFile, ['read-tree', baseRef])
-    for (const pick of picks) await stagePick(cwd, indexFile, baseRef, pick)
-    if ((await currentHead(cwd)) !== baseRef) throw new Error('HEAD moved while committing — try again')
-    await gitIndexed(cwd, indexFile, ['commit', '-q', '-m', message])
-    await git(cwd, ['reset', '-q', '--', ...picks.map((p) => p.path)])
-  } finally {
-    rmSync(scratch, { recursive: true, force: true })
-  }
 }
 
 const MAX_DRAFT_DIFF = 20_000

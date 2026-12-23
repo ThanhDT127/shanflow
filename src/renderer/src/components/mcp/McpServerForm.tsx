@@ -1,12 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
-import type { McpConfigScope, McpServerConfig } from '@shared/protocol'
+import type { AgentEngine, McpConfigScope, McpServerConfig } from '@shared/protocol'
 import { getT, useT } from '../../i18n'
 import { Close, Plus, Warn } from '../icons'
 import { richT } from '../../i18n/rich'
 import { isCmdOrCtrl, isComposing } from '../lib/keyboard'
 import { type FormSeed, type FormValues, type Transport, TRANSPORT_HINT, buildConfig, canSubmit } from './mcp-form-config'
-import { McpFormRemove, McpScopeField } from './McpFormScope'
+import { EngineScopeField, McpFormRemove, McpScopeField } from './McpFormScope'
 import { Button } from '../controls'
 
 const saveError = (e: unknown): string =>
@@ -16,6 +16,8 @@ const saveError = (e: unknown): string =>
 
 const TOOL_NAME = 'mcp__<name>__<tool>'
 
+const TRANSPORTS: Record<'claude' | 'engine', Transport[]> = { claude: ['stdio', 'sse', 'http'], engine: ['stdio', 'http'] }
+
 export interface McpServerFormHandle {
   handleEscape(): boolean
 }
@@ -24,12 +26,14 @@ export const McpServerForm = forwardRef<
   McpServerFormHandle,
   {
     initial: FormSeed
+    engine?: AgentEngine
     submitLabel: string
     onSave: (name: string, config: McpServerConfig, scope: McpConfigScope) => Promise<void>
     onCancel: () => void
     onRemove?: (() => Promise<void>) | undefined
   }
->(function McpServerForm({ initial, submitLabel, onSave, onCancel, onRemove }, ref) {
+>(function McpServerForm({ initial, engine = 'claude', submitLabel, onSave, onCancel, onRemove }, ref) {
+  const own = engine !== 'claude'
   const [name, setName] = useState(initial.name)
   const [scope, setScope] = useState<McpConfigScope>(initial.scope)
   const [saving, setSaving] = useState(false)
@@ -100,27 +104,29 @@ export const McpServerForm = forwardRef<
         </div>
       </div>
 
-      <div className="mcp-field">
-        <label className="mcp-flabel" htmlFor="mcpDesc">
-          {t('settings.mcp.form.description')} <span className="mcp-foptional">{t('settings.mcp.form.optional')}</span>
-        </label>
-        <div className="mcp-input">
-          <textarea
-            id="mcpDesc"
-            rows={2}
-            placeholder={t('settings.mcp.form.descriptionPlaceholder')}
-            autoComplete="off"
-            spellCheck={false}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-          />
+      {!own && (
+        <div className="mcp-field">
+          <label className="mcp-flabel" htmlFor="mcpDesc">
+            {t('settings.mcp.form.description')} <span className="mcp-foptional">{t('settings.mcp.form.optional')}</span>
+          </label>
+          <div className="mcp-input">
+            <textarea
+              id="mcpDesc"
+              rows={2}
+              placeholder={t('settings.mcp.form.descriptionPlaceholder')}
+              autoComplete="off"
+              spellCheck={false}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="mcp-field">
         <label className="mcp-flabel">{t('settings.mcp.form.transport')}</label>
         <div className="seg mcp-seg" role="group" aria-label={t('settings.mcp.form.transport')}>
-          {(['stdio', 'sse', 'http'] as Transport[]).map((tr) => (
+          {TRANSPORTS[own ? 'engine' : 'claude'].map((tr) => (
             <button
               key={tr}
               type="button"
@@ -246,7 +252,7 @@ export const McpServerForm = forwardRef<
         </button>
       </div>
 
-      <McpScopeField scope={scope} fixed={!!initial.editing} onChange={setScope} />
+      {own ? <EngineScopeField engine={engine} /> : <McpScopeField scope={scope} fixed={!!initial.editing} onChange={setScope} />}
 
       {error && (
         <div className="mcp-warn" role="alert">
@@ -263,9 +269,9 @@ export const McpServerForm = forwardRef<
           {t('common.cancel')}
         </Button>
         {onRemove && initial.editing ? (
-          <McpFormRemove name={initial.editing} scope={initial.scope} onRemove={onRemove} />
+          <McpFormRemove name={initial.editing} scope={initial.scope} engine={engine} onRemove={onRemove} />
         ) : (
-          <span className="mcp-fhint">{t('settings.mcp.form.addingApproved')}</span>
+          !own && <span className="mcp-fhint">{t('settings.mcp.form.addingApproved')}</span>
         )}
       </div>
     </form>

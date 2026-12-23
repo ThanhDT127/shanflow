@@ -138,6 +138,7 @@ function fileChangeFields(req: RequestOf<'item/fileChange/requestApproval'>, ctx
       summary: count ? `Edit ${count} file${count === 1 ? '' : 's'}` : 'Edit files',
       detail: paths.length ? [...paths, ...(more > 0 ? [`+${more} more`] : [])].join(', ') : 'file changes',
       ...(files.length ? { files } : {}),
+      fileCount: count,
       ...opt('grantRoot', p.grantRoot),
       ...opt('reason', p.reason)
     }

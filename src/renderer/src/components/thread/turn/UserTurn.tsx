@@ -6,12 +6,8 @@ import { turnRunning } from '../../../store/session-status'
 import { Rewind, Mail, Code, RenderedPage, NestDown } from '../../icons'
 import { InlineImage } from '../prose/InlineImage'
 import { UserBubble } from '../prose/UserBubble'
-import { useMentionPeers } from '../prose/renderUserText'
-import { scanUserText } from '../prose/userText'
 import { splitImageRefs } from '../../lib/user-wire'
-import { quotesAsMarkdown } from '../prose/UserQuote'
 import { foldTokens } from '../prose/userTokens'
-import { MarkdownText } from '../MarkdownText'
 import { FileChip } from '../../lib/FileChip'
 import { IconCopyButton } from '../prose/CopyButton'
 import { useMagnify } from '../hooks/useMagnify'
@@ -22,6 +18,8 @@ import { FactDot, Facts } from '../../lib/FactDot'
 import { docZoom, layoutRect } from '../../../fontScale'
 import { RewindConfirm, type PopAt } from './RewindConfirm'
 import { PromptTime } from './PromptTime'
+import { usePromptView, type ViewState } from './usePromptView'
+import { PhoneVia } from '../PhoneVia'
 import { useThreadSession } from '../thread-engine'
 import type { NextReply } from './next-step'
 import { parseFixMessage } from '@shared/code-review'
@@ -48,6 +46,12 @@ function FromTag({ item }: { item: UserItem }) {
       <Mail />{' '}
       <span>
         {t('thread.user.messageFrom', { name: item.from.title })}
+        {item.delivery && (
+          <>
+            <FactDot />
+            <span className="how">{t(item.delivery === 'steered' ? 'thread.user.steeredIn' : 'thread.user.queued')}</span>
+          </>
+        )}
         {item.from.project && (
           <>
             <FactDot />
@@ -89,12 +93,12 @@ function StartedBy({ parentId, parentTitle, at }: { parentId: string; parentTitl
   )
 }
 
-function ViewToggle({ markdown, onToggle }: { markdown: boolean; onToggle: () => void }) {
-  const label = useT()(markdown ? 'thread.user.viewRaw' : 'thread.user.viewFormatted')
+function ViewToggle({ formatted, onToggle }: ViewState) {
+  const label = useT()(formatted ? 'thread.user.viewRaw' : 'thread.user.viewFormatted')
   return (
     <span className="ta-group">
-      <button className="ta-btn" onClick={onToggle} aria-pressed={markdown} aria-label={label} data-tip={label}>
-        {markdown ? <Code /> : <RenderedPage />}
+      <button className="ta-btn" onClick={onToggle} aria-pressed={formatted} aria-label={label} data-tip={label}>
+        {formatted ? <Code /> : <RenderedPage />}
       </button>
     </span>
   )
@@ -103,11 +107,6 @@ function ViewToggle({ markdown, onToggle }: { markdown: boolean; onToggle: () =>
 function confirmAt(btn: Element): PopAt {
   const r = layoutRect(btn.closest('.user-turn')!.querySelector('.prompt-block')!)
   return { top: r.bottom + 6, right: innerWidth / docZoom() - r.right }
-}
-
-interface ViewState {
-  markdown: boolean
-  onToggle: () => void
 }
 
 function TurnActions({ item, view }: { item: UserItem; view: ViewState | undefined }) {
@@ -127,7 +126,8 @@ function TurnActions({ item, view }: { item: UserItem; view: ViewState | undefin
   return (
     <div className="prompt-acts">
       {item.at && <PromptTime at={item.at} />}
-      <span className={`ta-group${running ? ' held' : ''}${rwAt ? ' show' : ''}`}>
+      <PhoneVia id={item.id} className="ut-sent ut-via" />
+      <span className={`ta-group${rwAt ? ' show' : ''}`}>
         <IconCopyButton
           className="ta-btn"
           label={t('thread.user.copyPrompt')}
@@ -137,7 +137,7 @@ function TurnActions({ item, view }: { item: UserItem; view: ViewState | undefin
         {item.checkpointUuid && (
           <button
             ref={rwBtn}
-            className="ta-btn"
+            className={`ta-btn${running ? ' held' : ''}`}
             onClick={(e) => {
               const at = confirmAt(e.currentTarget)
               setRwAt((open) => (open ? null : at))
@@ -182,8 +182,21 @@ function NextReplyBody({ reply }: { reply: NextReply }) {
   )
 }
 
-const formatsWhole = (item: UserItem, text: string, folds: number, peers: ReadonlyMap<string, string>): boolean =>
-  !item.doc && !folds && scanUserText(text, peers, item.terminalOutput ?? []).every((m) => m.kind === 'url')
+function PageNotes({ item }: { item: UserItem }) {
+  if (!item.pageNotes?.length) return null
+  return (
+    <ol className="pc-notes">
+      {item.pageNotes.map((p) => (
+        <li key={p.n}>
+          <span className="pn-slot">
+            <span className="pn-no">{p.n}</span>
+          </span>
+          <span>{p.note}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
 
 function specialBody(item: UserItem, reply: NextReply | undefined): { cls: string; body: ReactNode } | undefined {
   if (reply) return { cls: ' is-next', body: <NextReplyBody reply={reply} /> }
@@ -194,17 +207,17 @@ function specialBody(item: UserItem, reply: NextReply | undefined): { cls: strin
 export const UserTurn = memo(function UserTurn({ item, reply }: { item: UserItem; reply?: NextReply | undefined }) {
   const magnify = useMagnify('user', () => item.text, () => item.id)
   const unsend = useStore((s) => unsendPhase(s, item.id))
-  const peers = useMentionPeers()
   const { paths, rest } = splitImageRefs(item.text)
   const sent = item.images ?? []
   const { text, tokens } = foldTokens(rest, sent, item.pastedSizes)
-  const [markdown, setMarkdown] = useState(() => formatsWhole(item, text, tokens.length, peers))
+  const { raw, anchor, view } = usePromptView(item.id, text)
+  const markdown = !item.doc && !raw
   const imgs = [
     ...sent.map((src) => ({ src })),
     ...paths.slice(sent.length).map((path) => ({ path }))
   ]
 
-  const bubble = !!text || !imgs.length
+  const bubble = !!text || (!imgs.length && !item.pageNotes?.length)
   const special = specialBody(item, reply)
   return (
     <div
@@ -222,6 +235,7 @@ export const UserTurn = memo(function UserTurn({ item, reply }: { item: UserItem
                 ))}
               </div>
             )}
+            <PageNotes item={item} />
             {!!item.attachedFiles?.length && (
               <div className="attachments file-chips">
                 {item.attachedFiles.map((name, i) => (
@@ -230,35 +244,20 @@ export const UserTurn = memo(function UserTurn({ item, reply }: { item: UserItem
               </div>
             )}
             {bubble && (
-              <div className="ub-anchor">
+              <div className="ub-anchor" ref={anchor}>
                 <div className={`user-bubble${special ? special.cls : markdown ? ' md' : ''}`} {...magnify}>
                   {item.title && <div className="ub-title">{item.title}</div>}
                   {special ? (
                     special.body
-                  ) : markdown ? (
-                    <MarkdownText text={quotesAsMarkdown(rest)} />
                   ) : (
-                    <UserBubble text={text} terminals={item.terminalOutput} doc={item.doc} tokens={tokens} />
+                    <UserBubble text={text} terminals={item.terminalOutput} doc={item.doc} tokens={tokens} raw={raw} />
                   )}
                 </div>
               </div>
             )}
           </div>
         </div>
-        <TurnActions
-          item={item}
-          view={
-            text && !special
-              ? {
-                  markdown,
-                  onToggle: () => {
-                    log('user-view', { id: item.id, to: markdown ? 'raw' : 'markdown' })
-                    setMarkdown((v) => !v)
-                  }
-                }
-              : undefined
-          }
-        />
+        <TurnActions item={item} view={special ? undefined : view} />
       </div>
     </div>
   )

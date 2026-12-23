@@ -20,7 +20,7 @@ function picLabel(card: ActionCard): string {
 
 export function cardPics(item: ActionItem): ToolPic[] {
   const { card } = item
-  if (card.status !== 'done' || card.tool === 'ImageGeneration' || !card.images) return []
+  if (card.status !== 'done' || card.seat === 'image' || !card.images) return []
   const label = picLabel(card)
   return card.images.map((src, i) => ({ key: `${item.id}:${i}`, src, label, full: card.imageKeys?.[i] || undefined }))
 }

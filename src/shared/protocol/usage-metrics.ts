@@ -1,12 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ReleaseChannel } from './app-release'
 
-export const USAGE_SCHEMA_VERSION = 1
+export const USAGE_SCHEMA_VERSION = 2
 
 export const USAGE_DIMENSIONS = {
   engine: ['claude', 'codex', 'antigravity'],
   family: ['opus', 'sonnet', 'haiku', 'fable', 'gpt', 'gemini', 'other'],
-  effort: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'none'],
+  effort: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent', 'none'],
   mode: ['default', 'acceptEdits', 'plan', 'auto', 'bypass'],
   failure: ['engine', 'plan-limit', 'network', 'other', 'auth', 'billing', 'overload', 'context', 'refusal', 'model'],
   trigger: ['auto', 'manual'],
@@ -22,7 +22,8 @@ export const USAGE_DIMENSIONS = {
     'scheduled-tasks',
     'settings',
     'palette',
-    'search'
+    'search',
+    'board'
   ],
   placement: ['docked', 'float', 'full', 'window'],
   fork: ['same-engine', 'other-engine', 'compaction'],
@@ -41,7 +42,9 @@ export const USAGE_DIMENSIONS = {
   from: ['form', 'agent', 'loop'],
   runs: ['new-session', 'kept-session', 'same-session'],
   show: ['hover', 'always'],
-  labels: ['names', 'icons']
+  labels: ['names', 'icons'],
+  answer: ['chrome', 'edge', 'in_app'],
+  input: ['click', 'key']
 } as const
 
 export type UsageDimension = keyof typeof USAGE_DIMENSIONS
@@ -88,20 +91,30 @@ export const USAGE_COUNTERS = {
   'permission.denied': [],
   'renderer.reloaded': [],
   'engine.startFailed': ['engine'],
+  'engine.newerThanTested': ['engine'],
+  'extensionHint.shown': [],
+  'extensionHint.answered': ['answer'],
   'project.added': ['via'],
   'computerUse.started': ['engine'],
+  'workflow.started': ['engine'],
   'group.created': [],
   'worktree.created': [],
   'workspace.created': [],
+  'workspace.switched': ['input'],
   'command.ran': ['pick'],
   'recent.opened': [],
+  'gitHistory.opened': [],
+  'gitHistory.commitOpened': [],
+  'gitHistory.fileOpened': [],
   'compaction.viewed': ['how'],
   'trust.enabled': [],
   'project.focused': [],
   'rail.mode': ['show', 'labels'],
+  'smartRun.opened': [],
   'smartRun.created': [],
   'smartRun.ran': [],
-  'smartRun.ended': ['result']
+  'smartRun.ended': ['result'],
+  'dictation.used': []
 } as const satisfies Record<string, readonly UsageDimension[]>
 
 export type UsageCountMetric = keyof typeof USAGE_COUNTERS

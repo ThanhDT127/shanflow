@@ -15,7 +15,6 @@ export interface ScopeItem {
   label: string
   line: ScopeLine
   apart?: true
-  mode?: 'acceptEdits'
 }
 
 const CODE = '\u2063'
@@ -91,6 +90,8 @@ export function allowChoices(
   span = getT()('thread.allow.thisSession')
 ): { primary: ScopeItem; items: ScopeItem[] } {
   const t = getT()
+  if (request.approvalKind === 'browserProfile')
+    return { primary: { decision: 'allow-session', label: t('common.allow'), line: scopeLine(t('thread.extAsk.use', { name: request.summary })) }, items: [] }
   const once: ScopeItem = {
     decision: 'allow-once',
     label: t('thread.approval.allowOnce'),
@@ -101,8 +102,7 @@ export function allowChoices(
       primary: {
         decision: 'allow-session',
         label: t('thread.allow.label.session'),
-        line: scopeLine(t('thread.allow.line.acceptEdits')),
-        mode: 'acceptEdits'
+        line: scopeLine(t('thread.allow.line.acceptEdits'))
       },
       items: [
         once,

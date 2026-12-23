@@ -13,6 +13,8 @@ import {
   sharedWindowOptions
 } from './window-shared'
 import { forwardAppChords } from '../menu/forward-app-chords'
+import { viewerWindowClosed, viewerWindowOpened } from './viewer-windows'
+import { TOOL_WINDOW_MIN } from './tool-window-size'
 
 let fileViewerWindow: BrowserWindow | null = null
 let viewerReady = false
@@ -29,24 +31,26 @@ function createFileViewerWindow(): void {
   fileViewerWindow = new BrowserWindow({
     ...base,
     webPreferences: { ...base.webPreferences, webviewTag: true },
-    width: 720,
+    width: TOOL_WINDOW_MIN.width,
     height: 820,
-    minWidth: 480,
-    minHeight: 420
+    minWidth: TOOL_WINDOW_MIN.width,
+    minHeight: TOOL_WINDOW_MIN.height
   })
 
   hardenWebviewAttach(fileViewerWindow.webContents)
   blockReloadAccelerators(fileViewerWindow.webContents)
   forwardAppChords(fileViewerWindow, 'viewer')
   quitOnCtrlQ(fileViewerWindow.webContents)
-  fileViewerWindow.on('ready-to-show', surfaceFileViewer)
+  fileViewerWindow.once('ready-to-show', surfaceFileViewer)
   fileViewerWindow.webContents.on('found-in-page', (_e, result) => {
     fileViewerWindow?.webContents.send(CHANNELS.findResult, {
       matches: result.matches,
       activeMatchOrdinal: result.activeMatchOrdinal
     })
   })
+  viewerWindowOpened('files')
   fileViewerWindow.on('closed', () => {
+    viewerWindowClosed('files')
     fileViewerWindow = null
     viewerReady = false
     pendingOpen = null

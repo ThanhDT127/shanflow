@@ -117,6 +117,7 @@ export const GroupedActions = memo(function GroupedActions({
   const [open, setOpen] = useState(false)
   const actions = items.filter((m): m is ActionItem => m.role === 'action')
   const failed = actions.some((it) => it.card.status === 'error')
+  const out = actions.filter((it) => it.card.egress)
   const working = workingMember(items)
   const live = open || still ? undefined : working
   const kinds = new Set(actions.map((it) => it.card.kind))
@@ -136,6 +137,11 @@ export const GroupedActions = memo(function GroupedActions({
       >
         {mark}
         <GroupHead items={actions} live={live} wake={wake} />
+        {!open && out.length > 0 && (
+          <span className="act-out" data-tip={t('thread.action.leavesTip')}>
+            ↗ {t(out.every((it) => it.card.kind === 'web') ? 'thread.action.web' : 'thread.action.leaves')}
+          </span>
+        )}
         <FoldChevron
           open={open}
           label={t(open ? 'thread.action.collapseRun' : 'thread.action.expandRun')}

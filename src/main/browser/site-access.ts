@@ -1,7 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { PermissionMode } from '@shared/protocol'
 import type { SavedSites } from '../ports'
 
 export type GrantScope = 'once' | 'turn' | 'session'
+
+export function opensSites(mode: PermissionMode | undefined): boolean {
+  return mode === 'auto' || mode === 'bypass'
+}
 
 interface Grants {
   once: Set<string>
@@ -9,6 +14,7 @@ interface Grants {
   session: Set<string>
   opened: Set<string>
   denied: Set<string>
+  opens: boolean
   bypass: boolean
 }
 
@@ -20,6 +26,11 @@ export class SiteAccess {
   public constructor(private readonly saved: Pick<SavedSites, 'has'> = NONE_SAVED) {}
 
   public allows(sessionId: string, host: string, own: boolean): boolean {
+    const grants = this.bySession.get(sessionId)
+    return this.granted(sessionId, host, own) || (!!grants?.bypass && !grants.denied.has(host))
+  }
+
+  public granted(sessionId: string, host: string, own: boolean): boolean {
     if (this.saved.has(sessionId, host)) return true
     const grants = this.bySession.get(sessionId)
     if (!grants) return false
@@ -36,9 +47,9 @@ export class SiteAccess {
     this.of(sessionId)[scope].add(host)
   }
 
-  public openUnderBypass(sessionId: string, host: string): boolean {
+  public openItself(sessionId: string, host: string): boolean {
     const grants = this.bySession.get(sessionId)
-    if (!grants?.bypass || grants.denied.has(host)) return false
+    if (!grants?.opens || grants.denied.has(host)) return false
     grants.opened.add(host)
     return true
   }
@@ -53,12 +64,12 @@ export class SiteAccess {
     return this.bySession.get(sessionId)?.denied.has(host) ?? false
   }
 
-  public setBypass(sessionId: string, bypass: boolean): void {
-    this.of(sessionId).bypass = bypass
+  public setOpensSites(sessionId: string, opens: boolean, bypass = false): void {
+    Object.assign(this.of(sessionId), { opens, bypass })
   }
 
   public follows(sessionId: string, host: string): boolean {
-    return this.allows(sessionId, host, true) || this.openUnderBypass(sessionId, host)
+    return this.openItself(sessionId, host) || this.allows(sessionId, host, true)
   }
 
   public endTurn(sessionId: string): void {
@@ -72,6 +83,7 @@ export class SiteAccess {
     grants.turn.clear()
     grants.opened.clear()
     grants.denied.clear()
+    grants.opens = false
     grants.bypass = false
   }
 
@@ -88,6 +100,7 @@ export class SiteAccess {
         session: new Set(),
         opened: new Set(),
         denied: new Set(),
+        opens: false,
         bypass: false
       }
       this.bySession.set(sessionId, grants)

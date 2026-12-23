@@ -5,6 +5,7 @@ export type {
   AgentRun,
   AsideAnswer,
   AsideBusy,
+  AsideUsage,
   McpAuthCleared,
   McpAuthStart,
   PermissionDecisionClassification,
@@ -22,6 +23,7 @@ export type {
 export type { PushPromptParams, SteerControl, SteerStopVerdict, SteerWithdraw } from '../ports/steer-control'
 
 export interface ActionMeta {
+  hasInitialOutput?: boolean
   kind: ActionKind
   filePath?: string | undefined
   editTool?: { name: string; input: Record<string, unknown> } | undefined

@@ -1,11 +1,13 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomUUID } from 'crypto'
 import { basename, dirname, isAbsolute } from 'path'
-import type { FileChange, TimelineGloss, TimelinePoint, TimelinePointDiff } from '@shared/protocol'
+import type { FileChange, Session, TimelineFileText, TimelineGloss, TimelinePoint, TimelinePointDiff } from '@shared/protocol'
 import type { TurnChangeFile, TurnChangePoint } from '../ports'
 import { outsideFolder } from '../platform/project-path'
 import type { TimelinePointRecord } from '../store/timeline-store'
 import type { Ports } from '../ports'
+import { fileAtPoint } from './timeline-file-text'
+import type { TurnConfigResolver } from './turn/turn-config'
 import { logger } from '../platform/logger'
 
 const tlog = logger('timeline')
@@ -18,7 +20,7 @@ export type TimelinePushBody =
 
 type TimelineCoordinatorPorts = Pick<
   Ports,
-  'sessionStore' | 'projectStore' | 'timeline' | 'agent' | 'settings'
+  'sessionStore' | 'projectStore' | 'timeline' | 'agent' | 'changes'
 >
 
 export class TimelineCoordinator {
@@ -26,6 +28,7 @@ export class TimelineCoordinator {
 
   public constructor(
     private readonly ports: TimelineCoordinatorPorts,
+    private readonly config: Pick<TurnConfigResolver, 'helperRun'>,
     private readonly push?: (projectId: string, body: TimelinePushBody) => void,
     private readonly emitGloss?: (sessionId: string, pointId: string, checkpointUuid: string, gloss: TimelineGloss) => void
   ) {}
@@ -84,6 +87,10 @@ export class TimelineCoordinator {
     return { pointId, files: record ? record.files : [] }
   }
 
+  public fileAt(sessionId: string, pointId: string, path: string): Promise<TimelineFileText | null> {
+    return fileAtPoint(this.ports, sessionId, pointId, path)
+  }
+
   public requestGloss(sessionId: string, pointId: string): { accepted: boolean } {
     const session = this.ports.sessionStore.getSession(sessionId)
     if (!session) return { accepted: false }
@@ -92,21 +99,20 @@ export class TimelineCoordinator {
     if (this.ports.timeline.gloss(projectId, pointId).state === 'ready') return { accepted: false }
     const record = this.ports.timeline.find(projectId, pointId)
     if (!record) return { accepted: false }
-    void this.generate(projectId, record)
+    void this.generate(projectId, record, session)
     return { accepted: true }
   }
 
-  private generate(projectId: string, record: TimelinePointRecord): Promise<void> {
+  private generate(projectId: string, record: TimelinePointRecord, asker: Session): Promise<void> {
     const existing = this.inflight.get(record.pointId)
     if (existing) return existing
     if (this.ports.timeline.gloss(projectId, record.pointId).state === 'ready') return Promise.resolve()
     this.fanGlossToBothSurfaces(projectId, record, { state: 'pending' })
     const job = (async () => {
       try {
-        const out = await this.ports.agent.generateGloss(
-          { diff: renderDiffText(record.files), prompt: record.promptPreview },
-          this.ports.settings.getSettings().helperModel
-        )
+        const run = this.config.helperRun(this.ports.sessionStore.getSession(record.sessionId) ?? asker)
+        const ask = { diff: renderDiffText(record.files), prompt: record.promptPreview }
+        const out = run && (await this.ports.agent.generateGloss(ask, run))
         const gloss: TimelineGloss = out ? { state: 'ready', text: out.text } : { state: 'failed' }
         this.ports.timeline.setGloss(projectId, record.pointId, gloss)
         this.fanGlossToBothSurfaces(projectId, record, gloss)

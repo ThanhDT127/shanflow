@@ -6,13 +6,16 @@ import { trace } from '../components/lib/trace'
 import { inlineContent, renderedKind, type RenderedKind } from './FileBody'
 import { useFileFind, type FileFind } from './fileFind'
 import { useFileStale } from './useFileStale'
+import { usePageFind } from './pageFind'
 
 const log = trace('fileviewer')
+const PAGE_FINDS = new Set<RenderedKind | null>(['markdown', 'csv', 'json'])
 
 export function readerFindKey(e: React.KeyboardEvent<HTMLElement>, f: FileFind): void {
   if (e.defaultPrevented || isComposing(e) || document.querySelector('.vm.open')) return
   if (!f.open) return typeToFind(e, f)
   if (e.key === 'Enter') {
+    if (e.target !== e.currentTarget) return
     e.preventDefault()
     e.shiftKey ? f.prev() : f.next()
     return
@@ -23,11 +26,24 @@ export function readerFindKey(e: React.KeyboardEvent<HTMLElement>, f: FileFind):
   e.currentTarget.focus({ preventScroll: true })
 }
 
-function typeToFind(e: React.KeyboardEvent, f: FileFind): void {
+export function typeToFind(e: React.KeyboardEvent, f: FileFind): void {
   if (isEditableTarget(e.target) || e.key.length !== 1 || e.key === ' ') return
   if (e.metaKey || e.ctrlKey || e.altKey) return
   e.preventDefault()
   f.openWith(e.key)
+}
+
+function useReaderFind(
+  content: FileContent | undefined,
+  rk: RenderedKind | null,
+  lineFind: boolean,
+  bodyRef: React.RefObject<HTMLDivElement | null>
+): { find: FileFind; canFind: boolean } {
+  const text = content?.kind === 'text' ? content.text : undefined
+  const pageText = !lineFind && PAGE_FINDS.has(rk) ? text : undefined
+  const codeFind = useFileFind(lineFind ? text : undefined, bodyRef)
+  const pageFind = usePageFind(bodyRef, pageText)
+  return { find: lineFind ? codeFind : pageFind, canFind: lineFind || pageText !== undefined }
 }
 
 export interface FileReader {
@@ -41,6 +57,8 @@ export interface FileReader {
   isHtml: boolean
   isCode: boolean
   find: FileFind
+  canFind: boolean
+  lineFind: boolean
   bodyRef: React.RefObject<HTMLDivElement | null>
   wrap: boolean
   toggleWrap: () => void
@@ -103,7 +121,8 @@ export function useFileReader(
     content?.kind === 'text' &&
     rk !== 'markdown' &&
     (rk == null || (isHtml && !preview) || (!isHtml && raw))
-  const find = useFileFind(isCode ? content?.text : undefined, bodyRef)
+  const lineFind = isCode || (rk === 'markdown' && raw)
+  const { find, canFind } = useReaderFind(content, rk, lineFind, bodyRef)
 
   const wrap = wrapPick ?? rk === 'markdown'
 
@@ -118,6 +137,8 @@ export function useFileReader(
     isHtml,
     isCode,
     find,
+    canFind,
+    lineFind,
     bodyRef,
     wrap,
     toggleWrap: () => setWrapPick(!wrap),

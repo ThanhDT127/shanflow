@@ -1,14 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { BranchChanges, BranchInfo, DiffIgnore, DiffLayout, DiffScope, MdView, PrDraft, PrParticipant, RecapMode, VcsState } from '@shared/protocol'
 import type { Slice } from './kit'
-import {
-  changePicks,
-  changeSig,
-  pruneChangeCuration,
-  receiptLine,
-  reconcileIncluded,
-  toggleChangeState
-} from '../../components/review/reviewLogic'
+import { receiptLine, reconcileIncluded } from '../../components/review/reviewLogic'
 import { trace } from '../../components/lib/trace'
 import type { ReaderOpts } from '../../review/ReaderSettingsMenu'
 import { getT } from '../../i18n'
@@ -29,17 +22,20 @@ export interface ReviewPrefs {
   ignore: DiffIgnore
 }
 
+export const vcsOf = (s: { reviewVcs: Pick<ReviewVcs, 'vcs' | 'vcsSession'> }, sid: string | null | undefined): VcsState | null =>
+  sid && s.reviewVcs.vcsSession === sid ? s.reviewVcs.vcs : null
+
 export interface ReviewVcs {
   vcs: VcsState | null
+  vcsSession: string | null
   branchChanges: BranchChanges | null
   branchBase: string | null
   included: Set<string>
-  leftOutChanges: Record<string, number[]>
-  changeSigs: Record<string, string>
   knownPaths: Set<string>
   commitBaseline: Set<string>
   newSinceCommitOpen: number
   commitOpen: boolean
+  prOpen: boolean
   session: string | null
   message: string
   draftBusy: boolean
@@ -79,11 +75,10 @@ export interface ReviewVcsSlice {
   setAllReviewIncluded(all: boolean): void
   toggleReviewInclude(path: string): void
   excludeReviewFiles(paths: string[]): void
-  toggleReviewChange(path: string, index: number, total: number): void
   setReviewMessage(message: string): void
   snapshotCommitBaseline(sessionId: string): void
   updateNewSinceCommit(sessionId: string): void
-  setReviewCommitOpen(open: boolean): void
+  setReviewCommitOpen(open: boolean, pr?: boolean): void
 
   refreshReviewAfterMutation(sessionId: string): Promise<void>
   trackReviewFiles(sessionId: string, paths: string[]): Promise<void>
@@ -98,15 +93,15 @@ export interface ReviewVcsSlice {
 
 const freshReviewVcs = (): ReviewVcs => ({
   vcs: null,
+  vcsSession: null,
   branchChanges: null,
   branchBase: null,
   included: new Set(),
-  leftOutChanges: {},
-  changeSigs: {},
   knownPaths: new Set(),
   commitBaseline: new Set(),
   newSinceCommitOpen: 0,
   commitOpen: false,
+  prOpen: false,
   session: null,
   message: '',
   draftBusy: false,
@@ -142,17 +137,17 @@ async function fetchReviewPrefs(): Promise<ReviewPrefs | null> {
 function clearedReviewVcs(): Partial<ReviewVcs> {
   return {
     vcs: null,
+    vcsSession: null,
     newSinceCommitOpen: 0,
     commitBaseline: new Set(),
     commitOpen: false,
+    prOpen: false,
     message: '',
     commitError: null,
     committedCount: null,
     lastCommitCount: null,
     branches: null,
     knownPaths: new Set(),
-    leftOutChanges: {},
-    changeSigs: {},
     draftBusy: false,
     commitBusy: false,
     prBusy: false,
@@ -199,10 +194,7 @@ export const createReviewVcsSlice: Slice<ReviewVcsSlice> = (set, get) => {
     setReviewScope: (scope) => savePref({ scope }),
     setReviewMdView: (mdView) => savePref({ mdView }),
     setReviewIgnore: (ignore) => {
-      set((s) => ({
-        reviewPrefs: { ...s.reviewPrefs, ignore },
-        reviewVcs: { ...s.reviewVcs, leftOutChanges: {}, changeSigs: {} }
-      }))
+      set((s) => ({ reviewPrefs: { ...s.reviewPrefs, ignore } }))
       void api.saveReviewViewPrefs({ ignore }).then(() => {
         const id = get().activeId
         if (id) void get().loadChanges(id)
@@ -217,7 +209,7 @@ export const createReviewVcsSlice: Slice<ReviewVcsSlice> = (set, get) => {
     probeReviewVcs: async (sid): Promise<void> => {
       try {
         const v = await api.probeVcsCapabilities(sid)
-        if (get().activeId === sid) patch({ vcs: v })
+        if (get().activeId === sid) patch({ vcs: v, vcsSession: sid })
       } catch {
       }
     },
@@ -266,10 +258,8 @@ export const createReviewVcsSlice: Slice<ReviewVcsSlice> = (set, get) => {
       set((s) => {
         const rv = s.reviewVcs
         const rec = reconcileIncluded(rv.knownPaths, rv.included, paths)
-        const files = s.activeId ? (s.changes[s.activeId]?.files ?? []) : []
-        const pruned = pruneChangeCuration(rv.leftOutChanges, rv.changeSigs, files)
         const committedCount = paths.length > 0 ? null : rv.committedCount
-        return { reviewVcs: { ...rv, ...rec, ...pruned, committedCount } }
+        return { reviewVcs: { ...rv, ...rec, committedCount } }
       }),
     setAllReviewIncluded: (all) =>
       set((s) => {
@@ -277,9 +267,7 @@ export const createReviewVcsSlice: Slice<ReviewVcsSlice> = (set, get) => {
         return {
           reviewVcs: {
             ...s.reviewVcs,
-            included: all ? new Set(wf.map((f) => f.path)) : new Set(),
-            leftOutChanges: {},
-            changeSigs: {}
+            included: all ? new Set(wf.map((f) => f.path)) : new Set()
           }
         }
       }),
@@ -287,33 +275,13 @@ export const createReviewVcsSlice: Slice<ReviewVcsSlice> = (set, get) => {
       set((s) => {
         const next = new Set(s.reviewVcs.included)
         next.has(path) ? next.delete(path) : next.add(path)
-        const leftOutChanges = { ...s.reviewVcs.leftOutChanges }
-        const changeSigs = { ...s.reviewVcs.changeSigs }
-        delete leftOutChanges[path]
-        delete changeSigs[path]
-        return { reviewVcs: { ...s.reviewVcs, included: next, leftOutChanges, changeSigs } }
+        return { reviewVcs: { ...s.reviewVcs, included: next } }
       }),
     excludeReviewFiles: (paths) =>
       set((s) => {
         const included = new Set(s.reviewVcs.included)
-        const leftOutChanges = { ...s.reviewVcs.leftOutChanges }
-        const changeSigs = { ...s.reviewVcs.changeSigs }
-        for (const p of paths) {
-          included.delete(p)
-          delete leftOutChanges[p]
-          delete changeSigs[p]
-        }
-        return { reviewVcs: { ...s.reviewVcs, included, leftOutChanges, changeSigs } }
-      }),
-    toggleReviewChange: (path, index, total) =>
-      set((s) => {
-        const { included, leftOutChanges, changeSigs } = s.reviewVcs
-        const next = toggleChangeState({ included, leftOutChanges }, path, index, total)
-        const file = s.activeId ? s.changes[s.activeId]?.files.find((f) => f.path === path) : undefined
-        const sigs = { ...changeSigs }
-        if (next.leftOutChanges[path] && file) sigs[path] = changeSig(file)
-        else delete sigs[path]
-        return { reviewVcs: { ...s.reviewVcs, ...next, changeSigs: sigs } }
+        for (const p of paths) included.delete(p)
+        return { reviewVcs: { ...s.reviewVcs, included } }
       }),
     setReviewMessage: (message) => patch({ message }),
 
@@ -327,7 +295,7 @@ export const createReviewVcsSlice: Slice<ReviewVcsSlice> = (set, get) => {
       const base = get().reviewVcs.commitBaseline
       patch({ newSinceCommitOpen: workingFiles(sid).filter((f) => !base.has(f.path)).length })
     },
-    setReviewCommitOpen: (open) => patch({ commitOpen: open }),
+    setReviewCommitOpen: (open, pr = false) => patch({ commitOpen: open, prOpen: open && pr }),
 
     refreshReviewAfterMutation: async (sid): Promise<void> => {
       await get().loadChanges(sid)
@@ -397,16 +365,13 @@ export const createReviewVcsSlice: Slice<ReviewVcsSlice> = (set, get) => {
       const paths = includedWorkingPaths(files, get().reviewVcs.included)
       const msg = get().reviewVcs.message.trim()
       if (paths.length === 0 || !msg) return { openPush: false }
-      const { picks, partial } = changePicks(files, paths, get().reviewVcs.leftOutChanges, get().reviewPrefs.ignore)
       patch({ commitBusy: true, commitError: null })
-      vcsLog('commit', { files: paths.length, msgLen: msg.length, thenPush, partial })
+      vcsLog('commit', { files: paths.length, msgLen: msg.length, thenPush })
       try {
-        const res = partial
-          ? await api.commitPicks(sid, picks, msg)
-          : await api.commitChanges(sid, paths, msg)
+        const res = await api.commitChanges(sid, paths, msg)
         if (res.kind === 'ok') {
           vcsLog('commit.result', { kind: res.kind, thenPush })
-          patchFor(sid, { message: '', leftOutChanges: {}, changeSigs: {} })
+          patchFor(sid, { message: '' })
           await get().refreshReviewAfterMutation(sid)
           if (!owns(sid)) return { openPush: false }
           settleCommit(sid, paths.length)
