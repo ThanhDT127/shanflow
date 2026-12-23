@@ -20,6 +20,7 @@ import { ExitSheet } from './components/ExitSheet'
 import { QuitAsk } from './components/growth/QuitAsk'
 import { UpdateSheet } from './components/titlebar/UpdateSheet'
 import { SignInSheet } from './components/signin/SignInSheet'
+import { KeySheet } from './components/signin/KeySheet'
 import { NearLimitSheet } from './components/near-limit/NearLimitSheet'
 import { useGlobalShortcuts } from './keymap'
 import { useFocusAfterSwitch } from './session-nav'
@@ -30,6 +31,7 @@ import { HouseTooltip } from './components/lib/overlay/HouseTooltip'
 import { TurnNotices } from './components/titlebar/TurnNotices'
 import { trace } from './components/lib/trace'
 import { Facts } from './components/lib/FactDot'
+import { useT } from './i18n'
 
 const InsightsView = lazy(() => import('./components/insights/InsightsView').then((m) => ({ default: m.InsightsView })))
 const UsageDetail = lazy(() => import('./components/UsageDetail').then((m) => ({ default: m.UsageDetail })))
@@ -53,6 +55,7 @@ export default function App() {
   const browserAway = useStore((s) => s.toolWindows.find((w) => w.tool === 'browser')?.scope.sessionId)
   const activeId = useStore((s) => s.activeId)
   const sidebarOpen = useStore((s) => s.sidebarOpen)
+  const { locale } = useT()
 
   useEffect(() => {
     log('init')
@@ -89,6 +92,7 @@ export default function App() {
     >
       <Titlebar />
       <div
+        key={locale}
         className={`body${dockShown ? ' dock-static' : ''}`}
         style={{ gridTemplateColumns: cols } as React.CSSProperties}
       >
@@ -132,6 +136,7 @@ export default function App() {
       <NearLimitSheet />
       <TurnNotices />
       <SignInSheet />
+      <KeySheet />
       <Suspense fallback={null}>
         <CodexSignInSheet />
         <AntigravitySetUpSheet />

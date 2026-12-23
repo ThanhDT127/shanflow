@@ -19,7 +19,7 @@ import { sessionEngine } from '@shared/codex'
 import { remoteOpenFacts, RemoteSyncRouter } from './remote-sync/remote-sync-router'
 import { ForeignTurnAttach } from './turn/foreign-turn'
 import type { WarmParkManager } from './warm/warm-park'
-import { externalEngine, externalEngines, type Ports } from '../ports'
+import { externalEngine, externalEngines, type HelperRun, type Ports } from '../ports'
 import type { SessionWatcher } from './session-watcher'
 import type { TurnEngine } from './turn/turn-engine'
 import type { ProjectAdmin } from './project-admin'
@@ -35,6 +35,7 @@ import { HooksCoordinator } from './hooks-coordinator'
 import type { StatusAuthority } from './status/status-authority'
 import { buildSessionCollaborators } from './session-collaborators'
 import type { LimitContinue } from './plan/limit-continue'
+import { followClaudeLogin } from './claude-login'
 import { SessionSweepRegistry } from './session-sweep'
 import { SessionScheduleLauncher } from './schedule/schedule-launcher'
 import { ScheduleCoreRef, type ScheduleSessionCore } from './schedule/schedule-core'
@@ -121,6 +122,7 @@ export class SessionManager {
     this.plugins = c.plugins
     this.hooks = new HooksCoordinator(ports)
     this.limitContinue = c.limitContinue
+    followClaudeLogin(ports, { ...c, scheduleCore: this.scheduleCore })
     this.registerSweeps()
     for (const project of ports.projectStore.listProjects()) {
       void this.worktrees.reconcile(project).catch(() => {})
@@ -221,6 +223,14 @@ export class SessionManager {
   public detachSession(childId: string): void { this.lifecycle.detachSession(childId) }
   public permissionModeOf(session: Session): PermissionMode { return this.config.effectiveOptions(session).permissionMode }
   public optionsOf(session: Session): SessionOptions { return this.config.effectiveOptions(session) }
+  public helperRun(): HelperRun | null { return this.config.helperRun() }
+  public claudeAccountChanged(): void {
+    this.planUsageReader.forget()
+    this.claudeSignedIn()
+  }
+  public claudeSignedIn(): void {
+    if (!this.ports.providers?.hasKey('claude')) this.scheduleCore.current?.loginChanged('claude')
+  }
   public setSessionMode(id: string, mode: PermissionMode): { appliesNextTurn: boolean } {
     const run = this.engine.liveRun(id)
     applySessionMode(this.ports, (s) => this.engine.liveRun(s), id, mode)

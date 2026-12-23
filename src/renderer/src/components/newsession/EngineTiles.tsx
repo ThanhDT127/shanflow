@@ -9,7 +9,7 @@ import { AddEngine } from './AddEngine'
 import { Check, ENGINE_MARK } from '../icons'
 import { newViewEngine } from '../composer/engine-models'
 import { signedOutShort, payLong, payShort } from '../engines/pay-line'
-import { claudeSignedOut } from '../../store/sign-in-state'
+import { claudeKeyRefused, claudeKeySaved, claudeSignedOut } from '../../store/sign-in-state'
 import { claudePlanShort, useClaudeAccount } from '../settings/EngineStatus'
 import { trace } from '../lib/trace'
 import './engine-tiles.css'
@@ -24,8 +24,11 @@ const STEP: Partial<Record<string, number>> = { ArrowLeft: -1, ArrowUp: -1, Arro
 type Auths = Partial<Record<ExternalEngine, EngineAuth>>
 
 function PayLine({ engine, auths, claude }: { engine: AgentEngine; auths: Auths; claude: ClaudeAccount | undefined }) {
-  const claudeOut = useStore(claudeSignedOut)
-  const pay = isExternalEngine(engine) ? payShort(auths[engine]) : claudeOut ? signedOutShort() : claudePlanShort(claude)
+  const onKey = useStore(claudeKeySaved)
+  const claudeOut = useStore((s) => (claudeKeySaved(s) ? claudeKeyRefused(s) : claudeSignedOut(s)))
+  const t = useT()
+  const claudePay = claudeOut ? signedOutShort() : onKey ? t('settings.account.apiKey') : claudePlanShort(claude)
+  const pay = isExternalEngine(engine) ? payShort(auths[engine]) : claudePay
   return pay ? <span className="pay">{pay}</span> : null
 }
 

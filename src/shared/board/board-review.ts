@@ -4,6 +4,7 @@ import { BOARD_USER } from './board-defaults'
 import { BOARD_LIMITS, boardTextOverLimit } from './board-limits'
 import { boardStageById, boardStageName, boardStageRecord, sameBoardActor } from './board-read'
 import {
+  BOARD_UNBLOCKED,
   advanceBoardItem,
   historyLine,
   itemApplied,
@@ -47,6 +48,23 @@ export function sendBackBoardItem(step: BoardStep, command: Command<'send_back'>
   })
 }
 
+export function replyOnBoardItem(step: BoardStep, command: Command<'reply'>): BoardRuling {
+  return withOpenItem(step, command.itemNumber, (item) => {
+    if (item.status !== 'blocked') return refuseBoard('not_blocked')
+    if (item.blockedBy?.kind !== 'session') return refuseBoard('nobody_to_reply')
+    if (!sameBoardActor(item.blockedBy, command.to) || item.blockedReason !== command.reason) return refuseBoard('block_changed')
+    const text = command.text.trim()
+    if (!text) return refuseBoard('needs_reply')
+    const over = boardTextOverLimit('The reply', text, BOARD_LIMITS.textChars)
+    if (over) return { refused: over }
+    const earlier = boardStageRecord(item, item.stageId).replies ?? []
+    const replies = [...earlier, { by: step.actor, text, at: step.context.at }]
+    const resumed = { ...patchStageRecord(item, item.stageId, { replies }), ...BOARD_UNBLOCKED, status: 'in_progress' as const }
+    const applied = itemApplied(step, resumed, [historyLine(step, item, 'Replied', text)])
+    return { ...applied, reviewEnded: { ...reviewFacts(step, item), tell: item.blockedBy, verdict: 'replied', comment: text } }
+  })
+}
+
 function reviewRefusal(step: BoardStep, item: BoardItem): BoardRuling | undefined {
   if (item.status !== 'in_review') return refuseBoard('not_in_review')
   const { actor } = step
@@ -72,6 +90,6 @@ function reviewFacts(step: BoardStep, item: BoardItem): Omit<BoardReviewEnded, '
     stageId: item.stageId,
     stageName: boardStageName(step.board, item.stageId),
     by: step.actor,
-    finishedBy: boardStageRecord(item, item.stageId).finishedBy ?? BOARD_USER
+    tell: boardStageRecord(item, item.stageId).finishedBy ?? BOARD_USER
   }
 }

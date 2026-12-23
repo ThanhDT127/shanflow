@@ -19,7 +19,7 @@ export function SteerFloat({ sessionId }: { sessionId: string }) {
   const withdrawable = useStore((s) => steerTraitsOf(s, sessionId).withdrawable)
   const sendSteersNow = useStore((s) => s.sendSteersNow)
   const [sent, setSent] = useState<ReadonlySet<string>>(() => new Set())
-  const inFlight = items?.filter(isInFlight) ?? []
+  const inFlight = (items?.filter(isInFlight) ?? []).sort((a, b) => (a.at ?? 0) - (b.at ?? 0))
   if (!inFlight.length) return null
 
   const sendNow = (): void => {

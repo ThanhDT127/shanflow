@@ -9,6 +9,7 @@ import {
   type ReviewTarget,
   type Session,
   type SessionId,
+  type StartFolder,
   type StartRecord
 } from './protocol'
 import { ENGINE_NAME, ENGINE_NAMES_RE, engineByName } from './engines'
@@ -76,7 +77,7 @@ export type NotStartedWhy = { kind: 'declined' } | { kind: 'ended' } | { kind: '
 export const MAX_RUNNING_CHILDREN = 4
 
 export type StartResultLine =
-  | { verb: 'started'; title: string; childId: SessionId; engine: AgentEngine; access: string }
+  | { verb: 'started'; title: string; childId: SessionId; engine: AgentEngine; access: string; folder?: StartFolder }
   | { verb: 'here'; title: string; brief: string }
   | { verb: 'not-started'; title: string; why: NotStartedWhy }
 
@@ -97,6 +98,9 @@ export const UNAVAILABLE_WHY: Record<EngineUnavailableReason, string> = {
 export function unavailableNote(engine: AgentEngine, reason: EngineUnavailableReason): string {
   return `Note: ${ENGINE_NAME[engine]} isn't available here — ${UNAVAILABLE_WHY[reason]}.`
 }
+
+export const worktreeNote = (title: string, branch: string): string => `Note: "${title}" works in its own worktree, on branch ${branch}.`
+export const noWorktreeNote = (title: string): string => `Note: "${title}" has no worktree of its own: it works in this folder.`
 
 function whyText(why: NotStartedWhy): string {
   if (why.kind !== 'failed') return WHY_TEXT[why.kind]

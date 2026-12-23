@@ -32,7 +32,7 @@ export function wireBoard({ store, emit, shownSession, manager, toolWindows }: B
     apply: (actor, projectId, command) => board.apply(actor, projectId, command),
     shownSessionId: () => shownSession.get(),
     open: (projectId, itemNumber) => {
-      if (!openBoardInWindow(toolWindows, projectId, itemNumber)) emit({ type: 'board.open', projectId, itemNumber })
+      if (!openBoardInWindow(toolWindows, projectId, itemNumber === undefined ? undefined : { itemNumber })) emit({ type: 'board.open', projectId, itemNumber })
     }
   })
   return { board, shownSession }

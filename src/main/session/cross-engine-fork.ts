@@ -12,7 +12,7 @@ import { ForkRefused, type ForkProgress } from './fork-failure'
 
 const slog = logger('session-fork-rewind')
 
-type CrossEngineForkPorts = Pick<Ports, 'sessionStore' | 'transcripts' | 'carry' | 'codexEngine' | 'antigravityEngine' | 'planUsageCache'>
+type CrossEngineForkPorts = Pick<Ports, 'sessionStore' | 'transcripts' | 'carry' | 'codexEngine' | 'antigravityEngine' | 'planUsageCache' | 'providers'>
 
 export interface CrossEngineForkHost {
   carrySeedParams(session: Session): Omit<CarrySeedParams, 'agentSessionId'>

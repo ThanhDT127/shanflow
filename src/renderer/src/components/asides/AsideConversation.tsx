@@ -9,6 +9,7 @@ import { ForkGlyph, MsgGlyph } from './asideGlyphs'
 import { AsideExchange } from './AsideExchange'
 import { oneLine } from './asideFormat'
 import { useAsideFollow } from './useAsideFollow'
+import { JumpLatest } from '../thread/JumpLatest'
 import { useT } from '../../i18n'
 
 function MessageChip({ sessionId, message }: { sessionId: string; message: AsideMessageRef }) {
@@ -59,20 +60,31 @@ export function AsideStart({ sessionId, aside }: { sessionId: string; aside: Asi
 
 export function AsideConversation({ sessionId, aside }: { sessionId: string; aside: Aside | undefined }) {
   const scrollRef = useRef<HTMLDivElement>(null)
-  const onScroll = useAsideFollow(scrollRef, aside?.id, aside?.lastAskedAt)
+  const follow = useAsideFollow(scrollRef, aside?.id, aside?.lastAskedAt)
   const exchanges = aside?.exchanges ?? []
   return (
-    <div
-      className="aside-scroll"
-      ref={scrollRef}
-      onScroll={onScroll}
-      data-va-read
-      data-va-surface="aside"
-      data-va-verbs="copy quote"
-    >
-      <AsideStart sessionId={sessionId} aside={aside} />
-      {aside &&
-        exchanges.map((_, i) => <AsideExchange key={i} sessionId={sessionId} aside={aside} index={i} />)}
-    </div>
+    <>
+      <div
+        className="aside-scroll"
+        ref={scrollRef}
+        onScroll={follow.onScroll}
+        data-va-read
+        data-va-surface="aside"
+        data-va-verbs="copy quote"
+      >
+        <AsideStart sessionId={sessionId} aside={aside} />
+        {aside &&
+          exchanges.map((_, i) => <AsideExchange key={i} sessionId={sessionId} aside={aside} index={i} />)}
+      </div>
+      <div className="aside-jump">
+        <JumpLatest
+          key={aside?.id}
+          away={follow.away}
+          send={aside && { n: aside.lastAskedAt, word: 'sent' }}
+          following={follow.following}
+          onJump={follow.toEnd}
+        />
+      </div>
+    </>
   )
 }

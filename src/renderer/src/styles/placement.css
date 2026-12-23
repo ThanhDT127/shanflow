@@ -43,10 +43,6 @@ body.edge-dragging * {
   left: auto;
   right: -4px;
 }
-body.edge-dragging .lt-slide,
-.lt-slide:has(> .list-edge:focus) {
-  transition: none;
-}
 
 .ladder-float {
   right: var(--dock-track, 0px);
@@ -269,6 +265,11 @@ body.pop-dragging * {
 }
 .lt-slide.in {
   transform: none;
+  transition:
+    transform var(--t-med) var(--ease-enter),
+    border-color var(--t-med) var(--ease-enter);
+}
+.lt-slide.in.cover:not(.still) {
   transition:
     transform var(--t-med) var(--ease-enter),
     width var(--t-med) var(--ease-enter),

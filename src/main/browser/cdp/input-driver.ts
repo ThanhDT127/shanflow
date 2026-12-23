@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { Point } from '../../ports'
 import { sleep } from '../abort'
+import { browserError } from '../errors'
 import type { GuestHandle } from '../guest-driver'
 import { keyInputs, type KeyStroke } from './key-names'
 import { unlessRefused, type Cdp } from './lease'
@@ -42,6 +43,13 @@ const RUN = `(async (command) => {
   if (!chord.event || chord.event.defaultPrevented) return false
   return command === 'paste' || chord.doc.execCommand(command)
 })`
+
+const MENU_OPENING_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'F4'])
+const ON_DROP_DOWN = `(() => {
+  let el = document.activeElement
+  for (let inner = el; inner; inner = el.shadowRoot?.activeElement ?? el.contentDocument?.activeElement) el = inner
+  return el?.tagName === 'SELECT' && !el.multiple && el.size <= 1
+})()`
 
 export class InputDriver {
   public constructor(private readonly t: InputTarget) {}
@@ -95,7 +103,8 @@ export class InputDriver {
     await this.t.handle.synthetic('keys', async () => {
       for (let r = 0; r < repeat; r++) {
         for (const stroke of strokes) {
-          const { command } = stroke
+          const { code, command } = stroke
+          if (MENU_OPENING_KEYS.has(code) && (await this.focusLandsOnDropDown())) throw browserError.dropDown('The focused field', `${code} wasn't pressed.`)
           const listening = command !== undefined && (await this.inWorld(LISTEN))
           for (const event of keyInputs(stroke)) this.t.handle.sendKey(event)
           if (listening) await this.command(command)
@@ -111,6 +120,11 @@ export class InputDriver {
     const deltaY = direction === 'up' ? -delta : direction === 'down' ? delta : 0
     await this.t.cursor(point, false)
     await this.ourMouse(() => this.mouse('mouseWheel', point, { deltaX, deltaY }))
+  }
+
+  private async focusLandsOnDropDown(): Promise<boolean> {
+    await this.landed()
+    return this.inWorld(ON_DROP_DOWN)
   }
 
   private async command(command: string): Promise<void> {

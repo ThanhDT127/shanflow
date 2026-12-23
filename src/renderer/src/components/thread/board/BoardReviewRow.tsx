@@ -9,11 +9,13 @@ import { BoardGlyph } from './board-glyph'
 
 function reviewKey(note: BoardReviewNote): MessageKey {
   const byYou = note.by.kind === 'user'
+  if (note.verdict === 'replied') return 'thread.board.review.youReplied'
   if (note.verdict === 'approved') return byYou ? 'thread.board.review.youApproved' : 'thread.board.review.approved'
   return byYou ? 'thread.board.review.youSentBack' : 'thread.board.review.sentBack'
 }
 
 function whereNow(t: T, note: BoardReviewNote): string {
+  if (note.verdict === 'replied') return t('thread.board.review.carriesOn')
   if (note.verdict === 'sent_back') return t('thread.board.review.backInProgress')
   return note.nextStage ? t('thread.board.review.nowIn', { stage: note.nextStage }) : t('thread.board.review.done')
 }

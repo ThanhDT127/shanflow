@@ -6,10 +6,12 @@ import type {
   BoardHistoryLine,
   BoardItem,
   BoardOutput,
+  BoardOutputDraft,
   BoardRefusal,
   BoardRefusalReason,
   BoardStageRecord
 } from '@shared/protocol'
+import { newBoardOutputs } from './board-outputs'
 import { boardRefusal } from './board-refusals'
 import { boardItemByNumber, boardStageRecord, nextBoardStage } from './board-read'
 
@@ -23,9 +25,9 @@ export interface BoardReviewEnded {
   itemTitle: string
   stageId: string
   stageName: string
-  verdict: 'approved' | 'sent_back'
+  verdict: 'approved' | 'sent_back' | 'replied'
   by: BoardActor
-  finishedBy: BoardActor
+  tell: BoardActor
   comment?: string | undefined
   nextStageName?: string | undefined
 }
@@ -45,6 +47,8 @@ export interface BoardStep {
   readonly actor: BoardActor
   readonly context: BoardApplyContext
 }
+
+export const BOARD_UNBLOCKED = { blockedReason: undefined, blockedBy: undefined } as const
 
 export const refuseBoard = (reason: BoardRefusalReason, detail?: string): BoardRuling => ({
   refused: boardRefusal(reason, detail)
@@ -68,9 +72,15 @@ export function withAnyItem(step: BoardStep, itemNumber: number, act: (item: Boa
   return item ? act(item) : refuseBoard('no_such_item', `#${itemNumber}`)
 }
 
-export function itemApplied(step: BoardStep, item: BoardItem, lines: BoardHistoryLine[]): BoardApplied {
-  const touched = linkBoardActor({ ...item, updatedAt: step.context.at }, step.actor)
+export const itemApplied = (step: BoardStep, item: BoardItem, lines: BoardHistoryLine[]): BoardApplied =>
+  itemAppliedUnlinked(step, linkBoardActor(item, step.actor), lines)
+
+export function itemAppliedUnlinked(step: BoardStep, item: BoardItem, lines: BoardHistoryLine[]): BoardApplied {
+  const { at } = step.context
   const index = step.board.items.findIndex((i) => i.id === item.id)
+  const before = step.board.items[index]
+  const same = before?.stageId === item.stageId && before.status === item.status && before.closed === item.closed
+  const touched = { ...item, updatedAt: at, statusAt: same ? item.statusAt : at }
   const items = step.board.items.map((i) => (i.id === item.id ? touched : i))
   return {
     board: { ...step.board, items },
@@ -89,15 +99,15 @@ export function patchStageRecord(item: BoardItem, stageId: string, patch: Partia
   return { ...item, stages: { ...item.stages, [stageId]: { ...boardStageRecord(item, stageId), ...patch } } }
 }
 
-export function addOutputsToStage(item: BoardItem, outputs: readonly BoardOutput[]): BoardItem {
-  const record = boardStageRecord(item, item.stageId)
-  const noted = patchStageRecord(item, item.stageId, { outputs: [...record.outputs, ...outputs] })
-  return outputs.reduce(linkOutput, noted)
+export function addOutputsToStage(step: BoardStep, item: BoardItem, stageId: string, drafts: readonly BoardOutputDraft[]): BoardItem {
+  const added = newBoardOutputs(item, step.actor, drafts)
+  const noted = patchStageRecord(item, stageId, { outputs: [...boardStageRecord(item, stageId).outputs, ...added] })
+  return added.reduce(linkOutput, noted)
 }
 
 export function advanceBoardItem(board: Board, item: BoardItem, at: number): BoardItem {
   const next = nextBoardStage(board, item)
-  const moved = { ...item, blockedReason: undefined, holder: undefined }
+  const moved = { ...item, ...BOARD_UNBLOCKED, holder: undefined }
   return next ? { ...moved, stageId: next.id, status: 'todo' } : { ...moved, closed: { kind: 'done', at } }
 }
 

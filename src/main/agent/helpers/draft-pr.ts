@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { query, type PermissionResult } from '@anthropic-ai/claude-agent-sdk'
 import { tmpdir } from 'os'
-import type { ModelId } from '@shared/protocol'
+import type { HelperRun } from '../../ports/provider-port'
 import { resolveClaudeBinary, sdkSpawnEnv } from '../env'
 import { logger } from '../../platform/logger'
 import { resultIndicatesFailure, type SdkMessage, type SdkResultFrame } from '../messages'
@@ -29,9 +29,8 @@ function fromStructuredPr(structured: unknown): { title: string; body: string } 
 
 export async function draftPr(
   ctx: { diff: string; recentSubjects: string[] },
-  model: ModelId = 'haiku'
+  run: HelperRun = { model: 'haiku' }
 ): Promise<{ title: string; body: string; costUsd: number } | null> {
-  const sdkModel = model || 'haiku'
   const abort = new AbortController()
   const timer = setTimeout(() => abort.abort(), 20000)
   try {
@@ -39,7 +38,7 @@ export async function draftPr(
       prompt: buildDraftPrPrompt(ctx),
       options: {
         cwd: tmpdir(),
-        model: sdkModel,
+        model: run.model,
         includePartialMessages: false,
         thinking: { type: 'disabled' },
         persistSession: false,
@@ -49,7 +48,7 @@ export async function draftPr(
         mcpServers: {},
         abortController: abort,
         pathToClaudeCodeExecutable: resolveClaudeBinary(),
-        env: sdkSpawnEnv(undefined, 'draft'),
+        env: sdkSpawnEnv(run.env, 'draft'),
         outputFormat: { type: 'json_schema', schema: PR_SCHEMA },
         canUseTool: async (): Promise<PermissionResult> => ({
           behavior: 'deny',

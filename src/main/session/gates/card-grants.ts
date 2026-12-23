@@ -39,6 +39,8 @@ function grantKeys(request: PermissionRequest): string[] {
       return [`${request.approvalKind}\n${tool}`]
     case 'terminal':
       return [request.approvalKind]
+    case 'browserProfile':
+      return []
     default:
       return tool === SANDBOX_NETWORK ? [`host\n${text(input.host)}`] : [`tool\n${tool}`]
   }
@@ -85,6 +87,11 @@ export class CardGrants {
   public revoke(sessionId: string): void {
     this.turn.delete(sessionId)
     this.session.delete(sessionId)
+  }
+
+  public revokeServer(sessionId: string, server: string): void {
+    for (const held of [this.turn.get(sessionId), this.session.get(sessionId)])
+      for (const key of held ?? []) if (key.includes(`\nmcp__${server}__`)) held!.delete(key)
   }
 
   private add(scope: GrantScope, sessionId: string, keys: string[]): void {

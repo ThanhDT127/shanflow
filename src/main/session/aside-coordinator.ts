@@ -95,6 +95,10 @@ export class AsideCoordinator {
     this.parts.records?.remove(sessionId, asideId)
   }
 
+  public loginChanged(): void {
+    this.parts.forks.loginChanged()
+  }
+
   public onTurnStarted(sessionId: string): void {
     this.parts.forks.onTurnStarted(sessionId)
   }

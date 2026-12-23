@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { Board, BoardActor, BoardCommand } from '@shared/protocol'
-import { finishBoardStage, moveBoardItem, setBoardStageReview, skipBoardStage } from './board-flow'
+import { finishBoardStage, moveBoardItem, moveBoardItemBack, setBoardStageReview, skipBoardStage } from './board-flow'
 import {
   assignBoardItem,
   cancelBoardItem,
@@ -9,13 +9,15 @@ import {
   editBoardItem,
   giveUpBoardItem,
   noteOnBoardItem,
+  removeBoardOutputs,
   reopenBoardItem,
   reorderBoardItem,
   setBoardItemStatus,
   takeBoardItem
 } from './board-items'
-import { approveBoardItem, sendBackBoardItem } from './board-review'
+import { approveBoardItem, replyOnBoardItem, sendBackBoardItem } from './board-review'
 import { saveBoardStages, saveBoardTypes, switchBoard } from './board-setup'
+import { createBoardTopic, deleteBoardTopic, editBoardTopic, foldBoardRow, setBoardItemsTopic } from './board-topics'
 import { refuseBoard, type BoardApplyContext, type BoardRuling, type BoardStep } from './board-step'
 
 export type { BoardApplied, BoardApplyContext, BoardReviewEnded, BoardRuling } from './board-step'
@@ -28,11 +30,14 @@ const BOARD_COMMAND_RULES: BoardCommandRule = {
   edit: editBoardItem,
   reorder: reorderBoardItem,
   move: moveBoardItem,
+  move_back: moveBoardItemBack,
   take: takeBoardItem,
   give_up: giveUpBoardItem,
   assign: assignBoardItem,
   set_status: setBoardItemStatus,
+  reply: replyOnBoardItem,
   note: noteOnBoardItem,
+  remove_output: removeBoardOutputs,
   finish: finishBoardStage,
   skip: skipBoardStage,
   set_review: setBoardStageReview,
@@ -41,17 +46,24 @@ const BOARD_COMMAND_RULES: BoardCommandRule = {
   cancel: cancelBoardItem,
   reopen: reopenBoardItem,
   delete: deleteBoardItem,
+  create_topic: createBoardTopic,
+  set_topic: setBoardItemsTopic,
+  edit_topic: editBoardTopic,
+  delete_topic: deleteBoardTopic,
+  fold_row: foldBoardRow,
   switch: switchBoard,
   save_stages: saveBoardStages,
   save_types: saveBoardTypes
 }
 
 const USER_ONLY_OPS: ReadonlySet<BoardOp> = new Set<BoardOp>([
-  'assign',
+  'reply',
   'set_review',
   'cancel',
   'reopen',
   'delete',
+  'delete_topic',
+  'fold_row',
   'switch',
   'save_stages',
   'save_types'

@@ -9,6 +9,7 @@ import { copyText } from '../../lib/clipboard'
 import { FactDot } from '../../lib/FactDot'
 import { MarkdownText } from '../MarkdownText'
 import { useClampOverflow } from '../../lib/useClampOverflow'
+import { hasReceipt } from '../undrawn'
 import { DcHead, DcRecord, DecisionCard, withInlineCode } from './DecisionCard'
 import { useT } from '../../../i18n'
 import { richT } from '../../../i18n/rich'
@@ -37,7 +38,7 @@ export function SendReceipt({ item }: { item: ActionItem }) {
   const { card, send, sent } = item
   const recipient = card.recipient ?? card.subtitle
   const named = useStore((s) => s.sessions.find((x) => x.id === recipient)?.title)
-  if (!send && card.resultLabel !== 'sent' && card.resultLabel !== 'queued') return null
+  if (!hasReceipt(item)) return null
   return (
     <SentRecord
       receipt={{

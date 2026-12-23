@@ -34,6 +34,9 @@ export type ToolAct =
   | { kind: 'open-settings'; projectId: string; section: 'browserproj' | 'boardproj' }
   | { kind: 'open-session'; sessionId: string }
   | { kind: 'file-commit'; path: string; commit: GitCommit }
+  | { kind: 'project-change'; projectId: string; change: ProjectChange }
+
+export type ProjectChange = { commit: GitCommit } | { branch: string }
 
 export type ToolWindowsEvent =
   | { type: 'toolWindows.changed'; windows: ToolWindowState[]; placed?: ToolPlaced }

@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 import { useT } from '../../../i18n'
 import { useEscape } from '../overlay/escape'
 import { ListEdge } from './ListLayout'
-import { peekWidth, roomFor, rowsNeed, slideBox, stepColumn, stepRows, watchArea } from './slideGeometry'
+import { peekWidth, roomFor, slideBox, stepColumn, stepRows, watchArea } from './slideGeometry'
 import { setListView, useListView } from './listView'
 import type { ListWidth } from './listRange'
 
@@ -200,9 +200,7 @@ function Slide({ slideRef, anchor, list, open, cover, leaving, still, warm, onCl
   const clip = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState<ReturnType<typeof slideBox> | undefined>(undefined)
   const [entered, setEntered] = useState(still)
-  const [need, setNeed] = useState(0)
   const t = useT()
-  const placed = box != null
 
   useLayoutEffect(() => {
     const el = clip.current!
@@ -210,9 +208,6 @@ function Slide({ slideRef, anchor, list, open, cover, leaving, still, warm, onCl
     place()
     return watchArea(anchor, place)
   }, [anchor, cover])
-  useLayoutEffect(() => {
-    if (placed && !cover) setNeed(rowsNeed(slideRef.current!))
-  }, [placed, cover])
   useLayoutEffect(() => {
     if (box === undefined || entered) return
     slideRef.current!.getBoundingClientRect()
@@ -256,7 +251,7 @@ function Slide({ slideRef, anchor, list, open, cover, leaving, still, warm, onCl
         className={`lt-slide${entered && !leaving ? ' in' : ''}${cover ? ' cover' : ''}${still ? ' still' : ''}${leaving ? ' leaving' : ''}${warm ? ' warm' : ''}`}
         role="region"
         aria-label={t('chrome.listToggle.list')}
-        style={{ width: !box || cover ? '100%' : peekWidth(need, box.width - 56), '--lt-list-w': list.width.css } as React.CSSProperties}
+        style={{ width: !box || cover ? '100%' : peekWidth(box.width), '--lt-list-w': list.width.css } as React.CSSProperties}
         onPointerEnter={onEnter}
         onPointerLeave={onLeave}
         onClick={(e) => {

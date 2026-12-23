@@ -6,11 +6,8 @@ import { turnRunning } from '../../../store/session-status'
 import { Rewind, Mail, Code, RenderedPage, NestDown } from '../../icons'
 import { InlineImage } from '../prose/InlineImage'
 import { UserBubble } from '../prose/UserBubble'
-import { useMentionPeers } from '../prose/renderUserText'
-import { scanUserText } from '../prose/userText'
 import { splitImageRefs } from '../../lib/user-wire'
-import { QuotedMarkdown } from '../prose/UserQuote'
-import { foldTokens, type UserToken } from '../prose/userTokens'
+import { foldTokens } from '../prose/userTokens'
 import { FileChip } from '../../lib/FileChip'
 import { IconCopyButton } from '../prose/CopyButton'
 import { useMagnify } from '../hooks/useMagnify'
@@ -201,11 +198,6 @@ function PageNotes({ item }: { item: UserItem }) {
   )
 }
 
-const formatsWhole = (item: UserItem, text: string, tokens: UserToken[], peers: ReadonlyMap<string, string>): boolean =>
-  !item.doc &&
-  tokens.every((t) => t.k === 'quote') &&
-  scanUserText(text, peers, item.terminalOutput ?? []).every((m) => m.kind === 'url')
-
 function specialBody(item: UserItem, reply: NextReply | undefined): { cls: string; body: ReactNode } | undefined {
   if (reply) return { cls: ' is-next', body: <NextReplyBody reply={reply} /> }
   const fix = parseFixMessage(item.text)
@@ -215,13 +207,11 @@ function specialBody(item: UserItem, reply: NextReply | undefined): { cls: strin
 export const UserTurn = memo(function UserTurn({ item, reply }: { item: UserItem; reply?: NextReply | undefined }) {
   const magnify = useMagnify('user', () => item.text, () => item.id)
   const unsend = useStore((s) => unsendPhase(s, item.id))
-  const peers = useMentionPeers()
   const { paths, rest } = splitImageRefs(item.text)
   const sent = item.images ?? []
   const { text, tokens } = foldTokens(rest, sent, item.pastedSizes)
-  const [asMarkdown] = useState(() => formatsWhole(item, text, tokens, peers))
   const { raw, anchor, view } = usePromptView(item.id, text)
-  const markdown = asMarkdown && !raw
+  const markdown = !item.doc && !raw
   const imgs = [
     ...sent.map((src) => ({ src })),
     ...paths.slice(sent.length).map((path) => ({ path }))
@@ -259,8 +249,6 @@ export const UserTurn = memo(function UserTurn({ item, reply }: { item: UserItem
                   {item.title && <div className="ub-title">{item.title}</div>}
                   {special ? (
                     special.body
-                  ) : markdown ? (
-                    <QuotedMarkdown text={text} tokens={tokens} />
                   ) : (
                     <UserBubble text={text} terminals={item.terminalOutput} doc={item.doc} tokens={tokens} raw={raw} />
                   )}

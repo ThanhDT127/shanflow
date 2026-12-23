@@ -13,7 +13,7 @@ const ASIDES = '.asides-panel'
 const BOARD = '.board-panel'
 
 type Panel = 'terminal' | 'browser' | 'asides' | 'board'
-type PanelState = Pick<State, 'activeId' | 'sessions' | 'terminals' | 'browserPages' | 'createTerminal' | 'newBrowserPage' | 'openNewAside' | 'setBoardNewOpen'>
+type PanelState = Pick<State, 'activeId' | 'sessions' | 'terminals' | 'browserPages' | 'createTerminal' | 'newBrowserPage' | 'openNewAside'>
 
 function panelOf(el: EventTarget | null): Panel | null {
   if (!(el instanceof Element)) return null
@@ -58,6 +58,5 @@ export function newInPanel(s: PanelState): void {
     const projectId = s.sessions.find((x) => x.id === sessionId)?.projectId
     if (projectId && !terminalsFull(s.terminals[projectId])) void s.createTerminal(sessionId)
   } else if (panel === 'browser') newPageIn(s, sessionId)
-  else if (panel === 'board') s.setBoardNewOpen(true)
-  else s.openNewAside()
+  else if (panel === 'asides') s.openNewAside()
 }

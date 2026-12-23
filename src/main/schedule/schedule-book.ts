@@ -12,6 +12,10 @@ export class ScheduleBook {
     private readonly changed: () => void
   ) {}
 
+  public refresh(): void {
+    this.changed()
+  }
+
   public all(): ScheduledTask[] {
     return [...this.store.list()].sort((a, b) => a.createdAt - b.createdAt)
   }

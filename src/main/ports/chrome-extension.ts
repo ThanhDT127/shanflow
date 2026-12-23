@@ -10,8 +10,16 @@ export interface ChromeExtension {
   storePage(store: ExtensionStore): string | undefined
   known(): boolean
   onStatus(cb: (status: ChromeExtensionStatus) => void): () => void
+  link(profileId: string): ProfileLink
+  rename(profileId: string, name: string): boolean
+  forget(profileId: string): void
+  picked(profileId: string): void
+}
+
+export interface ProfileLink {
   request<T>(method: string, params: object, signal?: AbortSignal): Promise<T>
   onTabEvent(cb: (event: ChromeTabEvent) => void): () => void
+  onDropped(cb: () => void): () => void
 }
 
 export type ExtensionAskReply = ExtensionAskOutcome | 'in-app-already'

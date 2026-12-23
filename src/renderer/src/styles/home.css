@@ -13,7 +13,7 @@
   max-width: 620px;
 }
 .landing-in.narrow {
-  max-width: 520px;
+  max-width: 580px;
   text-align: center;
 }
 .land-logo {
@@ -650,9 +650,11 @@
 }
 .fr-r {
   margin-left: auto;
+  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
 }
 .fr-dot {
   width: 7px;

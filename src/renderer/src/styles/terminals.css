@@ -432,7 +432,7 @@
   stroke-width: 1.5;
   fill: none;
 }
-:is(.ladder-head, .fv-acts) .ico-btn {
+:is(.ladder-head, .fv-acts, .bdi-head, .bd-band) .ico-btn {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -446,14 +446,14 @@
   color: var(--text-3);
   cursor: pointer;
 }
-:is(.ladder-head, .fv-acts) .ico-btn svg {
+:is(.ladder-head, .fv-acts, .bdi-head, .bd-band) .ico-btn svg {
   width: 14px;
   height: 14px;
   stroke: currentColor;
   stroke-width: 1.4;
   fill: none;
 }
-:is(.ladder-head, .fv-acts) .ico-btn:hover:not(:disabled) {
+:is(.ladder-head, .fv-acts, .bdi-head, .bd-band) .ico-btn:hover:not(:disabled) {
   color: var(--text);
   background: var(--card-2);
 }

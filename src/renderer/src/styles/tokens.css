@@ -39,6 +39,10 @@
   --need: var(--msg);
   --agent: #ac8fd6;
   --agent-soft: #251f33;
+  --board-topic-1: #4fb3a5;
+  --board-topic-2: #d98bb4;
+  --board-topic-3: #9db356;
+  --board-topic-4: #b5a08c;
   --badge-explore: #4b7b8f;
   --badge-plan: #8a6db5;
   --badge-bash: #3f8f5b;
@@ -137,6 +141,7 @@
   --lh-read: 1.65;
   --measure-col: 690px;
   --measure-msg: 48ch;
+  --measure-read: 72ch;
 
   --track-display: -0.015em;
   --track-normal: 0;
@@ -253,6 +258,10 @@ html[data-theme='light'] {
   --focus-line: color-mix(in srgb, var(--focus) 60%, var(--field-border));
   --agent: #7c55a8;
   --agent-soft: #ece5f5;
+  --board-topic-1: #1f7f74;
+  --board-topic-2: #a8487c;
+  --board-topic-3: #66781f;
+  --board-topic-4: #7a6651;
   --badge-explore: #3f6a7d;
   --badge-plan: #6e5296;
   --badge-bash: #2f7048;

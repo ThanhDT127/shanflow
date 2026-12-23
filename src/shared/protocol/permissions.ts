@@ -20,6 +20,7 @@ export type ApprovalKind =
   | 'browserSite'
   | 'browserScript'
   | 'browserUpload'
+  | 'browserProfile'
   | 'terminal'
   | 'computerEnable'
   | 'computerApps'
@@ -70,6 +71,7 @@ export interface ApprovalFacts {
   access?: RequestedAccess
   mcp?: McpCallFacts
   computer?: ComputerCardFacts
+  browserProfile?: string
 }
 
 export interface PermissionRequest extends ApprovalFacts {

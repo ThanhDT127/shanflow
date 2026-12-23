@@ -6,6 +6,7 @@ import { isLocalOrigin, isLoopbackUrl, parseUrl } from '../local-page'
 import { currentViewport } from '../cdp/capture'
 import { formatConsole, objectsToRead } from '../cdp/console-format'
 import { uploadFiles } from '../cdp/file-upload'
+import { unlessRefused } from '../cdp/lease'
 import { replayConsole } from '../cdp/page-console'
 import { runScript, type LocalDocument } from '../cdp/script'
 import type { PageOp } from '../control/page-op'
@@ -32,6 +33,7 @@ export function runTabScript(op: TabOp, code: string): Promise<string> {
 }
 
 export async function uploadToTab(op: TabOp, ref: string, paths: readonly string[]): Promise<string> {
+  await op.cdp.send('Page.setInterceptFileChooserDialog', { enabled: true })
   try {
     return await uploadFiles(pageOp(op), ref, paths)
   } catch (e) {
@@ -39,6 +41,8 @@ export async function uploadToTab(op: TabOp, ref: string, paths: readonly string
       throw browserError.badInput(`${e.message} Ask the user to turn on "Allow access to file URLs" in the ShanFlow extension's details, then try again.`)
     }
     throw e
+  } finally {
+    await unlessRefused(op.cdp.send('Page.setInterceptFileChooserDialog', { enabled: false }))
   }
 }
 

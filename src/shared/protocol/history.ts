@@ -115,6 +115,7 @@ export interface WakeTask {
   phases?: number
   agents?: number
   engine?: AgentEngine
+  outputFile?: string
 }
 
 export interface TaskUsage {

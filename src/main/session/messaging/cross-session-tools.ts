@@ -21,6 +21,8 @@ export interface StartRequest {
   effort?: 'low' | 'medium' | 'high' | 'extra' | undefined
   target?: ReviewTarget | undefined
   suggested?: boolean | undefined
+  worktree?: boolean | undefined
+  worktreeName?: string | undefined
 }
 
 export interface CrossSessionSends {
@@ -99,6 +101,18 @@ const START_TASK = z.object({
     .optional()
     .describe(
       'true for a task you offer on your own, such as a follow-up nobody asked for: it waits on the card in every mode. A task the user told you to do, or a step of a plan they approved, is never suggested.'
+    ),
+  worktree: z
+    .boolean()
+    .optional()
+    .describe(
+      "Tasks only: true gives the session a new git worktree, a folder and branch of its own. You judge, task by task, without waiting to be asked; if the user says which they want, that decides it. A worktree fits several features or fixes built in parallel, work to commit, review or merge on its own, and edits, builds or tests that could disturb work here or in another session. This folder (the default, also for several sessions) fits read-only work, work that needs the uncommitted changes here, and changes nobody else's work would touch: a small one, separate files, or a single writer while you aren't editing. If both seem to fit, go by whether the sessions could get in each other's way. A worktree starts from this folder's last commit without the uncommitted changes, needs its dependencies installed, and leaves a branch to merge."
+    ),
+  worktree_name: z
+    .string()
+    .optional()
+    .describe(
+      'With a worktree: a short name for its folder and its branch (`wt/<name>`), in lowercase letters, digits and hyphens, e.g. "login-redirect". A name alone asks for no worktree. The result gives the final name: one already taken gets a number added. Leave it out to name it after the title.'
     )
 })
 
@@ -157,8 +171,10 @@ function startRequests(tasks: StartTaskArgs[]): StartRequest[] | string {
   for (const t of tasks) {
     const target = t.kind === 'review' ? reviewTarget(t.review_target) : undefined
     if (typeof target === 'string') return `Error: ${target}. Nothing was started.`
-    const { title, kind, brief, engine, model, effort, suggested } = t
-    requests.push({ title, kind, brief, engine, model, effort, ...(target ? { target } : {}), ...(suggested ? { suggested } : {}) })
+    const { title, kind, brief, engine, model, effort, suggested, worktree_name: worktreeName } = t
+    const worktree = kind === 'task' && t.worktree
+    const place = { ...(worktree && { worktree }), ...(worktreeName && { worktreeName }) }
+    requests.push({ title, kind, brief, engine, model, effort, ...(target && { target }), ...(suggested && { suggested }), ...place })
   }
   return requests
 }

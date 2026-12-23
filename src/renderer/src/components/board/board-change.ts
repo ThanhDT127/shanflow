@@ -24,6 +24,10 @@ export function boardWithChange(board: Board, change: BoardChange): Board {
       return { ...board, items: board.items.filter((it) => it.id !== change.itemId) }
     case 'config':
       return { ...board, ...change.config, items: withReplaced(board.items, change.items) }
+    case 'topics':
+      return { ...board, topics: change.topics, items: withReplaced(board.items, change.items) }
+    case 'folds':
+      return { ...board, foldedRows: change.foldedRows }
     default:
       return assertNever(change)
   }

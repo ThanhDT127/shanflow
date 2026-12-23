@@ -77,7 +77,8 @@ export class PlanUsageReader {
     for (const run of runs) {
       if (!run.planUsage) continue
       try {
-        return await run.planUsage()
+        const usage = await run.planUsage()
+        if (usage) return usage
       } catch (e) {
         slog.warn(`plan usage read failed: ${e instanceof Error ? e.message : e}`)
       }

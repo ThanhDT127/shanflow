@@ -45,6 +45,7 @@ export function useThreadScroll(sessionId: string, items: ThreadItem[], live: bo
       onScroll,
       onKeyDown,
       atBottom,
+      following: follow.following,
       scrollToBottom: () => follow.engage('latest'),
       revealElement: follow.revealElement,
       revealItem,

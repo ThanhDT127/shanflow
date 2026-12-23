@@ -5,12 +5,15 @@ import { LIST_RANGE, type ListTool, type ListWidth } from './listRange'
 export type WidthSlot = 'dock' | 'float' | 'list'
 
 const KEY = 'placementWidths'
+const LIST_KEY = 'listWidths'
+
+const keyOf = (slot: WidthSlot): string => (slot === 'list' ? LIST_KEY : KEY)
 
 type Stored = Record<string, number>
 
-function read(): Stored {
+function read(from: string): Stored {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as unknown
+    const v = JSON.parse(localStorage.getItem(from) ?? '{}') as unknown
     return v && typeof v === 'object' ? (v as Stored) : {}
   } catch {
     return {}
@@ -27,7 +30,7 @@ export const floatWidth = (tool: string, opening: string): string =>
   `max(${PANEL_FLOOR_PX}px, min(${toolWidth(tool, 'float', `min(${opening}, calc(${FLOAT_ROOM} - ${THREAD_MIN_PX}px))`)}, calc(${FLOAT_ROOM})))`
 
 export function setToolWidth(tool: string, slot: WidthSlot, px: number | null): void {
-  const all = read()
+  const all = read(keyOf(slot))
   const key = `${tool}.${slot}`
   const root = document.documentElement.style
   if (px == null) {
@@ -37,13 +40,15 @@ export function setToolWidth(tool: string, slot: WidthSlot, px: number | null): 
     all[key] = Math.round(px)
     root.setProperty(widthVar(tool, slot), `${Math.round(px)}px`)
   }
-  localStorage.setItem(KEY, JSON.stringify(all))
+  localStorage.setItem(keyOf(slot), JSON.stringify(all))
 }
 
 export function restoreToolWidths(): void {
-  for (const [key, px] of Object.entries(read())) {
-    const [tool, slot] = key.split('.') as [string, WidthSlot]
-    document.documentElement.style.setProperty(widthVar(tool, slot), `${px}px`)
+  for (const from of [KEY, LIST_KEY]) {
+    for (const [key, px] of Object.entries(read(from))) {
+      const [tool, slot] = key.split('.') as [string, WidthSlot]
+      if (keyOf(slot) === from) document.documentElement.style.setProperty(widthVar(tool, slot), `${px}px`)
+    }
   }
 }
 

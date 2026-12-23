@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { Board, BoardCommand, BoardHistoryLine, BoardItem } from '@shared/protocol'
-import { historyLine, refuseBoard, type BoardApplied, type BoardRuling, type BoardStep } from './board-step'
+import { BOARD_UNBLOCKED, historyLine, refuseBoard, type BoardApplied, type BoardRuling, type BoardStep } from './board-step'
 
 type Command<K extends BoardCommand['op']> = Extract<BoardCommand, { op: K }>
 type Relocation = Map<string, string>
@@ -22,7 +22,8 @@ export function saveBoardStages(step: BoardStep, command: Command<'save_stages'>
     ...item,
     stageId,
     status: 'todo',
-    blockedReason: undefined,
+    ...BOARD_UNBLOCKED,
+    statusAt: step.context.at,
     updatedAt: step.context.at
   })
   const name = (stageId: string): string => stages.find((s) => s.id === stageId)?.name ?? stageId

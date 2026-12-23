@@ -2,6 +2,19 @@
 .bdt-line {
   color: var(--text-2);
 }
+.bdt-row .act-h:has(> .bdt-wraps) {
+  align-items: flex-start;
+  height: auto;
+  padding: calc((max(var(--row-h), calc(1lh + 6px)) - 1lh) / 2) 0;
+}
+.bdt-row .act-h:has(> .bdt-wraps) > .act-tool,
+.bdt-row .act-h:has(> .bdt-wraps) > .act-status {
+  align-self: flex-start;
+  height: 1lh;
+}
+.bdt-wraps {
+  white-space: normal;
+}
 .bdt-chip {
   display: inline-flex;
   align-items: center;
@@ -12,9 +25,20 @@
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
   vertical-align: baseline;
+}
+.bdt-chip.topic {
+  display: inline-block;
+  line-height: 20px;
+}
+.bdt-chip.topic > .bd-topic-mark {
+  display: inline-block;
+  margin-right: 5px;
+  vertical-align: -2px;
+}
+.bdt-chip[role='button'] {
   cursor: pointer;
 }
-.bdt-chip:hover {
+.bdt-chip[role='button']:hover {
   background: var(--ctl-fill-hover);
   color: var(--text);
 }
@@ -49,7 +73,8 @@
   font-size: var(--fs-read);
 }
 .bdt-review > .act-tool {
-  margin-top: 3px;
+  align-self: flex-start;
+  margin-top: calc((1lh - 13px) / 2);
 }
 .bdt-review-body {
   min-width: 0;

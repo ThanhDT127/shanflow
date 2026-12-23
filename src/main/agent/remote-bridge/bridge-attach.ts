@@ -23,6 +23,7 @@ const API_BASE_URL = 'https://api.anthropic.com'
 const CREATE_TIMEOUT_MS = 30_000
 const MINT_TIMEOUT_MS = 15_000
 const SESSION_TAGS = ['shanflow']
+const PROXY_VARS = ['HTTPS_PROXY', 'https_proxy', 'ALL_PROXY', 'all_proxy']
 
 const ENTITLEMENT_MARKERS = ['not_in_rollout', 'feature_disabled', 'public_grouping_hosted_only']
 
@@ -46,9 +47,22 @@ export interface AttachHooks {
   readonly isReplayedEcho?: (msg: SDKMessage) => boolean
 }
 
-export async function mintCredentials(cseId: string): Promise<MintOutcome> {
+type LoginRead =
+  | { readonly ok: true; readonly token: OauthToken }
+  | { readonly ok: false; readonly reason: BridgeCloseReason }
+
+async function readLogin(): Promise<LoginRead> {
+  if (PROXY_VARS.some((name) => process.env[name])) {
+    blog.info('login not read: a proxy is set in the app environment')
+    return { ok: false, reason: 'network' }
+  }
   const read = await readOauthToken()
-  if (!read.ok) return { ok: false, reason: read.stale ? 'creds-stale-login' : 'no-token' }
+  return read.ok ? read : { ok: false, reason: read.stale ? 'creds-stale-login' : 'no-token' }
+}
+
+export async function mintCredentials(cseId: string): Promise<MintOutcome> {
+  const read = await readLogin()
+  if (!read.ok) return read
   return mintWith(cseId, read.token)
 }
 
@@ -79,8 +93,8 @@ export async function createAndAttach(
   sink: BridgeInboundSink,
   hooks: AttachHooks
 ): Promise<AttachOutcome> {
-  const read = await readOauthToken()
-  if (!read.ok) return { ok: false, reason: read.stale ? 'creds-stale-login' : 'no-token' }
+  const read = await readLogin()
+  if (!read.ok) return read
   const created = params.resume?.cseId ?? (await createSession(params, read.token))
   if (typeof created !== 'string') return created
   const minted = await mintWith(created, read.token)

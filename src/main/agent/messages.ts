@@ -100,10 +100,19 @@ export interface SdkResultFrame {
   subtype?: string
   is_error?: boolean
   api_error_status?: number | null
+  terminal_reason?: string
+  stop_reason?: string | null
   result?: string
   errors?: unknown
   total_cost_usd?: number
   structured_output?: unknown
+  num_turns?: number
+  origin?: { kind?: string }
+}
+
+export function resultOnlyReadNotice(msg: SdkMessage): boolean {
+  const r = msg as SdkResultFrame
+  return r.origin?.kind === 'task-notification' && r.num_turns === 0 && !resultIndicatesFailure(msg)
 }
 
 export function resultIndicatesFailure(msg: SdkMessage): boolean {
@@ -118,6 +127,15 @@ export function resultIndicatesFailure(msg: SdkMessage): boolean {
 export function resultIndicatesApiFailure(msg: SdkMessage): boolean {
   const r = msg as SdkResultFrame
   return typeof r.api_error_status === 'number' || (r.is_error === true && r.subtype === 'success')
+}
+
+const CODE = /^[\w-]{1,40}$/
+
+export function resultCodes(msg: SdkMessage): string {
+  const { subtype, is_error, api_error_status, terminal_reason, stop_reason } = msg as SdkResultFrame
+  return Object.entries({ subtype, is_error, api_error_status, terminal_reason, stop_reason })
+    .flatMap(([name, value]) => (value !== null && CODE.test(String(value)) && value !== undefined ? [`${name}=${value}`] : []))
+    .join(' ')
 }
 
 export function resultErrorText(msg: SdkMessage): string | undefined {

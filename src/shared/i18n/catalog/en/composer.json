@@ -333,8 +333,6 @@
   "term.idle": "idle",
   "term.title": "Terminals",
   "provider.noKey": "No API key",
-  "provider.off": "Turned off",
-  "provider.label": "Provider",
   "review.uncommitted": "Uncommitted changes",
   "review.branch": "A branch · against {base}",
   "review.current": "current",

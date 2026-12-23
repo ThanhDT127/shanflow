@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ClaudeAuthWithoutConnectors, ClaudeLogin, McpServerConfig, McpServerStatus, ModelId, RecapMode } from '@shared/protocol'
 import type { AgentRun, McpAuthCleared, McpAuthStart, ReviveRunParams, StartTurnParams } from './agent-run'
+import type { HelperRun } from './provider-port'
 import type { AsideFork, AsideForkParams } from './aside-fork'
 
 export interface McpRosterHandleParams {
@@ -29,19 +30,19 @@ export interface AgentTurns {
 export interface AgentDrafts {
   draftCommitMessage(
     ctx: { diff: string; recentSubjects: string[] },
-    model?: ModelId
+    run?: HelperRun
   ): Promise<{ message: string; costUsd: number } | null>
   draftPr(
     ctx: { diff: string; recentSubjects: string[] },
-    model?: ModelId
+    run?: HelperRun
   ): Promise<{ title: string; body: string; costUsd: number } | null>
   generateGloss(
     input: { diff: string; prompt: string },
-    model?: ModelId
+    run?: HelperRun
   ): Promise<{ text: string; costUsd: number } | null>
   recapChanges(
     input: { mode: RecapMode; diff: string; files: string[]; prompts: string[] },
-    model?: ModelId
+    run?: HelperRun
   ): Promise<{ text: string; costUsd: number } | null>
 }
 
@@ -56,4 +57,8 @@ export interface ClaudeAuthReads {
   claudeLogin?(): ClaudeLogin
 }
 
-export type AgentRunner = AgentTurns & AgentDrafts & McpProbes & ClaudeAuthReads
+export interface ClaudeCatalogReads {
+  offersFastMode?(model: ModelId): boolean
+}
+
+export type AgentRunner = AgentTurns & AgentDrafts & McpProbes & ClaudeAuthReads & ClaudeCatalogReads

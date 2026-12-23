@@ -24,6 +24,7 @@ function useChips(board: Board): Chip[] {
 export function BoardChips({ board }: { board: Board }) {
   const t = useT()
   const chips = useChips(board)
+  const topicId = useBoard((s) => s.boardFilter.topicId)
   const setBoardFilter = useBoard((s) => s.setBoardFilter)
   if (!chips.length) return null
   return (
@@ -37,7 +38,7 @@ export function BoardChips({ board }: { board: Board }) {
         </span>
       ))}
       {chips.length > 1 && (
-        <button className="bd-clear" onClick={() => setBoardFilter(NO_BOARD_FILTER)}>
+        <button className="bd-clear" onClick={() => setBoardFilter({ ...NO_BOARD_FILTER, topicId })}>
           {t('board.filter.clear')}
         </button>
       )}

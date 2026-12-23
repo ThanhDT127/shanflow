@@ -13,8 +13,8 @@ import type {
   StartSetup
 } from '@shared/protocol'
 import { sessionRoot } from '@shared/protocol'
-import { modelEngine, planAllowed } from '@shared/engines'
-import { MAX_RUNNING_CHILDREN, accessWord, startResultText, startTitle, unavailableNote, type StartResultLine } from '@shared/nesting'
+import { ENGINE_NAME, modelEngine, planAllowed, sessionEngine } from '@shared/engines'
+import { MAX_RUNNING_CHILDREN, accessWord, noWorktreeNote, startResultText, startTitle, unavailableNote, worktreeNote, type StartResultLine } from '@shared/nesting'
 import { stripWtPrefix } from '@shared/worktree-names'
 import type { Ports } from '../../ports'
 import type { SessionLifecycle } from '../session-lifecycle'
@@ -57,7 +57,8 @@ export class SessionSpawner implements SessionStarts {
     if (bypass) await this.startAll(parent, proposals.filter((p) => !carded.includes(p)), lines, signal)
     if (carded.length) await this.ask(parent, carded, lines, signal)
     const filled = proposals.map((p, i): StartResultLine => lines[i] ?? { verb: 'not-started', title: p.title, why: { kind: 'ended' } })
-    return startResultText(filled, notesFor(proposals))
+    const places = filled.flatMap((l, i) => placeNote(l, proposals[i]?.worktreeBranch, requests[i]?.worktree))
+    return startResultText(filled, [...notesFor(proposals), ...places])
   }
 
   private async ask(parent: Session, proposals: StartProposal[], lines: (StartResultLine | undefined)[], signal: AbortSignal): Promise<void> {
@@ -87,6 +88,9 @@ export class SessionSpawner implements SessionStarts {
   private startUnasked(parent: Session, proposal: StartProposal, ended: boolean, running: number): Promise<StartResultLine> {
     const { title } = proposal
     if (ended) return Promise.resolve({ verb: 'not-started', title, why: { kind: 'ended' } })
+    const { unavailable, plan } = proposal
+    if (unavailable && unavailable.reason !== 'limit' && plan.engine === unavailable.engine)
+      return Promise.resolve({ verb: 'not-started', title, why: { kind: 'failed', message: `${ENGINE_NAME[plan.engine]} isn't available here` } })
     if (running >= MAX_RUNNING_CHILDREN) return Promise.resolve({ verb: 'not-started', title, why: { kind: 'busy' } })
     return this.decide(parent, proposal, { index: proposal.index, choice: 'start' })
   }
@@ -104,7 +108,7 @@ export class SessionSpawner implements SessionStarts {
     const setup = enforce(proposal, answer.setup ?? proposal.plan)
     try {
       const child = await this.startChild(parent, proposal, setup)
-      return { verb: 'started', title, childId: child.id, engine: setup.engine, access: accessWord(proposal.kind, setup.mode) }
+      return { verb: 'started', title, childId: child.id, engine: setup.engine, access: accessWord(proposal.kind, setup.mode), folder: setup.folder }
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e)
       slog.warn(`[${parent.id.slice(0, 8)}] start failed: ${message}`, title)
@@ -117,7 +121,8 @@ export class SessionSpawner implements SessionStarts {
     const options: OptionOverrides = {
       permissionMode: setup.mode,
       ...(setup.model ? { model: setup.model } : {}),
-      ...(setup.effort ? { thinking: setup.effort } : {})
+      ...(setup.effort ? { thinking: setup.effort } : {}),
+      ...(parent.options?.browserProfile ? { browserProfile: parent.options.browserProfile } : {})
     }
     const child = await this.deps.lifecycle.createSession(parent.projectId, proposal.title, isolation, { engine: setup.engine, options })
     child.parentId = parent.id
@@ -156,6 +161,12 @@ function recordOf(index: number, line: StartResultLine): StartRecord {
   if (line.verb !== 'started') return { index, title: line.title, verb: line.verb }
   const { title, childId, engine, access } = line
   return { index, title, verb: 'started', childId, engine, access }
+}
+
+function placeNote(line: StartResultLine, branch: string | undefined, asked: boolean | undefined): string[] {
+  if (line.verb !== 'started') return []
+  if (line.folder === 'worktree' && branch) return [worktreeNote(line.title, branch)]
+  return asked ? [noWorktreeNote(line.title)] : []
 }
 
 function notesFor(proposals: StartProposal[]): string[] {

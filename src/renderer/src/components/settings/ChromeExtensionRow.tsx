@@ -7,6 +7,7 @@ import { SettingRow } from './controls'
 import { Button } from '../controls'
 import { StateDot } from '../lib/FactDot'
 import { ExtensionStoreButtons } from '../browser/ExtensionStoreButtons'
+import { BrowserProfileList } from './BrowserProfileList'
 
 const api = window.api
 
@@ -22,10 +23,13 @@ export function ChromeExtensionRow() {
     void hydrate()
   }, [hydrate])
 
+  if (status && status.profiles.length + status.turnedAway.length > 1) return <BrowserProfileList status={status} />
+  const teach = t('settings.browser.ext.teachProfiles')
+
   return (
     <SettingRow
       label={t('settings.browser.ext.label')}
-      {...(!stores && { teach: t('settings.browser.ext.teach') })}
+      teach={stores ? teach : `${t('settings.browser.ext.teach')} ${teach}`}
       consq={
         connected ? (
           live.map((browser, i) => (

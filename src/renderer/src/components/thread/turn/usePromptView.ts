@@ -10,20 +10,28 @@ export interface ViewState {
 }
 
 const looksAsTyped = (bubble: Element): boolean =>
-  [...bubble.querySelectorAll('*')].every((n) => n.matches('p, br') || !!n.closest('.ub-title, .iref'))
+  [...bubble.querySelectorAll('*')].every((n) => n.matches('p, br') || !!n.closest('.ub-title, .iref, .path'))
 
 export function usePromptView(
   id: string,
   text: string
 ): { raw: boolean; anchor: RefObject<HTMLDivElement | null>; view: ViewState | undefined } {
   const [raw, setRaw] = useState(false)
-  const [asTyped, setAsTyped] = useState(false)
+  const [switches, setSwitches] = useState(false)
   const anchor = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    if (text && !raw) setAsTyped(looksAsTyped(anchor.current!.firstElementChild!))
-  }, [text, raw])
+    if (!text || switches) return
+    const bubble = anchor.current!.firstElementChild!
+    const measure = (): void => {
+      if (!looksAsTyped(bubble)) setSwitches(true)
+    }
+    measure()
+    const redrawn = new MutationObserver(measure)
+    redrawn.observe(bubble, { childList: true, subtree: true })
+    return () => redrawn.disconnect()
+  }, [text, switches])
   const view =
-    text && !asTyped
+    text && switches
       ? {
           formatted: !raw,
           onToggle: () => {

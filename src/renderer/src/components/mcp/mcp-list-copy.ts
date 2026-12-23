@@ -3,7 +3,6 @@ import { ENGINE_NAME } from '@shared/codex'
 import type {
   AgentEngine,
   AuthWithoutConnectors,
-  ClaudeAuthWithoutConnectors,
   McpCapabilities,
   McpRoster,
   McpServerState,
@@ -88,8 +87,6 @@ export function connectorsAbsentWhy(kind: ConnectorKind, why: AuthWithoutConnect
   const t = getT()
   return why === 'unreadable' ? t('settings.mcp.unreadable', { what: CONNECTORS[kind].title }) : t(ABSENT[kind], { via: t(VIA[why]) })
 }
-
-export const chromeAbsentWhy = (auth: ClaudeAuthWithoutConnectors): string => getT()('settings.mcp.chromeAbsent', { via: getT()(VIA[auth]) })
 
 export function checkedAgo(at: number, now: number): string {
   const min = Math.floor((now - at) / 60_000)

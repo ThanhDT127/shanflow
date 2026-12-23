@@ -1,6 +1,6 @@
 {
   "name": "claude-code-ui",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Cross-platform (macOS + Windows) desktop app for the Claude Code agent — claude.ai Code-tab experience",
   "main": "./out/main/index.cjs",
   "author": "Mai Hữu Lợi",
@@ -22,6 +22,7 @@
     "check": "node scripts/typecheck-all.mjs lint:arch",
     "codex:bindings": "node scripts/codex-bindings.mjs",
     "codex:bundle": "node scripts/codex-bundle.cjs",
+    "e2e": "node scripts/e2e.mjs",
     "dist:shanflow": "APP_FLAVOR=shanflow npm run build && npm run check:leaks && APP_FLAVOR=shanflow electron-builder --mac --dir --config electron-builder.config.cjs",
     "dmg:shanflow": "APP_FLAVOR=shanflow npm run build && npm run check:leaks && APP_FLAVOR=shanflow electron-builder --mac --config electron-builder.config.cjs",
     "appimage:shanflow": "APP_FLAVOR=shanflow npm run build && npm run check:leaks && APP_FLAVOR=shanflow electron-builder --linux --config electron-builder.config.cjs",

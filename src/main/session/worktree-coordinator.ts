@@ -22,10 +22,11 @@ import { requireProject } from './session-lookup'
 import { logger } from '../platform/logger'
 import { isWithinPath, nativePath } from '../platform/path-key'
 import { reconcileWithGit } from './worktree-git-sync'
+import { WorktreeLocks } from './worktree-locks'
 
 const wlog = logger('worktree')
 
-const WORKTREES_DIR = join('.claude', 'worktrees')
+export const WORKTREES_DIR = join('.claude', 'worktrees')
 const NAME_RE = /^[A-Za-z0-9._-]+$/
 
 type DiskWorktree = { path: string; branch: string | null }
@@ -50,10 +51,14 @@ const listedOf = (meta: PersistedWorktree): ProjectWorktree => ({
 const ownsPath = (s: Pick<Session, 'worktree'>, path: string): boolean => ownsWorktree(s) && s.worktree?.path === path
 
 export class WorktreeCoordinator {
+  public readonly locks: WorktreeLocks
+
   public constructor(
     private readonly ports: CoordinatorPorts,
     private readonly emit: (e: AgentEvent) => void
-  ) {}
+  ) {
+    this.locks = new WorktreeLocks(ports)
+  }
 
   public setupForProject(projectId: string): Promise<WorktreeSetupInfo> {
     return this.setup(requireProject(this.ports, projectId))
@@ -174,12 +179,8 @@ export class WorktreeCoordinator {
     if (isolation.adoptPath) return this.adopt(project, isolation)
     if (!NAME_RE.test(isolation.name)) throw new Error(`Invalid worktree name: ${isolation.name}`)
     const wtPath = join(project.path, WORKTREES_DIR, isolation.name)
-    const realPath = await this.ports.worktreeGit.add(
-      project.path,
-      wtPath,
-      isolation.branch,
-      isolation.createBranch ? isolation.base : undefined
-    )
+    const base = isolation.createBranch ? isolation.base : undefined
+    const realPath = await this.ports.worktreeGit.add(project.path, wtPath, isolation.branch, base)
     await this.seed(project, realPath, isolation.name)
     const wt: SessionWorktree = {
       path: realPath,
@@ -217,10 +218,7 @@ export class WorktreeCoordinator {
     let ruling: 'keep' | 'remove' = action === 'remove' ? 'remove' : 'keep'
     if (action === 'auto') {
       const f = await this.factsFor(wt)
-      ruling =
-        f.uncommittedFiles === 0 && f.untrackedFiles === 0 && f.branchOnlyCommits === 0
-          ? 'remove'
-          : 'keep'
+      ruling = f.uncommittedFiles === 0 && f.untrackedFiles === 0 && f.branchOnlyCommits === 0 ? 'remove' : 'keep'
     }
     if (ruling === 'keep') {
       this.markKept(project.id, wt)
@@ -240,6 +238,7 @@ export class WorktreeCoordinator {
     const joined = await reconcileWithGit(this.ports, project)
     if (joined === undefined) return false
     this.emitList(project)
+    void this.locks.sync(project.id, project.path)
     return joined
   }
 

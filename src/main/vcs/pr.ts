@@ -3,7 +3,7 @@ import type { PrDraft, PrParticipant } from '@shared/protocol'
 import { createMr, isGitLabRemote, listMrParticipants } from './gitlab'
 import { gh } from './push/gh'
 
-export async function createPr(cwd: string, draft: PrDraft): Promise<void> {
+export async function createPr(cwd: string, draft: PrDraft): Promise<string> {
   if (await isGitLabRemote(cwd)) return createMr(cwd, draft)
   const title = draft.title.trim()
   const args = title
@@ -16,6 +16,7 @@ export async function createPr(cwd: string, draft: PrDraft): Promise<void> {
   for (const login of draft.assignees ?? []) args.push('--assignee', login)
   const run = await gh(args, { cwd, timeoutMs: 60_000 })
   if (!run.ok) throw new Error(run.stderr.trim() || 'gh pr create failed')
+  return run.stdout
 }
 
 interface GhUser {

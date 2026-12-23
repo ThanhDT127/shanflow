@@ -52,7 +52,7 @@ function createReviewWindow(): void {
   blockReloadAccelerators(reviewWindow.webContents)
   forwardAppChords(reviewWindow, 'review')
   quitOnCtrlQ(reviewWindow.webContents)
-  reviewWindow.on('ready-to-show', () => {
+  reviewWindow.once('ready-to-show', () => {
     if (reviewWindow) revealWindow(reviewWindow)
   })
   viewerWindowOpened('changes')

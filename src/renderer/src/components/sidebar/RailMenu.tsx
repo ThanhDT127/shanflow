@@ -42,6 +42,16 @@ export function usePinnedAt(
     })
   }, [ref, pos, corner])
 
+  useLayoutEffect(() => {
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const keepFootInWindow = new ResizeObserver(() => {
+      const lowest = Math.max(4, window.innerHeight - ref.current!.offsetHeight * docZoom() - 8) / docZoom()
+      setStyle((was) => (was.top > lowest ? { ...was, top: lowest } : was))
+    })
+    keepFootInWindow.observe(ref.current!)
+    return () => keepFootInWindow.disconnect()
+  }, [ref])
+
   return style
 }
 

@@ -1074,9 +1074,3 @@ html[data-theme='light'] :is(.term-box, .term, .perm-cmd, .code-block) {
 .act-h > .tool-pics {
   margin-right: auto;
 }
-.compose-banner.star-ask svg {
-  color: var(--accent);
-}
-.compose-banner.star-ask .btn {
-  flex: none;
-}

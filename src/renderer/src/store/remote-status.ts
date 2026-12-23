@@ -2,6 +2,7 @@
 import type { RemoteSyncStatus, Session } from '@shared/protocol'
 import { capsOf, sessionEngine } from '@shared/engines'
 import { sessionEngineOf } from './context-window'
+import { claudeKeySaved } from './sign-in-state'
 import type { State } from './types'
 
 const OFF: RemoteSyncStatus = { state: 'off' }
@@ -17,6 +18,9 @@ export function remoteStatusOf(
   if (isMachineRemote(s, sessionId)) return s.codexRemote ?? CODEX_OFF
   return (sessionId ? s.remoteSync?.[sessionId] : undefined) ?? OFF
 }
+
+export const remoteNeedsPlan = (s: Pick<State, 'sessions' | 'providers' | 'account'>, sessionId: string): boolean =>
+  sessionEngineOf(s, sessionId) === 'claude' && (claudeKeySaved(s) || s.account.claude?.auth === 'api-key')
 
 export function remoteOffered(s: Pick<State, 'remoteSync'>, session: Session): boolean {
   const remote = capsOf(sessionEngine(session)).remote

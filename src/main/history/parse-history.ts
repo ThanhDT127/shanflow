@@ -8,7 +8,9 @@ import { sentMark } from '../message-card'
 import {
   TaskPlanAccumulator,
   blockItemId,
+  claudeAuthReason,
   claudeFailure,
+  claudeFailureWords,
   classifyQueuedCommandFrame,
   classifyUserFrame,
   type ClassifiedUserFrame,
@@ -348,7 +350,7 @@ class ReplayState {
     if (!obj.isApiErrorMessage && obj.error === undefined) return this.pushAssistant(id, text, at)
     const wall = obj.error === 'rate_limit' && !text.startsWith('API Error') ? { planLimit: true as const } : {}
     const failure = claudeFailure(text)
-    this.items.push({ kind: 'notice', id, notice: { kind: 'failed', failure, ...(failure === 'auth' && { authReason: 'signed-out' as const }), message: text, ...wall } })
+    this.items.push({ kind: 'notice', id, notice: { kind: 'failed', failure, ...(failure === 'auth' && { authReason: claudeAuthReason(text) }), message: claudeFailureWords(text), ...wall } })
     stopPlanItem(this.items[this.planIdx])
   }
 

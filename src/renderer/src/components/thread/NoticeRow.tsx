@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useState } from 'react'
 import type { AgentEngine, AuthReason, FailureKind } from '@shared/protocol'
+import type { MessageKey } from '@shared/i18n'
+import { ANTHROPIC_KEY_OVERRIDDEN, ANTHROPIC_UNREACHABLE } from '@shared/sign-in-title'
 import { useStore, type ThreadItem, type ThreadNotice } from '../../store'
 import { signInCardKind } from '../../store/sign-in-state'
 import { OVERLOAD_TITLE } from '../engines/engine-copy'
@@ -61,6 +63,16 @@ export function splitErrorLine(message: string): NoticeHead {
   return { title: head.length > ERROR_TITLE_MAX ? head.slice(0, ERROR_TITLE_MAX) : head, detail: body }
 }
 
+const OWN_LINE: Partial<Record<string, MessageKey>> = {
+  [ANTHROPIC_UNREACHABLE]: 'thread.notice.anthropicUnreachable',
+  [ANTHROPIC_KEY_OVERRIDDEN]: 'thread.notice.anthropicKeyOverridden'
+}
+
+function ownWords(message: string): string {
+  const key = OWN_LINE[message]
+  return key ? getT()(key) : message
+}
+
 function failureHead(failure: FailureKind, message: string, engine: AgentEngine): NoticeHead {
   switch (failure) {
     case 'overload':
@@ -75,7 +87,7 @@ function failureHead(failure: FailureKind, message: string, engine: AgentEngine)
     case 'model':
     case 'engine':
     case 'other':
-      return splitErrorLine(message)
+      return splitErrorLine(ownWords(message))
   }
 }
 

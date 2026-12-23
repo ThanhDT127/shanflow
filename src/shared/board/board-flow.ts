@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { BoardCommand, BoardItem, BoardOutput } from '@shared/protocol'
-import { boardOutputsOverLimit } from './board-limits'
-import { boardReasonRefusal } from './board-items'
+import type { BoardCommand, BoardItem, BoardOutputDraft } from '@shared/protocol'
+import { boardOutputsRefusal } from './board-limits'
+import { boardReasonRefusal, heldByOther } from './board-items'
 import {
   boardReviewOn,
   boardStageIndex,
@@ -13,6 +13,7 @@ import {
 } from './board-read'
 import { approveBoardItemByMove } from './board-review'
 import {
+  BOARD_UNBLOCKED,
   addOutputsToStage,
   advanceBoardItem,
   historyLine,
@@ -21,6 +22,7 @@ import {
   patchStageRecord,
   refuseBoard,
   thenApply,
+  withAnyItem,
   withOpenItem,
   type BoardRuling,
   type BoardStep
@@ -40,6 +42,23 @@ export function moveBoardItem(step: BoardStep, command: Command<'move'>): BoardR
     const from = boardStageIndex(step.board, item.stageId)
     if (to === from) return refuseBoard('already_there')
     return to < from ? moveBack(step, item, command.toStageId) : moveForward(step, item, command)
+  })
+}
+
+export function moveBoardItemBack(step: BoardStep, command: Command<'move_back'>): BoardRuling {
+  return withAnyItem(step, command.itemNumber, (item) => {
+    const { toStageId } = command
+    if (item.closed) return refuseBoard('closed', 'Only the user reopens it, so add a new item instead.')
+    if (item.status === 'in_review') return refuseBoard('waiting_for_review', 'If you found a fault, add a note for the reviewer.')
+    const refusal = heldByOther(step, item) ?? unusedStageRefusal(step, item, toStageId) ?? reasonRefused(command.reason)
+    if (refusal) return refusal
+    if (toStageId === item.stageId) return refuseBoard('already_there')
+    if (boardStageIndex(step.board, toStageId) > boardStageIndex(step.board, item.stageId)) return refuseBoard('not_earlier')
+    const comment = command.reason.trim()
+    const sentBack = [...boardStageRecord(item, toStageId).sentBack, { by: step.actor, comment, at: step.context.at }]
+    const reopened = patchStageRecord(unfinishedFrom(step, item, toStageId), toStageId, { skipped: undefined, sentBack })
+    const moved = { ...reopened, stageId: toStageId, status: 'todo' as const, holder: undefined, ...BOARD_UNBLOCKED }
+    return itemApplied(step, moved, [historyLine(step, item, `Moved back to ${boardStageName(step.board, toStageId)}`, comment)])
   })
 }
 
@@ -68,25 +87,31 @@ export function setBoardStageReview(step: BoardStep, command: Command<'set_revie
   })
 }
 
-function finishStage(step: BoardStep, item: BoardItem, outputs: readonly BoardOutput[]): BoardRuling {
+function finishStage(step: BoardStep, item: BoardItem, outputs: readonly BoardOutputDraft[]): BoardRuling {
   if (item.status === 'in_review') return refuseBoard('waiting_for_review')
   const record = boardStageRecord(item, item.stageId)
   if (record.outputs.length + outputs.length === 0) return refuseBoard('needs_output')
-  const over = boardOutputsOverLimit(record.outputs.length, outputs)
-  if (over) return { refused: over }
+  const refused = boardOutputsRefusal(record.outputs.length, outputs)
+  if (refused) return { refused }
   const { actor, context, board } = step
   const finishedPatch = { finishedBy: actor, finishedAt: context.at, approvedBy: undefined }
-  const finished = patchStageRecord(addOutputsToStage(item, outputs), item.stageId, finishedPatch)
+  const finished = patchStageRecord(addOutputsToStage(step, item, item.stageId, outputs), item.stageId, finishedPatch)
   const next = boardReviewOn(board, item, item.stageId)
-    ? { ...finished, status: 'in_review' as const, blockedReason: undefined }
+    ? { ...finished, status: 'in_review' as const, ...BOARD_UNBLOCKED }
     : advanceBoardItem(board, finished, context.at)
   return itemApplied(step, next, [historyLine(step, item, `Finished ${boardStageName(board, item.stageId)}`)])
 }
 
 function moveBack(step: BoardStep, item: BoardItem, stageId: string): BoardRuling {
   const cleared = { skipped: undefined, finishedBy: undefined, finishedAt: undefined, approvedBy: undefined }
-  const reopened = { ...patchStageRecord(item, stageId, cleared), stageId, status: 'in_progress' as const, blockedReason: undefined }
+  const reopened = { ...patchStageRecord(item, stageId, cleared), stageId, status: 'in_progress' as const, ...BOARD_UNBLOCKED }
   return itemApplied(step, reopened, [historyLine(step, item, `Moved back to ${boardStageName(step.board, stageId)}`)])
+}
+
+function unfinishedFrom(step: BoardStep, item: BoardItem, stageId: string): BoardItem {
+  const again = step.board.stages.slice(boardStageIndex(step.board, stageId)).filter(({ id }) => item.stages[id])
+  const unfinished = { finishedBy: undefined, finishedAt: undefined, approvedBy: undefined }
+  return again.reduce((next, { id }) => patchStageRecord(next, id, unfinished), item)
 }
 
 function moveForward(step: BoardStep, item: BoardItem, command: Command<'move'>): BoardRuling {

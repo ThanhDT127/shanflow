@@ -12,7 +12,7 @@ import { modesFor } from '../composer/mode-options'
 import type { MenuPos } from '../sidebar/RailMenu'
 import { KebabMark, RunGlyphMark } from './marks'
 import { FixLink } from './FixLink'
-import type { RunFix, RunGlyph } from './run-outcome'
+import { notStarted, type RunFix, type RunGlyph } from './run-outcome'
 import { RunsTable } from './RunsTable'
 import { ScheduleMenu, menuUnder } from './ScheduleMenu'
 import { focusLost, focusRowOnMount } from './focus'
@@ -81,7 +81,7 @@ interface NowState {
   glyph: RunGlyph
   text: string
   need?: boolean
-  fix?: RunFix
+  fix?: RunFix | undefined
   title?: string | undefined
 }
 
@@ -94,7 +94,10 @@ function nowState(task: ScheduleView, facts: ReturnType<typeof useRunFacts>): No
     return { glyph: facts.status === 'awaiting-permission' ? 'perm' : 'ask', text, need: true, title: facts.needTitle }
   }
   if (run) return { glyph: 'run', text: t('schedules.task.runningSince', { time: clock(run.firedAt) }) }
-  if (task.held?.kind === 'signed-out') return { glyph: 'x', text: t('schedules.run.signedOut'), fix: 'sign-in', title: t('schedules.run.engineSignedOut', { engine: ENGINE_NAME[task.held.engine] }) }
+  if (task.held?.kind === 'signed-out') {
+    const { short, fix, title } = notStarted(task.held)
+    return { glyph: 'x', text: short, fix, title }
+  }
   return null
 }
 

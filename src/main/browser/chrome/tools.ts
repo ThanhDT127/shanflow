@@ -1,8 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { z } from 'zod'
 import type { PermissionMode } from '@shared/protocol'
-import { EXTENSION_CONNECTED_NOTE, EXTENSION_IN_APP_AGAIN, EXTENSION_IN_APP_NOTE } from '@shared/extension-ask'
-import type { AppToolDef, AppToolRefusals, AppToolReply, AppToolServer, ExtensionAskReply } from '../../ports'
+import type { AppToolDef, AppToolRefusals, AppToolReply, AppToolServer } from '../../ports'
 import { CHROME_EXT_SERVER } from '../../app-mcp-names'
 import { sleep } from '../abort'
 import { BrowserToolError, browserError, clipPageUrl } from '../errors'
@@ -43,7 +42,7 @@ const TOOLS: readonly ChromeToolSpec[] = [
     name: 'tabs_context',
     title: 'Browser tabs',
     readOnly: true,
-    shape: {},
+    shape: { browser: z.string().optional().describe("Another of the user's browsers to use from now on, by a name this tool listed; only when the user asked for it or the task needs it. The user confirms") },
     planSafe: () => true,
     run: async (tabs, call) => {
       const list = await tabs.list(call.sessionId, call.signal)
@@ -211,14 +210,16 @@ const REFUSALS: AppToolRefusals = {
 }
 
 export interface ChromeToolDeps {
-  tabs: ChromeTabs
+  tabs(sessionId: string): ChromeTabs
   modeOf(sessionId: string): PermissionMode | undefined
   allowed(sessionId: string): boolean
   askScript: BrowserToolDeps['askScript']
   askUpload: BrowserToolDeps['askUpload']
-  used?(sessionId: string): void
-  askExtension?(sessionId: string, signal: AbortSignal): Promise<ExtensionAskReply>
+  askExtension?(sessionId: string, signal: AbortSignal): Promise<string | undefined>
+  choose?(sessionId: string, signal: AbortSignal): Promise<{ note: string } | { refused: string } | undefined>
   waitsOnUser?(sessionId: string): boolean
+  switchBrowser?(sessionId: string, wanted: string, signal: AbortSignal): Promise<string | undefined>
+  browsers?(sessionId: string): string | undefined
 }
 
 export function chromeToolServer(deps: ChromeToolDeps): AppToolServer {
@@ -245,36 +246,40 @@ function callOf(deps: ChromeToolDeps, sessionId: string, tool: string, signal: A
 async function callTool(deps: ChromeToolDeps, call: Call, args: Record<string, unknown>): Promise<AppToolReply> {
   try {
     const out = await runTool(deps, call, args)
-    deps.used?.(call.sessionId)
-    const notes = typeof args.tabId === 'number' || typeof args.tabId === 'string' ? deps.tabs.takeNotes(Number(args.tabId)) : []
-    return { text: [out.text, ...notes].join('\n'), ...(out.image ? { images: [out.image] } : {}) }
+    const notes = typeof args.tabId === 'number' || typeof args.tabId === 'string' ? deps.tabs(call.sessionId).takeNotes(Number(args.tabId)) : []
+    return { text: [out.text, ...notes, ...(out.chosen ? [out.chosen] : [])].join('\n'), ...(out.image ? { images: [out.image] } : {}) }
   } catch (e) {
     const failure = asToolError(e, call.signal)
-    const note = e instanceof ChromeUnavailable ? await askedNote(deps, call) : undefined
+    const note = e instanceof NotChosen ? e.note : e instanceof ChromeUnavailable ? await askedNote(deps, call) : undefined
     return { text: note ? `${failure.message} ${note}` : failure.message, error: failure.errorClass }
   }
 }
 
-const ASKED_NOTES: Record<ExtensionAskReply, string | undefined> = {
-  connected: EXTENSION_CONNECTED_NOTE,
-  'in-app': EXTENSION_IN_APP_NOTE,
-  'in-app-already': EXTENSION_IN_APP_AGAIN,
-  dismissed: undefined
+const askedNote = async (deps: ChromeToolDeps, call: Call): Promise<string | undefined> =>
+  call.signal.aborted ? undefined : deps.askExtension?.(call.sessionId, call.signal)
+
+class NotChosen extends ChromeUnavailable {
+  public constructor(public readonly note: string) {
+    super()
+  }
 }
 
-async function askedNote(deps: ChromeToolDeps, call: Call): Promise<string | undefined> {
-  if (!deps.askExtension || call.signal.aborted) return undefined
-  return ASKED_NOTES[await deps.askExtension(call.sessionId, call.signal)]
-}
-
-async function runTool(deps: ChromeToolDeps, call: Call, args: Record<string, unknown>): Promise<Out> {
+async function runTool(deps: ChromeToolDeps, call: Call, args: Record<string, unknown>): Promise<Out & { chosen?: string | undefined }> {
   const tool = BY_NAME.get(call.tool)
   if (!tool) throw browserError.badInput(`There is no browser tool named ${call.tool}.`)
   if (!deps.allowed(call.sessionId)) throw chromeError.unavailable()
   const parsed = z.object(tool.shape).safeParse(args)
   if (!parsed.success) throw browserError.badInput(z.prettifyError(parsed.error))
   if (deps.modeOf(call.sessionId) === 'plan' && !tool.planSafe(parsed.data)) throw browserError.planMode()
-  return await tool.run(deps.tabs, call, parsed.data)
+  const listing = tool.name === 'tabs_context'
+  const wanted = listing && typeof args.browser === 'string' ? args.browser.trim() : ''
+  const refused = wanted ? await deps.switchBrowser?.(call.sessionId, wanted, call.signal) : undefined
+  if (refused) throw browserError.badInput(refused)
+  const picked = await deps.choose?.(call.sessionId, call.signal)
+  if (picked && 'refused' in picked) throw new NotChosen(picked.refused)
+  const out = await tool.run(deps.tabs(call.sessionId), call, parsed.data)
+  const browsers = listing ? deps.browsers?.(call.sessionId) : undefined
+  return { ...out, ...(browsers && { text: `${out.text}\n${browsers}` }), chosen: picked?.note }
 }
 
 function asToolError(e: unknown, signal: AbortSignal): BrowserToolError {

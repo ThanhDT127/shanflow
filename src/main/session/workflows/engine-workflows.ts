@@ -28,7 +28,7 @@ export interface WorkflowRequest {
   args?: unknown
 }
 
-type WorkflowPorts = Pick<Ports, 'sessionStore' | 'settings' | 'projectStore' | 'worktreeGit' | 'crossAgents' | 'usage' | 'workflowScript'>
+type WorkflowPorts = Pick<Ports, 'sessionStore' | 'settings' | 'projectStore' | 'worktreeGit' | 'providers' | 'crossAgents' | 'usage' | 'workflowScript'>
 
 interface Run {
   mode: PermissionMode

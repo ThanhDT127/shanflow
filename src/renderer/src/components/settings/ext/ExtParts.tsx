@@ -39,21 +39,26 @@ export function ExtGroup({
   heading,
   count,
   right,
+  foot,
+  dim,
   children
 }: {
   heading: ReactNode
   count?: string | number | undefined
   right?: ReactNode
+  foot?: string | undefined
+  dim?: boolean | undefined
   children: ReactNode
 }) {
   return (
-    <div className="sx-g">
+    <div className={`sx-g${dim ? ' dim' : ''}`}>
       <div className="sx-gh">
         {heading}
         {count !== undefined && <span className="sx-gh-c">{count}</span>}
         {right && <span className="sx-gh-r">{right}</span>}
       </div>
       <div className="sx-box">{children}</div>
+      {foot && <div className="sx-foot">{foot}</div>}
     </div>
   )
 }

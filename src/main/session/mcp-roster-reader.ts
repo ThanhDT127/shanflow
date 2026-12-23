@@ -12,7 +12,7 @@ export interface McpRosterSources {
   connectorsOff(): boolean
 }
 
-type RosterPorts = Pick<Ports, 'projectConfig' | 'agent'>
+type RosterPorts = Pick<Ports, 'projectConfig' | 'agent' | 'providers'>
 
 export class McpRosterReader {
   private readonly handleReads = new Map<string, Promise<McpServerStatus[] | null>>()
@@ -38,7 +38,7 @@ export class McpRosterReader {
     const held = read === 'cached' ? this.held.get(path) : undefined
     const live =
       session ?? held ?? (await this.readByHandle(path, spawnRejectedMcpjson(projectServers.map((s) => s.name), approval)))
-    const connectors = this.sources.connectorsOff() ? 'off' : this.ports.agent.authWithoutConnectors?.()
+    const connectors = this.connectorsAbsent()
     return claudeRoster({
       live,
       ...(connectors ? { connectors } : {}),
@@ -48,6 +48,11 @@ export class McpRosterReader {
       sessionDisabled: sessionId ? this.sources.sessionDisabled(sessionId) : [],
       fromRosterHandle: !session && live !== null
     })
+  }
+
+  private connectorsAbsent(): McpRoster['connectors'] {
+    if (this.sources.connectorsOff()) return 'off'
+    return this.ports.providers?.hasKey('claude') ? 'api-key' : this.ports.agent.authWithoutConnectors?.()
   }
 
   public forget(names: string[]): void {

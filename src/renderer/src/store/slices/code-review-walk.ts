@@ -45,7 +45,7 @@ async function commitOf(sessionId: string, sha: string): Promise<GitCommit> {
   return { hash: sha, parent: null, subject: sha, body: '', author: '', at: 0 }
 }
 
-function applyScope(get: StoreGet, sessionId: string, scope: ReviewTargetScope): void {
+export function scopeChangesTo(get: StoreGet, sessionId: string, scope: ReviewTargetScope): void {
   const s = get()
   if (s.tmOn) s.leaveTm()
   if (scope.kind === 'commit') return
@@ -67,7 +67,7 @@ export const createCodeReviewWalkSlice: Slice<CodeReviewWalkSlice> = (set, get) 
     const commit = scope.kind === 'commit' ? await commitOf(sessionId, scope.sha) : undefined
     const file = findingPath(item.file, sessionRoot(session))
     log('walkFindings', { sid: sessionId, scope: scope.kind, id: item.id })
-    applyScope(get, sessionId, scope)
+    scopeChangesTo(get, sessionId, scope)
     set({ reviewWalk: { sessionId, key: review.key, id: item.id, hidden: false } })
     if (changesShownAt(get()) == null) get().summonTool('changes')
     if (commit) get().showGitCommit(sessionId, commit, file)

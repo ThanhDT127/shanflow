@@ -38,6 +38,7 @@ import type {
 } from '../ports'
 import type { TerminalManager } from '../terminal/terminal-manager'
 import type { PtyCommand } from '../ports'
+import type { ChangesService } from '../ports/changes-service'
 import type { SmartRunManager } from '../smart-run/smart-run-manager'
 import type { AppUpdates } from '../boot/update-wiring'
 import type { AnalyticsService } from '../analytics/analytics-service'
@@ -48,6 +49,7 @@ import type { LocalHistoryCapture } from '../history/local-history'
 import type { QuitGate } from '../boot/app-lifecycle'
 import type { ScheduleService } from '../schedule/schedule-service'
 import type { BoardService } from '../board/board-service'
+import type { RequestWiring } from '../boot/request-wiring'
 import type { ShownSession } from '../windows/shown-session'
 import type { ToolWindowRegistry } from '../windows/tool-windows'
 import type { ProviderManager } from '../provider/manager'
@@ -81,6 +83,8 @@ export interface HandlerContext {
   smartRuns: SmartRunManager
   schedules: ScheduleIpc
   board: Pick<BoardService, 'get' | 'history' | 'apply'>
+  changes: Pick<ChangesService, 'listBranches' | 'commitsNamed'>
+  requests: Omit<RequestWiring, 'tap'>
   shownSession: ShownSession
   remoteSync: Pick<RemoteSyncRouter, 'start' | 'stop' | 'status'>
   updates: AppUpdates
@@ -98,7 +102,7 @@ export interface HandlerContext {
   chromeExtension?: ChromeExtension | undefined
   toolWindows: ToolWindowRegistry
   providers: ProviderManager
-  phone: Pick<PhoneService, 'status' | 'setEnabled' | 'startPairing' | 'cancelPairing' | 'approvePairing' | 'denyPairing' | 'removeDevice' | 'setDeviceAlerts' | 'setSharing'>
+  phone: Pick<PhoneService, 'status' | 'setEnabled' | 'startPairing' | 'cancelPairing' | 'approvePairing' | 'denyPairing' | 'removeDevice' | 'setDeviceAlerts' | 'setSharing' | 'observe'>
   locales: Pick<LocaleService, 'locale' | 'languageSaved'>
   preWarmEnabled: boolean
   emit(event: AgentEvent): void

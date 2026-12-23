@@ -225,7 +225,7 @@ export const createSessionsSlice: Slice<SessionsSlice> = (set, get, store) => ({
   applyBurnRoster: (roster) => applyBurnRosterImpl(set, roster),
   applyWarmth: (warmSessionIds) => applyWarmthImpl(set, get, warmSessionIds),
   refreshSessions: () => refreshSessionsImpl(set, get),
-  warmNewSession: (projectId) => warmNewSessionImpl(projectId, get().newOpts),
+  warmNewSession: (projectId) => warmNewSessionImpl(projectId, get),
   adoptTitleFromPrompt: (id, text) => adoptTitleFromPromptImpl(set, id, text),
   startSession: (projectId, prompt, opts) => startSessionImpl(set, get, { projectId, prompt, opts }),
   forkBefore: (sessionId, itemId, engine) => forkBeforeImpl(set, get, { id: sessionId, itemId }, engine),

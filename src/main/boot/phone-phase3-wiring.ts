@@ -8,7 +8,7 @@ import { phase4Handlers } from '../phone/phase4-handlers'
 import { sessionLabels } from '../phone/session-labels'
 import type { PhoneHandlers, PhoneOnlyHandlers } from '../phone/rpc-router'
 
-type Ctx = Pick<HandlerContext, 'manager' | 'projectStore' | 'settingsStore' | 'claudeSignIn' | 'codexEngine' | 'antigravityEngine' | 'supportedModels' | 'workspaceStore'>
+type Ctx = Pick<HandlerContext, 'manager' | 'projectStore' | 'settingsStore' | 'claudeSignIn' | 'codexEngine' | 'antigravityEngine' | 'supportedModels' | 'workspaceStore' | 'providers'>
 type DesktopHandlers = Omit<PhoneHandlers, keyof PhoneOnlyHandlers>
 
 export function withPhase3(desktop: () => DesktopHandlers, ctx: () => Ctx, emit: (e: AgentEvent) => void): () => PhoneHandlers {
@@ -66,7 +66,7 @@ async function engines(c: Ctx): ReturnType<Phase3Deps['engines']> {
   const external = { codex: c.codexEngine, antigravity: c.antigravityEngine }
   return Promise.all(
     ENGINE_IDS.map(async (engine) => {
-      if (engine === 'claude') return { engine, installed: claude?.claudeCode !== false, signedIn: !!claude?.signedIn }
+      if (engine === 'claude') return { engine, installed: claude?.claudeCode !== false, signedIn: !!claude?.signedIn || c.providers.hasKey('claude') }
       const state = (await external[engine]?.auth().catch(() => null))?.state
       return { engine, installed: !!state && state !== 'missing', signedIn: state === 'ready' }
     })

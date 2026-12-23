@@ -4,6 +4,7 @@ import { modelLabelFromRaw, type AsideQuestion } from '@shared/protocol'
 import { asideSideQuestion, cleanAside, type SideQuestion } from '../../prompts/aside'
 import type { AsideAnswer, AsideBusy, AsideUsage } from '../types'
 import { logger } from '../../platform/logger'
+import { sdkErrorCode } from '../sdk-error-code'
 
 const tlog = logger('agent/turn')
 
@@ -58,9 +59,8 @@ export class AsideResponder {
     } catch (e) {
       if (signal.aborted) return null
       if ((e as { errorCode?: unknown } | null)?.errorCode === BUSY_CODE) return { busy: true }
-      tlog.warn(
-        `[${this.deps.sessionId.slice(0, 8)}] askSideQuestion failed: ${e instanceof Error ? e.message : String(e)}`
-      )
+      const message = e instanceof Error ? e.message : String(e)
+      tlog.warn(`[${this.deps.sessionId.slice(0, 8)}] askSideQuestion failed (${sdkErrorCode(e)})`, message)
       return null
     } finally {
       this.asking--

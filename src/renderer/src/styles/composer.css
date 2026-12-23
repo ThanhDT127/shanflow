@@ -419,58 +419,6 @@
   stroke: none;
   color: var(--text-2);
 }
-.prov-bar {
-  position: sticky;
-  bottom: -6px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px var(--sp-2) 4px;
-  margin-top: 4px;
-  border-top: 1px solid var(--border);
-  background: var(--composer-fill);
-}
-.prov-seg {
-  display: flex;
-  gap: 2px;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-  mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
-}
-.prov-seg::-webkit-scrollbar {
-  display: none;
-}
-.pseg {
-  flex: none;
-  min-height: 22px;
-  padding: 0 9px;
-  border: 0;
-  border-radius: var(--r-1);
-  cursor: pointer;
-  background: none;
-  color: var(--text-3);
-  font-family: var(--font-ui);
-  font-size: var(--fs-label);
-  font-weight: var(--fw-medium);
-}
-.pseg:hover {
-  color: var(--text-2);
-  background: var(--card-2);
-}
-.pseg.on {
-  background: var(--card-2);
-  color: var(--text);
-}
-.pseg[disabled] {
-  cursor: default;
-  opacity: 0.45;
-}
-.pseg[disabled]:hover {
-  background: none;
-  color: var(--text-3);
-}
 .dropdown-h {
   font-size: var(--fs-label);
   font-weight: var(--fw-semibold);

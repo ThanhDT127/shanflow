@@ -90,7 +90,7 @@ export class AcpRun implements AgentRun {
     this.compaction = new AcpCompaction(compactHost(this.parts()), this.kind === 'compact')
     this.changes = new TurnChanges(params.cwd)
     const steerable = this.kind === 'turn' && !params.attach && deps.profile.steer.reply !== 'rejected'
-    this.steering = steerable ? new AcpSteering(deps.profile.steer.lands, steerHost(this.parts())) : undefined
+    this.steering = steerable ? new AcpSteering(steerHost(this.parts())) : undefined
     const { sessionId, wake } = params
     this.emit({ type: 'turn.started', sessionId, turnId: this.turnId, ...(this.steering ? { steerTraits: steerTraits(this.steering) } : {}), ...(wake ? { wake } : {}) })
     params.status.turnAnnounced(params.attach ? 'self-started' : 'app')

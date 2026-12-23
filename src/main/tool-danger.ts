@@ -37,6 +37,8 @@ const SHELL_RULES: ReadonlyArray<readonly [RegExp, DangerKind]> = [
 
 const flatten = (command: string): string => command.replace(/\\\r?\n/g, ' ')
 
+export const shellCommand = { at, flatten, opts: OPTS, rest: REST, gitOpts: GIT }
+
 export function shellDanger(command: string): DangerKind | undefined {
   const flat = flatten(command)
   return SHELL_RULES.find(([rule]) => rule.test(flat))?.[1]

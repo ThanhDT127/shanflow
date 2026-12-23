@@ -85,6 +85,11 @@ export class TurnEngine {
     for (const id of this.warmPark.parkedSessionIds()) if (this.engineOf(id) === engine) this.warmPark.evict(id)
   }
 
+  public claudeLoginChanged(provider: string): void {
+    this.spawner.discardWarmNew()
+    this.warmPark.claudeLoginChanged(provider)
+  }
+
   public async settleRevive(sessionId: string): Promise<void> {
     await this.spawner.inFlightRevive(sessionId)?.catch(() => null)
   }

@@ -24,13 +24,16 @@ export class LiveTaskLedger {
       case 'task.updated':
         if (e.patch.isBackgrounded !== undefined) {
           const id = key(e.sessionId, e.taskId)
-          if (e.patch.isBackgrounded && this.starts.has(id)) this.background.add(id)
+          if (e.patch.isBackgrounded) this.background.add(id)
           else this.background.delete(id)
         }
         if (e.patch.status !== undefined && SETTLED.has(e.patch.status)) this.forget(e.sessionId, e.taskId)
         return
       case 'task.notification':
         this.forget(e.sessionId, e.taskId)
+        return
+      case 'status':
+        if (e.status !== 'running') this.dropUnstarted(e.sessionId)
         return
     }
   }
@@ -43,6 +46,10 @@ export class LiveTaskLedger {
       if (this.background.has(key(sessionId, taskId))) events.push({ type: 'task.updated', sessionId, taskId, patch: { isBackgrounded: true } })
       return events
     })
+  }
+
+  private dropUnstarted(sessionId: string): void {
+    for (const id of this.background) if (id.startsWith(key(sessionId, '')) && !this.starts.has(id)) this.background.delete(id)
   }
 
   private forget(sessionId: string, taskId: string): void {

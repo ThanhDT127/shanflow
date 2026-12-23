@@ -35,6 +35,7 @@ export {
   type PeerFrame
 } from './inject-frame'
 export {
+  FRESH_CHECKOUT,
   buildBriefPrompt,
   buildReportPrompt,
   outcomeWord,
@@ -67,7 +68,7 @@ export { buildTaskNotification, buildWorkflowNotification, isTaskNotification, w
 export { capScript, parseWorkflowMeta } from './workflow-meta'
 export { imageDataUrls } from './image-blocks'
 export { carryBudget, cutBeforePrompt, parseCarryFrame, renderCarry, type CarryFrame, type CarryText } from './carry-frame'
-export { claudeFailure, isAuthError, isContextError } from './failure'
+export { claudeAuthReason, claudeFailure, claudeFailureWords, isAuthError, isContextError } from './failure'
 export { blockItemId, reportItemId } from './item-ids'
 export { TurnWorkTally, frameAt } from './turn-work'
 export { restoredSpend, totalTokensFromModelUsage, type ModelUsageEntry } from './cost-state'

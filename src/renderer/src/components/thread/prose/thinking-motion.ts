@@ -23,10 +23,13 @@ function useSettleMorph(streaming: boolean, enabled: boolean): { morphing: boole
   return { morphing: phase !== 'idle', showLive: phase === 'dip' }
 }
 
+const drawn = new Set<string>()
+
 function useBornSweep(item: ThinkingItem): boolean {
-  const [born, setBorn] = useState(() => item.streaming === true || wasSwept(item.id))
+  const [born, setBorn] = useState(() => (item.streaming === true && !drawn.has(item.id)) || wasSwept(item.id))
   useEffect(() => {
     clearSwept(item.id)
+    drawn.add(item.id)
     if (!born) return
     const t = setTimeout(() => setBorn(false), 650)
     return () => clearTimeout(t)

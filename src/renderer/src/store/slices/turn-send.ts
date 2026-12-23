@@ -7,6 +7,7 @@ import type {
   SendReceipt,
   TerminalOutputPart
 } from '@shared/protocol'
+import { isLoopCommand } from '@shared/slash-commands'
 import { withTerminalOutput } from '@shared/terminal-output'
 import type { ComposerDoc, QueuedPrompt, TerminalTag, ThreadItem } from '../types'
 import { appendItem, nextId } from '../helpers'
@@ -21,6 +22,7 @@ import { dropSessionDeadlines } from './schedules'
 import { showUserRow } from './user-row'
 import { dropQueued, keepQueued, showQueued } from './queue'
 import { commandRun } from './turn-context'
+import { markSend, type SentWord } from './thread-snap'
 
 const api = window.api
 const log = trace('store')
@@ -96,11 +98,14 @@ function recordOptimisticSend(set: StoreSet, get: StoreGet, id: string): void {
   set((s) => ({ runMeta: { ...s.runMeta, [id]: run } }))
 }
 
+const wordBeforeReceipt = (p: SendPayload, word: SentWord): SentWord | undefined => (isLoopCommand(p.text) ? undefined : word)
+
 function show(set: StoreSet, get: StoreGet, d: Draft): Shown {
   const { itemId, payload: p } = d
   const id = p.sessionId
   const running = turnRunning(get(), id)
   if (!p.force && (running || !!get().queueView[id]?.paused)) {
+    set((s) => markSend(s, id, wordBeforeReceipt(p, 'queued')))
     showQueued(set, id, itemId, asQueued(p))
     return 'row'
   }
@@ -109,6 +114,7 @@ function show(set: StoreSet, get: StoreGet, d: Draft): Shown {
 
 function showBubble(set: StoreSet, get: StoreGet, { itemId, payload: p }: Draft, steer: boolean): Shown {
   const id = p.sessionId
+  set((s) => markSend(s, id, wordBeforeReceipt(p, 'sent')))
   showUserRow(set, get, id, { row: userBubble(itemId, p, steer), steer: steer ? asQueued(p) : undefined })
   recordOptimisticSend(set, get, id)
   return steer ? 'steer' : 'bubble'
@@ -143,7 +149,10 @@ function commandReceipt(
   withdraw(set, sent)
   if (receipt.usage) returnToComposer(get, id, payload)
   else get().restorePageNotes(payload.pageNotes)
-  if (receipt.command === 'loop') return unrun(set, get, sent)
+  if (receipt.command === 'loop') {
+    if (!receipt.usage) set((s) => markSend(s, id, 'sent'))
+    return unrun(set, get, sent)
+  }
   const { command } = receipt
   if (turnRunning(get(), id)) set((s) => commandRun(s, id, command))
 }
@@ -156,7 +165,7 @@ function reconcile(set: StoreSet, get: StoreGet, sent: Sent, receipt: SendReceip
   if (receipt.kind === 'queued') {
     if (shown === 'row' || (shown === 'steer' && !get().steerPayloads[id]?.[itemId])) return
     withdraw(set, sent)
-    set((s) => keepQueued(s, id, itemId, asQueued(payload)))
+    set((s) => ({ ...keepQueued(s, id, itemId, asQueued(payload)), ...markSend(s, id, 'queued') }))
     return unrun(set, get, sent)
   }
   get().adoptTitleFromPrompt(id, payload.text)
@@ -169,6 +178,7 @@ function recover(set: StoreSet, get: StoreGet, sent: Sent, err: unknown): void {
   const { itemId, payload } = sent
   const id = payload.sessionId
   log.error('api.sendPrompt.err', { sid: id, err: err instanceof Error ? err.message : String(err) })
+  set((s) => markSend(s, id))
   if (sent.shown === 'bubble') {
     const failed = (it: ThreadItem): ThreadItem => (it.id === itemId && it.role === 'user' ? { ...it, failed: true } : it)
     set((s) => ({ ...endRunPatch(s, id, 'rejected'), threads: mapThread(s.threads, id, failed) }))

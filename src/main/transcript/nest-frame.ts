@@ -2,6 +2,7 @@
 import type {
   ChildOutcome,
   ChildReportRow,
+  ChildWorktree,
   CodeReviewOpenFinding,
   CodeReviewPriority,
   MessageProvenance,
@@ -34,9 +35,12 @@ const TAIL =
   'it one short question with send_message_to_session and its session id, then end your turn. The user can also ' +
   "talk to you here directly. Sessions started this way can't start sessions of their own."
 const READ_ONLY = ' This session is read-only: review and report, without changing files.'
+export const FRESH_CHECKOUT =
+  "It is a fresh checkout, so the project's dependencies may not be installed: install them the project's usual way " +
+  'before you build or run tests.'
 const OWN_WORKTREE =
   ' This session has a worktree and branch of its own: make every change in it (a path the brief gives in another ' +
-  'checkout of this repo means the same path here), and commit there when you finish.'
+  `checkout of this repo means the same path here), and commit there when you finish. ${FRESH_CHECKOUT}`
 const SHARED_FOLDER =
   ' Other sessions may be editing this folder too: commit only files you changed, and only if the task says to; ' +
   'never stash, reset or switch branches.'
@@ -141,13 +145,30 @@ function findingOf(line: string): CodeReviewOpenFinding | undefined {
   return { title, file, line: Number(at), ...(p !== undefined && { priority: Number(p) as CodeReviewPriority }) }
 }
 
+const WORKTREE_RE = /^Branch (\S+) in (.+): (?:no changes|(\d+) tracked files changed \(\+(\d+) -(\d+)\), (\d+) uncommitted, (\d+) untracked)\.$/
+
+function worktreeLine(w: ChildWorktree): string {
+  const { files, additions, deletions, uncommittedFiles, untrackedFiles } = w
+  const changed = files || uncommittedFiles || untrackedFiles
+  const what = changed ? `${files} tracked files changed (+${additions} -${deletions}), ${uncommittedFiles} uncommitted, ${untrackedFiles} untracked` : 'no changes'
+  return `Branch ${w.branch} in ${w.path}: ${what}.`
+}
+
+function worktreeOf(line: string): ChildWorktree | undefined {
+  const m = WORKTREE_RE.exec(line)
+  if (!m) return undefined
+  const [files = 0, additions = 0, deletions = 0, uncommittedFiles = 0, untrackedFiles = 0] = m.slice(3).map((n) => Number(n ?? 0))
+  return { branch: m[1] ?? '', path: m[2] ?? '', files, additions, deletions, uncommittedFiles, untrackedFiles }
+}
+
 const sentWord = (row: ChildReportRow): string | undefined => row.sent && (row.sent.needsResponse ? SENT_ASKS : SENT)
 
 function rowText(row: ChildReportRow): string {
   const head = `From "${startTitle(row.title, 0)}" (${ENGINE_NAME[row.engine]} · session id ${row.childId}${row.report ? ` · report ${row.report}` : ''}) — ${sentWord(row) ?? outcomeWord(row.outcome)}:`
   const subject = row.sent?.subject ? [`${SUBJECT_LEAD}${oneLine(row.sent.subject)}`] : []
   const findings = row.findings?.length ? [FINDINGS_HEAD, ...row.findings.map(findingLine)] : []
-  return [head, ...subject, ...findings, quoted(row.gist)].join('\n')
+  const worktree = row.worktree ? [worktreeLine(row.worktree)] : []
+  return [head, ...subject, ...worktree, ...findings, quoted(row.gist)].join('\n')
 }
 
 export function buildReportPrompt(rows: readonly ChildReportRow[], carried = false): string {
@@ -176,6 +197,8 @@ function readLine(rows: ReadRow[], line: string): void {
   if (!open || open.closed) return
   if (!open.lines.length && line === FINDINGS_HEAD) return
   if (open.row.sent && !open.lines.length && line.startsWith(SUBJECT_LEAD)) return void (open.row.sent.subject = line.slice(SUBJECT_LEAD.length))
+  const worktree = open.lines.length ? undefined : worktreeOf(line)
+  if (worktree) return void (open.row.worktree = worktree)
   const finding = open.lines.length ? undefined : findingOf(line)
   if (finding) return void (open.row.findings ??= []).push(finding)
   if (line.startsWith('> ') || line === '>') open.lines.push(line.slice(2))

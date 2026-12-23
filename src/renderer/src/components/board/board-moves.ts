@@ -2,7 +2,7 @@
 import type { Board, BoardCommand, BoardItem, BoardRefusalReason, BoardStage } from '@shared/protocol'
 import { BOARD_USER } from '@shared/board/board-defaults'
 import { previewBoardMove } from '@shared/board/board-preview'
-import { boardStageIndex, boardStageName, boardStagesForItem, nextBoardStage } from '@shared/board/board-read'
+import { boardReviewOn, boardStageIndex, boardStageName, boardStagesForItem, boardTopicById, boardTopicOf, nextBoardStage } from '@shared/board/board-read'
 import type { BoardShape } from './board-cards'
 
 export type BoardDrop =
@@ -21,14 +21,44 @@ export function boardDropAt(board: Board, item: BoardItem, toStageId: string): B
   return { kind: 'refused', reason: preview.refused }
 }
 
-export function boardBeforeNumber(stageItems: readonly BoardItem[], dragged: number, index: number): number | undefined {
-  return stageItems.filter((i) => i.number !== dragged)[index]?.number
+export interface BoardPlace {
+  readonly stageId: string
+  readonly topicId?: string | null | undefined
 }
 
-export function boardPriorityCommand(stageItems: readonly BoardItem[], itemNumber: number, dir: 1 | -1): BoardCommand | null {
-  const at = stageItems.findIndex((i) => i.number === itemNumber)
-  if (dir === -1) return at > 0 ? { op: 'reorder', itemNumber, beforeNumber: stageItems[at - 1]!.number } : null
-  return at < stageItems.length - 1 ? { op: 'reorder', itemNumber, beforeNumber: stageItems[at + 2]?.number } : null
+export const samePlace = (a: BoardPlace | null, b: BoardPlace): boolean => a?.stageId === b.stageId && a.topicId === b.topicId
+
+export interface BoardRowDrop {
+  readonly stage: BoardDrop
+  readonly approves: boolean
+  readonly topic: { readonly to: string } | { readonly from: string } | null
+}
+
+export function boardTopicCommand(item: BoardItem, topicId: string | null | undefined): BoardCommand | null {
+  if (topicId === undefined || topicId === (item.topicId ?? null)) return null
+  return { op: 'set_topic', itemNumbers: [item.number], topicId }
+}
+
+export function boardRowDrop(board: Board, item: BoardItem, { stageId, topicId }: BoardPlace): BoardRowDrop {
+  const stage = boardDropAt(board, item, stageId)
+  const approves = stage.kind === 'approves' || (stage.kind === 'finish' && boardReviewOn(board, item, item.stageId))
+  if (!boardTopicCommand(item, topicId)) return { stage, approves, topic: null }
+  const to = boardTopicById(board, topicId)
+  return { stage, approves, topic: to ? { to: to.name } : { from: boardTopicOf(board, item)!.name } }
+}
+
+export const boardDropLights = ({ stage, topic }: BoardRowDrop): boolean => stage.kind !== 'refused' && (stage.kind !== 'reorder' || !!topic)
+
+export function boardBeforeNumber(shown: readonly BoardItem[], dragged: number, index: number, stageItems = shown): number | undefined {
+  const [rest, all] = [shown, stageItems].map((items) => items.filter((i) => i.number !== dragged)) as [BoardItem[], BoardItem[]]
+  const last = rest.at(-1)
+  return rest[index]?.number ?? (last && all[all.indexOf(last) + 1]?.number)
+}
+
+export function boardPriorityCommand(shown: readonly BoardItem[], itemNumber: number, dir: 1 | -1, stageItems = shown): BoardCommand | null {
+  const at = shown.findIndex((i) => i.number === itemNumber)
+  if (dir === -1) return at > 0 ? { op: 'reorder', itemNumber, beforeNumber: shown[at - 1]!.number } : null
+  return at < shown.length - 1 ? { op: 'reorder', itemNumber, beforeNumber: boardBeforeNumber(shown, itemNumber, at + 1, stageItems) } : null
 }
 
 export function boardStageStep(board: Board, item: BoardItem, dir: 1 | -1): BoardStage | undefined {

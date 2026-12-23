@@ -26,7 +26,11 @@ export function turnHandlers(
     interrupt: (sessionId: string, opts?: { unsend?: boolean }) => ctx.manager.engine.interrupt(sessionId, opts),
     stopTask: (sessionId: string, taskId: string) => ctx.manager.engine.stopTask(sessionId, taskId),
     getTaskOutput: (sessionId: string, taskId: string) => ctx.manager.engine.taskOutput(sessionId, taskId),
-    retractSteer: (sessionId: string, clientMsgId: string) => ctx.manager.engine.retractSteer(sessionId, clientMsgId),
+    retractSteer: async (sessionId: string, clientMsgId: string) => {
+      const result = await ctx.manager.engine.retractSteer(sessionId, clientMsgId)
+      if (result.outcome === 'dropped') ctx.phone.observe({ type: 'steer.returned', sessionId, clientMsgId })
+      return result
+    },
     sendSteersNow: async (sessionId: string) => {
       await ctx.manager.engine.sendSteersNow(sessionId)
     },

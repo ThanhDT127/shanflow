@@ -253,7 +253,7 @@
 .settings-modal .set-row .info .lbl-row b {
   display: inline;
 }
-.settings-modal .set-row .info .info-i {
+.settings-modal :is(.set-row .info, .sx-gh) .info-i {
   width: calc(18px * var(--ui-k, 1));
   height: calc(18px * var(--ui-k, 1));
   border-radius: 50%;
@@ -271,6 +271,10 @@
 }
 .settings-modal .set-row .info span.consq {
   color: var(--text-2);
+  display: block;
+  margin-top: 2px;
+}
+.settings-modal .set-row .info .si-link {
   display: block;
   margin-top: 2px;
 }
@@ -323,6 +327,11 @@
 .settings-modal .prov-state {
   font-size: var(--fs-label);
   color: var(--text-2);
+}
+
+.settings-modal .key-end {
+  font-family: var(--font-mono);
+  font-size: var(--fs-code-meta);
 }
 
 .settings-modal .cascade-pick {

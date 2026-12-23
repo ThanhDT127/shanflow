@@ -213,7 +213,7 @@ export class TaskEventMapper {
 
   private settleNotification(m: TaskNotificationMsg, live: boolean): void {
     const wake = this.wakeFromNotification(m)
-    if (wake) this.onWake(wake)
+    if (wake) this.onWake(live ? wake : { ...wake, outputFile: m.output_file })
     if (!live) return
     this.emit({
       type: 'task.notification',

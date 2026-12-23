@@ -12,6 +12,12 @@ function rowAt(items: readonly ThreadItem[], role: ThreadItem['role'], id: strin
   return id === undefined ? -1 : items.findLastIndex((it) => it.id === id && it.role === role)
 }
 
+function takesNoLine(it: ThreadItem): boolean {
+  if (it.role === 'user') return !!it.steer
+  if (it.role === 'action') return !!it.card.parentId
+  return it.role === 'plan' || ('parentId' in it && !!it.parentId)
+}
+
 const withRow = (s: State, sid: string, at: number, row: ThreadItem): Partial<State> => ({
   threads: { ...s.threads, [sid]: (s.threads[sid] ?? []).with(at, row) }
 })
@@ -94,7 +100,7 @@ export const streamEvents: EventHandlers<
       const items = s.threads[sid] ?? []
       const at = rowAt(items, 'thinking', e.itemId)
       const row = items[at]
-      if (!e.text) return at < 0 || at === items.length - 1 ? s : { threads: { ...s.threads, [sid]: items.filter((_, j) => j !== at) } }
+      if (!e.text) return at < 0 || items.slice(at + 1).every(takesNoLine) ? s : { threads: { ...s.threads, [sid]: items.filter((_, j) => j !== at) } }
       const durationMs = e.durationMs !== undefined ? { durationMs: e.durationMs } : {}
       if (row?.role === 'thinking')
         return withRow(s, sid, at, { ...row, text: e.text, streaming: undefined, ...durationMs })

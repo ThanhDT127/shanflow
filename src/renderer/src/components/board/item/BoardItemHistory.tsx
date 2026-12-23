@@ -5,9 +5,12 @@ import { useBoardHost } from '../board-host'
 import { useT } from '../../../i18n'
 import { relTime } from '../../lib/rel-time'
 import { trace } from '../../lib/trace'
-import { BOARD_HISTORY_LIMIT, boardHistoryRows } from './board-item-history'
-import { useActorName } from './BoardItemNote'
+import { BoardItemEditLine } from './BoardItemEditLine'
+import { BoardItemFold, useFirst } from './BoardItemFold'
+import { useActorName } from './BoardItemQuote'
 
+const LOADED = 200
+const SHOWN = 20
 const log = trace('board')
 
 function useItemHistory(item: BoardItem): BoardHistoryLine[] {
@@ -17,7 +20,7 @@ function useItemHistory(item: BoardItem): BoardHistoryLine[] {
   useEffect(() => {
     let live = true
     log('item.history', { itemId: id, updatedAt })
-    void host.history(id, BOARD_HISTORY_LIMIT).then((next) => live && setLines(next))
+    void host.history(id, LOADED).then((next) => live && setLines(next))
     return () => {
       live = false
     }
@@ -25,31 +28,43 @@ function useItemHistory(item: BoardItem): BoardHistoryLine[] {
   return lines
 }
 
-export function BoardItemHistory({ item, now }: { item: BoardItem; now: number }) {
-  const t = useT()
+function HistoryLines({ lines, now }: { lines: readonly BoardHistoryLine[]; now: number }) {
   const nameOf = useActorName()
-  const lines = useItemHistory(item)
-  const [all, setAll] = useState(false)
-  const { rows, total } = boardHistoryRows(lines, all)
-  if (!total) return null
+  const [rows, showAll] = useFirst(lines, SHOWN)
   return (
-    <section className="bdi-sec">
-      <div className="bdi-sh">{t('board-item.history.title')}</div>
-      <div className="bdi-hist">
+    <>
+      <div className="bdi-hlines">
         {rows.map((line, i) => (
-          <div key={`${line.at}-${i}`} className="bdi-h" data-tip={line.detail}>
+          <div key={`${line.at}-${lines.length - i}`} className="bdi-h" data-tip={line.detail}>
             <span className="bdi-t">{relTime(line.at, now)}</span>
-            <span>
-              <span className="bdi-hwho">{nameOf(line.actor)}</span> · {line.action}
-            </span>
+            {line.was ? (
+              <BoardItemEditLine who={nameOf(line.actor)} was={line.was} />
+            ) : (
+              <span>
+                {nameOf(line.actor)} · {line.action}
+              </span>
+            )}
           </div>
         ))}
       </div>
-      {rows.length < total && (
-        <button className="bdi-fold" onClick={() => setAll(true)}>
-          {t('board-item.history.all', { count: total })}
-        </button>
-      )}
+      {showAll}
+    </>
+  )
+}
+
+export function BoardItemHistory({ item, now }: { item: BoardItem; now: number }) {
+  const t = useT()
+  const lines = useItemHistory(item)
+  const [open, setOpen] = useState(false)
+  if (!lines.length) return null
+  return (
+    <section className="bdi-hist">
+      <BoardItemFold open={open} onClick={() => setOpen(!open)}>
+        <span>
+          {t('board-item.history.title')} <span className="bdi-m">{lines.length}</span>
+        </span>
+      </BoardItemFold>
+      {open && <HistoryLines lines={lines} now={now} />}
     </section>
   )
 }

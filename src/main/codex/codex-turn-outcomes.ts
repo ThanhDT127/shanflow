@@ -72,6 +72,11 @@ export class TurnOutcomes {
   }
 }
 
+function errorCode(turn: Turn): string | undefined {
+  const info = turn.error?.codexErrorInfo
+  return typeof info === 'string' ? info : info ? Object.keys(info)[0] : undefined
+}
+
 function terminalOutcome(turn: Turn, ctx: TerminalCtx): TerminalOutcome {
   const { sessionId, turnId } = ctx
   const row = terminalNotice(turn)
@@ -79,7 +84,7 @@ function terminalOutcome(turn: Turn, ctx: TerminalCtx): TerminalOutcome {
   const events = interruptedCards(sessionId, ctx.settle)
   if (row?.notice.kind === 'failed') {
     const { kind: _kind, ...failure } = row.notice
-    const terminal: AgentEvent = { type: 'turn.error', ...base, itemId: row.id, ...failure }
+    const terminal: AgentEvent = { type: 'turn.error', ...base, itemId: row.id, ...failure, codes: errorCode(turn) }
     return {
       events: [...events, terminal],
       end: { end: failure.planLimit ? 'planLimit' : 'failed', message: failure.message, authReason: failure.authReason },

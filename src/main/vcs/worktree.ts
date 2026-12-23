@@ -1,25 +1,19 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { execFile } from 'child_process'
 import { randomUUID } from 'crypto'
-import { promisify } from 'util'
 import { homedir } from 'os'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'fs'
-import { rm } from 'fs/promises'
+import { readdir, rm } from 'fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'path'
 import type { WorktreeFacts } from '@shared/protocol'
 import { logger } from '../platform/logger'
 import { writerPath } from '../allowed-root'
-import { assertGit } from './git-available'
 import { appendExcludeLine } from './git-exclude'
+import { git } from './worktree-git'
+import { releaseAppLock } from './worktree-list'
 
-const exec = promisify(execFile)
+export { listWorktrees, lockWorktree, unlockWorktree } from './worktree-list'
+
 const wlog = logger('worktree')
-
-async function git(cwd: string, args: string[]): Promise<string> {
-  assertGit()
-  const { stdout } = await exec('git', args, { cwd, maxBuffer: 64 * 1024 * 1024 })
-  return stdout
-}
 
 export async function agentRepo(cwd: string, destination?: string): Promise<{ head: string; roots: string[] } | undefined> {
   if (destination && !writerPath(cwd, destination)) throw new Error('The worktree would be outside this folder.')
@@ -33,37 +27,7 @@ export async function agentRepo(cwd: string, destination?: string): Promise<{ he
   return { head, roots }
 }
 
-export interface GitWorktree {
-  path: string
-  branch: string | null
-  prunable?: true
-}
-
-const entryOf = (w: Partial<GitWorktree>): GitWorktree => ({
-  path: w.path ?? '',
-  branch: w.branch ?? null,
-  ...((w.prunable || !existsSync(w.path ?? '')) && { prunable: true as const })
-})
-
-function readField(current: Partial<GitWorktree>, line: string): void {
-  if (line.startsWith('branch ')) current.branch = line.slice('branch '.length).trim().replace(/^refs\/heads\//, '')
-  else if (line.startsWith('prunable')) current.prunable = true
-}
-
-export async function listWorktrees(projectPath: string): Promise<GitWorktree[]> {
-  const out = await git(projectPath, ['worktree', 'list', '--porcelain'])
-  const entries: GitWorktree[] = []
-  let current: Partial<GitWorktree> = {}
-  for (const line of out.split('\n')) {
-    if (line.startsWith('worktree ')) current = { path: line.slice('worktree '.length).trim() }
-    else if (line === '' && current.path) {
-      entries.push(entryOf(current))
-      current = {}
-    } else readField(current, line)
-  }
-  if (current.path) entries.push(entryOf(current))
-  return entries
-}
+export const worktreeFolders = (dir: string): Promise<string[]> => readdir(dir).catch(() => [])
 
 export async function addWorktree(
   projectPath: string,
@@ -112,6 +76,7 @@ export async function removeWorktree(
   wtPath: string,
   opts: { force: boolean; deleteBranch?: string | undefined; forceDeleteBranch?: boolean }
 ): Promise<void> {
+  await releaseAppLock(projectPath, wtPath).catch((e) => wlog.warn(`lock not released for ${wtPath}: ${gitSentence(e)}`))
   if (opts.force) await removeFolder(projectPath, wtPath)
   else await git(projectPath, ['worktree', 'remove', wtPath])
   if (opts.deleteBranch) {

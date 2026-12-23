@@ -2,12 +2,12 @@
 import type { AgentEngine, ExternalEngine } from '@shared/protocol'
 import { ENGINE_IDS, EXTERNAL_ENGINES, modelEngine } from '@shared/engines'
 import type { State } from './types'
-import { claudeSignedOut } from './sign-in-state'
+import { claudeKeySaved, claudeLoggedIn, claudeSignedOut } from './sign-in-state'
 
-type ReadyState = Pick<State, 'claudeSignedIn' | 'authError' | 'account' | 'engineAuth'>
-export type TileState = Pick<State, 'claudeSignedIn' | 'authError' | 'claudeCodeInstalled' | 'engineAuth' | 'supportedModels'>
+type ReadyState = Pick<State, 'claudeSignedIn' | 'authError' | 'account' | 'engineAuth' | 'providers'>
+export type TileState = Pick<State, 'claudeSignedIn' | 'authError' | 'claudeCodeInstalled' | 'engineAuth' | 'supportedModels' | 'providers'>
 
-const claudeReady = (s: ReadyState): boolean => !claudeSignedOut(s) && (s.claudeSignedIn === true || !!s.account.claude?.email)
+const claudeReady = (s: ReadyState): boolean => claudeKeySaved(s) || claudeLoggedIn(s)
 
 export function readyEngines(s: ReadyState): AgentEngine[] {
   return [...(claudeReady(s) ? (['claude'] as const) : []), ...EXTERNAL_ENGINES.filter((e) => s.engineAuth[e]?.state === 'ready')]
@@ -16,7 +16,7 @@ export function readyEngines(s: ReadyState): AgentEngine[] {
 export type EngineNeed = 'add' | 'sign-in'
 
 export function engineNeed(s: TileState, engine: AgentEngine): EngineNeed | null {
-  if (engine === 'claude') return claudeSignedOut(s) ? (s.claudeCodeInstalled ? 'sign-in' : 'add') : null
+  if (engine === 'claude') return claudeSignedOut(s) && !claudeKeySaved(s) ? (s.claudeCodeInstalled ? 'sign-in' : 'add') : null
   const auth = s.engineAuth[engine]
   if (auth?.state === 'missing') return 'add'
   return auth?.state === 'signed-out' || (auth?.state === 'rejected' && auth.account !== 'apiKey') ? 'sign-in' : null

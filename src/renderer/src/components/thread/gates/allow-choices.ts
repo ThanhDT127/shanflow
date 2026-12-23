@@ -90,6 +90,8 @@ export function allowChoices(
   span = getT()('thread.allow.thisSession')
 ): { primary: ScopeItem; items: ScopeItem[] } {
   const t = getT()
+  if (request.approvalKind === 'browserProfile')
+    return { primary: { decision: 'allow-session', label: t('common.allow'), line: scopeLine(t('thread.extAsk.use', { name: request.summary })) }, items: [] }
   const once: ScopeItem = {
     decision: 'allow-once',
     label: t('thread.approval.allowOnce'),

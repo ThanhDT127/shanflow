@@ -6,10 +6,11 @@ import { getT } from '../../i18n'
 import { trace } from '../lib/trace'
 import { openTerminalTyped } from './mcp-terminal'
 import { signInInAgy } from '../signin/agy-mcp-sign-in'
+import { signInReason, type SignInFailed } from './sign-in-reason'
 
 const log = trace('mcp')
 
-export type SignInLocal = 'waiting' | 'done' | 'new-sessions' | { failed: string } | { terminal: string }
+export type SignInLocal = 'waiting' | 'done' | 'new-sessions' | { failed: SignInFailed } | { terminal: string }
 
 export type SignInShow =
   | { kind: 'needs'; retry: boolean; tip?: string }
@@ -17,8 +18,9 @@ export type SignInShow =
   | { kind: 'new-sessions' }
   | { kind: 'done' }
 
-const failedTip = (reason: string): string => {
+const failedTip = (out: SignInFailed): string => {
   const t = getT()
+  const reason = signInReason(out)
   return reason ? `${t('settings.mcp.signin.didntFinish')} ${reason}` : t('settings.mcp.signin.didntFinish')
 }
 
@@ -31,7 +33,7 @@ export function signInShow(state: McpServerState, local: SignInLocal | undefined
 }
 
 const afterOutcome = (out: McpAuthOutcome): SignInLocal | null =>
-  out.kind === 'signed-in' ? (out.newSessionsOnly ? 'new-sessions' : 'done') : out.kind === 'failed' ? { failed: out.error ?? '' } : null
+  out.kind === 'signed-in' ? (out.newSessionsOnly ? 'new-sessions' : 'done') : out.kind === 'failed' ? { failed: out } : null
 
 function terminalSession(projectId: string, sessionId: string | undefined): string | undefined {
   const s = useStore.getState()
@@ -73,7 +75,7 @@ export function useRowSignIns(projectId: string | undefined, scope: EngineScope 
         if (out.kind === 'use-terminal') inTerminal(key, out.command)
         else put(key, afterOutcome(out))
       },
-      (err: unknown) => put(key, { failed: err instanceof Error ? err.message : String(err) })
+      (err: unknown) => put(key, { failed: { kind: 'failed', error: err instanceof Error ? err.message : String(err) } })
     )
   }
 

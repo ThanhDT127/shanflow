@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { AgentEngine, ChildOutcome, HistoryPage } from '@shared/protocol'
+import type { AgentEngine, ChildOutcome, HistoryPage, KeyTrouble } from '@shared/protocol'
 import { sessionEngine } from '@shared/codex'
 import type { HistoryReadOpts, SessionStore } from '../../ports'
 import type { TurnFacts as RunFacts } from '../../schedule/schedule-types'
@@ -50,13 +50,17 @@ async function report(sessionId: string, facts: TurnFacts, deps: RunReporterDeps
     ? { kind: 'stopped' }
     : await deps.outcomes.outcome(session, facts).catch((): ChildOutcome => (facts.walled ? { kind: 'limit' } : { kind: 'failed' }))
   const engine = sessionEngine(session)
-  core.turnEnded(sessionId, { ...runOutcome(outcome, engine, facts.error), engine, runs, gist: (await gist) || undefined })
+  core.turnEnded(sessionId, { ...runOutcome(outcome, engine, facts), engine, runs, gist: (await gist) || undefined })
 }
 
 const runningIn = (core: ScheduleSessionCore, sessionId: string): string[] =>
   core.list().flatMap((t) => t.runs.filter((r) => r.outcome === 'running' && r.sessionId === sessionId).map((r) => r.id))
 
-function runOutcome(outcome: ChildOutcome, engine: AgentEngine, error: string | undefined): Pick<RunFacts, 'outcome' | 'why'> {
+function keyTrouble(engine: AgentEngine, reason: TurnFacts['authReason']): KeyTrouble | undefined {
+  return engine === 'claude' && (reason === 'rejected' || reason === 'no-key') ? reason : undefined
+}
+
+function runOutcome(outcome: ChildOutcome, engine: AgentEngine, facts: TurnFacts): Pick<RunFacts, 'outcome' | 'why'> {
   switch (outcome.kind) {
     case 'finished':
       return { outcome: 'done' }
@@ -64,9 +68,11 @@ function runOutcome(outcome: ChildOutcome, engine: AgentEngine, error: string | 
       return { outcome: 'stopped' }
     case 'limit':
       return { outcome: 'failed', why: { kind: 'usage-limit', engine, resetsAt: outcome.resetsAt } }
-    case 'signed-out':
-      return { outcome: 'failed', why: { kind: 'signed-out', engine, ...(outcome.reason && { reason: outcome.reason }) } }
+    case 'signed-out': {
+      const reason = outcome.reason ?? keyTrouble(engine, facts.authReason)
+      return { outcome: 'failed', why: { kind: 'signed-out', engine, ...(reason && { reason }) } }
+    }
     case 'failed':
-      return { outcome: 'failed', why: { kind: 'error', message: capGist(error ?? '') } }
+      return { outcome: 'failed', why: { kind: 'error', message: capGist(facts.error ?? '') } }
   }
 }

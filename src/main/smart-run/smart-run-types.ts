@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { AgentEvent, ModelId, SmartRunService, SmartRunStepStatus } from '@shared/protocol'
+import type { AgentEvent, SmartRunService, SmartRunStepStatus } from '@shared/protocol'
+import type { HelperRun } from '../ports/provider-port'
 import type { SmartRunAdvisor } from './advisor'
 import type { SmartRunRecord } from './smart-run-store'
 import type { SmartRunStdin } from './smart-run-stdin'
@@ -32,7 +33,7 @@ export interface LiveRun {
 export interface SmartRunDeps extends SmartRunAdvisor {
   emit: (e: AgentEvent) => void
   getProjectPath: (projectId: string) => string | undefined
-  helperModel: () => ModelId
+  helperRun: () => HelperRun | null
   resolveEnv?: () => Promise<NodeJS.ProcessEnv>
   spawner?: StepSpawner
   usage?: UsageCounter

@@ -226,11 +226,7 @@ function subscribeTurnTaps(manager: SessionManager, deps: SessionCollaboratorDep
   wireTurnEndNotices(events, deps.ports, { ...bundle, emit: deps.emit })
 }
 
-function buildFeatureCoordinators(
-  manager: SessionManager,
-  deps: SessionCollaboratorDeps,
-  core: TurnCore
-): FeatureCoordinators {
+function buildFeatureCoordinators(manager: SessionManager, deps: SessionCollaboratorDeps, core: TurnCore): FeatureCoordinators {
   const { emit, ports, onReviewSignal, onTimelinePush, sweepSessionState } = deps
   const { engine, mcpApprovals } = core
   const worktrees = new WorktreeCoordinator(ports, emit)
@@ -239,7 +235,9 @@ function buildFeatureCoordinators(
     sweepSessionState: (id) => sweepSessionState(id),
     discardWarmNewFor: (id) => engine.discardWarmNewFor(id),
     projectPath: (id) => projectPath(ports, id),
-    reconcileWorktrees: (project) => worktrees.reconcile(project)
+    reconcileWorktrees: (project) => worktrees.reconcile(project),
+    freeWorktrees: (project) =>
+      void worktrees.locks.sync(project.id, project.path, ports.worktreeMetaStore.listWorktreeMeta(project.id).map((m) => m.path))
   })
   const watcher = new SessionWatcher(
     emit,
@@ -258,7 +256,7 @@ function buildFeatureCoordinators(
     (dir) => projectAdmin.unknownFolder(dir)
   )
   const mcp = buildMcpCoordinator(ports, engine, mcpApprovals)
-  const timeline = new TimelineCoordinator(ports, onTimelinePush, (sessionId, pointId, checkpointUuid, gloss) =>
+  const timeline = new TimelineCoordinator(ports, core.config, onTimelinePush, (sessionId, pointId, checkpointUuid, gloss) =>
     emit({ type: 'changePoint.gloss', sessionId, pointId, checkpointUuid, gloss })
   )
   const rewindFilesCoordinator = new RewindFilesCoordinator(
@@ -271,7 +269,7 @@ function buildFeatureCoordinators(
   const vcs = new VcsFacade(ports, {
     requireSession: (id) => requireSession(ports, id),
     hasActiveTurn: (id) => engine.isRunning(id),
-    modelOf: (session) => core.config.effectiveOptions(session).model,
+    config: core.config,
     onReviewSignal
   })
   return { watcher, mcp, timeline, rewindFilesCoordinator, asides, worktrees, remoteSync, plans, vcs, projectAdmin }

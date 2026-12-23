@@ -1,17 +1,24 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useLayoutEffect, useRef, useState } from 'react'
-import type { Board, BoardItem } from '@shared/protocol'
-import { boardItemByNumber } from '@shared/board/board-read'
-import { useT } from '../../../i18n'
+import { useId, useState } from 'react'
+import type { Board, BoardItem, BoardTopic } from '@shared/protocol'
+import { boardItemByNumber, boardItemWaitsForUser, boardTopicOf, boardTypeOf } from '@shared/board/board-read'
+import { cx } from '../../controls/Button'
+import { useWide } from '../../lib/placement/ListLayout'
 import { relTime } from '../../lib/rel-time'
 import { useNow } from '../../lib/useNow'
-import { boardItemMeta } from './board-item-facts'
+import { openBoardTopic } from '../board-act'
+import { useBoardHost, useBoardTopicDone } from '../board-host'
+import { BoardLongText } from '../BoardLongText'
+import { BoardTopicMark } from '../marks/BoardTopicMark'
+import { BoardFoundProvider, useItemFound } from './board-item-found'
 import { BoardItemPaneHead } from './BoardItemHead'
 import { BoardItemHistory } from './BoardItemHistory'
-import { BoardItemLinks } from './BoardItemLinks'
-import { BoardItemReview } from './BoardItemReview'
+import { BoardItemNow } from './BoardItemNow'
+import { BoardItemOtherSessions } from './BoardItemOtherSessions'
+import { BoardItemOutputs } from './BoardItemOutputs'
 import { BoardItemStages } from './BoardItemStages'
-import { BoardItemWho } from './BoardItemWho'
+
+const HALVES = 800
 
 export interface BoardItemViewProps {
   board: Board
@@ -19,56 +26,80 @@ export interface BoardItemViewProps {
   beside?: boolean | undefined
 }
 
-function Meta({ board, item, now }: { board: Board; item: BoardItem; now: number }) {
-  const t = useT()
-  const meta = boardItemMeta(board, item)
-  const parts = [meta.typeName, meta.madeBy && t('board-item.meta.madeBy', { name: meta.madeBy }), relTime(meta.at, now)]
-  return <div className="bdi-meta">{parts.filter(Boolean).join(' · ')}</div>
+function MetaTopic({ topic }: { topic: BoardTopic }) {
+  const said = `${topic.name} · ${useBoardTopicDone(topic.id)}`
+  const s = useBoardHost().store.getState
+  return (
+    <button className="bdi-topic" aria-label={said} data-tip={said} onClick={() => openBoardTopic(s(), topic.id)}>
+      <BoardTopicMark topic={topic} />
+      <span>{topic.name}</span>
+    </button>
+  )
 }
 
-function Description({ text }: { text: string }) {
-  const t = useT()
-  const ref = useRef<HTMLParagraphElement>(null)
-  const [long, setLong] = useState(false)
-  const [open, setOpen] = useState(false)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (el && !open) setLong(el.scrollHeight > el.clientHeight + 1)
-  }, [text, open])
-  if (!text) return null
+function Meta({ board, item, now }: { board: Board; item: BoardItem; now: number }) {
+  const topic = boardTopicOf(board, item)
   return (
-    <div className="bdi-desc">
-      <p ref={ref} className={open ? 'open' : undefined}>
-        {text}
-      </p>
-      {(long || open) && (
-        <button className="bdi-fold" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {t(open ? 'board-item.desc.less' : 'board-item.desc.more')}
-        </button>
-      )}
+    <div className="bdi-meta">
+      <span>{`${boardTypeOf(board, item)?.name ?? item.typeId} · `}</span>
+      {topic && <MetaTopic topic={topic} />}
+      <span>{`${topic ? ' · ' : ''}${relTime(item.createdAt, now)}`}</span>
+    </div>
+  )
+}
+
+interface ItemPageProps {
+  board: Board
+  item: BoardItem
+  beside: boolean
+}
+
+function FoundPage(props: ItemPageProps) {
+  return (
+    <BoardFoundProvider value={useItemFound(props.item)}>
+      <ItemPage {...props} />
+    </BoardFoundProvider>
+  )
+}
+
+function ItemPage({ board, item, beside }: ItemPageProps) {
+  const now = useNow()
+  const titleId = useId()
+  const [page, setPage] = useState<HTMLElement | null>(null)
+  const wide = useWide(page, false, HALVES) && !beside
+  const judged = boardItemWaitsForUser(board, item)
+  const outputs = <BoardItemOutputs board={board} item={item} />
+  return (
+    <div ref={setPage} className={cx('bdi', wide && 'bdi-wide')} role="region" aria-labelledby={titleId}>
+      {beside && <BoardItemPaneHead board={board} item={item} />}
+      <div className="bdi-scroll">
+        <div className="bdi-body">
+          <div className="bdi-top">
+            <h2 id={titleId} className="bdi-title">
+              {item.title}
+            </h2>
+            <Meta board={board} item={item} now={now} />
+          </div>
+          <div className="bdi-left">
+            <BoardItemNow board={board} item={item} now={now} />
+            {judged && outputs}
+            {item.description && <BoardLongText text={item.description} />}
+            {!judged && outputs}
+          </div>
+          <div className="bdi-right">
+            <BoardItemStages board={board} item={item} now={now} wide={wide} />
+          </div>
+          <div className="bdi-left bdi-rest">
+            <BoardItemOtherSessions board={board} item={item} />
+            <BoardItemHistory item={item} now={now} />
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
 
 export function BoardItemView({ board, itemNumber, beside = false }: BoardItemViewProps) {
-  const t = useT()
-  const now = useNow()
   const item = boardItemByNumber(board, itemNumber)
-  if (!item) return null
-  return (
-    <div className="bdi" role="region" aria-label={t('board-item.label', { number: item.number })}>
-      {beside && <BoardItemPaneHead board={board} item={item} />}
-      <div className="bdi-scroll" key={item.number}>
-        <div className="bdi-body">
-          <Meta board={board} item={item} now={now} />
-          <BoardItemWho item={item} />
-          <Description text={item.description} />
-          <BoardItemReview board={board} item={item} />
-          <BoardItemStages board={board} item={item} now={now} />
-          <BoardItemLinks item={item} />
-          <BoardItemHistory item={item} now={now} />
-        </div>
-      </div>
-    </div>
-  )
+  return item ? <FoundPage key={item.number} board={board} item={item} beside={beside} /> : null
 }

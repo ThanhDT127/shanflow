@@ -2,12 +2,14 @@
 import type {
   AgentEvent,
   ChildReportRow,
+  ChildWorktree,
   CodeReviewOpenFinding,
   HistoryPage,
   Session,
   SessionStatus,
   StoredNestRecord
 } from '@shared/protocol'
+import { ownsWorktree } from '@shared/protocol'
 import { sessionEngine } from '@shared/codex'
 import { startTitle } from '@shared/nesting'
 import type { Ports } from '../../ports'
@@ -29,7 +31,7 @@ interface Snapshot {
 }
 
 export interface ChildReporterDeps {
-  ports: Pick<Ports, 'sessionStore' | 'chatStore' | 'nestRecords'>
+  ports: Pick<Ports, 'sessionStore' | 'chatStore' | 'nestRecords' | 'worktreeGit'>
   status: Pick<RunStatusReader, 'warmHandle'>
   tracker: Pick<TurnOutcomeTracker, 'outcome'>
   ends: Pick<TurnEnds, 'take'>
@@ -112,6 +114,7 @@ export class ChildReporter {
     if (!child) return
     const { gist, byUser, findings } = await this.read(childId, snapshot)
     const outcome = await this.deps.tracker.outcome(child, snapshot.facts)
+    const worktree = await this.worktreeOf(child)
     const quiet = byUser || outcome.kind === 'stopped'
     if (snapshot.sent && quiet) return
     const parent = this.parentOf(childId)
@@ -123,6 +126,7 @@ export class ChildReporter {
       outcome,
       gist,
       ...(findings.length && { findings }),
+      ...(worktree && { worktree }),
       ...(this.deps.ports.nestRecords && { report: reportsTo(this.deps.ports.nestRecords.list(child.id), parent.id).length + 1 })
     }
     this.record(child, parent, row, snapshot.endedAt)
@@ -137,6 +141,18 @@ export class ChildReporter {
       return { gist: reportGist(page, endedAt, fallback), byUser: startedByUser(page, endedAt), findings: reportFindings(page) }
     } catch {
       return { gist: capGist(fallback), byUser: false, findings: [] }
+    }
+  }
+
+  private async worktreeOf(child: Session): Promise<ChildWorktree | undefined> {
+    if (!child.worktree || !ownsWorktree(child)) return undefined
+    const { path, branch, base } = child.worktree
+    try {
+      const { branchOnlyCommits: _commits, ...changed } = await this.deps.ports.worktreeGit.facts(path, branch, base)
+      return { branch, path, ...changed }
+    } catch (e) {
+      log.warn(`[${child.id.slice(0, 8)}] worktree not read: ${e instanceof Error ? e.message : String(e)}`)
+      return undefined
     }
   }
 

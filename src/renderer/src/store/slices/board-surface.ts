@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { BoardCommand, InAppPlacement, ProjectId } from '@shared/protocol'
+import type { BoardApplyResult, BoardCommand, InAppPlacement, ProjectId } from '@shared/protocol'
 import { boardDocked, boardOnScreen } from '../dock-visibility'
 import { registerToolSlot } from '../tool-slot'
 import { toolInWindow } from '../tool-scope'
@@ -24,14 +24,15 @@ export interface BoardFormAt {
 
 export type BoardForm =
   | { kind: 'edit' | 'block' | 'cancel' | 'skip' | 'note'; itemNumber: number; at: BoardFormAt; stageId?: string | undefined }
-  | { kind: 'finish'; itemNumber: number; toStageId: string; at: BoardFormAt }
+  | { kind: 'finish'; itemNumber: number; toStageId: string; toTopicId?: string | null | undefined; at: BoardFormAt }
   | { kind: 'delete'; itemNumber: number }
+  | { kind: 'edit_topic'; topicId: string; at: BoardFormAt }
+  | { kind: 'delete_topic'; topicId: string }
   | { kind: 'off' }
 
 export interface BoardSurfaceSlice {
   boardAt: BoardOverlay | null
   boardItemOpen: number | null
-  boardNewOpen: boolean
   boardFilter: BoardFilter
   boardView: BoardView
   boardForm: BoardForm | null
@@ -43,11 +44,11 @@ export interface BoardSurfaceSlice {
   closeBoard(): void
   openBoardItem(itemNumber: number | null): void
   showBoardItem(itemNumber: number): void
-  setBoardNewOpen(open: boolean): void
   setBoardFilter(patch: Partial<BoardFilter>): void
   setBoardView(view: BoardView): void
   setBoardForm(form: BoardForm | null): void
   clearBoardNotice(): void
+  askBoard(command: BoardCommand): Promise<BoardApplyResult | undefined>
   actOnBoard(command: BoardCommand): Promise<boolean>
 }
 
@@ -87,7 +88,7 @@ function loadActiveBoard(get: StoreGet): void {
   if (projectId && !s.boards[projectId]) void s.loadBoard(projectId)
 }
 
-const FRESH_SURFACE = { boardItemOpen: null, boardFilter: NO_BOARD_FILTER, boardNotice: null, boardView: 'board', boardForm: null, boardNewOpen: false } as const
+const FRESH_SURFACE = { boardItemOpen: null, boardFilter: NO_BOARD_FILTER, boardNotice: null, boardView: 'board', boardForm: null } as const
 
 export const createBoardSurfaceSlice: Slice<BoardSurfaceSlice> = (set, get, store) => {
   let shownProject: ProjectId | null = null
@@ -103,7 +104,6 @@ export const createBoardSurfaceSlice: Slice<BoardSurfaceSlice> = (set, get, stor
   return {
     boardAt: null,
     boardItemOpen: null,
-    boardNewOpen: false,
     boardFilter: NO_BOARD_FILTER,
     boardView: 'board',
     boardForm: null,
@@ -134,22 +134,24 @@ export const createBoardSurfaceSlice: Slice<BoardSurfaceSlice> = (set, get, stor
     showBoardItem: (itemNumber) => {
       const s = get()
       const projectId = boardProjectId(s)
-      if (projectId && toolInWindow(s, 'board')) return void api.openBoardInWindow(projectId, itemNumber)
+      if (projectId && toolInWindow(s, 'board')) return void api.openBoardInWindow(projectId, { itemNumber })
       if (!boardOnScreen(s)) s.summonTool('board')
       s.openBoardItem(itemNumber)
     },
-    openBoardItem: (boardItemOpen) => set({ boardItemOpen, ...(boardItemOpen === null ? {} : { boardView: 'board' as const }) }),
-    setBoardNewOpen: (boardNewOpen) => set({ boardNewOpen }),
+    openBoardItem: (boardItemOpen) => set({ boardItemOpen, boardNotice: null, ...(boardItemOpen === null ? {} : { boardView: 'board' as const }) }),
     setBoardFilter: (patch) => set({ boardFilter: { ...get().boardFilter, ...patch } }),
     setBoardView: (boardView) => set({ boardView }),
     setBoardForm: (boardForm) => set({ boardForm }),
     clearBoardNotice: () => set({ boardNotice: null }),
-    actOnBoard: async (command) => {
+    askBoard: async (command) => {
+      set({ boardNotice: null })
       const projectId = boardProjectId(get())
-      if (!projectId) return false
-      const result = await get().applyBoardCommand(projectId, command)
-      set({ boardNotice: result.ok ? null : result.refusal.message })
-      return result.ok
+      return projectId ? get().applyBoardCommand(projectId, command) : undefined
+    },
+    actOnBoard: async (command) => {
+      const result = await get().askBoard(command)
+      if (result && !result.ok) set({ boardNotice: result.refusal.message })
+      return !!result?.ok
     }
   }
 }

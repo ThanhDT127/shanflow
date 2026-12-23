@@ -1,22 +1,28 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { z, type ZodRawShape } from 'zod'
-import type { Board, BoardActor, BoardItem } from '@shared/protocol'
-import { boardItemByNumber, boardOpenItems, sameBoardActor } from '@shared/board/board-read'
+import type { Board, BoardActor, BoardItem, BoardTopic, Session } from '@shared/protocol'
+import { boardItemByNumber, boardOpenItems, sameBoardActor, sameName } from '@shared/board/board-read'
 import { boardRefusal } from '@shared/board/board-refusals'
 import type { AppToolServer, SessionStore } from '../../ports'
 import { BOARD_SERVER } from '../../app-mcp-names'
 import type { BoardCoreRef } from './board-core'
-import { applyBoardTool, boardStageIdOf, boardTypeIdOf, sameName, type BoardCaller } from './board-tool-call'
-import { BOARD_TOOLS, CREATE_SHAPE, FINISH_SHAPE, LIST_SHAPE, OPEN_SHAPE, READ_SHAPE, REVIEW_SHAPE, UPDATE_SHAPE } from './board-tool-defs'
-import { BOARD_HISTORY_MAX, boardListText, boardReadText } from './board-tool-text'
+import { boardStageIdOf, boardTypeIdOf, type BoardCaller } from './board-tool-call'
+import {
+  BOARD_TOOLS, CREATE_SHAPE, FINISH_SHAPE, LIST_SHAPE, OPEN_SHAPE, READ_SHAPE, REVIEW_SHAPE, SET_TOPIC_SHAPE, TOPICS_SHAPE, UPDATE_SHAPE,
+  WRITE_TOPIC_SHAPE
+} from './board-tool-defs'
+import { boardListText, boardReadText } from './board-tool-text'
 import { finishReply, reviewReply, updateReply } from './board-tool-replies'
+import { createReply, setTopicReply, topicsReply, withBoardTopic, writeTopicReply } from './board-topic-replies'
 
 export interface BoardToolDeps {
   core: BoardCoreRef
-  sessions: Pick<SessionStore, 'getSession'>
+  sessions: Pick<SessionStore, 'getSession' | 'listSessions'>
 }
 
-type BoardToolName = 'board_list' | 'board_read' | 'board_create' | 'board_update' | 'board_finish' | 'board_review' | 'board_open'
+type BoardToolName =
+  | 'board_list' | 'board_read' | 'board_create' | 'board_update' | 'board_finish' | 'board_review' | 'board_open'
+  | 'board_topics' | 'board_write_topic' | 'board_set_topic'
 type BoardToolCall = (caller: BoardCaller, args: Record<string, unknown>) => string
 type Args<S extends ZodRawShape> = z.infer<z.ZodObject<S>>
 
@@ -56,22 +62,24 @@ const BOARD_TOOL_CALLS: Record<BoardToolName, BoardToolCall> = {
   board_list: withArgs('board_list', LIST_SHAPE, (caller, a) => {
     const board = caller.core.get(caller.projectId)
     const filters = listFilters(board, caller, a)
-    return boardListText(board, boardOpenItems(board).filter((item) => filters.every((f) => f(item))))
+    const list = (topic?: BoardTopic): string =>
+      boardListText(board, boardOpenItems(board).filter((item) => (!topic || item.topicId === topic.id) && filters.every((f) => f(item))))
+    return a.topic === undefined ? list() : withBoardTopic(board, a.topic, list)
   }),
   board_read: withArgs('board_read', READ_SHAPE, ({ core, projectId }, a) => {
     const board = core.get(projectId)
     const item = boardItemByNumber(board, a.number)
     if (!item) return boardRefusal('no_such_item', `#${a.number}`).message
-    return boardReadText(board, item, core.history(projectId, item.id, BOARD_HISTORY_MAX))
+    return boardReadText(board, item, core.history(projectId, item.id))
   }),
-  board_create: withArgs('board_create', CREATE_SHAPE, (caller, a) => {
-    const typeId = a.type === undefined ? undefined : boardTypeIdOf(caller.core.get(caller.projectId), a.type)
-    return applyBoardTool(caller, { op: 'create', title: a.title, typeId, description: a.description }, (_board, n) => `Created #${n} ${JSON.stringify(a.title)}.`)
-  }),
+  board_create: withArgs('board_create', CREATE_SHAPE, createReply),
   board_update: withArgs('board_update', UPDATE_SHAPE, updateReply),
   board_finish: withArgs('board_finish', FINISH_SHAPE, finishReply),
   board_review: withArgs('board_review', REVIEW_SHAPE, reviewReply),
-  board_open: withArgs('board_open', OPEN_SHAPE, (caller, a) => open(caller, a.number))
+  board_open: withArgs('board_open', OPEN_SHAPE, (caller, a) => open(caller, a.number)),
+  board_topics: withArgs('board_topics', TOPICS_SHAPE, topicsReply),
+  board_write_topic: withArgs('board_write_topic', WRITE_TOPIC_SHAPE, writeTopicReply),
+  board_set_topic: withArgs('board_set_topic', SET_TOPIC_SHAPE, setTopicReply)
 }
 
 const isBoardToolName = (tool: string): tool is BoardToolName => Object.hasOwn(BOARD_TOOL_CALLS, tool)
@@ -86,7 +94,9 @@ class BoardTools {
     if (!core.isOn(session.projectId)) return boardRefusal('board_off').message
     if (!isBoardToolName(tool)) return `Error: unknown tool "${tool}" on ${BOARD_SERVER}.`
     const actor: BoardActor = { kind: 'session', sessionId: session.id, name: session.title }
-    return BOARD_TOOL_CALLS[tool]({ core, projectId: session.projectId, sessionId: session.id, actor }, args)
+    const { projectId } = session
+    const projectSessions = (): Session[] => this.deps.sessions.listSessions().filter((s) => s.projectId === projectId)
+    return BOARD_TOOL_CALLS[tool]({ core, projectId, sessionId: session.id, actor, projectSessions }, args)
   }
 }
 

@@ -45,7 +45,11 @@ export const createAccountSlice: Slice<AccountSlice> = (set) => ({
     })
 })
 
-export const accountEvents: EventHandlers<'plan.usage' | 'auth.status' | 'app.notice'> = {
+export const accountEvents: EventHandlers<'plan.usage' | 'auth.status' | 'app.notice' | 'providers.changed'> = {
+  'providers.changed': (set, _get, e) => {
+    evlog('providers.changed', { refused: e.providers.filter((p) => p.keyRefused).map((p) => p.id) })
+    set({ providers: e.providers })
+  },
   'plan.usage': (set, _get, e) => set({ planUsage: e.usage }),
 
   'auth.status': (set, _get, e) => {

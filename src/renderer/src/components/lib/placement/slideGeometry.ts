@@ -1,16 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { docZoom, layoutRect } from '../../../fontScale'
 
-export function rowsNeed(slide: HTMLElement): number {
-  const was = slide.style.width
-  slide.style.width = 'max-content'
-  const need = Math.ceil(layoutRect(slide).width)
-  slide.style.width = was
-  return need
-}
+const PANEL_STRIP_PX = 56
 
-export const peekWidth = (need: number, room: number): string =>
-  `min(max(var(--lt-list-w), ${need}px), calc(440px * var(--ui-k, 1)), ${room}px)`
+const roomIn = (panel: number): number => panel - PANEL_STRIP_PX
+
+export const peekWidth = (panel: number): string => `min(var(--lt-list-w), ${roomIn(panel)}px)`
 
 export const HEADS = '.ladder-head, .item-head, .bt-head, .bt-list-head, .fv-top, .topbar, .dock-head, .review-diff > .bar'
 
@@ -64,5 +59,5 @@ export function slideBox(el: HTMLElement, btn: HTMLElement | null): { top: numbe
 
 export const roomFor = (btn: HTMLElement | null): number => {
   const area = btn?.closest(HEADS)?.parentElement
-  return area ? layoutRect(area).width - 56 : Infinity
+  return area ? roomIn(layoutRect(area).width) : Infinity
 }

@@ -4,6 +4,7 @@ import type { TaskEndStatus } from '@shared/protocol'
 import { logger } from '../platform/logger'
 import type { CrossAgentOutcome, CrossAgentRunner, CrossAgentSink, CrossAgentSpec } from '../ports'
 import { ChildItems } from './child-items'
+import { errorCode } from './errors'
 import { KEY_SEGMENT } from './mcp/config-write'
 import { serverTables } from './mcp/status-map'
 import type { CodexServerHandle } from './server/supervisor'
@@ -67,7 +68,7 @@ export class CodexCrossAgents implements CrossAgentRunner {
       await run.done
       return run.outcome()
     } catch (err) {
-      if (!spec.signal.aborted) log.warn(`[${spec.parentSessionId.slice(0, 8)}] cross agent ${spec.taskId} failed: ${errorText(err)}`)
+      if (!spec.signal.aborted) log.warn(`[${spec.parentSessionId.slice(0, 8)}] cross agent ${spec.taskId} failed (${errorCode(err)})`, errorText(err))
       run.settle(spec.signal.aborted ? 'stopped' : 'failed', errorText(err))
       return run.outcome()
     } finally {

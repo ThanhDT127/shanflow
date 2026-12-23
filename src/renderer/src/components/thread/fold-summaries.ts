@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ActionKind, FileChange, TaskEndStatus, WakeKind, WakeTask } from '@shared/protocol'
+import { EXTENSION_BROWSERS, type ActionKind, type FileChange, type TaskEndStatus, type WakeKind, type WakeTask } from '@shared/protocol'
 import { lineDiff, opSides } from '@shared/line-diff'
 import {
   groupSegments,
@@ -26,12 +26,13 @@ const STEP_NOUN: Partial<Record<ActionKind, string>> = {
 const NOUN_ORDER = ['read', 'search', 'web', 'edit', 'write', 'command', 'bgTask', 'tool', 'skill']
 const MCP = 'mcp:'
 const EXT_NOUN: Record<string, string> = { Chrome: 'chromeCall', Edge: 'edgeCall', Brave: 'braveCall' }
+const browserOf = (name: string): string => EXTENSION_BROWSERS.find((b) => name.startsWith(b)) ?? name
 type Seg = Exclude<GroupSegment, { kind: 'think' }>
 
 function ownBrowser(seg: Seg): string | undefined {
   if (seg.kind === 'rollup') return undefined
   const { tool, name } = seg.item.card
-  return isBrowserTool(tool) ? 'Browser' : isChromeExtTool(tool) ? name : undefined
+  return isBrowserTool(tool) ? 'Browser' : isChromeExtTool(tool) ? browserOf(name) : undefined
 }
 
 function segmentNoun(seg: Seg, mixed: boolean): string {
@@ -40,7 +41,7 @@ function segmentNoun(seg: Seg, mixed: boolean): string {
   const server = mcpServer(seg.item.card)
   if (server) {
     if (isBrowserTool(seg.item.card.tool)) return 'browserCall'
-    if (isChromeExtTool(seg.item.card.tool)) return (!mixed && EXT_NOUN[seg.item.card.name]) || 'browserCall'
+    if (isChromeExtTool(seg.item.card.tool)) return (!mixed && EXT_NOUN[browserOf(seg.item.card.name)]) || 'browserCall'
     if (isComputerTool(seg.item.card.tool)) return 'computerCall'
     return isChromeTool(seg.item.card.tool) ? 'chromeCall' : `${MCP}${server}`
   }

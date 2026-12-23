@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { memo } from 'react'
-import type { Board, BoardActor, BoardItem } from '@shared/protocol'
+import type { Board, BoardActor, BoardItem, BoardTopic } from '@shared/protocol'
+import { boardTopicOf } from '@shared/board/board-read'
 import { sessionEngine } from '@shared/engines'
 import { ENGINE_MARK } from '../icons'
 import { useT } from '../../i18n'
@@ -9,7 +10,9 @@ import { assertNever } from '../lib/assertNever'
 import { boardCardMark, boardCardNote, boardTypeTag, type BoardCardNote } from './board-cards'
 import { BoardBugGlyph } from './BoardGlyphs'
 import { BoardStatusMark } from './marks/BoardStatusMark'
-import { useBoard, useBoardHost, type BoardLive } from './board-host'
+import { BoardTopicMark } from './marks/BoardTopicMark'
+import { openBoardTopic } from './board-act'
+import { useBoard, useBoardHost, useBoardTopicDone, type BoardLive } from './board-host'
 
 export type Live = BoardLive
 
@@ -43,8 +46,6 @@ function NoteLine({ note }: { note: BoardCardNote }) {
       return <div className="bd-c3 need">{t('board.card.waiting')}</div>
     case 'review':
       return <div className="bd-c3">{t('board.card.review', { name: note.reviewer })}</div>
-    case 'blocked':
-      return <div className="bd-c3">{t('board.card.blocked', { reason: note.reason })}</div>
     case 'sent_back':
       return <div className="bd-c3">{t('board.card.sentBack', { comment: note.comment })}</div>
     case 'cancelled':
@@ -67,47 +68,80 @@ function TypeTag({ board, item }: { board: Board; item: BoardItem }) {
   return <span className="bd-type">{tag.name}</span>
 }
 
+function TopicOnCard({ topic }: { topic: BoardTopic }) {
+  const opened = useBoard((s) => s.boardView === 'board' && s.boardFilter.topicId === topic.id)
+  const said = `${topic.name} · ${useBoardTopicDone(topic.id)}`
+  const s = useBoardHost().store.getState
+  if (opened) return null
+  return (
+    <button
+      className="bd-on"
+      aria-label={said}
+      data-tip={said}
+      onClick={(e) => {
+        e.stopPropagation()
+        openBoardTopic(s(), topic.id)
+      }}
+      onKeyDown={(e) => e.key === 'Enter' && e.stopPropagation()}
+    >
+      <BoardTopicMark topic={topic} />
+      <span>{topic.name}</span>
+    </button>
+  )
+}
+
 export interface BoardCardProps {
   board: Board
   item: BoardItem
   selected: boolean
   dragging: boolean
+  inRow?: boolean | undefined
   onDragStart: (e: React.DragEvent, item: BoardItem) => void
-  onDragEnd: () => void
   now?: number | undefined
+}
+
+function sameTopic(a: BoardCardProps, b: BoardCardProps): boolean {
+  if (a.board.topics === b.board.topics) return true
+  const [was, is] = [boardTopicOf(a.board, a.item), boardTopicOf(b.board, b.item)]
+  return was?.name === is?.name && was?.symbol === is?.symbol
 }
 
 const sameCard = (a: BoardCardProps, b: BoardCardProps): boolean =>
   a.item === b.item &&
   a.selected === b.selected &&
   a.dragging === b.dragging &&
+  a.inRow === b.inRow &&
   a.now === b.now &&
   a.board.stages === b.board.stages &&
-  a.board.types === b.board.types
+  a.board.types === b.board.types &&
+  sameTopic(a, b)
 
-export const BoardCard = memo(function BoardCard({ board, item, selected, dragging, onDragStart, onDragEnd, now }: BoardCardProps) {
+export const BoardCard = memo(function BoardCard({ board, item, selected, dragging, inRow, onDragStart, now }: BoardCardProps) {
   const t = useT()
   const live = useLive(item.holder)
   const note = boardCardNote(board, item)
+  const topic = boardTopicOf(board, item)
+  const blocked = !item.closed && item.status === 'blocked' ? t('board.card.blocked', { reason: item.blockedReason ?? '' }) : undefined
   return (
     <div
       className={`bd-card${selected ? ' sel' : ''}${dragging ? ' dragging' : ''}`}
       data-n={item.number}
       data-at={item.updatedAt}
+      data-topic={topic?.id}
       tabIndex={0}
       role="button"
       draggable={!item.closed}
       onDragStart={(e) => onDragStart(e, item)}
-      onDragEnd={onDragEnd}
     >
       <div className="bd-c1">
-        <BoardStatusMark {...boardCardMark(board, item, live === 'run')} />
-        {!item.closed && <span className="vh">{t(`board.status.${item.status}`)}</span>}
+        <BoardStatusMark {...boardCardMark(board, item, live === 'run')} tip={blocked} />
+        {!item.closed && <span className="vh">{blocked ?? t(`board.status.${item.status}`)}</span>}
         <span className="bd-ct">{item.title}</span>
       </div>
       <div className="bd-c2">
         <span className="num">#{item.number}</span>
         <TypeTag board={board} item={item} />
+        {topic && !inRow && <TopicOnCard topic={topic} />}
         {item.holder && <Holder holder={item.holder} live={live} />}
         {item.closed && now !== undefined && <span className="bd-age">{relTime(item.closed.at, now)}</span>}
       </div>

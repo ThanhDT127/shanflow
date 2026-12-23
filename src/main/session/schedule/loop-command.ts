@@ -31,7 +31,7 @@ export function runLoopCommand(sessionId: string, prompt: string, deps: LoopDeps
     const target = { kind: 'session', sessionId: session.id } as const
     const saved = deps.core.save({ projectId: session.projectId, name: '', prompt: loop.prompt, when, target }, 'loop')
     const rounded = loop.roundedFrom === undefined ? {} : { roundedFrom: loop.roundedFrom }
-    deps.note(sessionId, { kind: 'repeating', taskId: saved.id, summary: describeWhen(when), prompt: loop.prompt, ...rounded })
+    deps.note(sessionId, { kind: 'repeating', taskId: saved.id, summary: describeWhen(when), when, prompt: loop.prompt, ...rounded })
   } catch (error) {
     log.warn(`[${sessionId.slice(0, 8)}] /loop not saved: ${error instanceof Error ? error.message : String(error)}`)
     return usage(sessionId, deps)

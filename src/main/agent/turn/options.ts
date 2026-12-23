@@ -28,6 +28,7 @@ import { COMPUTER_SUBAGENT_GUARD, COMPUTER_TOOL_RULE } from '../computer-tools'
 import { CHROME_EXT_SUBAGENT_GUARD, CHROME_EXT_TOOL_RULE } from '../chrome-ext-tools'
 import { BOARD_TOOL_RULE } from '../board-tools'
 import type { createMessageBus } from '../message-bus'
+import { proxyFlagEnv } from '../proxy-route'
 import type { StartTurnParams } from '../types'
 import { cachePrefixOptions } from './cache-prefix'
 import { diagramRepairHook } from './diagram-repair'
@@ -118,7 +119,8 @@ function flagSettings(params: StartTurnParams): NonNullable<Options['settings']>
     ...(params.connectorsOff ? { disableClaudeAiConnectors: true } : {}),
     ...(params.enableWorkflows !== undefined ? { enableWorkflows: params.enableWorkflows } : {}),
     outputStyle: params.outputStyle || DEFAULT_STYLE,
-    fastMode: params.fastMode === true
+    fastMode: params.fastMode === true,
+    ...proxyFlagEnv(params.spawnEnv, turnSpawnEnv(params))
   }
 }
 

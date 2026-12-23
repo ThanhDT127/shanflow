@@ -9,6 +9,8 @@ import type {
   OptionOverrides,
   OptionPatch,
   PermissionMode,
+  ProjectBrowserPick,
+  KeySaveOutcome,
   ProviderId,
   ProviderSettings,
   ProviderStatus,
@@ -20,6 +22,7 @@ import type {
   ThinkingMode
 } from '@shared/protocol'
 import { DEFAULT_SETTINGS, isRunOnlyEffort } from '@shared/protocol'
+import { profilesOn } from '@shared/browser-levels'
 import { mergeOverrides } from '@shared/options'
 import { CODEX_DEFAULT_MODEL, CODEX_DEFAULT_THINKING } from '@shared/codex'
 import { ENGINES, EXTERNAL_ENGINES, modelEngine } from '@shared/engines'
@@ -124,7 +127,8 @@ export interface SettingsSlice {
   ensureSupportedModels(): Promise<void>
   recheckClaudeModels(only?: 'outdated'): Promise<void>
   setSupportedModels(models: SupportedModel[]): void
-  setProviderKey(provider: ProviderId, key: string): Promise<void>
+  setProviderKey(provider: ProviderId, key: string): Promise<KeySaveOutcome>
+  cancelProviderKey(provider: ProviderId): Promise<void>
   clearProviderKey(provider: ProviderId): Promise<void>
   saveProviderSettings(provider: ProviderId, patch: ProviderSettings): Promise<void>
   toggleTheme(): void
@@ -150,6 +154,8 @@ export interface SettingsSlice {
   setBrowserKeepCookies(projectId: string, on: boolean | null): void
   setAppBrowserKeepCookies(on: boolean): void
   setBrowserChrome(projectId: string, on: boolean | null): void
+  setBrowserPick(projectId: string, pick: ProjectBrowserPick): void
+  forgetBrowserProfile(profileId: string): void
   setAppBrowserChrome(on: boolean): void
   effectiveOptions(sessionId: string | null, engine?: AgentEngine): SessionOptions
   newOpts: OptionOverrides
@@ -269,9 +275,12 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
   },
   async setProviderKey(provider, key) {
     log('api.setProviderKey', { provider })
-    set({ providers: await api.setProviderKey(provider, key) })
-    get().setSupportedModels(await api.getSupportedModels())
+    const { outcome, providers } = await api.setProviderKey(provider, key)
+    set({ providers })
+    if (outcome === 'saved' || outcome === 'unchecked') get().setSupportedModels(await api.getSupportedModels())
+    return outcome
   },
+  cancelProviderKey: (provider) => api.cancelProviderKey(provider),
   async clearProviderKey(provider) {
     log('api.clearProviderKey', { provider })
     set({ providers: await api.clearProviderKey(provider) })
@@ -430,6 +439,21 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
       projects: s.projects.map((p) => (p.id === projectId ? { ...p, browserChrome: on ?? undefined } : p))
     }))
     bestEffort(api.browserSetChrome(projectId, on), 'browserSetChrome')
+  },
+
+  setBrowserPick: (projectId, pick) => {
+    set((s) => ({ projects: s.projects.map((p) => (p.id === projectId ? { ...p, ...pick } : p)) }))
+    bestEffort(api.browserSetPick(projectId, pick), 'browserSetPick')
+  },
+
+  forgetBrowserProfile: (profileId) => {
+    const kept = (get().chromeExtension?.profiles ?? []).filter((p) => p.id !== profileId)
+    for (const project of get().projects) {
+      if (!project.browserProfiles?.includes(profileId) || profilesOn(project, kept).length) continue
+      get().setBrowserPick(project.id, { browserProfiles: undefined })
+      get().setBrowserChrome(project.id, false)
+    }
+    bestEffort(api.chromeExtensionForget(profileId), 'chromeExtensionForget')
   },
 
   setAppBrowserChrome: (browserChrome) => {

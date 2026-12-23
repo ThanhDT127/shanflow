@@ -17,6 +17,7 @@ import type { PluginsTarget } from '../../store/slices/plugins'
 import { PluginSource } from '../plugins/PluginSource'
 import { CapCard, CapFoot, CapRow, CapSearch, matches, useCapCard, type CapDetail } from './CapList'
 import { HEALTH_LINE, Health, McpCount, toolsGloss } from './McpPanel'
+import { signInReason } from '../mcp/sign-in-reason'
 import type { RosterMcp } from './useRosterMcp'
 import type { McpHealth } from './useSessionMcp'
 import { getT, useT } from '../../i18n'
@@ -65,6 +66,13 @@ export function rosterDetailOf(row: McpServerView, roster: McpRoster, mcp: Roste
   }
 }
 
+function connectTip(connect: RosterMcp['connect'][string] | undefined): string {
+  const t = getT()
+  if (typeof connect !== 'object') return t('composer.mcp.opensBrowser')
+  const error = signInReason(connect)
+  return error ? t('composer.mcp.signInFailed', { error }) : t('settings.mcp.signin.didntFinish')
+}
+
 function RosterRow({ row, roster, mcp, onPeek }: { row: McpServerView; roster: McpRoster; mcp: RosterMcp; onPeek: (el: HTMLElement) => void }) {
   const on = mcp.isOn(row)
   const state = mcp.stateOf(row)
@@ -78,7 +86,7 @@ function RosterRow({ row, roster, mcp, onPeek }: { row: McpServerView; roster: M
         <button
           type="button"
           className="cap-test"
-          data-tip={typeof connect === 'object' ? t('composer.mcp.signInFailed', { error: connect.error }) : t('composer.mcp.opensBrowser')}
+          data-tip={connectTip(connect)}
           disabled={connect === 'connecting'}
           onClick={() => mcp.signIn(row)}
         >

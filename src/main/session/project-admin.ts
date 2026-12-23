@@ -12,6 +12,7 @@ import {
   type MemoryInfo,
   type PermissionRuleInfo,
   type Project,
+  type ProjectBrowserPick,
   type ProjectVcs,
   type RuleVerdict,
   type SandboxEdit,
@@ -38,6 +39,7 @@ export interface ProjectAdminHost {
   discardWarmNewFor(projectId: string): void
   projectPath(projectId: string): string
   reconcileWorktrees(project: Project): Promise<boolean>
+  freeWorktrees(project: Project): void
 }
 
 type ProjectAdminPorts = Pick<
@@ -170,6 +172,7 @@ export class ProjectAdmin {
     this.ports.folders?.projectRemoved(projectId)
     const project = this.ports.projectStore.getProject(projectId)
     if (project) {
+      this.host.freeWorktrees(project)
       this.ports.savedSites?.forgetProject(project.path)
       this.ports.browser
         ?.clearData(project.path)
@@ -207,6 +210,11 @@ export class ProjectAdmin {
   public browserSetChrome(projectId: string, on: boolean | null): void {
     const project = this.ports.projectStore.getProject(projectId)
     if (project) this.ports.projectStore.upsertProject({ ...project, browserChrome: on ?? undefined })
+  }
+
+  public browserSetPick(projectId: string, pick: ProjectBrowserPick): void {
+    const project = this.ports.projectStore.getProject(projectId)
+    if (project) this.ports.projectStore.upsertProject({ ...project, ...pick })
   }
 
   public async browserClearData(projectId: string): Promise<void> {

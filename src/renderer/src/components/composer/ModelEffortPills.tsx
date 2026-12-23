@@ -3,8 +3,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useStore } from '../../store'
 import { turnRunning } from '../../store/session-status'
-import type { AgentEngine, ModelId, ProviderId, SupportedModel } from '@shared/protocol'
-import { parseProviderModel } from '@shared/providers'
+import type { AgentEngine, ModelId, SupportedModel } from '@shared/protocol'
 import { ENGINE_NAME, isExternalEngine } from '@shared/engines'
 import { Check } from '../icons'
 import { listedModel, modelShortLabel } from '../lib/model-label'
@@ -21,12 +20,10 @@ import { keyNameTip } from '../lib/chords'
 import { FastMark, FastSwitch } from './FastSwitch'
 import { OutputStyleMenu } from './OutputStyleMenu'
 import { CodeReviewMenu } from './CodeReviewMenu'
-import { ProviderBar, providerSegmentReason } from './ProviderBar'
 import { useT } from '../../i18n'
 import { richFormat } from '../../i18n/rich'
 
 export { modelWindowLabel, scopeModels }
-export { providerSegmentReason } from './ProviderBar'
 
 const log = trace('composer')
 
@@ -58,7 +55,6 @@ function ModelPill({
   const supportedModels = useStore((s) => s.supportedModels)
   const ensureSupportedModels = useStore((s) => s.ensureSupportedModels)
   const recheckClaudeModels = useStore((s) => s.recheckClaudeModels)
-  const providers = useStore((s) => s.providers)
   const model = listedModel(useStore(pillModel), supportedModels)
   const newEngine = useStore(newEngineView)
   const engine = useStore(pillEngine)
@@ -68,7 +64,6 @@ function ModelPill({
   )
   const { setOption, scope } = useOptionCascade()
   const [armed, setArmed] = useState<ModelId | null>(null)
-  const [prov, setProv] = useState<ProviderId | null>(null)
   const [showOlder, setShowOlder] = useState(false)
 
   const open = pillMenu === 'model'
@@ -80,8 +75,6 @@ function ModelPill({
     }
     ensureSupportedModels()
     if (engine === 'claude') void recheckClaudeModels('outdated')
-    const p = parseProviderModel(model).provider
-    setProv(p && providers.some((s) => s.id === p && !providerSegmentReason(s)) ? p : null)
   }, [open])
 
   const setModel = (m: ModelId) => {
@@ -103,21 +96,14 @@ function ModelPill({
     setPillMenu(() => null)
   }
 
-  const switchProv = (p: ProviderId | null) => {
-    setProv(p)
-    setArmed(null)
-  }
-
   const { triggerRef, style } = useDropdown(open, 300)
   const { menuRef, onKeyDown, onTrigger } = usePillMenu(open && !!style, () => setPillMenu(() => null))
 
-  const scoped = scopeModels(supportedModels, prov, engine)
+  const scoped = scopeModels(supportedModels, engine)
   const current = scoped.filter((m) => !m.older)
   const legacy = scoped.filter((m) => m.older)
   const selectedIsLegacy = legacy.some((m) => m.value === model)
   const olderOpen = showOlder || selectedIsLegacy
-
-  const usableProviders = engine !== 'claude' ? [] : providers.filter((p) => !providerSegmentReason(p))
 
   const renderRow = (m: SupportedModel) => {
     const title = modelShortLabel(m.value, supportedModels)
@@ -236,7 +222,6 @@ function ModelPill({
               </>
             )}
             <FastSwitch />
-            {usableProviders.length > 0 && <ProviderBar providers={providers} prov={prov} switchProv={switchProv} />}
           </div>,
           document.body
         )}

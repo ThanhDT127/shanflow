@@ -8,6 +8,7 @@ import {
   type ModelId,
   type SupportedModel
 } from '@shared/protocol'
+import { listedModel } from '@shared/session-words'
 import { resolveClaudeBinary, sdkSpawnEnv } from './env'
 import { withModelLabels } from './model-labels'
 import { withCuratedLegacy } from './curated-legacy'
@@ -51,6 +52,11 @@ export function resolveModelAlias(alias: string): string | undefined {
 
 export function isSupportedModel(value: ModelId): boolean {
   return !cache?.length || cache.some((m) => m.value === value)
+}
+
+export function offersFastMode(model: ModelId): boolean {
+  const models = cache ?? []
+  return models.find((m) => m.value === listedModel(model, models))?.supportsFastMode === true
 }
 
 async function subscriptionType(handle: Query, planUsage: PlanUsageMemory, stale: () => boolean): Promise<string | null> {

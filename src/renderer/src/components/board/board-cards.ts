@@ -31,7 +31,6 @@ export const boardCardMark = (board: Board, item: BoardItem, holderRunning: bool
 export type BoardCardNote =
   | { kind: 'waiting' }
   | { kind: 'review'; reviewer: string }
-  | { kind: 'blocked'; reason: string }
   | { kind: 'sent_back'; comment: string }
   | { kind: 'cancelled'; reason: string }
 
@@ -43,7 +42,7 @@ function reviewNote(board: Board, item: BoardItem): BoardCardNote {
 export function boardCardNote(board: Board, item: BoardItem): BoardCardNote | null {
   if (item.closed) return item.closed.reason ? { kind: 'cancelled', reason: item.closed.reason } : null
   if (item.status === 'in_review') return reviewNote(board, item)
-  if (item.status === 'blocked') return { kind: 'blocked', reason: item.blockedReason ?? '' }
+  if (item.status === 'blocked') return null
   const sent = boardStageRecord(item, item.stageId).sentBack.at(-1)
   return sent ? { kind: 'sent_back', comment: sent.comment } : null
 }

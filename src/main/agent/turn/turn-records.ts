@@ -3,6 +3,7 @@ import { appendFileSync } from 'fs'
 import { join } from 'path'
 import { turnTimingRecord, type TurnTiming, type TurnTags } from '../../stats/turn-timing'
 import { logger } from '../../platform/logger'
+import { withoutResultText } from '../../platform/result-text'
 
 const tlog = logger('agent/turn')
 
@@ -22,10 +23,12 @@ export function recordTurnTiming(timing: TurnTiming, tags: TurnTags): void {
 }
 
 const TURN_ERROR_LOG = 'turn-errors.jsonl'
-export function recordTurnError(rec: { sessionId: string; message: string; stderr: string }, idle = false): void {
-  const line = `[${rec.sessionId.slice(0, 8)}] agent process error: ${rec.message}` + (rec.stderr ? `\n--- CLI stderr tail ---\n${rec.stderr}` : '')
-  if (idle) tlog.info(`[${rec.sessionId.slice(0, 8)}] agent process ended with no turn waiting`, line)
-  else tlog.error(line)
+export function recordTurnError(raw: { sessionId: string; message: string; stderr: string }, idle = false): void {
+  const rec = { ...raw, message: withoutResultText(raw.message) }
+  const line = `[${rec.sessionId.slice(0, 8)}] agent process error: ${rec.message}`
+  const stderr = rec.stderr ? [`\n--- CLI stderr tail ---\n${rec.stderr}`] : []
+  if (idle) tlog.info(`[${rec.sessionId.slice(0, 8)}] agent process ended with no turn waiting`, line, ...stderr)
+  else tlog.error(line, ...stderr)
   try {
     const file = join(userData(), TURN_ERROR_LOG)
     appendFileSync(file, JSON.stringify({ at: new Date().toISOString(), ...rec }) + '\n')

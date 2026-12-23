@@ -17,10 +17,9 @@ export function BoardBugGlyph(): React.JSX.Element {
   )
 }
 
-export function BoardHeadGlyph({ kind }: { kind: 'filter' | 'new' | 'more' | 'chevron' | 'back' | 'x' }): React.JSX.Element {
+export function BoardHeadGlyph({ kind }: { kind: 'filter' | 'more' | 'chevron' | 'back' | 'x' }): React.JSX.Element {
   const path = {
     filter: <path d="M2.5 3h11L9.2 8.3V13l-2.4-1.2V8.3z" strokeWidth={1.4} strokeLinejoin="round" />,
-    new: <path d="M8 3v10M3 8h10" strokeWidth={1.6} strokeLinecap="round" />,
     more: (
       <g fill="currentColor" stroke="none">
         <circle cx="3.5" cy="8" r="1.1" />

@@ -5,7 +5,7 @@ import { PHONE_AVAILABLE, type AgentEvent, type PermissionMode, type PhoneRelayS
 import { logger } from '../platform/logger'
 import { DeviceStore } from './devices'
 import type { PhoneVault } from './identity'
-import { PairingWindow } from './pairing'
+import { pairingLink, PairingWindow } from './pairing'
 import { PhoneKeys } from './phone-keys'
 import { PhoneHub } from './phone-hub'
 import { mainT } from '../i18n/main-translator'
@@ -15,7 +15,6 @@ import { RelayLink } from './relay-link'
 import { phoneView, sharingScope, type PhoneScope } from './phone-view'
 import { PhoneRouter, type PhoneHandlers } from './rpc-router'
 import { SessionLedger } from './session-ledger'
-import { pairUrl, toBase64Url, type PairingOffer } from './wire'
 
 export interface PhoneWiring {
   handlers: () => PhoneHandlers
@@ -84,7 +83,7 @@ export class PhoneService {
   }
 
   public start(): void {
-    if (this.on() && this.openKeys(false)) this.connect()
+    if (this.on() && this.openKeys(false)) this.settleLink()
   }
 
   private openKeys(renew: boolean): boolean {
@@ -99,6 +98,16 @@ export class PhoneService {
 
   public stop(): void {
     this.endExpiry()
+    this.disconnect()
+  }
+
+  private settleLink(): void {
+    const needed = this.on() && !this.keys.error && (this.devices.list().length > 0 || this.pairing.isOpen())
+    if (needed) this.connect()
+    else this.disconnect()
+  }
+
+  private disconnect(): void {
     this.hub?.dropAll(false)
     this.link?.stop()
     this.link = this.hub = null
@@ -109,10 +118,9 @@ export class PhoneService {
     if (!this.on()) return
     try {
       this.ledger.observe(e)
-      if (!this.hub) return
       const seen = phoneView(e, this.scope)
       if (!seen) return
-      this.hub.fanOut(seen)
+      this.hub?.fanOut(seen)
       const alert = this.alerts.alertFor(seen)
       if (alert) this.alert(alert)
     } catch (err) {
@@ -121,6 +129,7 @@ export class PhoneService {
   }
 
   public status(): PhoneStatus {
+    this.lapse()
     const connected = this.hub?.connectedIds() ?? new Set<string>()
     const view = this.pairing.view()
     return {
@@ -148,33 +157,23 @@ export class PhoneService {
     if (on === this.devices.enabled && !this.keys.error) return
     if (on && !this.openKeys(true)) return this.changed()
     this.devices.setEnabled(on)
-    if (on) this.connect()
-    else {
-      this.hub?.byeAll('disabled')
+    if (!on) {
       this.pairing.cancel()
+      this.hub?.byeAll('disabled')
       this.keysReset = false
-      this.stop()
+      this.endExpiry()
     }
-    this.changed()
+    this.refresh()
   }
 
   public startPairing(): { url: string; expiresAt: number } {
     if (!this.on()) throw new Error('Phone is off')
     const id = this.keys.get()
     const { code, expiresAt } = this.pairing.start()
-    const offer: PairingOffer = {
-      relay: this.relay,
-      room: id.room,
-      dk: toBase64Url(id.x.publicKey),
-      name: this.host,
-      code: toBase64Url(code),
-      exp: Math.floor(expiresAt / 1000),
-      lang: mainT().locale
-    }
-    this.pairUrl = pairUrl(this.appOrigin, offer)
+    this.pairUrl = pairingLink(this.appOrigin, id, { code, expiresAt }, { relay: this.relay, name: this.host, lang: mainT().locale })
     this.endExpiry()
-    this.expiry = setTimeout(() => this.lapse(), expiresAt - this.now() + 1)
-    this.changed()
+    this.expiry = setTimeout(() => this.changed(), expiresAt - this.now() + 1)
+    this.refresh()
     return { url: this.pairUrl, expiresAt }
   }
 
@@ -192,17 +191,16 @@ export class PhoneService {
     if (this.hub?.admit(claim)) {
       this.pairing.paired(claim.name)
       this.keysReset = false
-    }
-    else this.pairing.cancel()
+    } else this.pairing.cancel()
     this.pairUrl = null
     this.endExpiry()
-    this.changed()
+    this.refresh()
   }
 
   public removeDevice(deviceId: string): void {
     if (!this.devices.remove(deviceId)) return
     this.hub?.byeAll('removed', (d) => d?.id === deviceId)
-    this.changed()
+    this.refresh()
   }
 
   public setDeviceAlerts(deviceId: string, mode: 'full' | 'plain'): void {
@@ -215,13 +213,14 @@ export class PhoneService {
     if (claim) this.hub?.byeConn(claim.connId, reason)
     this.pairUrl = null
     this.endExpiry()
-    this.changed()
+    this.refresh()
   }
 
   private lapse(): void {
+    if (!this.pairing.overdue()) return
     const claim = this.pairing.lapse()
     if (claim) this.hub?.byeConn(claim.connId, 'pair-closed')
-    this.changed()
+    this.settleLink()
   }
 
   private endExpiry(): void {
@@ -237,8 +236,8 @@ export class PhoneService {
       data: (connId, payload) => this.hub?.data(connId, payload),
       close: (connId) => this.hub?.drop(connId, false),
       state: (s) => {
-        if (s === 'retrying') this.hub?.dropAll(false)
         this.relayState = s
+        if (s === 'retrying') this.hub?.dropAll(false)
         this.changed()
       }
     })
@@ -256,6 +255,7 @@ export class PhoneService {
       now: this.now,
       log: this.log,
       changed: () => this.changed(),
+      waitingLeftOrUnpaired: () => this.refresh(),
       via: (sessionId, id, phone) => this.d.emit({ type: 'phone.via', sessionId, id, phone })
     })
     this.link = link
@@ -280,6 +280,11 @@ export class PhoneService {
   private async titleOf(sessionId: string): Promise<string | undefined> {
     const sessions = await Promise.resolve(this.d.handlers().listSessions()).catch(() => [])
     return sessions.find((s) => s.id === sessionId)?.title
+  }
+
+  private refresh(): void {
+    this.settleLink()
+    this.changed()
   }
 
   private changed(): void {

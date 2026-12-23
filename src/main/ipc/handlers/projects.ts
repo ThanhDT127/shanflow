@@ -28,6 +28,7 @@ export async function removeProjects(ctx: HandlerContext, projectIds: readonly s
       .discard(projectId)
       .catch((e) => plog.warn(`localHistory.discard(${projectId}) failed: ${e}`))
     ctx.manager.projectAdmin.removeProject(projectId)
+    ctx.requests.forgetProject(projectId)
     ctx.toolWindows.closeForProject(projectId)
   }
 }

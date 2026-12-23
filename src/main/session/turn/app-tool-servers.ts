@@ -2,20 +2,15 @@
 import type { ComputerCardFacts, PermissionMode, Session } from '@shared/protocol'
 import { sessionEngine } from '@shared/codex'
 import { ENGINES } from '@shared/engines'
-import { usesChrome } from '@shared/browser-levels'
 import type { AppToolServer, Ports } from '../../ports'
-import { BROWSER_SERVER, CHROME_EXT_SERVER, COMPUTER_SERVER, TERMINAL_SERVER } from '../../app-mcp-names'
-import { browserToolServer, type BrowserToolDeps } from '../../browser/tools'
-import { clip } from '../../browser/errors'
+import { BROWSER_SERVER, COMPUTER_SERVER, TERMINAL_SERVER } from '../../app-mcp-names'
+import { browserToolServer } from '../../browser/tools'
 import { terminalHome } from '../../terminal/terminal-home'
 import { terminalToolServer, type TerminalToolDeps } from '../../terminal/tools'
 import { ComputerUse, type ComputerAsk, type ComputerUseDeps } from '../../computer/computer-use'
 import { computerToolServer } from '../../computer/tools'
-import { ChromeTabs } from '../../browser/chrome/chrome-tabs'
-import { opensSites } from '../../browser/site-access'
-import { chromeToolServer } from '../../browser/chrome/tools'
-import { extensionCard } from './extension-card'
-import { noteExtensionBrowser } from '../../browser/chrome/browser-names'
+import { scriptCard, siteCard, turnEnded, uploadCard, type SessionOf } from './browser-cards'
+import { chromeServer } from './chrome-server'
 import { diagramToolServer } from '../../app-mcp/diagram-server'
 import { crossSessionServer } from '../messaging/cross-session-tools'
 import { workflowToolServer } from '../workflows/workflow-tool'
@@ -34,15 +29,11 @@ import type { TurnConfigResolver } from './turn-config'
 const NO_RECORDS = { list: () => [] }
 import type { TurnGates, TurnSeams } from './turn-seams'
 
-const CARD_URL_CHARS = 1000
-
-type SessionOf = (sessionId: string) => Session | undefined
-
 export function appToolServers(
   seams: Pick<TurnSeams, 'messaging' | 'gates' | 'schedules'> & Partial<Pick<TurnSeams, 'emit' | 'events' | 'stopTurn' | 'status' | 'board'>>,
   ports: Pick<Ports, 'browser' | 'terminals' | 'bashRules' | 'sessionStore' | 'projectStore' | 'transcripts' | 'nestRecords'> &
     Partial<Pick<Ports, 'diagramValidator' | 'computer' | 'computerHost' | 'chromeExtension' | 'settings' | 'usage'>>,
-  config: Pick<TurnConfigResolver, 'effectiveOptions'>,
+  config: Pick<TurnConfigResolver, 'effectiveOptions' | 'onClaudeInChrome'>,
   agents: Pick<RunCallbackParts, 'crossAgents' | 'workflows'> = {}
 ): AppToolServer[] {
   const schedules = scheduleToolServer({
@@ -97,40 +88,9 @@ export function appToolServers(
   const diagram = ports.diagramValidator && diagramToolServer(ports.diagramValidator)
   const titleOf = (id: string): string => session(id)?.title ?? 'another conversation'
   const computer = computerServer(seams, ports, { titleOf, engineOf, modeOf })
-  const chrome = chromeServer(seams, ports, { titleOf, modeOf })
+  const chrome = chromeServer(seams, ports, config, { titleOf, modeOf })
   const board = seams.board && boardToolServer({ core: seams.board, sessions: ports.sessionStore })
   return [bus, ...[browser, terminals, diagram, computer, chrome, board].filter((server): server is AppToolServer => !!server)]
-}
-
-function chromeServer(
-  seams: Parameters<typeof appToolServers>[0],
-  ports: Parameters<typeof appToolServers>[1],
-  sessions: { titleOf(id: string): string; modeOf(id: string): PermissionMode | undefined }
-): AppToolServer | undefined {
-  const ext = ports.chromeExtension
-  const { events } = seams
-  if (!ext || !events) return undefined
-  const sessionOf: SessionOf = (id) => ports.sessionStore.getSession(id)
-  const { gates } = seams
-  const tabs = new ChromeTabs({ ext, askSite: siteCard(gates, sessionOf, CHROME_EXT_SERVER), titleOf: sessions.titleOf, opensSites: (id) => opensSites(sessions.modeOf(id)) })
-  events.on('turnEnded', (id) => tabs.release(id))
-  events.on('stopRequested', (id) => tabs.stopped(id))
-  events.on('sessionStatus', (id, status) => {
-    if (status === 'idle' || status === 'stopped' || status === 'error') tabs.release(id)
-  })
-  const allowed = (id: string): boolean => {
-    const s = sessionOf(id)
-    return !!s && usesChrome(ports.projectStore.getProject(s.projectId), ports.settings?.getSettings() ?? {})
-  }
-  return chromeToolServer({
-    tabs,
-    modeOf: sessions.modeOf,
-    allowed,
-    askScript: scriptCard(gates, sessionOf, CHROME_EXT_SERVER),
-    askUpload: uploadCard(gates, sessionOf, CHROME_EXT_SERVER),
-    used: (id) => noteExtensionBrowser(ext, ports.sessionStore, id),
-    ...extensionCard(gates, ext, events)
-  })
 }
 
 function computerServer(
@@ -166,48 +126,6 @@ function joinServers(first: AppToolServer, second: AppToolServer): AppToolServer
     ...first,
     tools: [...first.tools, ...second.tools],
     call: (origin, tool, args, signal) => (owned.has(tool) ? second : first).call(origin, tool, args, signal)
-  }
-}
-
-function siteCard(gates: TurnGates, sessionOf: SessionOf, server = BROWSER_SERVER): BrowserToolDeps['askSite'] {
-  return async (sessionId, ask, signal) => {
-    const session = sessionOf(sessionId)
-    const outcome = await gates.requestPermission(sessionId, session?.projectPath ?? '', {
-      toolName: `mcp__${server}__${ask.tool}`,
-      input: { url: ask.url },
-      signal: turnEnded(signal),
-      approval: {
-        approvalKind: 'browserSite',
-        summary: ask.host,
-        detail: clip(ask.url, CARD_URL_CHARS)
-      }
-    })
-    if (outcome.decision !== 'allow') return 'deny'
-    return outcome.scope === 'turn' || outcome.scope === 'session' ? outcome.scope : 'once'
-  }
-}
-
-function scriptCard(gates: TurnGates, sessionOf: SessionOf, server = BROWSER_SERVER): BrowserToolDeps['askScript'] {
-  return async (sessionId, ask, signal) => {
-    const outcome = await gates.requestPermission(sessionId, sessionOf(sessionId)?.projectPath ?? '', {
-      toolName: `mcp__${server}__javascript_tool`,
-      input: { text: ask.code },
-      signal: turnEnded(signal),
-      approval: { approvalKind: 'browserScript', summary: ask.host, detail: ask.code }
-    })
-    return outcome.decision === 'allow' ? 'once' : 'deny'
-  }
-}
-
-function uploadCard(gates: TurnGates, sessionOf: SessionOf, server = BROWSER_SERVER): BrowserToolDeps['askUpload'] {
-  return async (sessionId, ask, signal) => {
-    const outcome = await gates.requestPermission(sessionId, sessionOf(sessionId)?.projectPath ?? '', {
-      toolName: `mcp__${server}__file_upload`,
-      input: { paths: [...ask.paths] },
-      signal: turnEnded(signal),
-      approval: { approvalKind: 'browserUpload', summary: ask.host, detail: ask.paths.join('\n') }
-    })
-    return outcome.decision === 'allow' ? 'once' : 'deny'
   }
 }
 
@@ -250,13 +168,6 @@ function computerFacts(ask: ComputerAsk): { summary: string; detail: string; com
     case 'computerApps':
       return { summary: ask.apps.map((a) => a.name).join(', '), detail: ask.apps.map((a) => a.id).join('\n'), computer: { apps: ask.apps } }
   }
-}
-
-function turnEnded(signal: AbortSignal): AbortSignal {
-  const ended = new AbortController()
-  if (signal.aborted) ended.abort('turn-ended')
-  else signal.addEventListener('abort', () => ended.abort('turn-ended'), { once: true })
-  return ended.signal
 }
 
 function stopServer(seams: Partial<Pick<TurnSeams, 'stopTurn' | 'status'>>, ports: Pick<Ports, 'sessionStore'>): AppToolServer | undefined {

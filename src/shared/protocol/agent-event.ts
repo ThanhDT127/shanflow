@@ -24,7 +24,9 @@ import type { PluginsEvent } from './plugins'
 import type { PermissionEvent } from './permissions'
 import type { PhoneEvent } from './phone'
 import type { RemoteSyncEvent, RemoteSyncStatus } from './remote-sync'
+import type { RequestsEvent } from './requests'
 import type { SteerTraits } from './session-options'
+import type { ProviderStatus } from './settings'
 import type { SmartRunEvent } from './terminal'
 import type { TimelineEvent } from './time-machine'
 import type { ToolWindowsEvent } from './tool-windows'
@@ -64,6 +66,7 @@ export type SessionEvent =
       turnId: string
       message: string
       failure: FailureKind
+      codes?: string | undefined
       authReason?: AuthReason | undefined
       checkpointUuid?: string
       planLimit?: true
@@ -101,7 +104,6 @@ export type AppShellEvent =
   | { type: 'project.scanned'; projectId: string }
   | { type: 'quit.sheet'; facts: QuitFacts }
   | { type: 'quit.ask' }
-  | { type: 'star.ask'; sessionId: string }
   | { type: 'settings.open'; tab: 'general' }
   | {
       type: 'rate.limit'
@@ -117,6 +119,7 @@ export type AppShellEvent =
   | { type: 'plan.nearLimitLeft'; windowIds: string[] }
   | { type: 'engine.auth'; auth: EngineAuth }
   | { type: 'engine.limits'; limits: EngineLimits }
+  | { type: 'providers.changed'; providers: ProviderStatus[] }
   | { type: 'codex.remote'; status: RemoteSyncStatus }
   | { type: 'chromeExtension.status'; status: ChromeExtensionStatus }
   | { type: 'mcp.rosterChanged' }
@@ -133,6 +136,7 @@ export type AgentEvent =
   | NestingEvent
   | ScheduleEvent
   | BoardEvent
+  | RequestsEvent
   | NoteEvent
   | PermissionEvent
   | ElicitationEvent

@@ -12,7 +12,7 @@ import { LimitContinue } from './limit-continue'
 const log = logger('limit-continue')
 
 export interface LimitContinueDeps {
-  ports: Pick<Ports, 'sessionStore' | 'settings'>
+  ports: Pick<Ports, 'sessionStore' | 'settings' | 'providers'>
   engine: Pick<TurnEngine, 'sendPrompt' | 'isRunning'>
   messages: Pick<MessageHub, 'setQueuePaused'>
   lineage: Pick<Lineage, 'outcomes'>
@@ -25,6 +25,7 @@ export function wireLimitContinue(events: TurnEvents, deps: LimitContinueDeps): 
   const coordinator = new LimitContinue({
     sessions: ports.sessionStore,
     enabled: () => ports.settings.getSettings().autoContinueAtReset !== false,
+    claudeOnKey: () => !!ports.providers?.hasKey('claude'),
     resetAt: async (session, facts) => {
       const outcome = await deps.lineage.outcomes.outcome(session, facts)
       return outcome.kind === 'limit' ? outcome.resetsAt : undefined

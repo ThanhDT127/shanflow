@@ -137,6 +137,7 @@ export function resolveOptions(
     network: projectOrApp('network'),
     outputStyle: pick('outputStyle'),
     fastMode: sessionOnly('fastMode'),
+    browserProfile: sessionOnly('browserProfile'),
     mcpOff: sessionOnly('mcpOff')
   }
 }

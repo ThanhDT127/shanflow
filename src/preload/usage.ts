@@ -15,6 +15,5 @@ export const usageCommands: { [K in keyof (AnalyticsApi & NearLimitApi & UsageAn
   getAnalytics: command('getAnalytics'),
   setAnalyticsConsent: command('setAnalyticsConsent'),
   countUsage: command('countUsage'),
-  starAsk: command('starAsk'),
   answerQuitAsk: command('answerQuitAsk')
 }

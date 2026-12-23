@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ChromeExtension, ChromeTabEvent, SiteAnswer, SiteAsk } from '../../ports'
+import type { ChromeTabEvent, ProfileLink, SiteAnswer, SiteAsk } from '../../ports'
 import { raceSignal, withTimeout } from '../abort'
 import { browserError, browserNote, clip } from '../errors'
 import type { Cdp } from '../cdp/lease'
@@ -18,7 +18,7 @@ export interface ChromeTab {
 }
 
 export interface ChromeTabsDeps {
-  ext: ChromeExtension
+  link: ProfileLink
   askSite(sessionId: string, ask: SiteAsk, signal: AbortSignal): Promise<SiteAnswer>
   titleOf(sessionId: string): string
   opensSites(sessionId: string): boolean
@@ -54,10 +54,8 @@ export class ChromeTabs {
   public readonly network = new ChromeNetwork()
 
   public constructor(private readonly deps: ChromeTabsDeps) {
-    deps.ext.onTabEvent((event) => this.tabEvent(event))
-    deps.ext.onStatus((status) => {
-      if (!status.connected) this.dropAll()
-    })
+    deps.link.onTabEvent((event) => this.tabEvent(event))
+    deps.link.onDropped(() => this.dropAll())
   }
 
   public shown(sessionId: string, tab: ChromeTab): { title: string; url: string } {
@@ -72,7 +70,7 @@ export class ChromeTabs {
   }
 
   public peek(sessionId: string, tabId: number, signal: AbortSignal): Promise<ChromeTab | null> {
-    return this.deps.ext.request<ChromeTab | null>('tabs.get', { group: this.group(sessionId), tabId }, signal)
+    return this.deps.link.request<ChromeTab | null>('tabs.get', { group: this.group(sessionId), tabId }, signal)
   }
 
   public takeNotes(tabId: number): string[] {
@@ -80,12 +78,12 @@ export class ChromeTabs {
   }
 
   public list(sessionId: string, signal: AbortSignal): Promise<ChromeTab[]> {
-    return this.deps.ext.request<ChromeTab[]>('tabs.list', { group: this.group(sessionId) }, signal)
+    return this.deps.link.request<ChromeTab[]>('tabs.list', { group: this.group(sessionId) }, signal)
   }
 
   public async create(sessionId: string, url: string | undefined, tool: string, signal: AbortSignal): Promise<ChromeTab> {
     if (url !== undefined) await this.access(sessionId, url, { tool, signal, own: true })
-    const blank = await this.deps.ext.request<ChromeTab>('tabs.create', { group: this.group(sessionId), url: 'about:blank' }, signal)
+    const blank = await this.deps.link.request<ChromeTab>('tabs.create', { group: this.group(sessionId), url: 'about:blank' }, signal)
     this.owner.madeTab(blank.id)
     if (url === undefined) return blank
     const op = await this.held(sessionId, blank.id, blank, signal)
@@ -94,7 +92,7 @@ export class ChromeTabs {
   }
 
   public async close(sessionId: string, tabId: number, signal: AbortSignal): Promise<void> {
-    await this.deps.ext.request('tabs.close', { group: this.group(sessionId), tabId }, signal)
+    await this.deps.link.request('tabs.close', { group: this.group(sessionId), tabId }, signal)
     this.attached.get(sessionId)?.delete(tabId)
     this.owner.closed(tabId)
     this.forgetPage(tabId)
@@ -129,7 +127,7 @@ export class ChromeTabs {
 
   public release(sessionId: string): void {
     for (const tabId of this.attached.get(sessionId) ?? []) {
-      void letGo(this.cdpOf(sessionId, tabId)).finally(() => this.deps.ext.request('cdp.detach', { tabId }).catch(() => {}))
+      void letGo(this.cdpOf(sessionId, tabId)).finally(() => this.deps.link.request('cdp.detach', { tabId }).catch(() => {}))
       this.forgetPage(tabId)
     }
     this.attached.delete(sessionId)
@@ -147,7 +145,7 @@ export class ChromeTabs {
 
   private cdpOf(sessionId: string, tabId: number, signal?: AbortSignal): Cdp {
     const group = this.group(sessionId)
-    return { send: <T>(method: string, params?: object) => this.deps.ext.request<T>('cdp.send', { group, tabId, method, params: params ?? {} }, signal) }
+    return { send: <T>(method: string, params?: object) => this.deps.link.request<T>('cdp.send', { group, tabId, method, params: params ?? {} }, signal) }
   }
 
   private async held(sessionId: string, tabId: number, tab: ChromeTab | null, signal: AbortSignal): Promise<TabOp> {
@@ -158,7 +156,7 @@ export class ChromeTabs {
     pointer.taken = false
     await showPointer(cdp, pointer)
     const on = (cb: (method: string, params: unknown) => void): (() => void) =>
-      this.deps.ext.onTabEvent((e) => {
+      this.deps.link.onTabEvent((e) => {
         if (e.kind === 'cdp' && e.tabId === tabId) cb(e.method, e.params)
       })
     return { sessionId, tab, cdp, memo: this.memory.of(String(tabId)), signal, pointer, on }
@@ -201,14 +199,14 @@ export class ChromeTabs {
     if (sessionId === undefined) return
     const accept = type === 'alert'
     const group = this.group(sessionId)
-    this.deps.ext.request('cdp.send', { group, tabId, method: 'Page.handleJavaScriptDialog', params: { accept } }).catch(() => {})
+    this.deps.link.request('cdp.send', { group, tabId, method: 'Page.handleJavaScriptDialog', params: { accept } }).catch(() => {})
     if (!accept) this.memory.note(String(tabId), browserNote.dialog(`tab ${tabId}`, type, message))
   }
 
   private async attach(sessionId: string, tabId: number, cdp: Cdp, signal: AbortSignal): Promise<void> {
     const tabs = this.attached.get(sessionId) ?? new Set<number>()
     if (tabs.has(tabId)) return
-    await this.deps.ext.request('cdp.attach', { group: this.group(sessionId), tabId }, signal)
+    await this.deps.link.request('cdp.attach', { group: this.group(sessionId), tabId }, signal)
     tabs.add(tabId)
     this.attached.set(sessionId, tabs)
     for (const method of ENABLES) await cdp.send(method)

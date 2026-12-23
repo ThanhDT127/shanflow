@@ -6,6 +6,7 @@ import type { SignInTarget } from '../../store/slices/sign-in'
 import { ENGINE_NAME, isExternalEngine } from '@shared/engines'
 import { useStore } from '../../store'
 import { readyEngines, tileEngines } from '../../store/engine-ready'
+import { claudeKeyRefused, claudeKeySaved, claudePlanUsage } from '../../store/sign-in-state'
 import { ENGINE_MARK } from '../icons'
 import { engineStateWord } from '../engines/engine-words'
 import { planShort } from '../engines/pay-line'
@@ -22,6 +23,7 @@ interface Profile {
   plan?: string | undefined
   out?: string | undefined
   warn: boolean
+  keyed?: boolean
 }
 
 function externalProfile(engine: ExternalEngine, auth: EngineAuth | undefined): Profile {
@@ -40,9 +42,13 @@ function useProfiles(): Profile[] {
   const claude = useStore((s) => s.account.claude)
   const auths = useStore((s) => s.engineAuth)
   const engines = useStore(useShallow(tileEngines))
-  return engines.map((e) =>
-    isExternalEngine(e) ? externalProfile(e, auths[e]) : { engine: e, email: claude?.email, plan: claudePlanShort(claude), warn: false }
-  )
+  const onKey = useStore(claudeKeySaved)
+  const refused = useStore(claudeKeyRefused)
+  const t = useT()
+  const claudeLogin = onKey
+    ? { plan: t('settings.account.apiKey'), keyed: true, out: refused ? t('settings.key.turnedDown') : undefined }
+    : { email: claude?.email, plan: claudePlanShort(claude) }
+  return engines.map((e) => (isExternalEngine(e) ? externalProfile(e, auths[e]) : { engine: e, ...claudeLogin, warn: refused }))
 }
 
 const pfClass = (p: Profile): string => `pf-c${p.out ? ' pf-out' : ''}${p.warn ? ' warn' : ''}`
@@ -62,7 +68,7 @@ function Face({ p }: { p: Profile }) {
 }
 
 function useLineMeta(engine: AgentEngine): string | undefined {
-  const plan = useStore((s) => s.planUsage)
+  const plan = useStore(claudePlanUsage)
   const limits = useStore((s) => (isExternalEngine(engine) ? s.engineLimits[engine] : undefined))
   const now = Date.now()
   const row = (engine === 'claude' ? (plan ? planRows(plan, now) : []) : limitRows(limits, now))[0]
@@ -79,6 +85,7 @@ interface PopProps {
 function ProfilePop({ p, at, inside, onClose }: PopProps) {
   const openSettings = useStore((s) => s.openSettings)
   const openSignIn = useStore((s) => s.openSignIn)
+  const openKeyForm = useStore((s) => s.openKeyForm)
   const usage = useLineMeta(p.engine)
   const signedIn = useStore((s) => readyEngines(s).includes(p.engine)) || (!p.out && !!p.email)
   const name = ENGINE_NAME[p.engine]
@@ -103,14 +110,15 @@ function ProfilePop({ p, at, inside, onClose }: PopProps) {
           )}
         </span>
       </div>
-      {p.warn && isExternalEngine(p.engine) && (
+      {p.warn && (
         <button
           onClick={() => {
             onClose()
-            openSignIn('sidebar', { engine: p.engine as ExternalEngine })
+            if (isExternalEngine(p.engine)) openSignIn('sidebar', { engine: p.engine })
+            else openKeyForm('sidebar')
           }}
         >
-          {t('chrome.profile.signIn')}
+          {t(isExternalEngine(p.engine) ? 'chrome.profile.signIn' : 'chrome.engine.useAnotherKey')}
         </button>
       )}
       <div className="rail-div" />
@@ -138,7 +146,7 @@ function ProfilePop({ p, at, inside, onClose }: PopProps) {
       {signedIn && (
         <>
           <div className="rail-div" />
-          <button onClick={() => signOut(true)}>{t('chrome.profile.switchAccount')}</button>
+          {!p.keyed && <button onClick={() => signOut(true)}>{t('chrome.profile.switchAccount')}</button>}
           <button onClick={() => signOut()}>{t('chrome.profile.signOut')}</button>
         </>
       )}

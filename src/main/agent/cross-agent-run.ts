@@ -6,6 +6,7 @@ import { parseSubAgentRuns } from '../history/subagent-transcripts'
 import { logger } from '../platform/logger'
 import { resultErrorText, resultIndicatesFailure } from './messages'
 import { loginShellEnvReady, makeClaudeSpawn, resolveClaudeBinary, sdkSpawnEnv } from './env'
+import { proxyFlagEnv } from './proxy-route'
 import { ActionTracker, type ToolResultBlock, type ToolUseBlock } from './turn/actions'
 import { SDK_EFFORT } from './turn/options'
 
@@ -122,6 +123,7 @@ export async function runClaudeCrossAgent(spec: CrossAgentSpec, sink: CrossAgent
   try {
     await loginShellEnvReady()
     if (spec.signal.aborted) return run.outcome(true)
+    const env = sdkSpawnEnv(spec.spawnEnv, 'main')
     handle = query({
       prompt: spec.prompt,
       options: {
@@ -137,13 +139,14 @@ export async function runClaudeCrossAgent(spec: CrossAgentSpec, sink: CrossAgent
         canUseTool: async () => ({ behavior: 'deny', message: spec.writes ? 'Background agents cannot ask for approval.' : READ_ONLY_REFUSAL }),
         hooks: { PreToolUse: [{ hooks: [spec.writes ? insideFolder(spec.cwd) : onlyReads] }] },
         ...(spec.writes && { sandbox: { enabled: true, excludedCommands: [], failIfUnavailable: true, allowUnsandboxedCommands: false, autoAllowBashIfSandboxed: true, filesystem: { allowWrite: spec.gitRoots ?? [] } } }),
+        settings: proxyFlagEnv(spec.spawnEnv, env),
         settingsDelivery: 'argv',
         thinking: { type: 'adaptive', display: 'summarized' },
         effort: SDK_EFFORT[spec.effort],
         abortController: abort,
         pathToClaudeCodeExecutable: resolveClaudeBinary(),
         spawnClaudeCodeProcess: makeClaudeSpawn((chunk) => (stderr = (stderr + chunk).slice(-2000))),
-        env: sdkSpawnEnv({}, 'main')
+        env
       }
     })
     for await (const m of handle) run.route(m)

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ActionCard, ActionKind } from '@shared/protocol'
 import type { MessageKey } from '@shared/i18n'
-import { AGY_PLAN_HANDBACK_TOOL, AGY_PLAN_HANDOFF_TOOL, classify } from '@shared/tool-kind'
+import { AGY_PLAN_HANDBACK_TOOL, AGY_PLAN_HANDOFF_TOOL, chromeToolName, classify } from '@shared/tool-kind'
 import type { ThreadItem } from '../../store/types'
 import { leafName } from './uniqueSuffix'
 import { getT } from '../../i18n'
@@ -104,12 +104,12 @@ const NAME_VERBS: Record<string, VerbKeys> = {
   Plan: pair('chrome.verb.proposing', 'chrome.verb.proposed')
 }
 
-const TOOL_NAMED = new Set(['Browser', 'Chrome', 'Edge', 'Brave'])
 const YOUR_BROWSER = 'Your browser'
+const toolNamed = (card: ActionCard): boolean => card.name === 'Browser' || (card.name !== YOUR_BROWSER && chromeToolName(card.tool) !== undefined)
 
 export function verbsForCard(card: ActionCard): { doing: string; done: string } {
   const byTool = card.tool ? TOOL_VERBS[card.tool] : undefined
-  if (!byTool && TOOL_NAMED.has(card.name)) return { doing: card.name, done: card.name }
+  if (!byTool && toolNamed(card)) return { doing: card.name, done: card.name }
   if (!byTool && card.name === YOUR_BROWSER) {
     const name = getT()('chrome.row.yourBrowser')
     return { doing: name, done: name }

@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect } from 'react'
 import { useStore } from '../../store'
+import { claudePlanUsage } from '../../store/sign-in-state'
 import type { PlanUsage } from '@shared/protocol'
 
 export function usePlanUsage(open: boolean): PlanUsage | undefined {
-  const plan = useStore((s) => s.planUsage)
+  const plan = useStore(claudePlanUsage)
   const setPlanUsage = useStore((s) => s.setPlanUsage)
   const refreshPlanUsage = useStore((s) => s.refreshPlanUsage)
 

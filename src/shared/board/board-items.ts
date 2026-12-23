@@ -1,12 +1,25 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { BoardCommand, BoardItem, BoardRefusal } from '@shared/protocol'
-import { BOARD_LIMITS, boardOutputsOverLimit, boardTextOverLimit } from './board-limits'
-import { boardActorName, boardStageName, boardStageRecord, boardStagesForItem, sameBoardActor } from './board-read'
+import { BOARD_LIMITS, boardOutputsRefusal, boardTextOverLimit } from './board-limits'
+import { boardItemOutputs, removedBoardOutput, withoutBoardOutputs } from './board-outputs'
+import {
+  boardActorName,
+  boardEditKind,
+  boardStageById,
+  boardStageName,
+  boardStageRecord,
+  boardStagesForItem,
+  boardTopicById,
+  sameBoardActor,
+  type BoardEditKind
+} from './board-read'
 import { boardRefusal } from './board-refusals'
 import {
+  BOARD_UNBLOCKED,
   addOutputsToStage,
   historyLine,
   itemApplied,
+  itemAppliedUnlinked,
   refuseBoard,
   withAnyItem,
   withOpenItem,
@@ -16,7 +29,16 @@ import {
 
 type Command<K extends BoardCommand['op']> = Extract<BoardCommand, { op: K }>
 
+const EDIT_ACTIONS: Record<BoardEditKind, string> = {
+  title: 'Changed the title',
+  description: 'Changed the description',
+  both: 'Changed the title and description',
+  added: 'Added a description'
+}
+
 const STATUS_WORDS = { todo: 'To do', in_progress: 'In progress', blocked: 'Blocked' } as const
+
+export const boardStatusAction = (status: keyof typeof STATUS_WORDS): string => `Status: ${STATUS_WORDS[status]}`
 
 export function boardReasonRefusal(reason: string | undefined, label: string): BoardRefusal | undefined {
   if (!reason?.trim()) return boardRefusal('needs_reason')
@@ -32,14 +54,17 @@ export function createBoardItem(step: BoardStep, command: Command<'create'>): Bo
   if (over) return { refused: over }
   const type = command.typeId === undefined ? board.types[0] : board.types.find((t) => t.id === command.typeId)
   if (!type) return refuseBoard('no_such_type')
+  if (command.topicId !== undefined && !boardTopicById(board, command.topicId)) return refuseBoard('no_such_topic')
   const draft: BoardItem = {
     id: context.newId,
     number: board.nextNumber,
     title,
     description,
     typeId: type.id,
+    topicId: command.topicId,
     stageId: '',
     status: 'todo',
+    statusAt: context.at,
     createdBy: actor,
     createdAt: context.at,
     updatedAt: context.at,
@@ -55,14 +80,24 @@ export function createBoardItem(step: BoardStep, command: Command<'create'>): Bo
 
 export function editBoardItem(step: BoardStep, command: Command<'edit'>): BoardRuling {
   return withAnyItem(step, command.itemNumber, (item) => {
+    const refused = step.actor.kind === 'session' ? sessionEditRefusal(step, item) : undefined
+    if (refused) return refused
     const title = command.title?.trim() ?? item.title
     const description = command.description?.trim() ?? item.description
     if (!title) return refuseBoard('needs_title')
     const over = titleOrDescriptionOverLimit(title, description)
     if (over) return { refused: over }
-    return itemApplied(step, { ...item, title, description }, [historyLine(step, item, 'Edited')])
+    const was = {
+      ...(title === item.title ? {} : { title: item.title }),
+      ...(description === item.description ? {} : { description: item.description })
+    }
+    const lines = Object.keys(was).length > 0 ? [{ ...historyLine(step, item, EDIT_ACTIONS[boardEditKind(was)]), was }] : []
+    return itemAppliedUnlinked(step, { ...item, title, description }, lines)
   })
 }
+
+const sessionEditRefusal = (step: BoardStep, item: BoardItem): BoardRuling | undefined =>
+  item.closed ? refuseBoard('closed', 'It stays as a record.') : heldByOther(step, item)
 
 export function reorderBoardItem(step: BoardStep, command: Command<'reorder'>): BoardRuling {
   return withOpenItem(step, command.itemNumber, (item) => {
@@ -76,9 +111,7 @@ export function reorderBoardItem(step: BoardStep, command: Command<'reorder'>): 
 
 export function takeBoardItem(step: BoardStep, command: Command<'take'>): BoardRuling {
   return withOpenItem(step, command.itemNumber, (item) => {
-    if (item.holder && !sameBoardActor(item.holder, step.actor))
-      return refuseBoard('held_by_other', `It is held by ${boardActorName(item.holder)}.`)
-    return itemApplied(step, { ...item, holder: step.actor }, [historyLine(step, item, 'Took it')])
+    return heldByOther(step, item) ?? itemApplied(step, { ...item, holder: step.actor }, [historyLine(step, item, 'Took it')])
   })
 }
 
@@ -92,9 +125,19 @@ export function giveUpBoardItem(step: BoardStep, command: Command<'give_up'>): B
 export function assignBoardItem(step: BoardStep, command: Command<'assign'>): BoardRuling {
   return withOpenItem(step, command.itemNumber, (item) => {
     const holder = command.holder ?? undefined
+    if (step.actor.kind === 'session') {
+      if (holder?.kind !== 'session') return refuseBoard('user_only')
+      const refused = heldByOther(step, item)
+      if (refused) return refused
+    }
     const action = holder ? `Assigned to ${holder.kind === 'user' ? 'You' : holder.name}` : 'Unassigned'
-    return itemApplied(step, { ...item, holder }, [historyLine(step, item, action)])
+    return itemAppliedUnlinked(step, { ...item, holder }, [historyLine(step, item, action)])
   })
+}
+
+export function heldByOther(step: BoardStep, { holder }: BoardItem): BoardRuling | undefined {
+  if (!holder || sameBoardActor(holder, step.actor)) return undefined
+  return refuseBoard('held_by_other', `It is held by ${boardActorName(holder)}.`)
 }
 
 export function setBoardItemStatus(step: BoardStep, command: Command<'set_status'>): BoardRuling {
@@ -103,19 +146,43 @@ export function setBoardItemStatus(step: BoardStep, command: Command<'set_status
     const blocked = command.status === 'blocked'
     const over = blocked ? boardReasonRefusal(command.reason, 'The reason') : undefined
     if (over) return { refused: over }
-    const reason = blocked ? command.reason?.trim() : undefined
-    const line = historyLine(step, item, `Status: ${STATUS_WORDS[command.status]}`, reason)
-    return itemApplied(step, { ...item, status: command.status, blockedReason: reason }, [line])
+    const block = blocked ? { blockedReason: command.reason?.trim(), blockedBy: step.actor } : BOARD_UNBLOCKED
+    const line = historyLine(step, item, boardStatusAction(command.status), block.blockedReason)
+    return itemApplied(step, { ...item, status: command.status, ...block }, [line])
   })
 }
 
 export function noteOnBoardItem(step: BoardStep, command: Command<'note'>): BoardRuling {
-  return withOpenItem(step, command.itemNumber, (item) => {
+  return withAnyItem(step, command.itemNumber, (item) => {
+    const { outputs, stageId = item.stageId } = command
+    if (item.closed?.kind === 'cancelled') return refuseBoard('closed')
+    if (item.closed && !command.stageId) return refuseBoard('closed', 'To add to it, name a stage it finished.')
+    if (outputs.length === 0) return refuseBoard('needs_output')
+    if (!boardStageById(step.board, stageId)) return refuseBoard('no_such_stage')
+    const record = boardStageRecord(item, stageId)
+    if ((item.closed || stageId !== item.stageId) && !record.finishedBy) return refuseBoard('stage_not_finished')
+    const refused = boardOutputsRefusal(record.outputs.length, outputs)
+    if (refused) return { refused }
+    const line = historyLine(step, item, `Noted on ${boardStageName(step.board, stageId)}`)
+    return itemApplied(step, addOutputsToStage(step, item, stageId, outputs), [line])
+  })
+}
+
+export function removeBoardOutputs(step: BoardStep, command: Command<'remove_output'>): BoardRuling {
+  const { actor, board } = step
+  return withAnyItem(step, command.itemNumber, (item) => {
     if (command.outputs.length === 0) return refuseBoard('needs_output')
-    const over = boardOutputsOverLimit(boardStageRecord(item, item.stageId).outputs.length, command.outputs)
-    if (over) return { refused: over }
-    const line = historyLine(step, item, `Noted on ${boardStageName(step.board, item.stageId)}`)
-    return itemApplied(step, addOutputsToStage(item, command.outputs), [line])
+    const unknown = command.outputs.find((n) => !boardItemOutputs(item).some((output) => output.n === n))
+    if (unknown !== undefined) return refuseBoard('no_such_output', `#${item.number} has no output ${unknown}.`)
+    const removed = Object.entries(item.stages).flatMap(([stageId, { outputs }]) =>
+      outputs.filter((output) => command.outputs.includes(output.n)).map((output) => ({ stageId, output }))
+    )
+    if (actor.kind === 'session' && removed.some(({ output }) => output.by !== actor.sessionId)) return refuseBoard('not_yours')
+    const lines = removed.map(({ stageId, output }) => {
+      const { name, detail } = removedBoardOutput(output)
+      return historyLine(step, item, `Removed ${name} from ${boardStageName(board, stageId)}`, detail)
+    })
+    return itemApplied(step, withoutBoardOutputs(item, removed.map(({ output }) => output)), lines)
   })
 }
 
@@ -132,7 +199,8 @@ export function cancelBoardItem(step: BoardStep, command: Command<'cancel'>): Bo
 export function reopenBoardItem(step: BoardStep, command: Command<'reopen'>): BoardRuling {
   return withAnyItem(step, command.itemNumber, (item) => {
     if (!item.closed) return refuseBoard('not_closed')
-    return itemApplied(step, { ...item, closed: undefined, status: 'in_progress' }, [historyLine(step, item, 'Reopened')])
+    const reopened = { ...item, ...BOARD_UNBLOCKED, closed: undefined, status: 'in_progress' as const }
+    return itemApplied(step, reopened, [historyLine(step, item, 'Reopened')])
   })
 }
 

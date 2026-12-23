@@ -4,6 +4,7 @@ import type { AsideLookup, AsideQuestion, PromptImage } from '@shared/protocol'
 import { logger } from '../platform/logger'
 import { lookupsOf } from './aside-lookups'
 import { closeEphemeral } from './cross-agent'
+import { errorCode } from './errors'
 import type { AsideAnswer, AsideStream, AsideUsage, CodexAsideSource } from '../ports'
 import { ASIDE_SIDE_BOUNDARY, asideSideQuestion, cleanAside } from '../prompts/aside'
 import type { ThreadAppTools } from './mcp/thread-app-tools'
@@ -69,7 +70,7 @@ export class CodexSideFork {
         tools.discard()
       }
     } catch (err) {
-      if (!signal.aborted) log.warn(`[${sessionId.slice(0, 8)}] side fork failed: ${errorText(err)}`)
+      if (!signal.aborted) log.warn(`[${sessionId.slice(0, 8)}] side fork failed (${errorCode(err)})`, errorText(err))
       return null
     }
   }

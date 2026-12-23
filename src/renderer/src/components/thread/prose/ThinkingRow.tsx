@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useStore, type ThreadItem } from '../../../store'
+import { useStore } from '../../../store'
 import { FoldChevron } from '../actions/FoldChevron'
 import { fmtDuration, fmtTokens } from '../../lib/format'
 import { Facts } from '../../lib/FactDot'
@@ -7,10 +7,9 @@ import { ThinkingEye, useThinkingPosture } from './ThinkingEye'
 import { useRibbonMotion, ribbonClass } from './thinking-motion'
 import { useDeparture } from '../hooks/useThinkingDeparture'
 import { getT, useT } from '../../../i18n'
+import type { ThinkingLine } from '../units'
 
-type ThinkingItem = Extract<ThreadItem, { role: 'thinking' }>
-
-function ribbonLabel(item: ThinkingItem): { verb: string; dur?: string; meta?: string } {
+function ribbonLabel(item: ThinkingLine): { verb: string; dur?: string; meta?: string } {
   const t = getT()
   const parts: string[] = []
   if (item.tokens) parts.push(t('thread.thinking.tokens', { count: item.tokens, tokens: fmtTokens(item.tokens) }))
@@ -44,7 +43,7 @@ function ThinkingSentence({
   )
 }
 
-export function ThinkingRow({ item }: { item: ThinkingItem }) {
+export function ThinkingRow({ item }: { item: ThinkingLine }) {
   const t = useT()
   const posture = useThinkingPosture()
   const claim = useStore((s) => s.thinkingClaims[item.id])
@@ -55,12 +54,13 @@ export function ThinkingRow({ item }: { item: ThinkingItem }) {
 
   const expandable = item.text.length > 0
   const open = expandable && (m.departing && m.byHand ? true : (claim ?? posture === 'expanded'))
+  const toggle = (): void => [item.id, ...(item.also ?? [])].forEach((id) => setThinkingClaim(id, !open))
   const label = ribbonLabel(m.showLive ? { ...item, streaming: true } : item)
   return (
     <div ref={m.rowRef} className={ribbonClass(m, open, expandable)}>
       <div
         className={`act-h${expandable ? ' expandable' : ''}`}
-        onClick={expandable ? () => setThinkingClaim(item.id, !open) : undefined}
+        onClick={expandable ? toggle : undefined}
       >
         <ThinkingSentence label={label} alive={m.alive} />
         <ThinkingEye />
@@ -75,7 +75,7 @@ export function ThinkingRow({ item }: { item: ThinkingItem }) {
             label={t(open ? 'thread.thinking.hide' : 'thread.thinking.show')}
             chevClass="act-chev"
             className="think-chev"
-            onToggle={() => setThinkingClaim(item.id, !open)}
+            onToggle={toggle}
           />
         )}
       </div>

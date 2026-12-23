@@ -38,8 +38,9 @@ export function mrCreateArgs(draft: PrDraft): string[] {
   return [...args, '--yes']
 }
 
-export async function createMr(cwd: string, draft: PrDraft): Promise<void> {
-  await glab(mrCreateArgs(draft), cwd)
+export async function createMr(cwd: string, draft: PrDraft): Promise<string> {
+  const { stdout, stderr } = await glab(mrCreateArgs(draft), cwd)
+  return `${stdout}\n${stderr}`
 }
 
 interface GlabMember {

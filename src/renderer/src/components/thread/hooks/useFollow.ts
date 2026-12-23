@@ -11,6 +11,7 @@ const FOLLOW_REARM = 8
 const PIN_DEADBAND = 4
 
 const gapToBottom = (el: HTMLElement): number => el.scrollHeight - el.scrollTop - el.clientHeight
+const fits = (el: HTMLElement): boolean => el.scrollHeight <= el.clientHeight
 
 const scrollsUp = (e: KeyboardEvent): boolean =>
   e.key === 'ArrowUp' || e.key === 'PageUp' || e.key === 'Home' || (e.key === ' ' && e.shiftKey)
@@ -52,6 +53,14 @@ function listenForBreaks(el: HTMLElement, release: (reason: string) => void): ()
   }
 }
 
+function everyFrame(run: () => void): () => void {
+  let frame = requestAnimationFrame(function next() {
+    run()
+    frame = requestAnimationFrame(next)
+  })
+  return () => cancelAnimationFrame(frame)
+}
+
 export interface Follow {
   following(): boolean
   release(reason: string): void
@@ -72,9 +81,14 @@ export function useFollow(
   const floor = useRef(0)
   const [shrank] = useState(shrinkMark)
 
+  const hold = (following: boolean, event: string, why: Record<string, unknown>): void => {
+    log(event, why)
+    on.current = following
+    scrollRef.current!.toggleAttribute('data-parked', !following)
+    if (following) setAtBottom(true)
+  }
   const release = (reason: string): void => {
-    if (on.current) log('break', { reason })
-    on.current = false
+    if (on.current && (reason === 'expand' || !fits(scrollRef.current!))) hold(false, 'break', { reason })
   }
   const toBottom = (el: HTMLElement): void => {
     el.scrollTop = el.scrollHeight
@@ -82,16 +96,10 @@ export function useFollow(
     shrank(el)
   }
   const engage = (reason: string): void => {
-    log('engage', { reason })
-    on.current = true
-    setAtBottom(true)
+    hold(true, 'engage', { reason })
     toBottom(scrollRef.current!)
   }
-  const rearm = (gap: number, by: string): void => {
-    log('rearm', { gap, by })
-    on.current = true
-    setAtBottom(true)
-  }
+  const rearm = (gap: number, by: string): void => hold(true, 'rearm', { gap, by })
   const follow: Follow = {
     following: () => on.current,
     release,
@@ -118,18 +126,16 @@ export function useFollow(
   useEffect(() => {
     glued.current = !live
     if (!live) return
-    let frame = requestAnimationFrame(function pin() {
+    return everyFrame(() => {
       if (on.current && gapToBottom(scrollRef.current!) > PIN_DEADBAND) toBottom(scrollRef.current!)
-      frame = requestAnimationFrame(pin)
     })
-    return () => cancelAnimationFrame(frame)
   }, [live])
 
   useEffect(() => {
     const el = scrollRef.current!
     const ro = new ResizeObserver(() => {
       const gap = gapToBottom(el)
-      if (shrank(el) && gap <= FOLLOW_REARM && !on.current) rearm(gap, 'shrink')
+      if (((shrank(el) && gap <= FOLLOW_REARM) || fits(el)) && !on.current) rearm(gap, 'shrink')
       else if (!on.current) return setAtBottom(gap < FOLLOW_BREAK)
       seen.current = Math.min(seen.current, el.scrollTop)
       if (glued.current || gap > PIN_DEADBAND) toBottom(el)

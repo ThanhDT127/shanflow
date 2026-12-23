@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { PhonePairing } from '@shared/protocol'
-import { equalBytes, fromBase64Url, type ErrCode } from './wire'
+import type { PhoneIdentity } from './identity'
+import { equalBytes, fromBase64Url, pairUrl, toBase64Url, type ErrCode, type PairingOffer } from './wire'
 import { randomBytes } from './wire/relay-auth'
 
 export const PAIR_WINDOW_MS = 10 * 60_000
@@ -39,9 +40,16 @@ export class PairingWindow {
     return claim
   }
 
+  public isOpen(): boolean {
+    return !!this.open && !this.overdue()
+  }
+
+  public overdue(): boolean {
+    return !!this.open && this.now() > this.open.expiresAt
+  }
+
   public accepting(): boolean {
-    this.lapse()
-    return !!this.open && this.open.claim === null
+    return this.isOpen() && !this.pendingClaim()
   }
 
   public pendingClaim(): PairClaim | null {
@@ -53,9 +61,9 @@ export class PairingWindow {
   }
 
   public check(code: unknown): PairCheck {
-    this.lapse()
+    if (this.view()?.state === 'expired') return { ok: false, code: 'code-expired' }
     const w = this.open
-    if (!w) return { ok: false, code: this.ended?.state === 'expired' ? 'code-expired' : 'pair-closed' }
+    if (!w) return { ok: false, code: 'pair-closed' }
     if (w.claim !== null) return { ok: false, code: 'code-used' }
     return equalBytes(decode(code), w.code) ? { ok: true } : { ok: false, code: 'code-wrong' }
   }
@@ -66,7 +74,7 @@ export class PairingWindow {
   }
 
   public view(): { state: 'open'; expiresAt: number } | PhonePairing | null {
-    this.lapse()
+    if (this.overdue()) return { state: 'expired' }
     const claim = this.open?.claim
     if (claim) return { state: 'pending', name: claim.name, verify: claim.verify, expiresAt: this.open!.expiresAt }
     if (this.open) return { state: 'open', expiresAt: this.open.expiresAt }
@@ -74,12 +82,27 @@ export class PairingWindow {
   }
 
   public lapse(): PairClaim | null {
-    if (!this.open || this.now() <= this.open.expiresAt) return null
-    const claim = this.open.claim
+    if (!this.overdue()) return null
+    const claim = this.pendingClaim()
     this.open = null
     this.ended = { state: 'expired' }
     return claim
   }
+}
+
+export function pairingLink(
+  appOrigin: string,
+  id: PhoneIdentity,
+  open: { code: Uint8Array; expiresAt: number },
+  host: Pick<PairingOffer, 'relay' | 'name' | 'lang'>
+): string {
+  return pairUrl(appOrigin, {
+    ...host,
+    room: id.room,
+    dk: toBase64Url(id.x.publicKey),
+    code: toBase64Url(open.code),
+    exp: Math.floor(open.expiresAt / 1000)
+  })
 }
 
 function decode(code: unknown): Uint8Array {

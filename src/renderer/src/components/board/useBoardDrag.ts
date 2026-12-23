@@ -1,15 +1,17 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useState } from 'react'
 import type { Board, BoardItem } from '@shared/protocol'
-import { boardItemByNumber } from '@shared/board/board-read'
+import { boardItemByNumber, boardTopicById } from '@shared/board/board-read'
 import { dropBoardCard } from './board-act'
 import { useBoardHost } from './board-host'
 import type { BoardShape } from './board-cards'
+import { boardRowDrop, samePlace, type BoardPlace, type BoardRowDrop } from './board-moves'
 
 const BOARD_MIME = 'application/x-shanflow-board-item'
+const NO_PICTURE = document.createElement('img')
+NO_PICTURE.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
 
-export interface BoardDragOver {
-  readonly stageId: string
+export interface BoardDragOver extends BoardPlace {
   readonly index: number
 }
 
@@ -22,9 +24,9 @@ export interface BoardZone {
 export interface BoardDrag {
   dragging: number | null
   over: BoardDragOver | null
+  drop: BoardRowDrop | null
   start: (e: React.DragEvent, item: BoardItem) => void
-  end: () => void
-  zone: (stageId: string, items: BoardItem[], first: number) => BoardZone
+  zone: (place: BoardPlace, items: BoardItem[], first: number) => BoardZone
 }
 
 function indexAt(e: React.DragEvent<HTMLElement>, first: number): number {
@@ -35,11 +37,13 @@ function indexAt(e: React.DragEvent<HTMLElement>, first: number): number {
   }).length
 }
 
-export function useBoardDrag(board: Board, shape: BoardShape): BoardDrag {
+export function useBoardDrag(board: Board, shape: BoardShape, inRows: boolean): BoardDrag {
   const host = useBoardHost()
   const [dragging, setDragging] = useState<number | null>(null)
-  const [over, setOver] = useState<BoardDragOver | null>(null)
-  const item = dragging === null ? undefined : boardItemByNumber(board, dragging)
+  const [pointed, setOver] = useState<BoardDragOver | null>(null)
+  const picked = dragging === null ? undefined : boardItemByNumber(board, dragging)
+  const item = picked?.closed ? undefined : picked
+  const over = item && pointed && (!pointed.topicId || boardTopicById(board, pointed.topicId)) ? pointed : null
   const end = (): void => {
     setDragging(null)
     setOver(null)
@@ -47,28 +51,30 @@ export function useBoardDrag(board: Board, shape: BoardShape): BoardDrag {
   const takes = (stageId: string): boolean => !!item && (shape === 'columns' || item.stageId === stageId)
 
   return {
-    dragging,
+    dragging: item?.number ?? null,
     over,
+    drop: inRows && item && over ? boardRowDrop(board, item, over) : null,
     start: (e, it) => {
       e.dataTransfer.setData(BOARD_MIME, `#${it.number}`)
       e.dataTransfer.effectAllowed = 'move'
+      if (inRows) e.dataTransfer.setDragImage(NO_PICTURE, 0, 0)
+      e.currentTarget.addEventListener('dragend', end, { once: true })
       setDragging(it.number)
     },
-    end,
-    zone: (stageId, items, first) => ({
+    zone: (place, items, first) => ({
       onDragOver: (e) => {
-        if (!takes(stageId)) return
+        if (!takes(place.stageId)) return
         e.preventDefault()
         const index = indexAt(e, first)
-        if (over?.stageId !== stageId || over.index !== index) setOver({ stageId, index })
+        if (!samePlace(over, place) || over?.index !== index) setOver({ ...place, index })
       },
       onDragLeave: (e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null) && over?.stageId === stageId) setOver(null)
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null) && samePlace(over, place)) setOver(null)
       },
       onDrop: (e) => {
-        if (!item || !takes(stageId)) return
+        if (!item || !takes(place.stageId)) return
         e.preventDefault()
-        dropBoardCard(host.store.getState(), board, item, { stageId, items, index: indexAt(e, first), at: { x: e.clientX, y: e.clientY } })
+        dropBoardCard(host.store.getState(), board, item, { ...place, items, index: indexAt(e, first), at: { x: e.clientX, y: e.clientY } })
         end()
       }
     })

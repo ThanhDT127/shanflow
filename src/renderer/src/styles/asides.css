@@ -181,6 +181,20 @@
   gap: var(--sp-3);
 }
 
+.aside-jump {
+  position: relative;
+  flex: none;
+}
+.aside-jump > .jump-seat {
+  position: absolute;
+  inset: auto 0 8px;
+  z-index: 1;
+  width: auto;
+  margin: 0;
+  display: flex;
+  justify-content: center;
+}
+
 .a-head {
   flex: none;
   display: flex;

@@ -19,6 +19,7 @@ interface Facts {
   turn?: AgentEvent
   tokens?: AgentEvent
   queue?: AgentEvent
+  steers: Map<string, AgentEvent | null>
   decided: DecidedCard[]
   sent: { clientMsgId: string; at: number }[]
 }
@@ -45,6 +46,7 @@ export class SessionLedger {
     switch (e.type) {
       case 'status':
         this.facts(e.sessionId).statusEvent = e
+        if (SETTLED.has(e.status) || e.atRest) this.facts(e.sessionId).steers.clear()
         return this.status(e.sessionId, e.status)
       case 'turn.started':
         return this.turnStarted(e)
@@ -57,7 +59,14 @@ export class SessionLedger {
       case 'gate.cancelled':
         return this.close(e.requestId)
       case 'prompt.sent':
-        return this.sent(e.sessionId, e.clientMsgId)
+        this.sent(e.sessionId, e.clientMsgId)
+        return this.steerSent(e)
+      case 'queue.injected':
+      case 'message.injected':
+        return this.steerInjected(e)
+      case 'steer.folded':
+      case 'steer.returned':
+        return void this.facts(e.sessionId).steers.set(e.clientMsgId, null)
       default:
         return
     }
@@ -77,6 +86,7 @@ export class SessionLedger {
     if (f?.tokens) out.push(f.tokens)
     for (const c of this.cards.values()) if (c.open && c.sessionId === sessionId) out.push(c.event)
     if (f?.queue) out.push(f.queue)
+    for (const steer of f?.steers.values() ?? []) if (steer) out.push(steer)
     return out
   }
 
@@ -108,7 +118,7 @@ export class SessionLedger {
 
   private facts(sessionId: string): Facts {
     let f = this.sessions.get(sessionId)
-    if (!f) this.sessions.set(sessionId, (f = { decided: [], sent: [] }))
+    if (!f) this.sessions.set(sessionId, (f = { steers: new Map(), decided: [], sent: [] }))
     return f
   }
 
@@ -135,6 +145,19 @@ export class SessionLedger {
     const f = this.facts(e.sessionId)
     if (e.items.length || e.paused || e.held) f.queue = e
     else delete f.queue
+  }
+
+  private steerInjected(e: Extract<AgentEvent, { type: 'queue.injected' | 'message.injected' }>): void {
+    if (!e.steer || !e.clientMsgId) return
+    const { steers } = this.facts(e.sessionId)
+    steers.delete(e.clientMsgId)
+    steers.set(e.clientMsgId, e)
+  }
+
+  private steerSent(e: Extract<AgentEvent, { type: 'prompt.sent' }>): void {
+    const { steers, status } = this.facts(e.sessionId)
+    if (e.receipt !== 'steered' || steers.has(e.clientMsgId) || (status && SETTLED.has(status))) return
+    steers.set(e.clientMsgId, e)
   }
 
   private keepCard(e: AgentEvent, card: { sessionId: string; requestId: string; kind: CardKind }): void {

@@ -43,7 +43,7 @@ export interface McpHost {
 
 type McpCoordinatorPorts = Pick<
   Ports,
-  'projectConfig' | 'agent' | 'projectStore' | 'settings' | 'urlOpener' | 'sessionStore' | 'mcpRosters' | 'mcpConfigs' | 'usage'
+  'projectConfig' | 'agent' | 'projectStore' | 'settings' | 'urlOpener' | 'sessionStore' | 'mcpRosters' | 'mcpConfigs' | 'usage' | 'providers'
 >
 
 export class McpCoordinator {

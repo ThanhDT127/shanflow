@@ -16,7 +16,6 @@ export interface QuitAskHooks {
 export interface GrowthAskWiring {
   asks: GrowthAsks
   usage: UsageCounter
-  tap(e: AgentEvent): void
   quitHooks(hooks: QuitAskHooks): {
     quitting(via: 'user' | 'shutdown', busy: boolean): Promise<void> | undefined
     asksOnQuit(): boolean
@@ -38,10 +37,6 @@ export function wireGrowthAsks(
   return {
     asks,
     usage: countingTurnsSent(analytics, asks),
-    tap: (e) => {
-      const due = asks.tap(e)
-      if (due) emit({ type: 'star.ask', sessionId: due })
-    },
     quitHooks: (hooks) => ({
       quitting: (via, busy) => {
         const holds = [analytics.quit(via, busy), asks.pendingSend()].filter((p) => p !== undefined)

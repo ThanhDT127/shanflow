@@ -130,6 +130,11 @@ function McpBody({ request }: { request: PermissionRequest }) {
   )
 }
 
+function InsteadOf({ label }: { label: string }) {
+  const t = useT()
+  return label ? <div className="dc-note">{t('thread.approval.insteadOf', { name: label })}</div> : null
+}
+
 export function ApprovalBody({ request }: { request: PermissionRequest }) {
   switch (request.approvalKind) {
     case 'network':
@@ -145,6 +150,8 @@ export function ApprovalBody({ request }: { request: PermissionRequest }) {
     case 'browserUpload':
     case 'terminal':
       return <DetailBody request={request} />
+    case 'browserProfile':
+      return <InsteadOf label={request.detail} />
     case 'browserScript':
       return <ClampedWell text={request.detail} />
     default:
@@ -213,6 +220,7 @@ export function PermAside({ request }: { request: PermissionRequest }) {
   return (
     <>
       {delta && <Delta additions={delta.additions} deletions={delta.deletions} className="aside" />}
+      {request.browserProfile && <span className="aside">{request.browserProfile}</span>}
       {request.agentId && <span className="aside perm-subagent">{t('thread.subagent')}</span>}
     </>
   )

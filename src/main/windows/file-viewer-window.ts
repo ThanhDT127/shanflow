@@ -41,7 +41,7 @@ function createFileViewerWindow(): void {
   blockReloadAccelerators(fileViewerWindow.webContents)
   forwardAppChords(fileViewerWindow, 'viewer')
   quitOnCtrlQ(fileViewerWindow.webContents)
-  fileViewerWindow.on('ready-to-show', surfaceFileViewer)
+  fileViewerWindow.once('ready-to-show', surfaceFileViewer)
   fileViewerWindow.webContents.on('found-in-page', (_e, result) => {
     fileViewerWindow?.webContents.send(CHANNELS.findResult, {
       matches: result.matches,

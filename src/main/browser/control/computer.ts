@@ -6,6 +6,7 @@ import { currentViewport, screenshot, zoom } from '../cdp/capture'
 import { centreOf, frameHolds, regionToCss, toCss, type Frame } from '../cdp/frames'
 import { refPoint, scrollIntoView, type MouseButton } from '../cdp/input-driver'
 import { clipboardKey, modifierMask, parseKeys } from '../cdp/key-names'
+import { nativeControlAt } from '../cdp/native-control'
 import { browserError } from '../errors'
 import { outsideHost } from '../local-page'
 import type { PageOp } from './page-op'
@@ -42,6 +43,9 @@ async function click(op: PageOp, a: Click, how: { button: MouseButton; count: nu
   const modifiers = modifierMask(a.modifiers, op.platform)
   if (typeof modifiers === 'string') throw browserError.badInput(modifiers)
   const { point, label } = await pointOf(op, a.target)
+  const native = how.button === 'left' ? await nativeControlAt(op.cdp, point) : undefined
+  if (native === 'drop-down') throw browserError.dropDown(label, 'Nothing was clicked.')
+  if (native === 'file') throw browserError.fileField(label)
   await op.input.click(point, { button: how.button, count: how.count, modifiers })
   return { text: `${how.verb} ${label}.` }
 }
@@ -55,6 +59,7 @@ async function hover(op: PageOp, a: Click): Promise<ActResult> {
 async function drag(op: PageOp, a: Action<'left_click_drag'>): Promise<ActResult> {
   const from = await onScreenshot(op, a.from)
   const to = await onScreenshot(op, a.to)
+  if ((await nativeControlAt(op.cdp, from)) === 'drop-down') throw browserError.dropDown(at(a.from), 'Nothing was dragged.')
   await op.input.drag(from, to)
   return { text: `Dragged from ${at(a.from)} to ${at(a.to)}.` }
 }

@@ -62,11 +62,12 @@ function scrub(text: string, who: ScrubIdentity, errorWords: boolean): string {
 }
 
 const STACK_FRAMES = 8
+const QUOTED_STDERR = /(Claude Code process (?:exited|terminated)[^\n]*?)\. stderr: [\s\S]*/
 
 export function reportText(data: readonly unknown[]): string {
   const [first, ...rest] = data
   const head = first instanceof Error ? (first.stack ?? first.message) : String(first)
   const error = rest.find((a): a is Error => a instanceof Error)
   const stack = error ? `\n${(error.stack ?? error.message).split('\n').slice(0, STACK_FRAMES + 1).join('\n')}` : ''
-  return `${head}${stack}`
+  return `${head}${stack}`.replace(QUOTED_STDERR, '$1')
 }

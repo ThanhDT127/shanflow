@@ -1,33 +1,36 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-export type BoardItemGlyphKind = 'commit' | 'branch' | 'build' | 'tests' | 'chevron'
+export type BoardItemGlyphKind = 'commit' | 'branch' | 'build' | 'tests' | 'pull_request' | 'link'
 
 export function BoardItemGlyph({ kind }: { kind: BoardItemGlyphKind }): React.JSX.Element {
   const path = {
     commit: (
       <>
-        <circle cx="8" cy="8" r="2.4" />
-        <path d="M1.5 8h4.1M10.4 8h4.1" />
+        <circle cx="8" cy="8" r="2.6" />
+        <path d="M1.5 8h3.9M10.6 8h3.9" />
       </>
     ),
     branch: (
       <>
-        <circle cx="4.5" cy="3.5" r="1.5" />
-        <circle cx="4.5" cy="12.5" r="1.5" />
-        <circle cx="11.5" cy="5" r="1.5" />
-        <path d="M4.5 5v6M11.5 6.5c0 3-7 2.5-7 4.5" />
+        <circle cx="4.5" cy="3.8" r="1.7" />
+        <circle cx="4.5" cy="12.2" r="1.7" />
+        <circle cx="11.5" cy="5" r="1.7" />
+        <path d="M4.5 5.5v5M11.5 6.7c0 2.6-3.2 2.4-5.4 4" />
       </>
     ),
-    build: <path d="M8 1.8l5.6 3.1v6.2L8 14.2l-5.6-3.1V4.9zM2.4 4.9L8 8l5.6-3.1M8 8v6.2" />,
-    tests: (
+    build: <path d="M8 2l5.5 3v6L8 14l-5.5-3V5zM2.5 5L8 8l5.5-3M8 8v6" />,
+    tests: <path d="M6 2v4l-3.5 6.5a1 1 0 0 0 .9 1.5h9.2a1 1 0 0 0 .9-1.5L10 6V2M5 2h6" />,
+    pull_request: (
       <>
-        <rect x="2.5" y="2.5" width="11" height="11" rx="2" />
-        <path d="M5.3 8.2l1.9 1.9 3.6-3.8" />
+        <circle cx="4.5" cy="4" r="1.7" />
+        <circle cx="4.5" cy="12" r="1.7" />
+        <circle cx="11.5" cy="12" r="1.7" />
+        <path d="M4.5 5.7v4.6M11.5 10.3V7a3 3 0 0 0-3-3H7.2M8.7 2.4L7 4l1.7 1.6" />
       </>
     ),
-    chevron: <path d="M4.5 6.5L8 10l3.5-3.5" />
+    link: <path d="M7 9a2.6 2.6 0 0 0 3.7 0l2-2A2.6 2.6 0 0 0 9 3.3l-.8.8M9 7a2.6 2.6 0 0 0-3.7 0l-2 2A2.6 2.6 0 0 0 7 12.7l.8-.8" />
   }[kind]
   return (
-    <svg className={`bdi-g ${kind}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {path}
     </svg>
   )

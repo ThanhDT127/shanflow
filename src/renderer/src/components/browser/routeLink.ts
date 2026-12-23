@@ -14,6 +14,8 @@ export function isWebLink(href: string): boolean {
   return webUrl(href) !== null
 }
 
+export const webSite = (href: string): string | undefined => webUrl(href)?.hostname
+
 export function routesToBrowser(href: string): boolean {
   const u = webUrl(href)
   return !!u && (LOOPBACK_HOSTS.has(u.hostname) || u.hostname.endsWith('.localhost'))

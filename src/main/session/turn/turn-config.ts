@@ -1,20 +1,21 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ExternalEngine, OptionOverrides, Session, SessionOptions } from '@shared/protocol'
+import type { ExternalEngine, ModelId, OptionOverrides, Session, SessionOptions } from '@shared/protocol'
 import { ownRoot, sessionRoot } from '@shared/protocol'
 import { appOptionLayer, resolveSessionOptions } from '@shared/options'
 import { sessionEngine } from '@shared/engines'
 import { parseProviderModel } from '@shared/providers'
 import { usesChrome } from '@shared/browser-levels'
 import { deniedMcpTools, quarantinedMcpTools, resolveActiveMcp } from '@shared/mcp'
-import type { McpApproval, Ports, ResolvedTurnConfig, TurnConfig } from '../../ports'
+import type { HelperRun, McpApproval, Ports, ResolvedTurnConfig, TurnConfig } from '../../ports'
 import { spawnRejectedMcpjson } from '../../mcp/mcpjson-spawn-gate'
+import { claudeProvider } from '../claude-login'
 
 export function resolveEnableWorkflows(dynamicWorkflows: 'on' | 'off' | undefined): boolean | undefined {
   return dynamicWorkflows === 'on' ? true : dynamicWorkflows === 'off' ? false : undefined
 }
 
 type TurnConfigResolverPorts = Pick<Ports, 'settings' | 'projectStore' | 'projectConfig' | 'staging' | 'agent' | 'files'> &
-  Partial<Pick<Ports, 'chromeExtension' | 'claudeSkills'>>
+  Partial<Pick<Ports, 'chromeExtension' | 'claudeSkills' | 'providers'>>
 
 const sdkSkillName = (n: string): boolean => n !== '' && n.trim() === n && !/[(),\p{Cc}]/u.test(n) && !n.endsWith('*')
 
@@ -42,7 +43,19 @@ export class TurnConfigResolver {
     const ephemeral = this.ports.settings.getEphemeralEffort(session.id)
     if (ephemeral && perCall.thinking === undefined) resolved.thinking = ephemeral
     if (session.readOnly === 'review') resolved.permissionMode = 'default'
+    if (resolved.fastMode && sessionEngine(session) === 'claude' && this.ports.agent.offersFastMode?.(resolved.model) === false) resolved.fastMode = undefined
     return resolved
+  }
+
+  public helperRun(session?: Session, wanted: ModelId = this.ports.settings.getSettings().helperModel): HelperRun | null {
+    const { providers } = this.ports
+    if (!providers) return { model: wanted }
+    const model = session && sessionEngine(session) === 'claude' ? this.effectiveOptions(session).model : wanted
+    return providers.helper({ provider: this.providerOf(model), model }, wanted)
+  }
+
+  private providerOf(model: ModelId): string {
+    return parseProviderModel(model).provider ?? claudeProvider(this.ports.providers)
   }
 
   public resolveTurnConfig(session: Session, perCall: OptionOverrides): ResolvedTurnConfig {
@@ -63,7 +76,7 @@ export class TurnConfigResolver {
       ...quarantinedMcpTools(configuredMcp),
       ...(session.readOnly === 'review' ? REVIEW_BLOCKED_TOOLS : [])
     ]
-    const provider = parseProviderModel(options.model).provider ?? 'anthropic'
+    const provider = this.providerOf(options.model)
     return {
       engine: 'claude',
       model: options.model,
@@ -93,6 +106,11 @@ export class TurnConfigResolver {
     }
   }
 
+  public onClaudeInChrome(session: Session): boolean {
+    if (sessionEngine(session) !== 'claude') return false
+    return !!this.chromeRoute(session, this.providerOf(this.effectiveOptions(session).model)).chrome
+  }
+
   private skills(options: SessionOptions, root: string): Pick<TurnConfig, 'skills' | 'skillsOff'> {
     if (!options.skillsOff?.length) return { skills: options.skills }
     const off = new Set(options.skillsOff)
@@ -109,9 +127,18 @@ export class TurnConfigResolver {
   }
 
   private chromeRoute(session: Session, provider: string): { chrome?: true; chromeExtension?: true } {
+    const pick = this.ports.projectStore.getProject(session.projectId)?.claudeBrowser
+    if (!this.usesChrome(session) || session.readOnly === 'review') return {}
+    if (pick === 'shanflow') return { chromeExtension: true }
+    if (pick === 'claude-in-chrome' && this.mayUseClaudeInChrome(provider)) return { chrome: true }
     const ours = this.chromeExtension(session)
     if (ours.chromeExtension) return ours
     return this.chromeEligible(session, provider) ? { chrome: true } : {}
+  }
+
+  private mayUseClaudeInChrome(provider: string): boolean {
+    const login = this.ports.agent.claudeLogin?.()
+    return provider === 'anthropic' && (login === null || login === 'unread')
   }
 
   private chromeExtension(session: Session): { chromeExtension?: true } {

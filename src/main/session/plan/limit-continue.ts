@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomUUID } from 'crypto'
 import type { AgentEvent, HistoryItem, Session } from '@shared/protocol'
+import { isClaudeSession } from '@shared/engines'
 import type { SessionStore } from '../../ports'
 import type { TurnFacts } from '../turn/turn-ends'
 import { logger } from '../../platform/logger'
@@ -15,6 +16,7 @@ export const CONTINUE_TICK_MS = 30_000
 export interface LimitContinueHost {
   sessions: Pick<SessionStore, 'getSession' | 'upsertSession' | 'listAllSessions'>
   enabled(): boolean
+  claudeOnKey(): boolean
   resetAt(session: Session, facts: TurnFacts): Promise<number | undefined>
   history(sessionId: string): Promise<HistoryItem[]>
   isRunning(sessionId: string): boolean
@@ -44,7 +46,7 @@ export class LimitContinue {
     if (!session) return
     const gen = this.bump(sessionId)
     const resetsAt = await this.host.resetAt(session, facts).catch(() => undefined)
-    if (resetsAt === undefined || resetsAt <= this.now() || this.gens.get(sessionId) !== gen) return
+    if ((isClaudeSession(session) && this.host.claudeOnKey()) || resetsAt === undefined || resetsAt <= this.now() || this.gens.get(sessionId) !== gen) return
     this.store(session, resetsAt)
     this.arm(sessionId, resetsAt)
   }
@@ -53,6 +55,13 @@ export class LimitContinue {
     this.bump(sessionId)
     this.waits.delete(sessionId)
     this.clearReset(sessionId)
+  }
+
+  public dropClaude(): void {
+    for (const id of [...this.waits.keys()]) {
+      const session = this.host.sessions.getSession(id)
+      if (session && isClaudeSession(session)) this.drop(id)
+    }
   }
 
   public forget(sessionId: string): void {

@@ -37,7 +37,7 @@ import { WakeRows } from './actions/WakeRow'
 import { WorkflowCard } from '../agents/WorkflowCard'
 import { runGate } from '../../tasks/gate'
 import { workflowLaunchError } from '../../tasks/workflow-anchor'
-import { type ActionItem, type StretchEnd, coalesceThinking, toUnits, topLevel } from './units'
+import { type ActionItem, type StretchEnd, type Tucked, coalesceThinking, toUnits, topLevel } from './units'
 import { seamForAction } from './actions/seam'
 import { MarkdownText } from './MarkdownText'
 import { NoticeRow } from './NoticeRow'
@@ -132,16 +132,18 @@ export function renderItems(
     streaming,
     lineFork,
     lineForkBefore,
-    end
+    end,
+    tucked
   }: {
     onDrillIn?: ((taskId: string) => void) | undefined
     streaming?: boolean | undefined
     end?: StretchEnd | undefined
+    tucked?: Tucked | undefined
     lineFork?: string | undefined
     lineForkBefore?: string | null | undefined
   } = {}
 ) {
-  const units = toUnits(topLevel(coalesceThinking(items)), end)
+  const units = toUnits(topLevel(coalesceThinking(items)), end, tucked)
 
   return units.map((u, j) => {
     if (u.kind === 'group')

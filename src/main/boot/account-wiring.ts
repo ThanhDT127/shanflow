@@ -1,8 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { AgentEvent, EngineAuth } from '@shared/protocol'
+import type { AgentEvent, EngineAuth, ProviderStatus } from '@shared/protocol'
 import { externalEngines, limitFeed, type AccountIdentity, type EngineAccount, type ExternalEnginePort, type Ports } from '../ports'
 import { AccountWatcher } from '../session/plan/account-watcher'
 import type { NearLimitMonitor } from '../session/plan/near-limit-monitor'
+
+export interface KeyAccounts {
+  onChanged(listener: (providers: ProviderStatus[]) => void): void
+}
 
 type EngineHandles = Pick<Ports, 'codexEngine' | 'antigravityEngine'>
 
@@ -38,7 +42,8 @@ export function claudeEngineAccount(
   }
 }
 
-export function wireAccounts(ports: EngineHandles, claude: EngineAccount, warnings: Pick<NearLimitMonitor, 'onReadings'>, emit: (e: AgentEvent) => void): void {
+export function wireAccounts(ports: EngineHandles & { providers: KeyAccounts }, claude: EngineAccount, warnings: Pick<NearLimitMonitor, 'onReadings'>, emit: (e: AgentEvent) => void): void {
+  ports.providers.onChanged((providers) => emit({ type: 'providers.changed', providers }))
   const watcher = new AccountWatcher(warnings, emit)
   watcher.watch(claude)
   for (const e of externalEngines(ports)) watcher.watch(externalAccount(ports, e))

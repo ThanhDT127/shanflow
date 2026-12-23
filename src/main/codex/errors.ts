@@ -52,6 +52,11 @@ export class ImplicitSteerError extends Error {
   }
 }
 
+export function errorCode(err: unknown): string {
+  if (err instanceof RpcError) return String(err.code)
+  return err instanceof CodexUnavailableError ? err.reason : 'no code'
+}
+
 export type RpcErrorKind =
   | 'busy-elsewhere'
   | 'closing'

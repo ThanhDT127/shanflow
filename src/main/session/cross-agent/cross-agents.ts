@@ -23,7 +23,7 @@ export interface CrossAgentHost {
   wake(sessionId: string, prompt: string, wake: WakeTask): void
 }
 
-type CrossAgentPorts = Pick<Ports, 'sessionStore' | 'settings' | 'projectStore' | 'crossAgents' | 'worktreeGit'>
+type CrossAgentPorts = Pick<Ports, 'sessionStore' | 'settings' | 'projectStore' | 'crossAgents' | 'worktreeGit' | 'providers'>
 
 interface Live {
   sessionId: string

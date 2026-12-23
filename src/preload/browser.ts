@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { BridgeFn, BrowserAnnotateApi, BrowserApi, BrowserMenuApi } from '@shared/protocol'
+import type { BridgeFn, BrowserAnnotateApi, BrowserApi, BrowserMenuApi, ChromeExtensionApi } from '@shared/protocol'
 import { command } from './command'
 
 export const browserCommands: { [K in keyof BrowserApi]: BridgeFn<K> } = {
@@ -21,11 +21,17 @@ export const browserCommands: { [K in keyof BrowserApi]: BridgeFn<K> } = {
   browserSetKeepCookies: command('browserSetKeepCookies'),
   browserSetAppKeepCookies: command('browserSetAppKeepCookies'),
   browserSetChrome: command('browserSetChrome'),
-  browserClearData: command('browserClearData'),
+  browserSetPick: command('browserSetPick'),
+  browserClearData: command('browserClearData')
+}
+
+export const chromeExtensionCommands: { [K in keyof ChromeExtensionApi]: BridgeFn<K> } = {
   chromeExtensionStatus: command('chromeExtensionStatus'),
   chromeExtensionShowFolder: command('chromeExtensionShowFolder'),
   chromeExtensionOpenStore: command('chromeExtensionOpenStore'),
-  chromeExtensionAnswerAsk: command('chromeExtensionAnswerAsk')
+  chromeExtensionAnswerAsk: command('chromeExtensionAnswerAsk'),
+  chromeExtensionRename: command('chromeExtensionRename'),
+  chromeExtensionForget: command('chromeExtensionForget')
 }
 
 export const browserMenuCommands: { [K in keyof BrowserMenuApi]: BridgeFn<K> } = {
@@ -47,4 +53,4 @@ export const browserAnnotateCommands: { [K in keyof BrowserAnnotateApi]: BridgeF
   browserWatchScroll: command('browserWatchScroll')
 }
 
-export const allBrowserCommands = { ...browserCommands, ...browserMenuCommands, ...browserAnnotateCommands }
+export const allBrowserCommands = { ...browserCommands, ...chromeExtensionCommands, ...browserMenuCommands, ...browserAnnotateCommands }

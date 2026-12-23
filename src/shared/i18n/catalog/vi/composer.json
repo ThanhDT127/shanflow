@@ -333,8 +333,6 @@
   "term.idle": "rảnh",
   "term.title": "Terminal",
   "provider.noKey": "Chưa có API key",
-  "provider.off": "Đã tắt",
-  "provider.label": "Nhà cung cấp",
   "review.uncommitted": "Thay đổi chưa commit",
   "review.branch": "Một branch · so với {base}",
   "review.current": "hiện tại",

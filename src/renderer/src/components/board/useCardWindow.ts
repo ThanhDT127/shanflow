@@ -5,7 +5,7 @@ import { computeRowWindow, type RowWindow } from '../lib/useRowWindow'
 
 export const BOARD_WINDOW_FROM = 100
 const CARD_GAP = 6
-const CARD_GUESS = 64
+export const CARD_GUESS = 64
 
 const whole = (count: number): RowWindow => ({ first: 0, end: count, padTop: 0, padBottom: 0 })
 

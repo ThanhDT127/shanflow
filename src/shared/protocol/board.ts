@@ -1,15 +1,33 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { BoardTopicSymbol } from '../board/board-topic-symbols'
+import type { GitCommit } from './changes'
+
 export type BoardActor = { kind: 'user' } | { kind: 'session'; sessionId: string; name: string }
 
 export type BoardItemStatus = 'todo' | 'in_progress' | 'blocked' | 'in_review'
 
-export type BoardOutput =
+export type BoardOutputDraft = { about?: string | undefined } & (
   | { kind: 'file'; path: string }
   | { kind: 'commit'; sha: string; subject?: string | undefined }
   | { kind: 'branch'; name: string }
+  | { kind: 'pull_request'; url: string; title: string }
   | { kind: 'build'; name: string; version?: string | undefined; path?: string | undefined }
   | { kind: 'tests'; passed: number; failed: number; source?: string | undefined }
+  | { kind: 'link'; url: string; title: string }
   | { kind: 'text'; text: string }
+)
+
+export type BoardOutput = BoardOutputDraft & { n: number; by?: string | undefined }
+
+export interface BoardOutputFound {
+  n: number
+  path?: string | undefined
+  commit?: GitCommit | undefined
+}
+
+export interface BoardNamed extends Omit<BoardOutputFound, 'n'> {
+  word: string
+}
 
 export interface BoardStage {
   id: string
@@ -30,6 +48,12 @@ export interface BoardSentBack {
   at: number
 }
 
+export interface BoardReply {
+  by: BoardActor
+  text: string
+  at: number
+}
+
 export interface BoardStageRecord {
   outputs: BoardOutput[]
   skipped?: { reason: string; by: BoardActor } | undefined
@@ -38,6 +62,7 @@ export interface BoardStageRecord {
   finishedAt?: number | undefined
   approvedBy?: BoardActor | undefined
   sentBack: BoardSentBack[]
+  replies?: BoardReply[] | undefined
 }
 
 export interface BoardClosed {
@@ -51,21 +76,33 @@ export interface BoardLink {
   ref: string
 }
 
+export interface BoardTopic {
+  id: string
+  name: string
+  description: string
+  symbol: string
+  color: number
+}
+
 export interface BoardItem {
   id: string
   number: number
   title: string
   description: string
   typeId: string
+  topicId?: string | undefined
   stageId: string
   status: BoardItemStatus
+  statusAt?: number | undefined
   blockedReason?: string | undefined
+  blockedBy?: BoardActor | undefined
   closed?: BoardClosed | undefined
   holder?: BoardActor | undefined
   createdBy: BoardActor
   createdAt: number
   updatedAt: number
   stages: Record<string, BoardStageRecord>
+  lastOutput?: number | undefined
   links: BoardLink[]
 }
 
@@ -75,8 +112,12 @@ export interface Board {
   nextNumber: number
   stages: BoardStage[]
   types: BoardType[]
+  topics: BoardTopic[]
+  foldedRows?: (string | null)[] | undefined
   items: BoardItem[]
 }
+
+export type BoardItemText = Pick<BoardItem, 'title' | 'description'>
 
 export interface BoardHistoryLine {
   at: number
@@ -84,6 +125,7 @@ export interface BoardHistoryLine {
   actor: BoardActor
   action: string
   detail?: string | undefined
+  was?: Partial<BoardItemText> | undefined
 }
 
 export interface BoardStageDraft {
@@ -100,16 +142,19 @@ export interface BoardTypeDraft {
 }
 
 export type BoardCommand =
-  | { op: 'create'; title: string; typeId?: string | undefined; description?: string | undefined }
+  | { op: 'create'; title: string; typeId?: string | undefined; description?: string | undefined; topicId?: string | undefined }
   | { op: 'edit'; itemNumber: number; title?: string | undefined; description?: string | undefined }
   | { op: 'reorder'; itemNumber: number; beforeNumber?: number | undefined }
-  | { op: 'move'; itemNumber: number; toStageId: string; outputs?: BoardOutput[] | undefined }
+  | { op: 'move'; itemNumber: number; toStageId: string; outputs?: BoardOutputDraft[] | undefined }
+  | { op: 'move_back'; itemNumber: number; toStageId: string; reason: string }
   | { op: 'take'; itemNumber: number }
   | { op: 'give_up'; itemNumber: number }
   | { op: 'assign'; itemNumber: number; holder: BoardActor | null }
   | { op: 'set_status'; itemNumber: number; status: 'todo' | 'in_progress' | 'blocked'; reason?: string | undefined }
-  | { op: 'note'; itemNumber: number; outputs: BoardOutput[] }
-  | { op: 'finish'; itemNumber: number; outputs: BoardOutput[] }
+  | { op: 'reply'; itemNumber: number; text: string; to: BoardActor; reason: string | undefined }
+  | { op: 'note'; itemNumber: number; outputs: BoardOutputDraft[]; stageId?: string | undefined }
+  | { op: 'remove_output'; itemNumber: number; outputs: number[] }
+  | { op: 'finish'; itemNumber: number; outputs: BoardOutputDraft[] }
   | { op: 'skip'; itemNumber: number; stageId: string; reason: string }
   | { op: 'set_review'; itemNumber: number; stageId: string; review: boolean }
   | { op: 'approve'; itemNumber: number; comment?: string | undefined }
@@ -117,6 +162,17 @@ export type BoardCommand =
   | { op: 'cancel'; itemNumber: number; reason: string }
   | { op: 'reopen'; itemNumber: number }
   | { op: 'delete'; itemNumber: number }
+  | { op: 'create_topic'; name: string; description: string; symbol?: BoardTopicSymbol | undefined }
+  | { op: 'set_topic'; itemNumbers: number[]; topicId: string | null }
+  | {
+      op: 'edit_topic'
+      topicId: string
+      name?: string | undefined
+      description?: string | undefined
+      symbol?: BoardTopicSymbol | undefined
+    }
+  | { op: 'delete_topic'; topicId: string }
+  | { op: 'fold_row'; topicId: string | null; folded: boolean }
   | { op: 'switch'; on: boolean }
   | { op: 'save_stages'; stages: BoardStageDraft[]; moveItemsTo?: Record<string, string> | undefined }
   | { op: 'save_types'; types: BoardTypeDraft[]; moveItemsTo?: Record<string, string> | undefined }
@@ -133,8 +189,16 @@ export type BoardRefusalReason =
   | 'too_long'
   | 'too_many_outputs'
   | 'needs_output'
+  | 'bad_address'
+  | 'no_such_output'
+  | 'not_yours'
+  | 'stage_not_finished'
   | 'needs_reason'
   | 'needs_comment'
+  | 'needs_reply'
+  | 'not_blocked'
+  | 'nobody_to_reply'
+  | 'block_changed'
   | 'held_by_other'
   | 'not_holder'
   | 'waiting_for_review'
@@ -145,10 +209,15 @@ export type BoardRefusalReason =
   | 'one_stage_at_a_time'
   | 'stage_not_used'
   | 'stage_passed'
+  | 'not_earlier'
   | 'already_there'
   | 'other_stage'
   | 'needs_target'
   | 'no_stages'
+  | 'needs_name'
+  | 'needs_description'
+  | 'topic_exists'
+  | 'no_such_topic'
 
 export interface BoardRefusal {
   reason: BoardRefusalReason
@@ -163,12 +232,19 @@ export type BoardChange =
   | { kind: 'item'; item: BoardItem; index: number }
   | { kind: 'removed'; itemId: string }
   | { kind: 'config'; config: BoardConfig; items: BoardItem[] }
+  | { kind: 'topics'; topics: BoardTopic[]; items: BoardItem[] }
+  | { kind: 'folds'; foldedRows: (string | null)[] }
+
+export type BoardTarget = { itemNumber: number } | { topicId: string }
 
 export interface BoardApi {
   boardGet(projectId: string): Promise<Board>
   boardHistory(projectId: string, itemId: string, limit?: number): Promise<BoardHistoryLine[]>
   boardApply(projectId: string, command: BoardCommand): Promise<BoardApplyResult>
-  openBoardInWindow(projectId: string, itemNumber: number): Promise<boolean>
+  boardOutputs(projectId: string, itemNumber: number): Promise<BoardOutputFound[]>
+  boardNamed(projectId: string, words: string[]): Promise<BoardNamed[]>
+  showBoardOutput(projectId: string, itemNumber: number, output: number): Promise<void>
+  openBoardInWindow(projectId: string, target: BoardTarget): Promise<boolean>
 }
 
 export type BoardEvent =
@@ -177,4 +253,4 @@ export type BoardEvent =
 
 export type BoardWindowPush =
   | { tool: 'board'; kind: 'changed'; change: BoardChange }
-  | { tool: 'board'; kind: 'open'; itemNumber: number }
+  | ({ tool: 'board'; kind: 'open' } & BoardTarget)

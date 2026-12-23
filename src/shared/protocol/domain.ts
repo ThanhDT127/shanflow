@@ -2,7 +2,7 @@
 import type { AgentSessionId, GroupId, ProjectId, SessionId, WorkspaceId } from './brand'
 
 export const SCHEMA_VERSION = 1
-import type { ExtensionBrowser } from './browser'
+import type { ExtensionBrowser, ProfileMark, ProjectBrowserPick } from './browser'
 import type { BranchInfo } from './changes'
 import type { LastBurn, WarmDescriptor } from './cost'
 import type { RemoteSyncLink } from './remote-sync'
@@ -32,7 +32,7 @@ export interface WorkspaceTabs {
   activeId: WorkspaceId
 }
 
-export interface Project {
+export interface Project extends ProjectBrowserPick {
   id: ProjectId
   name: string
   path: string
@@ -89,6 +89,7 @@ export interface Session {
   agentSessionId?: AgentSessionId
   engine?: AgentEngine
   extBrowser?: ExtensionBrowser
+  extProfiles?: ProfileMark[]
   title: string
   customTitle?: boolean
   status: SessionStatus

@@ -33,6 +33,7 @@ export interface SessionOptions {
   antigravityCompactAt?: number | undefined
   outputStyle?: string | undefined
   fastMode?: boolean | undefined
+  browserProfile?: string | undefined
 }
 
 export type OptionOverrides = Partial<SessionOptions>
@@ -58,7 +59,6 @@ export interface SteerRetractResult {
 }
 
 export interface SteerTraits {
-  lands: 'fold' | 'settle'
   withdrawable: boolean
 }
 

@@ -2,6 +2,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useT } from '../../i18n'
 import { useStore } from '../../store'
+import { claudeKeySaved, claudeLoggedIn } from '../../store/sign-in-state'
+import { claudePlanLabel } from '../settings/EngineStatus'
+import { KeyRemoval } from './KeyRemoval'
 import { CloseButton, SheetFrame } from './SheetFrame'
 import { textRecord } from '../../i18n/lazy'
 import { Button } from '../controls'
@@ -18,7 +21,32 @@ const SHARED: Record<SignOutEngine, string> = textRecord({
 export function SignOutSheet() {
   const target = useStore((s) => s.signIn)
   if (!target || target.engine === 'antigravity' || !target.signOut) return null
-  return <SignOut engine={target.engine} switching={!!target.switching} />
+  return target.engine === 'claude' ? <ClaudeSignOut switching={!!target.switching} /> : <SignOut engine="codex" switching={!!target.switching} />
+}
+
+function ClaudeSignOut({ switching }: { switching: boolean }) {
+  const [onKey] = useState(() => claudeKeySaved(useStore.getState()))
+  return onKey ? <KeySignOut /> : <SignOut engine="claude" switching={switching} />
+}
+
+function KeySignOut() {
+  const close = useStore((s) => s.closeSignIn)
+  const dropKey = useStore((s) => s.dropClaudeKey)
+  const next = useStore((s) => (claudeLoggedIn(s) ? claudePlanLabel(s.account.claude) : undefined))
+  const t = useT()
+  return (
+    <SheetFrame title={t('settings.signOut.title', { engine: NAME.claude })} onClose={close}>
+      <div className="si-body">
+        <KeyRemoval next={next} />
+      </div>
+      <div className="sheet-actions">
+        <Button variant="primary" onClick={() => void dropKey()}>
+          {t('settings.signOut.button')}
+        </Button>
+        <CloseButton label={t('common.cancel')} onClick={close} />
+      </div>
+    </SheetFrame>
+  )
 }
 
 function SignOut({ engine, switching }: { engine: SignOutEngine; switching: boolean }) {

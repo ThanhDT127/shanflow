@@ -8,12 +8,12 @@ import type { Ports } from '../ports'
 import { imageThumbnail } from '../platform/image-thumbnail'
 import { shapeEvents } from '../windows/main-window'
 
-export function wireImages(ports: Pick<Ports, 'chromeExtension' | 'sessionStore'>): {
+export function wireImages(ports: Pick<Ports, 'chromeExtension' | 'projectStore' | 'sessionStore'>): {
   readImageData: typeof readImageData
   toolImages: ToolImages
   extBrowsers: ExtensionBrowserNames
 } {
-  const extBrowsers = new ExtensionBrowserNames(ports.chromeExtension, ports.sessionStore)
+  const extBrowsers = new ExtensionBrowserNames(ports.chromeExtension, ports.sessionStore, ports.projectStore)
   shapeEvents((e) => extBrowsers.event(e))
   return { readImageData, toolImages: wireToolImages(), extBrowsers }
 }

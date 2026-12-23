@@ -2,7 +2,7 @@
 import type { CodeReviewOpenFinding } from './code-review'
 import type { FireReason, ScheduleId, ScheduleNote } from './schedule'
 import type { SessionId } from './brand'
-import type { AgentEngine, BaseEvent } from './domain'
+import type { AgentEngine, BaseEvent, WorktreeFacts } from './domain'
 import type { ModelId, PermissionMode, ThinkingMode } from './models'
 import type { ClaudeRefusal } from './notice'
 
@@ -35,6 +35,7 @@ export interface StartProposal {
   target?: ReviewTarget | undefined
   plan: StartSetup
   worktreeBranch?: string | undefined
+  worktreeName?: string | undefined
   unavailable?: { engine: AgentEngine; reason: EngineUnavailableReason } | undefined
 }
 
@@ -71,6 +72,12 @@ export interface ChildReportRow {
   findings?: CodeReviewOpenFinding[] | undefined
   report?: number | undefined
   sent?: ChildSend | undefined
+  worktree?: ChildWorktree | undefined
+}
+
+export interface ChildWorktree extends Omit<WorktreeFacts, 'branchOnlyCommits'> {
+  branch: string
+  path: string
 }
 
 export interface ChildSend {

@@ -114,7 +114,7 @@ function PairRow({ status }: { status: PhoneStatus }) {
     p?.state === 'expired' ? [t('settings.phone.expired'), t('settings.phone.newCode')] : [t('settings.phone.pair'), t('settings.phone.pairBtn')]
   return (
     <PermRow title={title} sub={t('settings.phone.grants')}>
-      <Button variant="primary" onClick={pair} disabled={status.relay !== 'online'}>
+      <Button variant="primary" onClick={pair}>
         {btn}
       </Button>
     </PermRow>

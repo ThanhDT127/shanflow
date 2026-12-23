@@ -3,8 +3,9 @@ import { useStore } from '../../store'
 import type { State } from '../../store/types'
 import type { AgentEngine, ExternalEngine } from '@shared/protocol'
 import { ENGINE_NAME } from '@shared/engines'
-import { CODEX_SIGN_IN_TITLE } from '@shared/sign-in-title'
+import { ANTHROPIC_KEY_REFUSED_TITLE, CODEX_SIGN_IN_TITLE } from '@shared/sign-in-title'
 import { engineNeed } from '../../store/engine-ready'
+import { claudeKeyRefused } from '../../store/sign-in-state'
 import { newEngineView, newViewEngine, startBlocked } from '../composer/engine-models'
 import { BUTTON, checkKindFor } from '../engines/engine-copy'
 import { agyOutdated, engineReason } from '../engines/engine-words'
@@ -20,6 +21,7 @@ export type StartFixKind = `${AgentEngine}-${Fix}`
 
 export function startFixKind(s: State): StartFixKind | null {
   if (!s.activeId && engineNeed(s, newViewEngine(s)) === 'sign-in') return `${newViewEngine(s)}-sign-in`
+  if (!s.activeId && newViewEngine(s) === 'claude' && claudeKeyRefused(s)) return 'claude-key'
   const engine = newEngineView(s)
   if (!engine || !startBlocked(s)) return null
   const auth = s.engineAuth[engine]!
@@ -45,13 +47,14 @@ const LABEL: Record<Fix, MessageKey> = {
 function tipFor(kind: StartFixKind, s: State): string {
   const [engine, fix] = parse(kind)
   if (fix === 'sign-in') return getT()('chrome.startFix.notSignedIn', { engine: ENGINE_NAME[engine] })
-  if (fix === 'key') return `${CODEX_SIGN_IN_TITLE.key}.`
+  if (fix === 'key') return `${kind === 'claude-key' ? ANTHROPIC_KEY_REFUSED_TITLE : CODEX_SIGN_IN_TITLE.key}.`
   return (engineReason(s.engineAuth[engine]!) ?? '').replace(/`/g, '')
 }
 
 function act(kind: StartFixKind, s: State): void {
   const [engine, fix] = parse(kind)
   if (fix === 'sign-in') return s.openSignIn('new-session', { engine })
+  if (kind === 'claude-key') return s.openKeyForm('new-session')
   if (fix === 'key') return s.openSignIn('new-session', { engine: 'codex', tab: 'apiKey' })
   if (fix === 'settings') return s.openSettings(engine)
   if (!s.engineChecking[engine]) void s.checkEngineAgain(checkKindFor(s.engineAuth[engine]?.state, engine), engine)

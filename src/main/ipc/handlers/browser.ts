@@ -11,7 +11,8 @@ import type {
   BrowserZoomStep,
   ChromeExtensionStatus,
   ExtensionAskPress,
-  ExtensionStore
+  ExtensionStore,
+  ProjectBrowserPick
 } from '@shared/protocol'
 import type { BrowserAnnotator } from '../../ports'
 import type { HandlerContext, HandlersFor } from '../handler-context'
@@ -35,6 +36,7 @@ type BrowserCommand =
   | 'browserSetKeepCookies'
   | 'browserSetAppKeepCookies'
   | 'browserSetChrome'
+  | 'browserSetPick'
   | 'browserClearData'
   | 'browserFind'
   | 'browserStopFind'
@@ -53,6 +55,8 @@ type BrowserCommand =
   | 'chromeExtensionShowFolder'
   | 'chromeExtensionOpenStore'
   | 'chromeExtensionAnswerAsk'
+  | 'chromeExtensionRename'
+  | 'chromeExtensionForget'
 
 export function browserHandlers(ctx: HandlerContext): HandlersFor<BrowserCommand> {
   return {
@@ -85,6 +89,7 @@ export function browserHandlers(ctx: HandlerContext): HandlersFor<BrowserCommand
     browserSetKeepCookies: (projectId: string, on: boolean | null) => ctx.manager.projectAdmin.browserSetKeepCookies(projectId, on),
     browserSetAppKeepCookies: (on: boolean) => ctx.manager.projectAdmin.browserSetAppKeepCookies(on),
     browserSetChrome: (projectId: string, on: boolean | null) => ctx.manager.projectAdmin.browserSetChrome(projectId, on),
+    browserSetPick: (projectId: string, pick: ProjectBrowserPick) => ctx.manager.projectAdmin.browserSetPick(projectId, pick),
     browserClearData: (projectId: string) => ctx.manager.projectAdmin.browserClearData(projectId)
   }
 }
@@ -101,7 +106,7 @@ function menuHandlers(ctx: HandlerContext): HandlersFor<Extract<BrowserCommand, 
   }
 }
 
-const NO_EXTENSION: ChromeExtensionStatus = { connected: false, folder: '' }
+const NO_EXTENSION: ChromeExtensionStatus = { connected: false, known: false, folder: '', profiles: [], turnedAway: [] }
 
 function chromeExtensionHandlers(ctx: HandlerContext): HandlersFor<Extract<BrowserCommand, `chromeExtension${string}`>> {
   return {
@@ -114,7 +119,9 @@ function chromeExtensionHandlers(ctx: HandlerContext): HandlersFor<Extract<Brows
       const page = ctx.chromeExtension?.storePage(store)
       if (page) await shell.openExternal(page)
     },
-    chromeExtensionAnswerAsk: (requestId: string, press: ExtensionAskPress) => ctx.manager.gates.extensionAsks.press(requestId, press)
+    chromeExtensionAnswerAsk: (requestId: string, press: ExtensionAskPress) => ctx.manager.gates.extensionAsks.press(requestId, press),
+    chromeExtensionRename: (profileId: string, name: string) => ctx.chromeExtension?.rename(profileId, name) ?? false,
+    chromeExtensionForget: (profileId: string) => ctx.chromeExtension?.forget(profileId)
   }
 }
 

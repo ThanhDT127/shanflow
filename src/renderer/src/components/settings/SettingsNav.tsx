@@ -13,8 +13,8 @@ const ENGINE_TAB: Partial<Record<SettingsTab, AgentEngine>> = { claude: 'claude'
 
 function NavWarn({ engine }: { engine: AgentEngine }) {
   const t = useT()
-  const { warn } = useEngineStatus(engine)
-  const what = t('settings.nav.signedOut', { engine: ENGINE_NAME[engine] })
+  const { warn, why } = useEngineStatus(engine)
+  const what = why ?? t('settings.nav.signedOut', { engine: ENGINE_NAME[engine] })
   return warn ? <span className="nav-warn" role="img" aria-label={what} data-tip={what} /> : null
 }
 

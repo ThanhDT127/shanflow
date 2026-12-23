@@ -92,7 +92,7 @@ export class ElectronToolWindowHost implements ToolWindowHost {
     blockReloadAccelerators(win.webContents, own.blockedKey)
     own.wire?.(win.webContents)
     openLinksExternally(win.webContents)
-    win.on('ready-to-show', () => revealWindow(win))
+    win.once('ready-to-show', () => revealWindow(win))
     let frame: ToolWindowFrame = win.getBounds()
     win.on('close', () => {
       frame = win.getBounds()

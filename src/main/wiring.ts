@@ -39,6 +39,7 @@ import {
   claudeAuthWithoutConnectors,
   claudeAiSignedIn,
   claudeLogin,
+  watchEngineProcesses, offersFastMode,
   PlanUsageMemory
 } from './agent-adapter'
 import { readMcpApproval } from './mcp/approval-record'
@@ -79,9 +80,9 @@ import { recordInterruptedPartial, getInterruptedPartials, deleteInterruptedPart
 import { recordAnsweredQuestion, getAnsweredQuestions, deleteAnsweredQuestions, copyAnsweredQuestions } from './answered-questions'
 import { getChanges, getBranchChanges } from './changes/changes-service'
 import { gitBranch, initRepo, listBranches } from './changes/git-exec'
-import { branchTipChanges, commitChanges, fileLog, gitLog } from './changes/git-history'
+import { branchTipChanges, commitChanges, commitsNamed, fileLog, gitLog } from './changes/git-history'
 import { diffFileWithBranch, fileAtRef, listBranchesAt } from './changes/branch-compare'
-import { addWorktree, agentRepo, carryChanges, changedFileCount, listWorktrees, removeWorktree, seedWorktree, worktreeFacts } from './vcs/worktree'
+import { addWorktree, agentRepo, carryChanges, changedFileCount, listWorktrees, lockWorktree, removeWorktree, seedWorktree, unlockWorktree, worktreeFacts, worktreeFolders } from './vcs/worktree'
 import * as vcs from './vcs/vcs'
 import * as pr from './vcs/pr'
 import * as vcsPush from './vcs/push'
@@ -188,8 +189,7 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
       testMcpServer,
       openMcpRosterHandle,
       authWithoutConnectors: claudeAuthWithoutConnectors,
-      claudeAiSignedIn,
-      claudeLogin
+      claudeAiSignedIn, claudeLogin, offersFastMode
     },
     timeline: new TimelineStore(join(app.getPath('userData'), 'timeline')),
     ...engines.ports,
@@ -198,8 +198,7 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
     appTools,
     ...browserPorts(stores),
     mcpApproval: {
-      read: (projectPath) =>
-        readMcpApproval(projectPath, { sources: readMcpjsonSettingsSources, isTracked: isLocalSettingsTracked }),
+      read: (projectPath) => readMcpApproval(projectPath, { sources: readMcpjsonSettingsSources, isTracked: isLocalSettingsTracked }),
       decide: writeMcpjsonDecision
     },
     urlOpener: electronUrlOpener,
@@ -211,8 +210,8 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
     boards: new BoardJsonStore(join(app.getPath('userData'), 'boards'), (id) => stores.projects.getProject(id)?.path),
     interrupted: { record: recordInterruptedPartial, delete: deleteInterruptedPartials, copy: copyInterruptedPartials },
     answeredQuestions: { record: recordAnsweredQuestion, delete: deleteAnsweredQuestions, copy: copyAnsweredQuestions },
-    changes: { getChanges, gitBranch, listBranches, getBranchChanges, gitLog, commitChanges, branchTipChanges, fileLog, listBranchesAt, diffFileWithBranch, fileAtRef },
-    worktreeGit: { agentRepo, list: listWorktrees, add: addWorktree, remove: removeWorktree, facts: worktreeFacts, seed: seedWorktree, init: initRepo, changedFiles: changedFileCount, carry: carryChanges },
+    changes: { getChanges, gitBranch, listBranches, getBranchChanges, gitLog, commitsNamed, commitChanges, branchTipChanges, fileLog, listBranchesAt, diffFileWithBranch, fileAtRef },
+    worktreeGit: { agentRepo, list: listWorktrees, add: addWorktree, remove: removeWorktree, facts: worktreeFacts, seed: seedWorktree, folders: worktreeFolders, lock: lockWorktree, unlock: unlockWorktree, init: initRepo, changedFiles: changedFileCount, carry: carryChanges },
     vcs: {
       probe: vcs.probe,
       commit: vcs.commit,
@@ -238,7 +237,7 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
     ...computerPorts(),
     chromeExtension,
     planUsage,
-    providers: createProviderManager(stores.settings, providerKeys),
+    providers: createProviderManager(stores, providerKeys, watchEngineProcesses),
     machine,
     analytics: analyticsAdapters(app.getPath('userData'), __API_URL__, machine),
     systemLanguages: electronSystemLanguages

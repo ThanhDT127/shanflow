@@ -44,14 +44,10 @@
     transition: none;
   }
 }
-.thread.reading {
+.thread[data-parked] {
   overflow-anchor: auto;
 }
-.thread.reading .turn.assist.streaming,
-.thread.reading .workband,
-.thread.reading .plan-card,
-.thread.reading .steer-float,
-.thread.reading .queue-tail {
+.thread[data-parked] :is(.turn.assist.streaming, .workband, .plan-card, .steer-float, .queue-tail) {
   overflow-anchor: none;
 }
 .col {
@@ -704,12 +700,15 @@ button.compact-mark:is(:hover, .is-open) .cm-chev {
 .turn.assist:is(:has(~ .turn), .col:has(> .queue-tail) > .col-flow > .turn):not(:has(.content > :not(.turn-outcome))) {
   display: none;
 }
-.scroll-latest {
+.jump-seat {
   position: sticky;
   bottom: 0;
   z-index: 7;
   width: max-content;
   margin: -20px auto 0;
+  pointer-events: none;
+}
+.scroll-latest {
   display: flex;
   align-items: center;
   padding: 7px;
@@ -736,8 +735,25 @@ button.compact-mark:is(:hover, .is-open) .cm-chev {
   background: color-mix(in srgb, var(--card) 92%, transparent);
 }
 .scroll-latest svg {
+  flex: none;
   width: 19px;
   height: 19px;
+}
+.jump-word {
+  interpolate-size: allow-keywords;
+  width: 0;
+  overflow: hidden;
+  opacity: 0;
+  white-space: nowrap;
+  font-size: var(--fs-label);
+  line-height: 19px;
+  color: var(--text);
+  transition: width var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease), padding var(--t-fast) var(--ease);
+}
+.said > .jump-word {
+  width: max-content;
+  padding: 0 5px 0 6px;
+  opacity: 1;
 }
 .load-earlier {
   display: block;
@@ -836,7 +852,7 @@ button.compact-mark:is(:hover, .is-open) .cm-chev {
   overflow-clip-margin: var(--sp-3);
   scroll-margin-top: 52px;
 }
-.turn:not(:has(~ .turn)) {
+.turn:not(:has(~ .turn ~ .turn ~ .turn)) {
   content-visibility: visible;
 }
 .turn ~ .turn.woken {

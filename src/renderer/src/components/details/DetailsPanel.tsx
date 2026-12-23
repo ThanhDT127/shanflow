@@ -27,6 +27,8 @@ import { keyTip } from '../lib/chords'
 import { useT } from '../../i18n'
 import { Button } from '../controls'
 import { prHost } from '../review/reviewLogic'
+import { ProjectRequests } from '../requests/ProjectRequests'
+import { RequestsSection } from '../requests/RequestsSection'
 
 const G = ({ children }: { children: React.ReactNode }) => (
   <svg className="g" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
@@ -229,6 +231,7 @@ export function DetailsPanel({ sessionId }: { sessionId: string }) {
     if (key === 'cost') return <CostPop sessionId={sessionId} close={close} />
     if (key === 'mcp') return claude ? <McpPop mcp={mcp} close={close} /> : <EngineMcpPop mcp={roster} sessionId={sessionId} close={close} />
     if (key.startsWith('card:')) return claude ? <CardPop mcp={mcp} name={key.slice(5)} /> : <EngineCardPop mcp={roster} name={key.slice(5)} />
+    if (key === 'requests') return <ProjectRequests projectId={session.projectId} onClose={close} />
     if (key.startsWith('dir:')) return <FoldersPanel folders={folders} />
     return <SchedulePop session={session} id={key.slice(4)} close={close} />
   }
@@ -243,6 +246,7 @@ export function DetailsPanel({ sessionId }: { sessionId: string }) {
       />
       <SchedulesSection session={session} ctl={ctl} />
       <ChangesSection session={session} />
+      <RequestsSection key={sessionId} sessionId={sessionId} projectId={session.projectId} wholeOpen={ctl.isOpen('requests')} onWhole={(anchor) => ctl.toggle('requests', anchor)} />
       {open && (
         <Beside anchor={open.anchor} onClose={close} className={open.key.startsWith('card:') ? 'dtl-card' : undefined}>
           {pop(open.key)}

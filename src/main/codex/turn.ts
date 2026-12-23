@@ -52,7 +52,6 @@ export function startCodexTurn(deps: CodexRunDeps, params: StartTurnParams): Age
 export class CodexRun implements AgentRun {
   public readonly done: Promise<RunResult>
   public readonly steering: SteerControl = {
-    lands: 'fold',
     push: (p) => this.parts.steer.push(p),
     recoverOnStop: () => this.recoverSteersOnStop()
   }

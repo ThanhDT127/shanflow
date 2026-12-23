@@ -18,6 +18,7 @@ import { ReadFence } from './read-fence'
 import { answerEnd, endOf, failureOf } from './run-end'
 import { AcpAccumulator, type AccumulatorOut } from './updates'
 import type { AcpReverseRequest } from './wire/connection'
+import { codeOf, messageOf } from './wire/rpc-error'
 import type { PermissionOutcome, PermissionRequest, PromptResult, SessionUpdate } from './wire/types'
 
 export type AcpCrossAgentDeps = OneShotDeps
@@ -47,7 +48,7 @@ export class AcpCrossAgents implements CrossAgentRunner {
       })
     } catch (err) {
       if (spec.signal.aborted) return run.end('stopped')
-      log.warn(`[${spec.parentSessionId.slice(0, 8)}] cross agent ${spec.taskId} failed: ${err instanceof Error ? err.message : String(err)}`)
+      log.warn(`[${spec.parentSessionId.slice(0, 8)}] cross agent ${spec.taskId} failed (${codeOf(err)})`, messageOf(err))
       return run.end('failed', failureOf(err, true).message)
     }
   }

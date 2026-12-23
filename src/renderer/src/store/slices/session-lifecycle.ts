@@ -12,10 +12,10 @@ import type {
   SessionSetup
 } from '@shared/protocol'
 import { isUntitled, placeholderTitle } from '@shared/session-title'
-import { newViewOptions } from '@shared/options'
 import type { ComposerDoc, HeldFile } from '../types'
 import { trace } from '../../components/lib/trace'
 import type { StoreGet, StoreSet } from './kit'
+import { jumpOnNextSend } from './thread-snap'
 import { seedSendTrust } from './messaging'
 import { keptSessions } from '../kept-sessions'
 import { forgetSessions } from '../forget-sessions'
@@ -25,6 +25,7 @@ import { usage } from '../../usage'
 import { PLAYGROUND_ID } from '../playground'
 import { getT } from '../../i18n'
 import { sessionEngineOf } from '../context-window'
+import { newViewOptions } from '@shared/options'
 
 const api = window.api
 const log = trace('store')
@@ -182,8 +183,8 @@ function withStaged(doc: ComposerDoc, staged: PromptFile[]): ComposerDoc {
   return { ...doc, blocks }
 }
 
-export function warmNewSessionImpl(projectId: string, picks: OptionOverrides): void {
-  api.warmNewSession(projectId, newViewOptions('claude', picks)).catch(() => {})
+export function warmNewSessionImpl(projectId: string, get: StoreGet): void {
+  api.warmNewSession(projectId, newViewOptions('claude', get().newOpts)).catch(() => {})
 }
 
 export function adoptTitleFromPromptImpl(set: StoreSet, id: string, text: string): void {
@@ -240,7 +241,7 @@ async function forkAndOpen(set: StoreSet, get: StoreGet, id: string, at: ForkAt 
     set({ forking: false })
   }
   log('fork.ok', { sid: id, forkId: session.id })
-  set((s) => ({ sessions: [session, ...s.sessions.filter((x) => x.id !== session.id)] }))
+  set((s) => ({ sessions: [session, ...s.sessions.filter((x) => x.id !== session.id)], ...jumpOnNextSend(s, session.id) }))
   forkBelowSource(get, id, session)
   await get().openSession(session.id)
 }

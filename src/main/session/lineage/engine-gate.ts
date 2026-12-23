@@ -3,7 +3,7 @@ import type { AgentEngine, EngineUnavailableReason, ExternalEngine, PlanUsageBuc
 import { isExternalEngine } from '@shared/engines'
 import { externalEngine, limitFeed, type Ports } from '../../ports'
 
-type EngineGatePorts = Pick<Ports, 'codexEngine' | 'antigravityEngine' | 'planUsageCache'>
+type EngineGatePorts = Pick<Ports, 'codexEngine' | 'antigravityEngine' | 'planUsageCache' | 'providers'>
 
 export class EngineGate {
   public constructor(private readonly ports: EngineGatePorts) {}
@@ -13,6 +13,7 @@ export class EngineGate {
   }
 
   private claude(): EngineUnavailableReason | undefined {
+    if (this.ports.providers?.hasKey('claude')) return undefined
     const usage = this.ports.planUsageCache?.get()?.usage
     const now = Date.now()
     const walled = (b: PlanUsageBucket | null | undefined): boolean =>

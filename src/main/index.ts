@@ -3,7 +3,6 @@ import './boot/bootstrap'
 import { app } from 'electron'
 import { join } from 'path'
 import { homedir } from 'os'
-import { type FileContent, sessionRoot } from '@shared/protocol'
 import { SessionManager } from './session/session-manager'
 import { wireTerminals } from './boot/terminal-wiring'
 import { SmartRunManager } from './smart-run/smart-run-manager'
@@ -41,7 +40,6 @@ import { defaultPorts, toolWindowPorts, wirePhone, withPhase3 } from './wiring'
 import { getContextStats } from './stats/context-stats'
 import { getUsageStats } from './stats/usage-stats'
 import { UsageStatsCache } from './stats/usage-stats-cache'
-import { readFileForViewer, resolveWithin } from './file-viewer/file-viewer'
 import { ChangesWatchers } from './changes/changes-watcher'
 import { LocalHistoryCapture, defaultLocalHistoryGit } from './history/local-history'
 import { emit, getMainWindow, hasLiveMainWindow, observeForPhone, pushPtyData, reopenMainWindow, shownSession, showSession, wireMainWindow } from './windows/main-window'
@@ -50,6 +48,8 @@ import { ToolWindowRegistry } from './windows/tool-windows'
 import { TOOL_WINDOW_SPECS } from './windows/tool-window-specs'
 import { wireSchedules } from './boot/schedule-wiring'
 import { wireBoard } from './boot/board-wiring'
+import { wireRequests } from './boot/request-wiring'
+import { reviewFileReader } from './boot/review-file'
 import { electronTurnNotices } from './platform/turn-notices'
 import { followThemeOnTitleBars } from './windows/window-shared'
 import { installAppMenu, refreshAppMenu } from './menu/install-menu'
@@ -84,7 +84,8 @@ const timelineConsumers = new TimelineConsumers({
   resyncCheckpoint: (projectId, files) => void localHistory.resyncCheckpoint(projectId, files)
 })
 
-const sessionEvents = fanOutSessionEvents({ emit, watchRegistry, nearLimit, toolWindows, usage: new UsageEventTap(analytics, ports.sessionStore, signedIn), asks: growth })
+const requests = wireRequests(ports, emit)
+const sessionEvents = fanOutSessionEvents({ emit, watchRegistry, nearLimit, toolWindows, requests, usage: new UsageEventTap(analytics, ports.sessionStore, signedIn) })
 const agyQuota = limitFeed(ports, 'antigravity')
 const manager: SessionManager = new SessionManager(
   (e) => {
@@ -114,7 +115,7 @@ const smartRuns = new SmartRunManager(
       terminalWindow.smartRunEvent(e)
     },
     getProjectPath: (projectId) => ports.projectStore.getProject(projectId)?.path,
-    helperModel: () => ports.settings.getSettings().helperModel,
+    helperRun: () => manager.helperRun(),
     analyze: analyzeSmartRun,
     steer: steerSmartRun,
     proposeAnswers: proposeStdinAnswers,
@@ -171,19 +172,11 @@ function reconcileLocalHistory(): void {
   for (const p of ports.projectStore.listProjects()) localHistory.start(p.id, p.path)
 }
 
-async function readReviewFile(sessionId: string, relPath: string): Promise<FileContent> {
-  const session = manager.listSessions().find((s) => s.id === sessionId)
-  if (!session) return { kind: 'missing', path: relPath }
-  const abs = resolveWithin(sessionRoot(session), relPath)
-  if (!abs) return { kind: 'missing', path: relPath }
-  return readFileForViewer(abs)
-}
-
-const claudeSignIn = new ClaudeSignInService(() => manager.engine.dropIdle('claude'), probedSignIn)
+const claudeSignIn = new ClaudeSignInService(() => manager.engine.dropIdle('claude'), probedSignIn, () => manager.claudeSignedIn())
 const forgetClaude = (): void => {
   forgetClaudeAccount()
   ports.planUsage.forget()
-  manager.planUsageReader.forget()
+  manager.claudeAccountChanged()
 }
 const ctx: HandlerContext = {
   manager,
@@ -199,7 +192,9 @@ const ctx: HandlerContext = {
   terminalManager,
   smartRuns,
   schedules: schedules.ipc,
+  requests,
   ...wireBoard({ store: ports.boards!, emit, shownSession, manager, toolWindows }),
+  changes: ports.changes,
   remoteSync: manager.remote,
   updates,
   analytics,
@@ -218,7 +213,7 @@ const ctx: HandlerContext = {
   emit,
   getMainWindow,
   ...wireImages(ports),
-  readReviewFile,
+  readReviewFile: reviewFileReader(manager),
   detectAccount: async () => ({ claude: claudeAccount() }),
   claudeSignIn,
   reconcileLocalHistory,
@@ -227,8 +222,7 @@ const ctx: HandlerContext = {
   preWarmEnabled: process.env.E2E_HEADLESS !== '1',
   ...modelCatalog(ports, {
     claude: () => getSupportedModels(homedir(), ports.planUsage).finally(claudeSignedIn),
-    recheckClaude: (only) => refreshClaudeCatalog(homedir(), ports.planUsage, only).finally(claudeSignedIn),
-    providers: () => ports.providers.supportedModelEntries()
+    recheckClaude: (only) => refreshClaudeCatalog(homedir(), ports.planUsage, only).finally(claudeSignedIn)
   }),
   contextStats: (filters) => getContextStats(ports.sessionStore, ports.projectStore, filters),
   usageStats: (filters) =>

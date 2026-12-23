@@ -211,7 +211,7 @@ export function createWindow(): void {
     mainWindow.setOpacity(0)
     mainWindow.setIgnoreMouseEvents(true)
   }
-  mainWindow.on('ready-to-show', () => {
+  mainWindow.once('ready-to-show', () => {
     if (e2eHeadless) mainWindow?.showInactive()
     else mainWindow?.show()
   })

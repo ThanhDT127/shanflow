@@ -1,13 +1,23 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { decodeImageSlots, decodePastes, decodeQuotes, imageSlotsAt } from '../../lib/user-wire'
+import { decodeImageSlots, decodePastes, decodeQuotes, imageSlotsAt, quoted } from '../../lib/user-wire'
 
 export type UserToken =
   | { k: 'image'; src: string; name: string; size?: number | undefined }
   | { k: 'paste'; text: string }
   | { k: 'quote'; text: string }
 
-const mark = (i: number): string => `\uE000${i}\uE001`
+export const tokenAt = (i: number): string => `\uE000${i}\uE001`
 const MARK_RE = /\uE000(\d+)\uE001/
+
+export function tokenLiteral(token: UserToken): string {
+  if (token.k === 'image') return `[${token.name}]`
+  return token.k === 'quote' ? quoted(token.text) : `\n\`\`\`\n${token.text}\n\`\`\`\n`
+}
+
+export const unmask = (masked: string, literals: readonly string[]): string =>
+  splitAtTokens(masked)
+    .map((p) => (typeof p === 'number' ? literals[p] : p))
+    .join('')
 
 const PASTE_FOLD_LINES = 24
 const NAMED = /\.\w+$/
@@ -18,15 +28,15 @@ export function foldTokens(
   sizes: Record<string, number> = {}
 ): { text: string; tokens: UserToken[] } {
   const tokens: UserToken[] = []
-  const take = (t: UserToken): string => mark(tokens.push(t) - 1)
+  const take = (t: UserToken): string => tokenAt(tokens.push(t) - 1)
   const pasted = decodePastes(text, (body, fence) =>
     body.split('\n').length > PASTE_FOLD_LINES ? take({ k: 'paste', text: body }) : fence
   )
-  const quoted = decodeQuotes(pasted, (body) => take({ k: 'quote', text: body }))
-  const slots = imageSlotsAt(quoted)
+  const cited = decodeQuotes(pasted, (body) => take({ k: 'quote', text: unmask(body, tokens.map(tokenLiteral)) }))
+  const slots = imageSlotsAt(cited)
   const n = Math.min(slots.length, images.length)
   const paired = new Map(slots.slice(slots.length - n).map((at, i) => [at, images[images.length - n + i] as string]))
-  const out = decodeImageSlots(quoted, (slot, at, written) => {
+  const out = decodeImageSlots(cited, (slot, at, written) => {
     const src = paired.get(at)
     const name = NAMED.test(slot) ? slot : 'image'
     return src ? take({ k: 'image', src, name, size: sizes[slot] }) : written

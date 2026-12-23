@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ExtensionAskPress } from '@shared/protocol'
+import type { ExtensionAskAbout, ExtensionAskPress } from '@shared/protocol'
 import { trace } from '../../components/lib/trace'
 import type { EventHandlers, Slice } from './kit'
 
@@ -9,6 +9,7 @@ const api = window.api
 export interface ExtensionAsk {
   ids: string[]
   waiting: boolean
+  about?: ExtensionAskAbout | undefined
 }
 
 export interface ExtensionAskSlice {
@@ -24,7 +25,7 @@ export const createExtensionAskSlice: Slice<ExtensionAskSlice> = (set, get) => (
     const requestId = ask?.ids[0]
     if (!requestId) return
     log('press', { sid: sessionId, requestId, press })
-    if (press !== 'in-app' && !ask.waiting)
+    if (typeof press === 'string' && press !== 'in-app' && !ask.waiting)
       set((s) => ({
         extensionAsks: {
           ...s.extensionAsks,
@@ -36,7 +37,8 @@ export const createExtensionAskSlice: Slice<ExtensionAskSlice> = (set, get) => (
       .catch((err: unknown) => log.warn('press.err', { err: String(err) }))
   },
   enterExtensionAsk: (sessionId) => {
-    if (!get().extensionAsks[sessionId]) return false
+    const ask = get().extensionAsks[sessionId]
+    if (!ask || ask.about === 'pick') return false
     get().pressExtensionAsk(sessionId, 'in-app')
     return true
   }
@@ -49,7 +51,7 @@ export const extensionAskEvents: EventHandlers<'extension.asked' | 'extension.cl
       return {
         extensionAsks: {
           ...s.extensionAsks,
-          [e.sessionId]: { ...ask, ids: [...ask.ids, e.requestId] }
+          [e.sessionId]: { ...ask, ids: [...ask.ids, e.requestId], about: e.about }
         }
       }
     }),

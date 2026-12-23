@@ -88,7 +88,7 @@ export class TurnRunner {
       `[${sessionId.slice(0, 8)}] runTurn → FRESH spawn, model=${config.model} resume=${session.agentSessionId ? 'yes' : 'fresh'}`
     )
     const spawnEnv = {
-      ...this.ports.providers?.envForSession(sessionId, config.model),
+      ...this.ports.providers?.envForSession(sessionId, config),
       ...this.compaction.ceilingEnvFor(sessionId)
     }
     const resumeAt = session.agentSessionId

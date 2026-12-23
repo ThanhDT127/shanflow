@@ -3,6 +3,7 @@ import type { ScheduleService } from '../../schedule/schedule-service'
 
 export type ScheduleSessionCore = Pick<
   ScheduleService,
+  | 'loginChanged'
   | 'turnEnded'
   | 'sessionIdle'
   | 'sessionRemoved'

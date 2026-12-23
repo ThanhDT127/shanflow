@@ -7,6 +7,7 @@ import { trace } from '../lib/trace'
 import { CascadeSelect, SettingRow, SideLbl } from './controls'
 import { Button, Switch } from '../controls'
 import { ChromeExtensionRow } from './ChromeExtensionRow'
+import { ProjectBrowsers } from './ProjectBrowsers'
 
 const api = window.api
 const log = trace('settings')
@@ -125,6 +126,7 @@ export function BrowserSettingsPanel({ project }: { project: Project }) {
           }}
         />
       </SettingRow>
+      <ProjectBrowsers project={project} />
     </>
   )
 }

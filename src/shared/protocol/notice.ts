@@ -3,7 +3,9 @@ export type FailureKind = 'auth' | 'billing' | 'overload' | 'context' | 'refusal
 
 export type ClaudeRefusal = 'terms' | 'org-ended'
 
-export type AuthReason = 'signed-out' | 'expired' | 'rejected' | 'verify' | ClaudeRefusal
+export type KeyTrouble = 'rejected' | 'no-key'
+
+export type AuthReason = 'signed-out' | 'expired' | KeyTrouble | 'verify' | ClaudeRefusal
 
 export interface TurnFailure {
   authReason?: AuthReason | undefined

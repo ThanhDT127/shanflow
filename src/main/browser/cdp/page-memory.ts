@@ -18,6 +18,7 @@ export interface PageMemo {
   point: Point | undefined
   loading: LoadWatch | undefined
   failure: string | undefined
+  uploading: boolean
   notes: string[]
 }
 
@@ -83,5 +84,5 @@ export class PageMemory {
 function freshMemo(): PageMemo {
   const none = undefined
   const seen = { world: none, frame: none, point: none, loading: none, failure: none }
-  return { navSeq: 0, docSeq: 0, own: false, refs: new RefBook(), ...seen, notes: [] }
+  return { navSeq: 0, docSeq: 0, own: false, uploading: false, refs: new RefBook(), ...seen, notes: [] }
 }

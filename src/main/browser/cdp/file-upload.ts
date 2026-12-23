@@ -39,12 +39,12 @@ async function chooserFrom(op: PageOp, backendNodeId: number): Promise<Chooser |
       if (method === 'Page.fileChooserOpened') resolve(params as Chooser)
     })
   })
-  await op.cdp.send('Page.setInterceptFileChooserDialog', { enabled: true })
+  op.memo.uploading = true
   try {
     await op.input.click(point, { button: 'left', count: 1, modifiers: 0 })
     return await raceSignal(withTimeout<Chooser | undefined>(opened, CHOOSER_MS, () => undefined), op.signal)
   } finally {
     off()
-    await unlessRefused(op.cdp.send('Page.setInterceptFileChooserDialog', { enabled: false }))
+    op.memo.uploading = false
   }
 }

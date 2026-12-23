@@ -101,8 +101,6 @@ export class SteerSurface {
 const sentNow = (m: SDKUserMessage): SDKUserMessage => ({ ...m, priority: 'now', origin: { kind: 'human' } })
 
 class SdkSteering implements SteerControl {
-  public readonly lands = 'settle'
-
   public constructor(private readonly surface: SteerSurface) {}
 
   public push(p: PushPromptParams): Promise<void> {

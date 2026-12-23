@@ -99,31 +99,66 @@ export interface BrowserApi {
   browserSetKeepCookies(projectId: string, on: boolean | null): Promise<void>
   browserSetAppKeepCookies(on: boolean): Promise<void>
   browserSetChrome(projectId: string, on: boolean | null): Promise<void>
+  browserSetPick(projectId: string, pick: ProjectBrowserPick): Promise<void>
   browserClearData(projectId: string): Promise<void>
+}
+
+export interface ChromeExtensionApi {
   chromeExtensionStatus(): Promise<ChromeExtensionStatus>
   chromeExtensionShowFolder(): Promise<void>
   chromeExtensionOpenStore(store: ExtensionStore): Promise<void>
   chromeExtensionAnswerAsk(requestId: string, answer: ExtensionAskPress): Promise<void>
+  chromeExtensionRename(profileId: string, name: string): Promise<boolean>
+  chromeExtensionForget(profileId: string): Promise<void>
 }
 
 export type ExtensionStore = 'chrome' | 'edge'
 
-export type ExtensionAskPress = ExtensionStore | 'in-app'
+export type ExtensionAskPress = ExtensionStore | 'in-app' | { profile: string }
 
-export type ExtensionAskOutcome = 'connected' | 'in-app' | 'dismissed'
+export type ExtensionAskOutcome = 'connected' | 'in-app' | 'dismissed' | { profile: string }
+
+export type ExtensionAskAbout = 'pick' | { missing: string }
 
 export type ExtensionAskEvent =
-  | (BaseEvent & { type: 'extension.asked'; requestId: string })
+  | (BaseEvent & { type: 'extension.asked'; requestId: string; about?: ExtensionAskAbout })
   | (BaseEvent & { type: 'extension.closed'; requestId: string; outcome: ExtensionAskOutcome })
 
 export const EXTENSION_BROWSERS = ['Chrome', 'Edge', 'Brave'] as const
 export type ExtensionBrowser = (typeof EXTENSION_BROWSERS)[number]
 
+export interface ProfileMark {
+  profile: string
+  call: string
+  at: number
+  browser?: ExtensionBrowser
+}
+
+export type ClaudeBrowser = 'shanflow' | 'claude-in-chrome'
+
+export interface ProjectBrowserPick {
+  browserProfiles?: string[] | undefined
+  claudeBrowser?: ClaudeBrowser | undefined
+}
+
+export interface BrowserProfile {
+  id: string
+  label: string
+  name?: string
+  browser?: ExtensionBrowser
+  needsUpdate?: true
+  pickedAt?: number
+  connected: boolean
+}
+
 export interface ChromeExtensionStatus {
   connected: boolean
+  known: boolean
   browser?: ExtensionBrowser | undefined
   folder: string
   stores?: ExtensionStore[] | undefined
+  profiles: BrowserProfile[]
+  turnedAway: (ExtensionBrowser | null)[]
 }
 
 export type BrowserEvent =

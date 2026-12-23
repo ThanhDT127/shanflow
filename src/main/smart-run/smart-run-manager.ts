@@ -36,7 +36,7 @@ export class SmartRunManager {
       recordRelayedAnswer: (entry, text) => {
         entry.tail = (entry.tail + text + '\n').slice(-DIAG_TAIL_CAP)
       },
-      helperModel: () => this.deps.helperModel(),
+      helperRun: () => this.deps.helperRun(),
       proposeAnswers: (model, prompt, tail) => this.deps.proposeAnswers(model, prompt, tail)
     })
     this.narrative = new SmartRunNarrative({
@@ -46,7 +46,7 @@ export class SmartRunManager {
       getRun: (runId) => this.store.get(runId),
       updateRun: (runId, patch) => void this.store.update(runId, patch),
       getProjectPath: (projectId) => this.deps.getProjectPath(projectId),
-      helperModel: () => this.deps.helperModel(),
+      helperRun: () => this.deps.helperRun(),
       hooks: (run) => this.agentHooks(run),
       steer: this.deps.steer,
       diagnose: this.deps.diagnose
@@ -248,7 +248,7 @@ export class SmartRunManager {
     const path = run && this.folderOf(run)
     if (!run || !path || signal.aborted) return Promise.resolve(null)
     const brief = { name: run.name, description: run.description }
-    return this.deps.analyze(path, this.deps.helperModel(), brief, onFrame, signal)
+    return this.deps.analyze(path, this.deps.helperRun(), brief, onFrame, signal)
   }
 
   private agentHooks(run: SmartRunRecord): SmartRunAgentHooks {

@@ -2,6 +2,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useStore } from '../../store'
 import { shownStatuses } from '../../store/session-status'
+import { taskActiveSessions, withActiveTasks } from '../../store/task-active'
 import type { Workspace, WorkspaceId } from '@shared/protocol'
 import { Plus } from '../icons'
 import { waitsOnYou } from '../lib/presence'
@@ -18,27 +19,28 @@ const log = trace('app')
 
 interface WsMarks {
   waiting: boolean
-  unread: number
+  busy: number
 }
 
 function useWorkspaceMarks(): Map<string, WsMarks> {
   const sessions = useStore((s) => s.sessions)
   const projects = useStore((s) => s.projects)
   const statuses = useStore(shownStatuses)
-  const inbox = useStore((s) => s.inbox)
+  const active = useStore(taskActiveSessions)
   return useMemo(() => {
     const projWs = new Map(projects.map((p) => [p.id, p.workspaceId]))
     const acc = new Map<string, WsMarks>()
     for (const sess of sessions) {
       const wsId = projWs.get(sess.projectId)
       if (sess.archived || !wsId) continue
-      const cur = acc.get(wsId) ?? { waiting: false, unread: 0 }
-      if (waitsOnYou(statuses[sess.id] ?? sess.status)) cur.waiting = true
-      cur.unread += inbox[sess.id] ?? 0
+      const cur = acc.get(wsId) ?? { waiting: false, busy: 0 }
+      const status = withActiveTasks(statuses[sess.id] ?? sess.status, active[sess.id])
+      if (waitsOnYou(status)) cur.waiting = true
+      if (waitsOnYou(status) || status === 'running') cur.busy++
       acc.set(wsId, cur)
     }
     return acc
-  }, [sessions, projects, statuses, inbox])
+  }, [sessions, projects, statuses, active])
 }
 
 function Kebab() {
@@ -90,7 +92,7 @@ function WorkspaceRow({
       <button role="menuitemradio" aria-checked={current} className="ws-pick-row" onClick={onPick}>
         <WsTile ws={ws} />
         <span className="wsn">{ws.name}</span>
-        {!!marks?.unread && <span className="inbox">{marks.unread}</span>}
+        {!!marks?.busy && <span className="inbox">{marks.busy}</span>}
         {marks?.waiting && (
           <span className="attn-dot" role="img" aria-label={t('chrome.workspace.waitingHere')} data-tip={t('chrome.workspace.waitingTip')} />
         )}

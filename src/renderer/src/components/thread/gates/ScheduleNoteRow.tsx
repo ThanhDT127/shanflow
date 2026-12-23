@@ -14,6 +14,7 @@ import { ScheduleClock } from '../../icons'
 import { trace } from '../../lib/trace'
 import { FactDot } from '../../lib/FactDot'
 import { clipPrompt } from '../schedule-words'
+import { whenPhrase } from '../../schedules/when-phrase'
 import { inLine, relClock } from '../../schedules/when-words'
 import { useThreadEngine, useThreadSession } from '../thread-engine'
 import type { MessageKey } from '@shared/i18n'
@@ -43,16 +44,18 @@ const dotted = (...parts: ReactNode[]): ReactNode =>
 
 const named = (key: MessageKey, name: string): ReactNode => richT(getT(), key, { name: <b>{name}</b> })
 
+const howOften = ({ when, summary = '' }: { when?: ScheduleWhen | undefined; summary?: string | undefined }): string => inLine(when ? whenPhrase(when) : summary)
+
 const ACCEPTED: Record<ScheduleAction, (n: CardNote) => ReactNode> = {
   create: (n) =>
     dotted(
       named('thread.scheduleNote.scheduled', n.name),
       n.firstAt !== undefined && getT()('thread.scheduleNote.firstRun', { when: relClock(n.firstAt, Date.now()) })
     ),
-  update: (n) => dotted(named('thread.scheduleNote.changed', n.name), n.summary && inLine(n.summary)),
+  update: (n) => dotted(named('thread.scheduleNote.changed', n.name), howOften(n)),
   delete: (n) => dotted(named('thread.scheduleNote.deleted', n.name), getT()('thread.scheduleNote.runsKept')),
   repeat: (n) =>
-    dotted(getT()('thread.scheduleNote.repeating', { every: inLine(n.summary ?? '') }), <b>{clipPrompt(n.name)}</b>)
+    dotted(getT()('thread.scheduleNote.repeating', { every: howOften(n) }), <b>{clipPrompt(n.name)}</b>)
 }
 
 const DECLINED: Record<ScheduleAction, (n: CardNote) => ReactNode> = {
@@ -121,7 +124,7 @@ function endedLine(n: Extract<ScheduleNote, { kind: 'repeat-ended' }>, at: numbe
 function repeatingLine(n: Extract<ScheduleNote, { kind: 'repeating' }>): NoteLine {
   const t = getT()
   const asked = n.roundedFrom
-  const every = asked === undefined ? inLine(n.summary) : t('thread.scheduleNote.shortest', { min: String(MIN_INTERVAL_MIN) })
+  const every = asked === undefined ? howOften(n) : t('thread.scheduleNote.shortest', { min: String(MIN_INTERVAL_MIN) })
   const tip = asked === undefined ? undefined : t('thread.scheduleNote.roundedUp', { count: asked })
   return {
     body: dotted(t('thread.scheduleNote.repeating', { every }), <b>{clipPrompt(n.prompt)}</b>),

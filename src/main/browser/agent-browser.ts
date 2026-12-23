@@ -196,7 +196,7 @@ export class AgentBrowser implements BrowserAgent {
   }
 
   public dialogDismissed(pageId: string, type: string, message: string): void {
-    this.memory.note(pageId, browserNote.dialog(pageId, type, message))
+    if (!this.memory.of(pageId).uploading) this.memory.note(pageId, browserNote.dialog(pageId, type, message))
   }
 
   public notes(sessionId: string): string[] {

@@ -55,6 +55,7 @@ import type { BrowserOwn } from '../components/browser/state/kit'
 import type { DetailsSlice } from './slices/details'
 import type { SchedulesSlice } from './slices/schedules'
 import type { BoardSlice } from './slices/board'
+import type { RequestsSlice } from './slices/requests'
 import type { BoardSurfaceSlice } from './slices/board-surface'
 import type { PlacementsSlice } from './slices/placements'
 import type { ToolWindowsSlice } from './slices/tool-windows'
@@ -145,6 +146,7 @@ export interface State
     DetailsSlice,
     SchedulesSlice,
     BoardSlice,
+    RequestsSlice,
     BoardSurfaceSlice,
     PlacementsSlice,
     ToolWindowsSlice,

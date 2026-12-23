@@ -35,6 +35,7 @@ export interface HubDeps {
   now(): number
   log(line: string): void
   changed(): void
+  waitingLeftOrUnpaired(): void
   via(sessionId: string, id: string, phone: string): void
 }
 
@@ -84,9 +85,10 @@ export class PhoneHub {
     ch.close()
     this.channels.delete(connId)
     if (tellRelay) this.d.send(FrameKind.CLOSE, connId)
-    if (this.d.pairing.pendingClaim()?.connId === connId) this.d.pairing.cancel()
-    else if (!ch.device) return
-    this.d.changed()
+    if (this.d.pairing.pendingClaim()?.connId === connId) {
+      this.d.pairing.cancel()
+      this.d.waitingLeftOrUnpaired()
+    } else if (ch.device) this.d.changed()
   }
 
   public dropAll(tellRelay: boolean): void {
@@ -239,7 +241,10 @@ export class PhoneHub {
         ch.device = null
         this.byeAll('removed', (d) => d?.id === device.id)
         this.d.changed()
-        setTimeout(() => this.drop(ch.connId, true), FORGET_CLOSE_MS)
+        setTimeout(() => {
+          this.drop(ch.connId, true)
+          this.d.waitingLeftOrUnpaired()
+        }, FORGET_CLOSE_MS)
       },
       setPush: (sub: PushSubscriptionData | null) => this.d.devices.update(device.id, { push: sub }),
       setAlerts: () => undefined,

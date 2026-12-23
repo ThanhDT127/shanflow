@@ -4,7 +4,7 @@ import type { AgentsApi } from './agents'
 import type { AnalyticsApi } from './analytics'
 import type { AsidesApi } from './asides'
 import type { BoardApi } from './board'
-import type { BrowserApi } from './browser'
+import type { BrowserApi, ChromeExtensionApi } from './browser'
 import type { ComputerUseApi } from './computer-use'
 import type { BrowserAnnotateApi } from './browser-annotate'
 import type { BrowserMenuApi } from './browser-menu'
@@ -27,6 +27,7 @@ import type { ProjectApi, ProjectConfigApi } from './project-config'
 import type { ClaudeRulesApi } from './claude-rules'
 import type { ProjectLinkApi } from './project-links'
 import type { RemoteSyncApi } from './remote-sync'
+import type { RequestsApi } from './requests'
 import type { PhoneApi } from './phone'
 import type { ImageApi, SessionApi } from './session-api'
 import type { SearchApi } from './search'
@@ -81,6 +82,7 @@ export interface Api
     NestingApi,
     ScheduleApi,
     BoardApi,
+    RequestsApi,
     ComposerApi,
     AsidesApi,
     ChangesApi,
@@ -105,6 +107,7 @@ export interface Api
     NearLimitApi,
     EngineApi,
     BrowserApi,
+    ChromeExtensionApi,
     ComputerUseApi,
     BrowserMenuApi,
     BrowserAnnotateApi,

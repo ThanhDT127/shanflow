@@ -1,12 +1,15 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { useState, type ReactNode } from 'react'
 import type { Board, BoardActor, BoardItem } from '@shared/protocol'
 import { BOARD_USER } from '@shared/board/board-defaults'
-import { boardStagesForItem, nextBoardStage } from '@shared/board/board-read'
+import { boardStagesForItem, boardTopicOf, nextBoardStage } from '@shared/board/board-read'
 import { useT } from '../../i18n'
 import { copyText } from '../lib/clipboard'
 import { RailMenu, RailSubMenu, type MenuPos } from '../sidebar/RailMenu'
-import { moveBoardCard } from './board-act'
+import { moveBoardCard, refocusCardAfter } from './board-act'
 import { useBoard, useBoardHost, useProjectSessions } from './board-host'
+import { BoardMenuInto, BoardMenuStep } from './BoardMenuStep'
+import { BoardTopicPicker } from './BoardTopicPicker'
 
 export interface BoardCardMenuProps {
   board: Board
@@ -83,7 +86,35 @@ function MoveMenu({ board, item, pos, onClose }: BoardCardMenuProps) {
   )
 }
 
-function OpenItems({ board, item, pos, onClose }: BoardCardMenuProps) {
+function TopicMenu({ board, item, pos, onClose }: BoardCardMenuProps) {
+  const t = useT()
+  const actOnBoard = useBoard((s) => s.actOnBoard)
+  const current = boardTopicOf(board, item)
+  const put = (topicId: string | null): void => {
+    onClose()
+    if (topicId === current?.id) return
+    const done = actOnBoard({ op: 'set_topic', itemNumbers: [item.number], topicId })
+    if (pos.fromKeyboard) refocusCardAfter(done, item.number)
+  }
+  return (
+    <RailMenu pos={pos} onClose={onClose} className="ctx-menu bd-menu bd-filter">
+      <BoardMenuStep label={t('board.cardMenu.topic')}>
+        <BoardTopicPicker board={board} picked={current?.id} onPick={put} />
+        {current && (
+          <>
+            <div className="rail-div" role="separator" />
+            <button role="menuitem" onClick={() => put(null)}>
+              <span className="bd-topic-mark" />
+              {t('board.topic.none')}
+            </button>
+          </>
+        )}
+      </BoardMenuStep>
+    </RailMenu>
+  )
+}
+
+function OpenItems({ board, item, pos, onClose, children }: BoardCardMenuProps & { children: ReactNode }) {
   const t = useT()
   const s = useBoardHost().store.getState
   const form = (kind: 'edit' | 'skip' | 'cancel'): void => {
@@ -103,6 +134,7 @@ function OpenItems({ board, item, pos, onClose }: BoardCardMenuProps) {
         {t(mine ? 'board.cardMenu.giveUp' : 'board.cardMenu.take')}
       </button>
       <AssignMenu item={item} onClose={onClose} />
+      {children}
       <StatusMenu item={item} pos={pos} onClose={onClose} />
       <MoveMenu board={board} item={item} pos={pos} onClose={onClose} />
       <button disabled={!nextBoardStage(board, item)} onClick={() => form('skip')}>
@@ -113,21 +145,29 @@ function OpenItems({ board, item, pos, onClose }: BoardCardMenuProps) {
 }
 
 export function BoardCardMenu(props: BoardCardMenuProps) {
-  const { item, pos, onClose } = props
+  const { board, item, pos, onClose } = props
   const t = useT()
   const s = useBoardHost().store.getState
   const open = useBoard((st) => st.boardItemOpen === item.number)
+  const [topics, setTopics] = useState(false)
   const run = (then: () => void) => () => {
     onClose()
     then()
   }
+  if (topics) return <TopicMenu key="topics" {...props} />
+  const topicRow = board.topics.length > 0 && (
+    <BoardMenuInto label={t(boardTopicOf(board, item) ? 'board.cardMenu.topic' : 'board.cardMenu.addToTopic')} onOpen={() => setTopics(true)} />
+  )
   return (
     <RailMenu pos={pos} onClose={onClose} className="ctx-menu bd-menu">
       {!open && <button onClick={run(() => s().openBoardItem(item.number))}>{t('board.cardMenu.open')}</button>}
       {item.closed ? (
-        <button onClick={run(() => void s().actOnBoard({ op: 'reopen', itemNumber: item.number }))}>{t('board.done.reopen')}</button>
+        <>
+          <button onClick={run(() => void s().actOnBoard({ op: 'reopen', itemNumber: item.number }))}>{t('board.done.reopen')}</button>
+          {topicRow}
+        </>
       ) : (
-        <OpenItems {...props} />
+        <OpenItems {...props}>{topicRow}</OpenItems>
       )}
       <button onClick={run(() => void copyText(`#${item.number}`))}>
         {t('board.cardMenu.copy')}

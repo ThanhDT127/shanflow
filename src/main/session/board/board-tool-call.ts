@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { Board, BoardActor, BoardCommand } from '@shared/protocol'
+import type { Board, BoardActor, BoardCommand, Session } from '@shared/protocol'
+import { sameName } from '@shared/board/board-read'
 import type { BoardCore } from './board-core'
 
 export interface BoardCaller {
@@ -7,9 +8,8 @@ export interface BoardCaller {
   projectId: string
   sessionId: string
   actor: BoardActor
+  projectSessions(): Session[]
 }
-
-export const sameName = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase()
 
 export const boardStageIdOf = (board: Board, name: string): string =>
   board.stages.find((s) => s.id === name || sameName(s.name, name))?.id ?? name

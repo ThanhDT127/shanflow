@@ -27,6 +27,6 @@ export function vcsHandlers(
       ctx.manager.vcs.commitChanges(sessionId, paths, message),
     pushBranch: (sessionId: string) => ctx.manager.vcs.pushBranch(sessionId),
     runPushFix: (sessionId: string, req: PushFixRequest) => ctx.manager.vcs.runPushFix(sessionId, req),
-    createPr: (sessionId: string, draft: PrDraft) => ctx.manager.vcs.createPr(sessionId, draft)
+    createPr: (sessionId: string, draft: PrDraft) => ctx.requests.create((...args) => ctx.manager.vcs.createPr(...args), sessionId, draft)
   }
 }

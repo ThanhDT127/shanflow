@@ -197,6 +197,7 @@ export function claudeRoster(input: ClaudeRosterInput): McpRoster {
     const description = descriptions.get(s.name)
     return markInherited({ ...view, ...(description ? { description } : {}) }, input.projectServers ?? [])
   })
+  const shown = input.connectors === 'api-key' ? listed.filter((s) => s.source !== 'connector') : listed
   const seen = new Set(listed.map((s) => s.name))
   const absent = [
     ...(input.projectServers ?? []).filter((d) => !seen.has(d.name)).map((d) => absentProjectServer(d, input.approval)),
@@ -208,7 +209,7 @@ export function claudeRoster(input: ClaudeRosterInput): McpRoster {
     engine: 'claude',
     capabilities: CLAUDE_MCP_CAPABILITIES,
     freshness: input.live === null ? 'config-only' : input.fromRosterHandle ? 'roster-handle' : 'live',
-    servers: [...listed, ...absent.sort((a, b) => a.name.localeCompare(b.name))],
+    servers: [...shown, ...absent.sort((a, b) => a.name.localeCompare(b.name))],
     ...(input.connectors ? { connectors: input.connectors } : {})
   }
 }

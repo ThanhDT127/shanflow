@@ -2,104 +2,40 @@
 import { useState } from 'react'
 import type { Board, BoardItem } from '@shared/protocol'
 import { useT } from '../../../i18n'
-import { relTime } from '../../lib/rel-time'
-import { assertNever } from '../../lib/assertNever'
-import { useLive } from '../BoardCard'
-import { BoardEyeGlyph } from '../BoardGlyphs'
 import { BoardStatusMark } from '../marks/BoardStatusMark'
-import { boardItemMark, type BoardMark } from '../marks/board-mark'
-import { boardCurrentWord, boardStageRows, type BoardStageRow } from './board-item-stages'
-import { BoardItemNote, useActorName } from './BoardItemNote'
-import { BoardItemStageMenu } from './BoardItemStageMenu'
+import { boardStageRows, splitBoardStageRows, type BoardStageRow } from './board-item-stages'
+import { BoardItemFold } from './BoardItemFold'
+import { BoardItemStageRow } from './BoardItemStageRow'
 
-const ROW_MARK: Record<Exclude<BoardStageRow['state'], 'current'>, BoardMark> = { done: 'done', skipped: 'skip', later: 'todo' }
-
-function CurrentWord({ board, item }: { board: Board; item: BoardItem }) {
+function useBehindWords(behind: readonly BoardStageRow[]): string {
   const t = useT()
-  const word = boardCurrentWord(board, item)
-  switch (word.kind) {
-    case 'waiting':
-      return <span className="bdi-s need">{t('board-item.stage.waiting')}</span>
-    case 'review':
-      return <span className="bdi-s">{t('board-item.stage.inReview', { name: word.reviewer })}</span>
-    case 'blocked':
-      return <span className="bdi-s">{t('board-item.stage.blocked', { reason: word.reason })}</span>
-    case 'status':
-      return <span className="bdi-s">{t(`board.status.${word.status}`)}</span>
-    default:
-      return assertNever(word)
-  }
+  const skipped = behind.filter((row) => row.state === 'skipped').length
+  const count = behind.length - skipped
+  if (!count) return t('board-item.stages.skipped', { count: skipped })
+  return skipped ? t('board-item.stages.doneSkipped', { count, skipped }) : t('board-item.stages.done', { count })
 }
 
-function RowWords({ board, item, row, now }: { board: Board; item: BoardItem; row: BoardStageRow; now: number }) {
+export function BoardItemStages({ board, item, now, wide }: { board: Board; item: BoardItem; now: number; wide: boolean }) {
   const t = useT()
-  const nameOf = useActorName()
-  const { record } = row
-  switch (row.state) {
-    case 'done':
-      return (
-        <>
-          {record.finishedBy && record.finishedAt !== undefined && (
-            <span className="bdi-m">{t('board-item.stage.finished', { name: nameOf(record.finishedBy), time: relTime(record.finishedAt, now) })}</span>
-          )}
-          {record.approvedBy && <span className="bdi-m">{t('board-item.stage.approved', { name: nameOf(record.approvedBy) })}</span>}
-        </>
-      )
-    case 'current':
-      return (
-        <>
-          <CurrentWord board={board} item={item} />
-          {item.holder && <span className="bdi-m">{nameOf(item.holder)}</span>}
-        </>
-      )
-    case 'skipped':
-      return <span className="bdi-m">{t('board-item.stage.skipped', { reason: record.skipped?.reason ?? '' })}</span>
-    case 'later':
-      return null
-    default:
-      return assertNever(row.state)
-  }
-}
-
-function StageRow({ board, item, row, now, live }: { board: Board; item: BoardItem; row: BoardStageRow; now: number; live: boolean }) {
-  const t = useT()
-  const nameOf = useActorName()
-  const [open, setOpen] = useState(row.noteOpen)
-  const { record, stage } = row
-  const hasNote = record.outputs.length + record.sentBack.length > 0
-  const folds = row.state === 'done' && !row.noteOpen && hasNote
+  const [picked, setPicked] = useState<boolean | null>(null)
+  const open = picked ?? wide
+  const { behind, ahead } = splitBoardStageRows(boardStageRows(board, item))
+  const words = useBehindWords(behind)
+  const shown = open ? [...behind, ...ahead] : ahead
   return (
-    <li className={`bdi-st ${row.state}`}>
-      <BoardStatusMark mark={row.state === 'current' ? boardItemMark(board, item) : ROW_MARK[row.state]} live={row.state === 'current' && live} />
-      <div className="bdi-sth">
-        <b>{stage.name}</b>
-        {row.review && (
-          <span className="bd-eyes" data-tip={t('board.stage.review', { who: nameOf(stage.reviewer) })}>
-            <BoardEyeGlyph />
-          </span>
-        )}
-        <RowWords board={board} item={item} row={row} now={now} />
-        {!item.closed && <BoardItemStageMenu item={item} row={row} />}
-      </div>
-      {folds && (
-        <button className="bdi-fold" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {t('board-item.stage.outputs', { count: record.outputs.length })}
-        </button>
-      )}
-      {hasNote && (open || !folds) && row.state !== 'later' && <BoardItemNote record={record} now={now} />}
-    </li>
-  )
-}
-
-export function BoardItemStages({ board, item, now }: { board: Board; item: BoardItem; now: number }) {
-  const t = useT()
-  const live = useLive(item.holder) === 'run'
-  return (
-    <section className="bdi-sec">
-      <div className="bdi-sh">{t('board-item.stages.title')}</div>
+    <section>
+      <h3 className="bdi-sh">{t('board-item.stages.title')}</h3>
       <ol className="bdi-line">
-        {boardStageRows(board, item).map((row) => (
-          <StageRow key={`${row.stage.id}-${row.state}`} board={board} item={item} row={row} now={now} live={live} />
+        {behind.length > 0 && (
+          <li className="bdi-st">
+            <BoardStatusMark mark={behind.some((row) => row.state === 'done') ? 'done' : 'skip'} />
+            <BoardItemFold open={open} onClick={() => setPicked(!open)}>
+              {words}
+            </BoardItemFold>
+          </li>
+        )}
+        {shown.map((row) => (
+          <BoardItemStageRow key={row.stage.id} board={board} item={item} row={row} now={now} />
         ))}
       </ol>
     </section>

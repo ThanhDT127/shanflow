@@ -2,31 +2,20 @@
 import type { OptionOverrides, TaskEndStatus, WarmDescriptor } from '@shared/protocol'
 import { SCHEMA_VERSION } from '@shared/protocol'
 import { isClaudeSession } from '@shared/engines'
-import { fingerprintDiff, fingerprintTouches } from '../../stats/turn-fingerprint'
+import { fingerprintDiff, fingerprintProvider, fingerprintTouches } from '../../stats/turn-fingerprint'
 import type { AgentRun, Ports } from '../../ports'
 import type { TurnConfigResolver } from '../turn/turn-config'
 import { logger } from '../../platform/logger'
-import { EVICT_FREE_MIN_IDLE_MS, MAX_PARKED_RUNS, PARK_LINGER_MS, PARK_TTL_MS } from './warm-park-timing'
+import { EVICT_FREE_MIN_IDLE_MS, MAX_PARKED_RUNS, OLD_LOGIN_RECHECK_MS, PARK_LINGER_MS, PARK_TTL_MS } from './warm-park-timing'
 import { ColdWritePredictor } from './cold-write-predictor'
 import { IdleAutoCompactScheduler, type AutoCompactHost, type GateHandOff } from '../compact/idle-auto-compact-scheduler'
 import type { PlanLimitStatus } from '../compact/plan-limit-gate'
+import type { ParkedRun, WarmTrace } from './warm-park-types'
 
 const wlog = logger('warm-park')
 
 const busy = (run: AgentRun): boolean => !!run.hasBackgroundTasks?.() || !!run.hasPendingTurns?.()
 const ACCOUNT_AND_FOLDER = ['provider', 'cwd']
-
-interface ParkedRun {
-  run: AgentRun
-  fingerprint: string
-  timer: ReturnType<typeof setTimeout>
-}
-
-interface WarmTrace {
-  fingerprint?: string | undefined
-  lastWarm?: WarmDescriptor | undefined
-  replaced?: { trace?: WarmDescriptor | undefined; persisted?: WarmDescriptor | undefined } | undefined
-}
 
 type WarmParkManagerPorts = Pick<Ports, 'sessionStore'>
 
@@ -47,6 +36,7 @@ export class WarmParkManager {
   private readonly scheduler: IdleAutoCompactScheduler
   public readonly predictor: ColdWritePredictor
   private starter?: WarmTurnStarter
+  private claudeProvider: string | undefined
 
   public constructor(
     private ports: WarmParkManagerPorts,
@@ -56,7 +46,7 @@ export class WarmParkManager {
   ) {
     const turns: AutoCompactHost = { isRunning: (id) => host.isRunning(id), runTurn: (...a) => this.runTurn(...a) }
     this.scheduler = new IdleAutoCompactScheduler(ports, config, turns, {
-      isParked: (id) => this.parked.has(id),
+      isParked: (id) => this.parked.has(id) && !this.onOldLogin(id),
       warmAt: (id) => this.traces.get(id)?.lastWarm?.at,
       compactionBurnReason: (id) => this.predictor.compactionBurnReason(id)
     })
@@ -65,6 +55,16 @@ export class WarmParkManager {
 
   public attachTurnStarter(starter: WarmTurnStarter): void {
     this.starter = starter
+  }
+
+  public claudeLoginChanged(provider: string): void {
+    this.claudeProvider = provider
+    for (const id of [...this.parked.keys()]) if (this.onOldLogin(id)) this.expire(id)
+  }
+
+  private onOldLogin(sessionId: string): boolean {
+    const started = this.claudeProvider && this.keepsCache(sessionId) ? fingerprintProvider(this.traces.get(sessionId)?.fingerprint ?? '') : undefined
+    return started !== undefined && started !== this.claudeProvider
   }
 
   private runTurn(sessionId: string, prompt: string, perCall: OptionOverrides): void {
@@ -130,7 +130,7 @@ export class WarmParkManager {
   }
 
   private armEviction(sessionId: string, ms: number): ReturnType<typeof setTimeout> {
-    const timer = setTimeout(() => this.expire(sessionId), ms)
+    const timer = setTimeout(() => this.expire(sessionId), this.onOldLogin(sessionId) ? Math.min(ms, OLD_LOGIN_RECHECK_MS) : ms)
     timer.unref?.()
     return timer
   }
@@ -138,6 +138,7 @@ export class WarmParkManager {
   private expire(sessionId: string): void {
     const parked = this.parked.get(sessionId)
     if (!parked) return
+    clearTimeout(parked.timer)
     if (!busy(parked.run)) return this.evict(sessionId)
     wlog.debug(`[${sessionId.slice(0, 8)}] TTL up but background work or a turn is live → HOLD parked run`)
     parked.timer = this.armEviction(sessionId, PARK_LINGER_MS)

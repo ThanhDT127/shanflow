@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomUUID } from 'crypto'
 import { basename } from 'path'
-import { asAgentSessionId, asSessionId, type AgentSessionId, type ModelId, type OptionOverrides, type Project, type Session } from '@shared/protocol'
+import { asAgentSessionId, asSessionId, type AgentSessionId, type OptionOverrides, type Project, type Session } from '@shared/protocol'
 import { isClaudeSession } from '@shared/engines'
 import { NEW_SESSION_TITLE } from '@shared/session-title'
 import { turnConfigFingerprint } from '../../stats/turn-fingerprint'
-import type { AgentRun, AsideForkParams, CarrySeedParams, Ports, ReviveRunParams, TurnConfig } from '../../ports'
+import type { AgentRun, AsideForkParams, CarrySeedParams, Ports, ProviderRoute, ReviveRunParams, TurnConfig } from '../../ports'
 import type { CompactionWindowResolver } from '../compact/compaction-window'
 import type { TurnConfigResolver } from '../turn/turn-config'
 import type { RunCallbackFactory } from '../turn/run-callbacks'
@@ -198,14 +198,14 @@ export class WarmPoolSpawner {
     const agentSessionId = session.agentSessionId
     const from = agentSessionId
       ? this.resumeOf(session, agentSessionId, config)
-      : { sessionId, sessionName: session.title, spawnEnv: this.spawnEnvOf(sessionId, config.model) }
+      : { sessionId, sessionName: session.title, spawnEnv: this.spawnEnvOf(sessionId, config) }
     return { ...config, ...from, appTools, checkDiagram }
   }
 
   public carrySeedParams(session: Session): Omit<CarrySeedParams, 'agentSessionId'> {
     const config = this.config.resolveTurnConfig(session, {})
     const { appTools, checkDiagram } = this.callbacks.forSession(session.id, session.projectPath)
-    const spawnEnv = this.spawnEnvOf(session.id, config.model)
+    const spawnEnv = this.spawnEnvOf(session.id, config)
     return { ...config, sessionId: session.id, sessionName: session.title, spawnEnv, appTools, checkDiagram }
   }
 
@@ -216,12 +216,12 @@ export class WarmPoolSpawner {
       sessionName: session.title,
       resume: agentSessionId,
       resumeAt: this.ports.transcripts.resumeAtForRewind(config.cwd, agentSessionId),
-      spawnEnv: this.spawnEnvOf(sessionId, config.model)
+      spawnEnv: this.spawnEnvOf(sessionId, config)
     }
   }
 
-  private spawnEnvOf(sessionId: string, model: ModelId): Record<string, string> {
-    return { ...this.ports.providers?.envForSession(sessionId, model), ...this.compaction.ceilingEnvFor(sessionId) }
+  private spawnEnvOf(sessionId: string, route: ProviderRoute): Record<string, string> {
+    return { ...this.ports.providers?.envForSession(sessionId, route), ...this.compaction.ceilingEnvFor(sessionId) }
   }
 
   private coalesce(sessionId: string, boot: () => Promise<AgentRun | null>): Promise<AgentRun | null> {

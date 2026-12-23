@@ -1,13 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { Board, BoardItem, BoardStage, BoardStageRecord } from '@shared/protocol'
-import {
-  boardItemReviewer,
-  boardItemWaitsForUser,
-  boardReviewOn,
-  boardStageIndex,
-  boardStageRecord,
-  boardStagesForItem
-} from '@shared/board/board-read'
+import type { Board, BoardActor, BoardItem, BoardStage, BoardStageRecord } from '@shared/protocol'
+import { boardReviewOn, boardStageIndex, boardStageRecord, boardStagesForItem } from '@shared/board/board-read'
 
 export type BoardStageRowState = 'done' | 'current' | 'skipped' | 'later'
 
@@ -16,14 +9,7 @@ export interface BoardStageRow {
   state: BoardStageRowState
   record: BoardStageRecord
   review: boolean
-  noteOpen: boolean
 }
-
-export type BoardCurrentWord =
-  | { kind: 'waiting' }
-  | { kind: 'review'; reviewer: string }
-  | { kind: 'blocked'; reason: string }
-  | { kind: 'status'; status: 'todo' | 'in_progress' }
 
 function stageState(board: Board, item: BoardItem, stage: BoardStage): BoardStageRowState {
   if (boardStageRecord(item, stage.id).skipped) return 'skipped'
@@ -35,29 +21,30 @@ function stageState(board: Board, item: BoardItem, stage: BoardStage): BoardStag
 }
 
 export function boardStageRows(board: Board, item: BoardItem): BoardStageRow[] {
-  return boardStagesForItem(board, item).map((stage) => {
-    const state = stageState(board, item, stage)
-    return {
-      stage,
-      state,
-      record: boardStageRecord(item, stage.id),
-      review: boardReviewOn(board, item, stage.id),
-      noteOpen: state === 'current' || (!!item.closed && state === 'done')
-    }
-  })
+  return boardStagesForItem(board, item).map((stage) => ({
+    stage,
+    state: stageState(board, item, stage),
+    record: boardStageRecord(item, stage.id),
+    review: boardReviewOn(board, item, stage.id)
+  }))
 }
 
-export function boardCurrentWord(board: Board, item: BoardItem): BoardCurrentWord {
-  switch (item.status) {
-    case 'in_review': {
-      if (boardItemWaitsForUser(board, item)) return { kind: 'waiting' }
-      const reviewer = boardItemReviewer(board, item)
-      return { kind: 'review', reviewer: reviewer.kind === 'session' ? reviewer.name : '' }
-    }
-    case 'blocked':
-      return { kind: 'blocked', reason: item.blockedReason ?? '' }
-    case 'todo':
-    case 'in_progress':
-      return { kind: 'status', status: item.status }
-  }
+export interface BoardStageQuote {
+  did: 'sentBack' | 'replied'
+  by: BoardActor
+  at: number
+  words: string
+}
+
+export function boardStageQuotes({ sentBack, replies = [] }: BoardStageRecord): BoardStageQuote[] {
+  const quotes: BoardStageQuote[] = [
+    ...sentBack.map(({ by, at, comment }) => ({ did: 'sentBack' as const, by, at, words: comment })),
+    ...replies.map(({ by, at, text }) => ({ did: 'replied' as const, by, at, words: text }))
+  ]
+  return quotes.sort((a, b) => a.at - b.at)
+}
+
+export function splitBoardStageRows(rows: BoardStageRow[]): { behind: BoardStageRow[]; ahead: BoardStageRow[] } {
+  const at = rows.findIndex((row) => row.state === 'current' || row.state === 'later')
+  return at < 0 ? { behind: rows, ahead: [] } : { behind: rows.slice(0, at), ahead: rows.slice(at) }
 }

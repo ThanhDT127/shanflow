@@ -26,6 +26,7 @@ import type { CrossEngineForkHost } from './cross-engine-fork'
 import { EnteredWorktrees } from './entered-worktree'
 import { NestLifecycle, type DetachedHook } from './lineage/nest-lifecycle'
 import type { ScheduleCoreRef } from './schedule/schedule-core'
+import type { WorktreeLocks } from './worktree-locks'
 import { engineDims } from '../analytics/usage-dims'
 import { dayKey } from '../analytics/usage-day'
 
@@ -48,6 +49,7 @@ type SessionLifecyclePorts = Pick<
   | 'codexEngine'
   | 'planUsageCache'
   | 'usage'
+  | 'providers'
 >
 
 export interface SessionLifecycleHost {
@@ -66,6 +68,7 @@ export interface SessionLifecycleHost {
   worktrees: {
     createForSession: (project: Project, isolation: IsolationSetup) => Promise<SessionWorktree>
     closeRuling: (project: Project, wt: SessionWorktree, action: WorktreeCloseAction) => Promise<void>
+    locks: Pick<WorktreeLocks, 'sync'>
   }
   rewindFilesCoordinator: {
     preview: (session: Session, promptCheckpointUuid: string) => Promise<RewindFilesPreview>
@@ -110,6 +113,7 @@ export class SessionLifecycle {
       ...(worktree ? { worktree } : {})
     }
     this.ports.sessionStore.upsertSession(session)
+    this.syncLocks(session)
     this.ports.usage?.count('session.started', { engine })
     if (worktree) this.ports.usage?.count('worktree.started')
     return session
@@ -157,6 +161,7 @@ export class SessionLifecycle {
     session.archivedAt = Date.now()
     this.ports.sessionStore.upsertSession(session)
     slog.info(`[${sessionId.slice(0, 8)}] archived`)
+    this.syncLocks(session)
     this.host.scheduleCore?.current?.sessionArchived(sessionId)
     if (session.agentSessionId)
       await this.ports.transcripts.archiveAgentSession?.(sessionRoot(session), session.agentSessionId)
@@ -171,6 +176,7 @@ export class SessionLifecycle {
     delete session.archivedAt
     this.ports.sessionStore.upsertSession(session)
     slog.info(`[${sessionId.slice(0, 8)}] unarchived`)
+    this.syncLocks(session)
     if (session.agentSessionId)
       await this.ports.transcripts.unarchiveAgentSession?.(sessionRoot(session), session.agentSessionId)
     const children = this.nest.archivedChildrenOf(sessionId)
@@ -205,6 +211,11 @@ export class SessionLifecycle {
     if (worktree && closing?.worktree && closingProject && ownsWorktree(closing) && !handedOver) {
       await this.host.worktrees.closeRuling(closingProject, closing.worktree, worktree)
     }
+    if (closing) this.syncLocks(closing)
+  }
+
+  private syncLocks(session: Session): void {
+    if (session.worktree) void this.host.worktrees.locks.sync(session.projectId, session.projectPath, [session.worktree.path])
   }
 
   private dropAgentArtifacts(closing: Session, agentSessionId: string): Awaitable<boolean> {

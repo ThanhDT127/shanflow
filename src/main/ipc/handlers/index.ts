@@ -39,6 +39,7 @@ import { menuHandlers } from './menu'
 import { toolWindowHandlers } from './tool-windows'
 import { tasksWindowHandlers } from './tasks-window'
 import { boardHandlers } from './board'
+import { requestHandlers } from './requests'
 
 export {
   lifecycleHandlers,
@@ -79,7 +80,8 @@ export {
   menuHandlers,
   toolWindowHandlers,
   tasksWindowHandlers,
-  boardHandlers
+  boardHandlers,
+  requestHandlers
 }
 
 export const HANDLER_FACTORIES: ((ctx: HandlerContext) => Partial<HandlerMap>)[] = [
@@ -121,7 +123,8 @@ export const HANDLER_FACTORIES: ((ctx: HandlerContext) => Partial<HandlerMap>)[]
   menuHandlers,
   toolWindowHandlers,
   tasksWindowHandlers,
-  boardHandlers
+  boardHandlers,
+  requestHandlers
 ]
 
 export function allHandlers(ctx: HandlerContext): HandlerMap {
@@ -164,6 +167,7 @@ export function allHandlers(ctx: HandlerContext): HandlerMap {
     ...menuHandlers(),
     ...toolWindowHandlers(ctx),
     ...tasksWindowHandlers(ctx),
-    ...boardHandlers(ctx)
+    ...boardHandlers(ctx),
+    ...requestHandlers(ctx)
   }
 }

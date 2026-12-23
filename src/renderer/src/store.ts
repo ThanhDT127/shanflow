@@ -66,6 +66,7 @@ import { overlayAbove } from './store/surface-ladder'
 import { createDetailsSlice } from './store/slices/details'
 import { createSchedulesSlice } from './store/slices/schedules'
 import { createBoardSlice } from './store/slices/board'
+import { createRequestsSlice } from './store/slices/requests'
 import { createBoardSurfaceSlice } from './store/slices/board-surface'
 import { createPlacementsSlice } from './store/slices/placements'
 import { createToolWindowsSlice } from './store/slices/tool-windows'
@@ -172,6 +173,7 @@ export const useStore = create<State>((set, get, store) => ({
   ...createDetailsSlice(set, get, store),
   ...createSchedulesSlice(set, get, store),
   ...createBoardSlice(set, get, store),
+  ...createRequestsSlice(set, get, store),
   ...createBoardSurfaceSlice(set, get, store),
   ...createPlacementsSlice(set, get, store),
   ...createToolWindowsSlice(set, get, store),
@@ -229,6 +231,7 @@ export const useStore = create<State>((set, get, store) => ({
     void get().loadWorktrees()
     void get().loadNearLimit().catch(() => {})
     void get().loadSchedules()
+    void get().loadRequests().catch(() => {})
     void get().loadUpdateState()
     void get().loadAnalytics()
 

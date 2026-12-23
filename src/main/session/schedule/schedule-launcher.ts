@@ -83,7 +83,7 @@ export class SessionScheduleLauncher implements ScheduleLauncher {
 
   public async launchTask(task: ScheduledTask, run: ScheduledRun): Promise<SessionId> {
     const isolation = await this.isolationFor(task)
-    const setup = { engine: task.engine ?? 'claude', options: taskOptions(task) }
+    const setup = { engine: task.engine ?? 'claude', options: { ...taskOptions(task), ...this.lastBrowser(task.id) } }
     const session = await this.deps.lifecycle.createSession(task.projectId, task.name, isolation, setup)
     const kept = task.target.kind === 'kept-session'
     if (!kept) session.scheduledRun = { taskId: task.id, runId: run.id }
@@ -126,6 +126,12 @@ export class SessionScheduleLauncher implements ScheduleLauncher {
     this.archive(sessionId).catch((e: unknown) =>
       log.warn(`[${sessionId.slice(0, 8)}] archive failed: ${e instanceof Error ? e.message : String(e)}`)
     )
+  }
+
+  private lastBrowser(taskId: string): Pick<OptionOverrides, 'browserProfile'> {
+    const runs = this.deps.ports.sessionStore.listAllSessions().filter((s) => s.scheduledRun?.taskId === taskId)
+    const latest = runs.filter((s) => s.options?.browserProfile).sort((a, b) => b.createdAt - a.createdAt)[0]
+    return latest ? { browserProfile: latest.options?.browserProfile } : {}
   }
 
   public runSessions(taskId: string): RunSession[] {
@@ -185,7 +191,7 @@ export class SessionScheduleLauncher implements ScheduleLauncher {
   private modelListed(model: string): boolean {
     const engine = modelEngine(model)
     if (isExternalEngine(engine)) return this.engineListed(engine, model)
-    if (parseProviderModel(model).provider) return true
+    if (parseProviderModel(model).provider) return false
     return this.deps.modelSupported?.(model) ?? true
   }
 
@@ -200,13 +206,18 @@ export class SessionScheduleLauncher implements ScheduleLauncher {
   }
 
   private async cleanOwnWorktree(session: Session): Promise<boolean> {
-    if (!session.worktree || !ownsWorktree(session)) return false
+    if (!session.worktree || !ownsWorktree(session) || this.sharesWorktree(session)) return false
     try {
       const f = await this.deps.worktrees.factsFor(session.worktree)
       return f.uncommittedFiles === 0 && f.untrackedFiles === 0 && f.branchOnlyCommits === 0
     } catch {
       return false
     }
+  }
+
+  private sharesWorktree(session: Session): boolean {
+    const others = this.deps.ports.sessionStore.listAllSessions().filter((s) => s.id !== session.id && ownsWorktree(s))
+    return others.some((s) => s.worktree?.path === session.worktree?.path)
   }
 
   private async lastReply(sessionId: string): Promise<string | undefined> {

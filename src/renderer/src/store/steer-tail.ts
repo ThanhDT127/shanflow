@@ -8,7 +8,3 @@ export function steerTraitsOf(s: State, sid: string): SteerTraits {
   const stated = s.steerTraits[sid]
   return stated ?? capsOf(sessionEngineOf(s, sid)).steer
 }
-
-export function landsAtFold(s: State, sid: string): boolean {
-  return steerTraitsOf(s, sid).lands === 'fold'
-}

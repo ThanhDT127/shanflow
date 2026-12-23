@@ -114,12 +114,16 @@ export const ActionRow = memo(function ActionRow({
       {open && plan && <ActionBody item={item} plan={plan} nested={nested} />}
     </div>
   )
-  if (!asked) return row
+  return asked ? <WithAskLine line={<ExtensionAskLine record={asked} />} row={row} failed={card.status === 'error'} /> : row
+})
+
+function WithAskLine({ line, row, failed }: { line: ReactNode; row: ReactNode; failed: boolean }) {
   return (
     <>
+      {!failed && line}
       {row}
-      <ExtensionAskLine record={asked} />
+      {failed && line}
     </>
   )
-})
+}
 

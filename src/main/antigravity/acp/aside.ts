@@ -13,6 +13,7 @@ import { applySettings, type SessionSettings } from './session-open'
 import { ModeTable } from './modes'
 import type { SessionState, Usage } from './wire/types'
 import type { AcpConnection } from './wire/connection'
+import { codeOf, messageOf } from './wire/rpc-error'
 
 export interface AsideFacts {
   cwd: string
@@ -62,7 +63,7 @@ export class AcpAsides {
         return this.answer(wire, { sessionId, facts, frame, ask, stream, clock })
       }, context)
     } catch (err) {
-      if (!stream.signal.aborted) log.warn(`[${sessionId.slice(0, 8)}] side chat failed: ${err instanceof Error ? err.message : String(err)}`)
+      if (!stream.signal.aborted) log.warn(`[${sessionId.slice(0, 8)}] side chat failed (${codeOf(err)})`, messageOf(err))
       return null
     } finally {
       clock.report(sessionId)
@@ -92,7 +93,7 @@ export class AcpAsides {
       const id = agyId
       return await this.answer({ conn, agyId: id, listen: (l) => void (detach = session.lend(id, { ...l, closed: () => undefined })) }, job)
     } catch (err) {
-      if (!signal.aborted) log.warn(`[${job.sessionId.slice(0, 8)}] side chat on a fork failed: ${err instanceof Error ? err.message : String(err)}`)
+      if (!signal.aborted) log.warn(`[${job.sessionId.slice(0, 8)}] side chat on a fork failed (${codeOf(err)})`, messageOf(err))
       return null
     } finally {
       job.clock.report(job.sessionId)
@@ -121,9 +122,8 @@ export class AcpAsides {
     if (tokens) stream.onTokens(tokens)
     const text = result.stopReason === 'end_turn' ? cleanAside(turn.answer) : null
     if (text !== null) return { text, tokens, ...(result.usage ? { usage: asideUsage(result.usage, facts.settings) } : {}) }
-    const refused = turn.refused.length ? `; turned down: ${turn.refused.join(' · ')}` : ''
     if (stream.signal.aborted) return null
-    log.info(`[${sessionId.slice(0, 8)}] side chat ended ${result.stopReason} with no answer${refused}`)
+    log.info(`[${sessionId.slice(0, 8)}] side chat ended ${result.stopReason} with no answer; turned down ${turn.refused.length}`, turn.refused.join(' · '))
     return turn.refused.length ? { error: 'refused', reason: 'refused', refused: turn.refused } : null
   }
 }

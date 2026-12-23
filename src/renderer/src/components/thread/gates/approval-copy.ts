@@ -90,6 +90,8 @@ function approvalAction(request: PermissionRequest): Action {
       return { key: 'thread.approval.title.runScript' }
     case 'browserUpload':
       return { key: 'thread.approval.title.upload', params: { target: request.summary } }
+    case 'browserProfile':
+      return { key: 'thread.approval.title.useProfile', params: { name: request.summary } }
     case 'terminal':
       return terminalAction(request)
     case undefined:
@@ -173,13 +175,15 @@ const firstLine = (text: string): string => {
   return cut < 0 ? text.trim() : `${text.trim().slice(0, cut).trimEnd()} …`
 }
 
+const SUMMED = new Set<PermissionRequest['approvalKind']>(['browserScript', 'browserUpload', 'browserProfile'])
+
 export function noteDetail(request: PermissionRequest): string {
   if (isComputerCard(request)) return request.approvalKind === 'computerApps' ? appNames(request) : ''
   if (request.approvalKind === 'browserSite') {
     const { site, page } = siteParts(request.detail)
     return site + page
   }
-  if (request.approvalKind === 'browserScript' || request.approvalKind === 'browserUpload') return request.summary
+  if (SUMMED.has(request.approvalKind)) return request.summary
   return request.approvalKind === 'terminal' && terminalTool(request) === 'open_terminal'
     ? request.summary
     : firstLine(commandText(request.detail))

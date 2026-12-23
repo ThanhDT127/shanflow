@@ -45,6 +45,15 @@ export interface ProviderStatus {
   allowInsecureHost: boolean
   insecureHost: boolean
   keyStoreAvailable: boolean
+  keyEnd?: string | undefined
+  keyRefused?: true | undefined
+}
+
+export type KeySaveOutcome = 'saved' | 'unchecked' | 'refused' | 'cancelled'
+
+export interface KeySaveResult {
+  outcome: KeySaveOutcome
+  providers: ProviderStatus[]
 }
 
 export type Density = 'comfortable' | 'compact'
@@ -125,7 +134,8 @@ export interface SettingsApi {
 
 export interface ProviderApi {
   listProviders(): Promise<ProviderStatus[]>
-  setProviderKey(provider: ProviderId, key: string): Promise<ProviderStatus[]>
+  setProviderKey(provider: ProviderId, key: string): Promise<KeySaveResult>
+  cancelProviderKey(provider: ProviderId): Promise<void>
   clearProviderKey(provider: ProviderId): Promise<ProviderStatus[]>
   saveProviderSettings(provider: ProviderId, patch: ProviderSettings): Promise<ProviderStatus[]>
 }

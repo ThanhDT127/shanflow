@@ -23,20 +23,20 @@ const StopContext = createContext<ListStop | null>(null)
 export const ListStopProvider = StopContext.Provider
 export const useListStop = (): ListStop | null => useContext(StopContext)
 
-export function useWide(el: HTMLElement | null, guess = false): boolean {
+export function useWide(el: HTMLElement | null, guess = false, from = LIST_STOP): boolean {
   const [wide, setWide] = useState(guess)
   useLayoutEffect(() => {
     if (!el) return undefined
     const measure = (): void => {
       const w = layoutRect(el).width
-      if (w > 0) setWide(w >= LIST_STOP)
+      if (w > 0) setWide(w >= from)
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return undefined
     const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [el])
+  }, [el, from])
   return wide
 }
 

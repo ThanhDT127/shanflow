@@ -13,6 +13,7 @@ export interface CrossAgentSpec {
   model: ModelId
   effort: ThinkingMode
   signal: AbortSignal
+  spawnEnv?: Record<string, string>
 }
 
 export interface CrossAgentSink {

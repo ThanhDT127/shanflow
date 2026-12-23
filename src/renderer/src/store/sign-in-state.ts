@@ -7,6 +7,16 @@ import type { State, ThreadItem } from './types'
 export const claudeSignedOut = (s: Pick<State, 'claudeSignedIn' | 'authError'>): boolean =>
   s.claudeSignedIn === false || !!s.authError
 
+export const claudeKeySaved = (s: Pick<State, 'providers'>): boolean => s.providers.some((p) => p.id === 'claude' && p.hasKey)
+
+export const claudeKeyRefused = (s: Pick<State, 'providers'>): boolean =>
+  s.providers.some((p) => p.id === 'claude' && p.hasKey && !!p.keyRefused)
+
+export const claudeLoggedIn = (s: Pick<State, 'claudeSignedIn' | 'authError' | 'account'>): boolean =>
+  !claudeSignedOut(s) && (s.claudeSignedIn === true || !!s.account.claude?.email)
+
+export const claudePlanUsage = (s: Pick<State, 'providers' | 'planUsage'>): State['planUsage'] => (claudeKeySaved(s) ? undefined : s.planUsage)
+
 export const claudeNeedsSetUp = (s: Pick<State, 'claudeSignedIn' | 'authError' | 'claudeCodeInstalled'>): boolean =>
   claudeSignedOut(s) && !s.claudeCodeInstalled
 
@@ -26,8 +36,10 @@ export type SignInCardKind = 'claude' | 'claude-terms' | 'claude-org' | CodexSig
 
 type CardKindOf = (reason: AuthReason | undefined, s: Pick<State, 'engineAuth'>) => SignInCardKind | null
 
+const keyTrouble = (reason: AuthReason | undefined): boolean => reason === 'rejected' || reason === 'no-key'
+
 const CARD_KIND: Record<AgentEngine, CardKindOf> = {
-  claude: (reason) => (reason === 'terms' ? 'claude-terms' : reason === 'org-ended' ? 'claude-org' : 'claude'),
+  claude: (reason) => (keyTrouble(reason) ? null : reason === 'terms' ? 'claude-terms' : reason === 'org-ended' ? 'claude-org' : 'claude'),
   codex: (reason, s) => codexSignInKind(reason, s.engineAuth.codex?.account === 'apiKey'),
   antigravity: (reason) => (reason === 'verify' ? 'agy-verify' : 'agy-google')
 }
@@ -52,7 +64,7 @@ export function liveSignInCard(
 
 export function signInWorked(s: State, sid: string): Partial<State> {
   if (s.codexKeyRejected && sessionEngineOf(s, sid) === 'codex') return { codexKeyRejected: false }
-  if (sessionEngineOf(s, sid) !== 'claude') return {}
+  if (sessionEngineOf(s, sid) !== 'claude' || claudeKeySaved(s)) return {}
   return {
     ...(s.authError ? { authError: null } : {}),
     ...(s.claudeRefused ? { claudeRefused: null } : {})
@@ -61,6 +73,7 @@ export function signInWorked(s: State, sid: string): Partial<State> {
 
 export function signInFailed(s: State, e: Extract<AgentEvent, { type: 'turn.error' }>): Partial<State> {
   const engine = sessionEngineOf(s, e.sessionId)
+  if (engine === 'claude' && keyTrouble(e.authReason)) return {}
   if (engine === 'claude' && e.authReason === 'terms') return { claudeRefused: 'terms' }
   if (engine === 'claude') return { claudeSignedIn: false, claudeRefused: e.authReason === 'org-ended' ? 'org-ended' : null }
   if (engine !== 'codex') return {}

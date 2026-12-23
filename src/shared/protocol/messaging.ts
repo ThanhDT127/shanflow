@@ -8,7 +8,7 @@ import type { SendCommand } from './session-options'
 export interface BoardReviewNote {
   itemNumber: number
   stageName: string
-  verdict: 'approved' | 'sent_back'
+  verdict: 'approved' | 'sent_back' | 'replied'
   by: BoardActor
   nextStage?: string | undefined
   comment?: string | undefined

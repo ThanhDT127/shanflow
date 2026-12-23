@@ -24,6 +24,7 @@ import { osCommands } from './os'
 import { phoneCommands } from './phone'
 import { projectCommands } from './projects'
 import { remoteSyncCommands } from './remote-sync'
+import { requestCommands } from './requests'
 import { sessionCommands } from './sessions'
 import { sessionToolCommands } from './session-tools'
 import { settingsCommands } from './settings'
@@ -69,6 +70,7 @@ const api: { [K in CommandName]: BridgeFn<K> } & PreloadNonCommand = {
   ...allBrowserCommands,
   ...toolWindowBridge,
   ...boardCommands,
+  ...requestCommands,
 
   onEvent: listen<AgentEvent>(CHANNELS.event),
   onMenuCommand: listen<string>(CHANNELS.menuCommand)

@@ -7,6 +7,17 @@ export const boardWindowSpec: ToolWindowSpec = {
   page: TOOL_WINDOW_PAGE,
   width: 1200,
   height: 760,
-  commands: [...SHARED_TOOL_WINDOW_COMMANDS, 'boardGet', 'boardHistory', 'boardApply', 'listProjects', 'listSessions', 'openFileViewer', 'showInFinder'],
+  commands: [
+    ...SHARED_TOOL_WINDOW_COMMANDS,
+    'boardGet',
+    'boardHistory',
+    'boardApply',
+    'boardOutputs',
+    'boardNamed',
+    'showBoardOutput',
+    'listProjects',
+    'listSessions',
+    'openFileViewer'
+  ],
   acceptsPtyInput: false
 }

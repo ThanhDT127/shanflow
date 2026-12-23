@@ -1,46 +1,25 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomBytes, timingSafeEqual } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import net from 'node:net'
 import { join } from 'node:path'
-import { EXTENSION_BROWSERS, type ChromeExtensionStatus, type ExtensionBrowser, type ExtensionStore } from '@shared/protocol'
-import type { ChromeExtension, ChromeTabEvent } from '../../ports'
+import { EXTENSION_BROWSERS, type ChromeExtensionStatus, type ExtensionStore } from '@shared/protocol'
+import type { ChromeExtension, ProfileLink } from '../../ports'
+import { atomicWriteSync } from '../../platform/atomic-write'
 import { logger } from '../../platform/logger'
-import { frame, FrameReader } from './host-framing'
+import { HostConnection } from './host-connection'
+import { frame } from './host-framing'
+import { ProfileBook, type ProfileRecord } from './profile-book'
+import { ProfileSeats, SEAT_WAITS, type SeatWaits } from './profile-seats'
 import type { StorePages } from './store-pages'
 import { channelPath, helloFile, hostDir } from './native-host/paths'
 
 const log = logger('browser/chrome')
 
 const TOKEN_MS = 5_000
-const REQUEST_MS = 30_000
+const MAX_ID = 64
 
-export class ChromeUnavailable extends Error {
-  public constructor() {
-    super('The browser is not connected.')
-    this.name = 'ChromeUnavailable'
-  }
-}
-
-export class ChromeCommandError extends Error {
-  public constructor(message: string) {
-    super(message)
-    this.name = 'ChromeCommandError'
-  }
-}
-
-interface Pending {
-  resolve: (value: unknown) => void
-  reject: (err: Error) => void
-  done: () => void
-}
-
-type Inbound =
-  | { t: 'host'; token?: unknown }
-  | { t: 'res'; id: number; result?: unknown; error?: string }
-  | { t: 'event'; tabId: number; method: string; params: unknown }
-  | { t: 'detached'; tabId: number }
-  | { t: 'hello'; browser?: unknown }
+export { ChromeCommandError, ChromeUnavailable } from './host-connection'
 
 export interface ChromeBridgeOptions {
   userData: string
@@ -48,6 +27,7 @@ export interface ChromeBridgeOptions {
   stores?: StorePages | undefined
   platform?: NodeJS.Platform
   channel?: string
+  waits?: SeatWaits
 }
 
 export class ChromeBridge implements ChromeExtension {
@@ -56,21 +36,20 @@ export class ChromeBridge implements ChromeExtension {
   private readonly knownFile: string
   private isKnown: boolean
   private server: net.Server | undefined
-  private holder: net.Socket | undefined
   private enabled = true
-  private live: net.Socket | undefined
-  private browser: ExtensionBrowser | undefined
   private token = ''
-  private seq = 0
-  private readonly pending = new Map<number, Pending>()
+  private readonly open = new Set<HostConnection>()
+  private readonly book: ProfileBook
+  private readonly seats: ProfileSeats
   private readonly statusListeners = new Set<(status: ChromeExtensionStatus) => void>()
-  private readonly tabListeners = new Set<(event: ChromeTabEvent) => void>()
 
   public constructor(private readonly opts: ChromeBridgeOptions) {
     this.platform = opts.platform ?? process.platform
     this.channel = opts.channel ?? channelPath(opts.userData, this.platform)
     this.knownFile = join(opts.userData, 'browser-extension-known')
     this.isKnown = existsSync(this.knownFile)
+    this.book = new ProfileBook(profileFile(join(opts.userData, 'browser-profiles.json')))
+    this.seats = new ProfileSeats(this.book, opts.waits ?? SEAT_WAITS, () => this.changed())
   }
 
   public async start(): Promise<void> {
@@ -87,12 +66,46 @@ export class ChromeBridge implements ChromeExtension {
   }
 
   public status(): ChromeExtensionStatus {
+    const live = this.seats.live()
+    const browser = live[0] && this.book.get(live[0])?.browser
     return {
-      connected: this.live !== undefined,
+      connected: live.length > 0,
+      known: this.isKnown,
       folder: this.opts.folder,
       ...(this.opts.stores && { stores: Object.keys(this.opts.stores) as ExtensionStore[] }),
-      ...(this.live && this.browser ? { browser: this.browser } : {})
+      ...(browser ? { browser } : {}),
+      profiles: this.book.list().map((row) => ({
+        id: row.id,
+        label: this.book.label(row),
+        ...(row.name && { name: row.name }),
+        ...(row.browser && { browser: row.browser }),
+        ...(!row.extId && { needsUpdate: true as const }),
+        ...(row.pickedAt && { pickedAt: row.pickedAt }),
+        connected: live.includes(row.id)
+      })),
+      turnedAway: this.seats.turnedAway()
     }
+  }
+
+  public link(profileId: string): ProfileLink {
+    return this.seats.line(profileId)
+  }
+
+  public rename(profileId: string, name: string): boolean {
+    const saved = this.book.rename(profileId, name)
+    if (saved) this.changed()
+    return saved
+  }
+
+  public picked(profileId: string): void {
+    this.book.picked(profileId, Date.now())
+    this.changed()
+  }
+
+  public forget(profileId: string): void {
+    if (this.seats.live().includes(profileId)) return
+    this.book.forget(profileId)
+    this.changed()
   }
 
   public storePage(store: ExtensionStore): string | undefined {
@@ -108,41 +121,14 @@ export class ChromeBridge implements ChromeExtension {
     return () => this.statusListeners.delete(cb)
   }
 
-  public onTabEvent(cb: (event: ChromeTabEvent) => void): () => void {
-    this.tabListeners.add(cb)
-    return () => this.tabListeners.delete(cb)
-  }
-
-  public request<T>(method: string, params: object, signal?: AbortSignal): Promise<T> {
-    const live = this.live
-    if (!live) return Promise.reject(new ChromeUnavailable())
-    if (signal?.aborted) return Promise.reject(new ChromeCommandError('stopped'))
-    const id = ++this.seq
-    return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => settle(() => reject(new ChromeCommandError(`${method} timed out`))), REQUEST_MS)
-      const onAbort = (): void => settle(() => reject(new ChromeCommandError('stopped')))
-      const done = (): void => {
-        clearTimeout(timer)
-        signal?.removeEventListener('abort', onAbort)
-        this.pending.delete(id)
-      }
-      const settle = (fn: () => void): void => {
-        done()
-        fn()
-      }
-      signal?.addEventListener('abort', onAbort, { once: true })
-      this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject, done })
-      live.write(frame({ t: 'req', id, method, params }))
-    })
-  }
-
   public setEnabled(on: boolean): void {
     this.enabled = on
-    if (!on) this.holder?.destroy()
+    if (!on) this.seats.close()
   }
 
   public async stop(): Promise<void> {
-    this.holder?.destroy()
+    for (const connection of this.open) connection.close()
+    this.seats.close()
     const server = this.server
     this.server = undefined
     if (!server) return
@@ -161,100 +147,76 @@ export class ChromeBridge implements ChromeExtension {
   }
 
   private accept(socket: net.Socket): void {
-    if (this.holder || !this.enabled) return void socket.destroy()
-    this.holder = socket
-    const reader = new FrameReader()
+    if (!this.enabled) return void socket.destroy()
     let proven = !this.windows()
-    const timer = proven ? undefined : setTimeout(() => socket.destroy(), TOKEN_MS)
-    socket.on('error', () => socket.destroy())
-    socket.on('close', () => {
-      clearTimeout(timer)
-      this.dropped(socket)
-    })
-    socket.on('data', (chunk: Buffer) => {
-      let msgs: unknown[]
-      try {
-        msgs = reader.push(chunk)
-      } catch (err) {
-        log.warn(`dropped the host: ${String(err)}`)
-        return void socket.destroy()
-      }
-      for (const msg of msgs) {
-        if (proven) {
-          this.handle(msg as Inbound)
-          continue
-        }
+    const timer = proven ? undefined : setTimeout(() => connection.close(), TOKEN_MS)
+    const connection = new HostConnection(
+      socket,
+      (msg) => {
+        if (proven) return this.handle(connection, msg)
         clearTimeout(timer)
-        if (!this.tokenHolds(msg)) {
-          log.warn('refused a host connection: wrong token')
-          return void socket.destroy()
-        }
-        proven = true
-        this.adopt(socket)
+        proven = this.tokenHolds(msg)
+        if (proven) return this.greet(connection)
+        log.warn('refused a host connection: wrong token')
+        connection.close()
+      },
+      () => {
+        clearTimeout(timer)
+        this.open.delete(connection)
+        this.seats.left(connection)
       }
-    })
-    if (proven) this.adopt(socket)
+    )
+    this.open.add(connection)
+    if (proven) this.greet(connection)
   }
 
-  private tokenHolds(msg: unknown): boolean {
-    const token = (msg as Partial<Inbound> | undefined)?.t === 'host' ? (msg as { token?: unknown }).token : undefined
+  private greet(connection: HostConnection): void {
+    this.seats.greet(connection)
+    if (this.isKnown) return
+    this.isKnown = true
+    writeFileSync(this.knownFile, '')
+  }
+
+  private tokenHolds(msg: Record<string, unknown>): boolean {
+    const token = msg.t === 'host' ? msg.token : undefined
     if (typeof token !== 'string') return false
     const want = Buffer.from(this.token)
     const got = Buffer.from(token)
     return want.length === got.length && timingSafeEqual(want, got)
   }
 
-  private adopt(socket: net.Socket): void {
-    this.live = socket
-    socket.write(frame({ t: 'ready' }))
-    if (!this.isKnown) {
-      this.isKnown = true
-      writeFileSync(this.knownFile, '')
+  private handle(connection: HostConnection, msg: Record<string, unknown>): void {
+    if (msg.t === 'res') return connection.answered(msg)
+    if (msg.t === 'hello') {
+      const browser = EXTENSION_BROWSERS.find((b) => b === msg.browser)
+      const extId = typeof msg.profileId === 'string' && msg.profileId.length <= MAX_ID ? msg.profileId : undefined
+      return this.seats.hello(connection, { ...(browser && { browser }), ...(extId && { extId }) })
     }
-    log.info('extension connected')
-    this.changed()
-  }
-
-  private dropped(socket: net.Socket): void {
-    if (this.holder !== socket) return
-    this.holder = undefined
-    if (this.live !== socket) return
-    this.live = undefined
-    this.browser = undefined
-    for (const p of [...this.pending.values()]) {
-      p.done()
-      p.reject(new ChromeUnavailable())
-    }
-    log.info('extension disconnected')
-    this.changed()
-  }
-
-  private handle(msg: Inbound | undefined): void {
-    if (typeof msg !== 'object' || msg === null) return
-    if (msg.t === 'res') {
-      const p = this.pending.get(msg.id)
-      if (!p) return
-      p.done()
-      if (typeof msg.error === 'string') p.reject(new ChromeCommandError(msg.error))
-      else p.resolve(msg.result)
-      return
-    }
-    if (msg.t === 'event') return this.tab({ kind: 'cdp', tabId: msg.tabId, method: msg.method, params: msg.params })
-    if (msg.t === 'detached') this.tab({ kind: 'detached', tabId: msg.tabId })
-    if (msg.t === 'hello') this.named(msg.browser)
-  }
-
-  private named(browser: unknown): void {
-    this.browser = EXTENSION_BROWSERS.find((b) => b === browser)
-    this.changed()
-  }
-
-  private tab(event: ChromeTabEvent): void {
-    for (const cb of this.tabListeners) cb(event)
+    const id = this.seats.idOf(connection)
+    if (id === undefined) return
+    const line = this.seats.line(id)
+    if (msg.t === 'event') line.event({ kind: 'cdp', tabId: msg.tabId as number, method: msg.method as string, params: msg.params })
+    if (msg.t === 'detached') line.event({ kind: 'detached', tabId: msg.tabId as number })
   }
 
   private changed(): void {
+    this.seats.tellNames()
     const status = this.status()
+    log.info(`extension: ${status.profiles.filter((p) => p.connected).length} connected`)
     for (const cb of this.statusListeners) cb(status)
+  }
+}
+
+function profileFile(path: string): ConstructorParameters<typeof ProfileBook>[0] {
+  return {
+    read: () => {
+      try {
+        const rows = JSON.parse(readFileSync(path, 'utf8')) as ProfileRecord[]
+        return Array.isArray(rows) ? rows : []
+      } catch {
+        return []
+      }
+    },
+    write: (rows) => atomicWriteSync(path, JSON.stringify(rows))
   }
 }

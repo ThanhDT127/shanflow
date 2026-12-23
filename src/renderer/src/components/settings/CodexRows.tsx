@@ -28,9 +28,10 @@ export interface RowProps {
   ctl: ReactNode
   lines?: (string | undefined)[]
   lineTip?: string | undefined
+  under?: ReactNode
 }
 
-export function Row({ label, teach, ctl, lines = [], lineTip }: RowProps) {
+export function Row({ label, teach, ctl, lines = [], lineTip, under }: RowProps) {
   return (
     <div className="set-row" data-teach={teach}>
       <div className="info">
@@ -43,6 +44,7 @@ export function Row({ label, teach, ctl, lines = [], lineTip }: RowProps) {
             {line}
           </span>
         ))}
+        {under}
       </div>
       <div className="ctl">{ctl}</div>
     </div>

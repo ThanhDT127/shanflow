@@ -29,6 +29,14 @@ export function fingerprintTouches(oldFp: string, newFp: string, keys: readonly 
   }
 }
 
+export function fingerprintProvider(fp: string): unknown {
+  try {
+    return (JSON.parse(fp) as Record<string, unknown>).provider
+  } catch {
+    return undefined
+  }
+}
+
 const CACHE_NEUTRAL = ['bypass', 'skills', 'enableFileCheckpointing', 'fallbackModel']
 
 export function cachePrefixChanged(oldFp: string, newFp: string): boolean {

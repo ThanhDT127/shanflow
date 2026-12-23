@@ -7,12 +7,14 @@ import { ExtensionStoreButtons } from '../../browser/ExtensionStoreButtons'
 import { ToolMark } from '../../icons'
 import { DcHead, DecisionCard } from './DecisionCard'
 import { cardChoice, cardKeys } from './card-keys'
+import { BrowserProfileCard } from './BrowserProfileCard'
 
 export function ExtensionAskCard({ sessionId }: { sessionId: string }) {
   const t = useT()
   const ask = useStore((s) => s.extensionAsks[sessionId])
   const press = useStore((s) => s.pressExtensionAsk)
   if (!ask) return null
+  if (ask.about) return <BrowserProfileCard sessionId={sessionId} requestId={ask.ids[0]!} about={ask.about} />
   return (
     <div className="q-seat">
       <DecisionCard className="ext-ask" {...cardKeys()}>
@@ -43,11 +45,17 @@ const RECORD_KEY = {
 
 export function ExtensionAskLine({ record }: { record: ExtensionAskRecord }) {
   const t = useT()
+  const text =
+    typeof record === 'string'
+      ? t(RECORD_KEY[record])
+      : 'uses' in record
+        ? t('thread.extAsk.uses', { name: record.uses })
+        : t('thread.extAsk.profileConnected', { name: record.connected })
   return (
     <div className="act">
       <div className="act-h">
         <ToolMark kind="web" />
-        <span className="act-target">{t(RECORD_KEY[record])}</span>
+        <span className="act-target">{text}</span>
       </div>
     </div>
   )

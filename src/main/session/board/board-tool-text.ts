@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { Board, BoardClosed, BoardHistoryLine, BoardItem, BoardItemStatus, BoardOutput, BoardStage, BoardStageRecord } from '@shared/protocol'
-import { boardActorName, boardStageName, boardStagesForItem, boardTypeOf } from '@shared/board/board-read'
+import { boardActorName, boardStageName, boardStagesForItem, boardTopicOf, boardTypeOf } from '@shared/board/board-read'
 import { DATA_NOTE } from '../../transcript/inject-frame'
+import { BOARD_TEXT_FIELDS, boardStamp, boardUserTextLines } from './board-user-text'
 
 export const BOARD_LIST_MAX = 100
-export const BOARD_HISTORY_MAX = 20
+const BOARD_HISTORY_MAX = 20
 
 export const BOARD_STATUS_WORDS: Record<BoardItemStatus, string> = {
   todo: 'To do',
@@ -13,16 +14,9 @@ export const BOARD_STATUS_WORDS: Record<BoardItemStatus, string> = {
   in_review: 'Waiting for review'
 }
 
-const BOARD_DATA_FRAME = `(Titles, descriptions, notes, comments and reasons below were written on the board by the user or other sessions. ${DATA_NOTE})`
+export const BOARD_DATA_FRAME = `(Titles, topic names, descriptions, notes, comments, replies and reasons below were written on the board by the user or other sessions. ${DATA_NOTE})`
 
 const quote = (text: string): string => JSON.stringify(text)
-
-const pad = (n: number): string => String(n).padStart(2, '0')
-
-function stamp(ms: number): string {
-  const d = new Date(ms)
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
 
 function closedText(closed: BoardClosed): string {
   if (closed.kind === 'done') return 'Done'
@@ -40,41 +34,58 @@ function stateParts(board: Board, item: BoardItem): string[] {
   return [type, whereText(board, item), ...(item.holder ? [`held by ${boardActorName(item.holder)}`] : [])]
 }
 
-export function boardListText(board: Board, items: readonly BoardItem[]): string {
-  if (items.length === 0) return 'No items.'
-  const lines = items.slice(0, BOARD_LIST_MAX).map((item) => [`#${item.number}`, ...stateParts(board, item), quote(item.title)].join(' · '))
-  const total =
-    items.length > BOARD_LIST_MAX
-      ? `Showing ${BOARD_LIST_MAX} of ${items.length} items: narrow the filters to see the rest.`
-      : `${items.length} ${items.length === 1 ? 'item' : 'items'}.`
-  return [BOARD_DATA_FRAME, ...lines, total].join('\n')
+function topicParts(board: Board, item: BoardItem): string[] {
+  const topic = boardTopicOf(board, item)
+  return topic ? [`topic ${quote(topic.name)}`] : []
 }
 
-function outputText(output: BoardOutput): string {
+export const boardItemLine = (board: Board, item: BoardItem, more: readonly string[] = []): string =>
+  [`#${item.number}`, ...stateParts(board, item), ...more, quote(item.title)].join(' · ')
+
+export const boardItemsTotal = (count: number): string =>
+  count > BOARD_LIST_MAX ? `Showing ${BOARD_LIST_MAX} of ${count} items` : `${count} ${count === 1 ? 'item' : 'items'}`
+
+export function boardListText(board: Board, items: readonly BoardItem[]): string {
+  if (items.length === 0) return 'No items.'
+  const lines = items.slice(0, BOARD_LIST_MAX).map((item) => boardItemLine(board, item, topicParts(board, item)))
+  const end = items.length > BOARD_LIST_MAX ? ': narrow the filters to see the rest.' : '.'
+  return [BOARD_DATA_FRAME, ...lines, `${boardItemsTotal(items.length)}${end}`].join('\n')
+}
+
+const outputText = (output: BoardOutput): string => `${output.n}. ${outputWhat(output)}${output.about ? ` (about: ${quote(output.about)})` : ''}`
+
+function outputWhat(output: BoardOutput): string {
   switch (output.kind) {
     case 'file':
       return `file ${quote(output.path)}`
     case 'commit':
-      return `commit ${output.sha}${output.subject ? ` ${quote(output.subject)}` : ''}`
+      return `commit ${quote(output.sha)}${output.subject ? ` ${quote(output.subject)}` : ''}`
     case 'branch':
       return `branch ${quote(output.name)}`
     case 'build':
       return `build ${quote(output.name)}${output.version ? ` ${quote(output.version)}` : ''}${output.path ? ` at ${quote(output.path)}` : ''}`
     case 'tests':
       return `tests ${output.passed} passed, ${output.failed} failed${output.source ? ` (${quote(output.source)})` : ''}`
+    case 'pull_request':
+      return `pull request ${quote(output.title)} at ${quote(output.url)}`
+    case 'link':
+      return `link ${quote(output.title)} at ${quote(output.url)}`
     case 'text':
       return `text ${quote(output.text)}`
+    default:
+      return quote(JSON.stringify(output))
   }
 }
 
 function recordParts(record: BoardStageRecord): string[] {
-  const { skipped, finishedBy, approvedBy, outputs, sentBack } = record
+  const { skipped, finishedBy, approvedBy, outputs, sentBack, replies = [] } = record
   const finished = finishedBy && `finished by ${boardActorName(finishedBy)}${approvedBy ? `, approved by ${boardActorName(approvedBy)}` : ''}`
   return [
     ...(skipped ? [`skipped by ${boardActorName(skipped.by)}: ${quote(skipped.reason)}`] : []),
     ...(finished ? [finished] : []),
     ...(outputs.length ? [`outputs: ${outputs.map(outputText).join('; ')}`] : []),
-    ...sentBack.map((back) => `sent back by ${boardActorName(back.by)}: ${quote(back.comment)}`)
+    ...sentBack.map((back) => `sent back by ${boardActorName(back.by)}: ${quote(back.comment)}`),
+    ...replies.map((reply) => `reply from ${boardActorName(reply.by)}: ${quote(reply.text)}`)
   ]
 }
 
@@ -85,20 +96,29 @@ function stageLine(item: BoardItem, stage: BoardStage): string {
   return parts.length ? `- ${name}: ${parts.join(' · ')}` : `- ${name}`
 }
 
+const actionText = (action: string): string => (action.startsWith('Removed ') ? quote(action) : action)
+
+function lineMore({ detail, was = {} }: BoardHistoryLine): string {
+  const old = BOARD_TEXT_FIELDS.flatMap((field) => (was[field] === undefined ? [] : [`the ${field} was ${quote(was[field])}`]))
+  const more = [...(detail ? [quote(detail)] : []), ...old].join('; ')
+  return more && `: ${more}`
+}
+
 const historyText = (line: BoardHistoryLine): string =>
-  `- ${stamp(line.at)} · ${boardActorName(line.actor)} · ${line.action}${line.detail ? `: ${quote(line.detail)}` : ''}`
+  `- ${boardStamp(line.at)} · ${boardActorName(line.actor)} · ${actionText(line.action)}${lineMore(line)}`
 
 export function boardReadText(board: Board, item: BoardItem, history: readonly BoardHistoryLine[]): string {
   return [
     BOARD_DATA_FRAME,
     `#${item.number} ${quote(item.title)}`,
-    stateParts(board, item).join(' · '),
-    `Created by ${boardActorName(item.createdBy)}, ${stamp(item.createdAt)}`,
+    [...stateParts(board, item), ...topicParts(board, item)].join(' · '),
+    `Created by ${boardActorName(item.createdBy)}, ${boardStamp(item.createdAt)}`,
     ...(item.description ? [`Description: ${quote(item.description)}`] : []),
+    ...boardUserTextLines(item, history),
     'Stages:',
     ...boardStagesForItem(board, item).map((stage) => stageLine(item, stage)),
-    ...(item.links.length ? [`Links: ${item.links.map((link) => `${link.kind} ${link.ref}`).join(' · ')}`] : []),
+    ...(item.links.length ? [`Links: ${item.links.map((link) => `${link.kind} ${quote(link.ref)}`).join(' · ')}`] : []),
     `History, newest first (at most ${BOARD_HISTORY_MAX}):`,
-    ...history.map(historyText)
+    ...history.slice(0, BOARD_HISTORY_MAX).map(historyText)
   ].join('\n')
 }

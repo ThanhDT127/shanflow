@@ -4,14 +4,26 @@ import { BOARD_TOOL_PREFIX } from '@shared/tool-kind'
 
 export type BoardReviewWait = { kind: 'you' } | { kind: 'session'; name: string }
 
+type BoardEditedText = 'title' | 'description' | 'both'
+
+export type BoardTopicFacts = { act: 'topic' } & (
+  | { did: 'list'; count: number }
+  | { did: 'read'; topic: string; done: number; total: number }
+  | { did: 'add' | 'change'; topic: string }
+  | { did: 'put'; items: number[]; topic: string }
+  | { did: 'takeOut'; items: number[] }
+)
+
 export type BoardRowFacts =
   | { act: 'list'; count: number }
-  | { act: 'read' | 'create'; item: number; title: string }
-  | { act: 'take' | 'giveUp'; item: number }
+  | { act: 'read'; item: number; title: string }
+  | { act: 'create'; item: number; title: string; topic?: string | undefined }
+  | BoardTopicFacts
+  | { act: 'item'; did: 'take' | 'giveUp' | 'assign' | 'edit'; item: number; to?: { name: string }; edited?: BoardEditedText }
   | { act: 'status'; item: number; status: BoardItemStatus; reason?: string | undefined }
-  | { act: 'note' | 'approve' | 'sendBack'; item: number; stage: string }
+  | { act: 'note' | 'removeOutput' | 'approve' | 'sendBack'; item: number; stage: string }
   | { act: 'finish'; item: number; stage: string; waits?: BoardReviewWait | undefined }
-  | { act: 'skip'; item: number; stage: string; reason: string }
+  | { act: 'skip' | 'moveBack'; item: number; stage: string; reason: string }
   | { act: 'open'; item?: number | undefined; shown: boolean }
 
 type Reader = (lines: readonly string[]) => BoardRowFacts | undefined
@@ -46,7 +58,34 @@ function readFacts(lines: readonly string[]): BoardRowFacts | undefined {
 function createFacts(lines: readonly string[]): BoardRowFacts | undefined {
   const m = first(/^Created #(\d+) (".*")\.$/)(lines)
   const title = unquote(m?.[2])
-  return m && title !== undefined ? { act: 'create', item: Number(m[1]), title } : undefined
+  const topic = unquote(/^In the topic (".*")\.$/.exec(lines[1] ?? '')?.[1])
+  return m && title !== undefined ? { act: 'create', item: Number(m[1]), title, topic } : undefined
+}
+
+function topicsFacts(lines: readonly string[]): BoardTopicFacts | undefined {
+  const last = lines[lines.length - 1] ?? ''
+  if (last === 'No topics.') return { act: 'topic', did: 'list', count: 0 }
+  const all = /^(?:Showing \d+ of )?(\d+) topics?\.$/.exec(last)
+  if (all) return { act: 'topic', did: 'list', count: Number(all[1]) }
+  const one = lines.map((line) => /^Topic (".*"): (\d+) of (\d+) done$/.exec(line)).find((hit) => hit !== null)
+  const topic = unquote(one?.[1])
+  return one && topic !== undefined ? { act: 'topic', did: 'read', topic, done: Number(one[2]), total: Number(one[3]) } : undefined
+}
+
+function writeTopicFacts(lines: readonly string[]): BoardTopicFacts | undefined {
+  const m = first(/^(Created|Changed) the topic (".*")\.$/)(lines)
+  const topic = unquote(m?.[2])
+  return m && topic !== undefined ? { act: 'topic', did: m[1] === 'Created' ? 'add' : 'change', topic } : undefined
+}
+
+const itemNumbers = (text: string): number[] => text.split(', ').map((n) => Number(n.slice(1)))
+
+function setTopicFacts(lines: readonly string[]): BoardTopicFacts | undefined {
+  const out = first(/^Took (#\d+(?:, #\d+)*) out of (?:its|their) topic\.$/)(lines)
+  if (out) return { act: 'topic', did: 'takeOut', items: itemNumbers(out[1]!) }
+  const put = first(/^Put (#\d+(?:, #\d+)*) in the topic (".*")\.$/)(lines)
+  const topic = unquote(put?.[2])
+  return put && topic !== undefined ? { act: 'topic', did: 'put', items: itemNumbers(put[1]!), topic } : undefined
 }
 
 function statusFacts(lines: readonly string[]): BoardRowFacts | undefined {
@@ -56,12 +95,12 @@ function statusFacts(lines: readonly string[]): BoardRowFacts | undefined {
 
 function heldFacts(lines: readonly string[]): BoardRowFacts | undefined {
   const m = first(/^You (no longer )?hold #(\d+)\.$/)(lines)
-  return m ? { act: m[1] ? 'giveUp' : 'take', item: Number(m[2]) } : undefined
+  return m ? { act: 'item', did: m[1] ? 'giveUp' : 'take', item: Number(m[2]) } : undefined
 }
 
 function noteFacts(lines: readonly string[]): BoardRowFacts | undefined {
-  const m = first(/^Noted \d+ outputs? on #(\d+) in (.+)\.$/)(lines)
-  return m ? { act: 'note', item: Number(m[1]), stage: m[2]! } : undefined
+  const m = first(/^(?:Noted \d+ outputs? on|(Removed) output \d+ from) #(\d+) in (.+)\.$/)(lines)
+  return m ? { act: m[1] ? 'removeOutput' : 'note', item: Number(m[2]), stage: m[3]! } : undefined
 }
 
 function skipFacts(lines: readonly string[]): BoardRowFacts | undefined {
@@ -70,7 +109,34 @@ function skipFacts(lines: readonly string[]): BoardRowFacts | undefined {
   return m && reason !== undefined ? { act: 'skip', item: Number(m[2]), stage: m[1]!, reason } : undefined
 }
 
-const updateFacts: Reader = (lines) => heldFacts(lines) ?? statusFacts(lines) ?? noteFacts(lines) ?? skipFacts(lines)
+function moveBackFacts(lines: readonly string[]): BoardRowFacts | undefined {
+  const m = first(/^Moved #(\d+) back to (.+?): (".*")\.$/)(lines)
+  const reason = unquote(m?.[3])
+  return m && reason !== undefined ? { act: 'moveBack', item: Number(m[1]), stage: m[2]!, reason } : undefined
+}
+
+function assignFacts(lines: readonly string[]): BoardRowFacts | undefined {
+  const m = first(/^Assigned #(\d+) to (".*")\.$/)(lines)
+  const name = unquote(m?.[2])
+  return m && name !== undefined ? { act: 'item', did: 'assign', item: Number(m[1]), to: { name } } : undefined
+}
+
+const EDITED_BY_WORDS: Readonly<Record<string, BoardEditedText>> = { title: 'title', description: 'description', 'title and description': 'both' }
+
+function editFacts(lines: readonly string[]): BoardRowFacts | undefined {
+  const m = first(/^Edited #(\d+): (title|description|title and description)\.$/)(lines)
+  return m ? { act: 'item', did: 'edit', item: Number(m[1]), edited: EDITED_BY_WORDS[m[2]!]! } : undefined
+}
+
+const UPDATE_READERS: readonly Reader[] = [heldFacts, assignFacts, statusFacts, noteFacts, skipFacts, moveBackFacts, editFacts]
+
+function updateFacts(lines: readonly string[]): BoardRowFacts | undefined {
+  for (const read of UPDATE_READERS) {
+    const facts = read(lines)
+    if (facts) return facts
+  }
+  return undefined
+}
 
 function finishFacts(lines: readonly string[]): BoardRowFacts | undefined {
   const m = first(/^Finished (.+) on #(\d+): (?:it waits for review by (.+)\.|it moved to .+\.|it is done\.)$/)(lines)
@@ -102,7 +168,10 @@ const READERS: Readonly<Record<string, Reader>> = {
   board_update: updateFacts,
   board_finish: finishFacts,
   board_review: reviewFacts,
-  board_open: openFacts
+  board_open: openFacts,
+  board_topics: topicsFacts,
+  board_write_topic: writeTopicFacts,
+  board_set_topic: setTopicFacts
 }
 
 export function boardRowFacts(tool: string | undefined, result: string): BoardRowFacts | undefined {

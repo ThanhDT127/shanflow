@@ -189,20 +189,24 @@ function liveBand(i: BandInputs, startedAt: number, now: number): BandView {
   }
 }
 
+function backgroundBand(i: BandInputs, now: number): BandView | null {
+  if (i.liveCount === 0) return null
+  const startedAt = i.anchor === Infinity ? now : i.anchor
+  const meta = fmtDuration(Math.max(0, Math.floor((now - startedAt) / 1000)))
+  return { state: 'bgwait', word: null, meta, live: false, bg: { count: i.liveCount, dot: true } }
+}
+
 function idleBand(i: BandInputs, now: number): BandView | null {
   if (isAwaiting(i)) return { state: 'awaiting', word: null, held: liveHeld(i), live: false }
-  if (i.liveCount > 0) {
-    const startedAt = i.anchor === Infinity ? now : i.anchor
-    const meta = fmtDuration(Math.max(0, Math.floor((now - startedAt) / 1000)))
-    return { state: 'bgwait', word: null, meta, live: false, bg: { count: i.liveCount, dot: true } }
-  }
+  const background = backgroundBand(i, now)
+  if (background) return background
   if (i.handoff && now - i.handoff.at < BG_HANDOFF_GRACE_MS)
     return { state: 'bgwait', word: null, meta: fmtDuration(i.handoff.secs), live: false }
   return i.tasksHeld ? { state: 'bgwait', word: null, quiet: true, live: false, bg: { count: 0, dot: false } } : null
 }
 
 export function deriveBand(i: BandInputs, now: number, held: BandView | null = null): BandView | null {
-  if (i.hidden) return null
+  if (i.hidden) return backgroundBand(i, now)
   if (i.startedAt !== undefined) return liveBand(i, i.startedAt, now)
   return held ? { ...held, state: 'result', live: false } : idleBand(i, now)
 }

@@ -2,12 +2,11 @@
 import { Fragment } from 'react'
 import type { TerminalOutputPart } from '@shared/protocol'
 import type { ComposerDoc } from '../../../store/types'
-import { SentDoc } from './SentDoc'
-import { FoldedToken } from './FoldedToken'
-import { loneToken, splitAtTokens, type UserToken } from './userTokens'
-import { UserQuote } from './UserQuote'
 import { quoted } from '../../lib/user-wire'
-import { renderUserText, useMentionPeers, useResolvedPaths } from './renderUserText'
+import { FoldedToken } from './FoldedToken'
+import { SentDoc } from './SentDoc'
+import { UserMarkdown } from './UserMarkdown'
+import { loneToken, splitAtTokens, type UserToken } from './userTokens'
 
 interface BubbleProps {
   text: string
@@ -17,45 +16,28 @@ interface BubbleProps {
   raw?: boolean | undefined
 }
 
-export function UserBubble({ text, terminals, doc, tokens, raw }: BubbleProps) {
-  return doc && !raw ? (
+export function UserBubble({ text, terminals = [], doc, tokens = [], raw }: BubbleProps) {
+  if (raw) return <TypedText text={text} tokens={tokens} />
+  return doc ? (
     <SentDoc doc={doc} terminals={terminals} />
   ) : (
-    <TextBubble text={text} terminals={terminals} tokens={tokens} raw={raw} />
+    <UserMarkdown text={text} tokens={tokens} terminals={terminals} />
   )
 }
 
-function TextBubble({ text, terminals, tokens = [], raw }: BubbleProps) {
-  const resolved = useResolvedPaths(text)
-  const peers = useMentionPeers()
-  return (
-    <>
-      {text.split('\n\n').map((run, i) => {
-        const lone = tokens[loneToken(run) ?? -1]
-        if (lone?.k === 'quote')
-          return raw ? (
-            <p className="ut-p" key={i}>
-              {quoted(lone.text)}
-            </p>
-          ) : (
-            <UserQuote key={i} text={lone.text} />
-          )
-        return (
-          <p className="ut-p" key={i}>
-            {splitAtTokens(run).map((part, j) => (
+function TypedText({ text, tokens }: { text: string; tokens: UserToken[] }) {
+  return text.split('\n\n').map((run, i) => {
+    const lone = tokens[loneToken(run) ?? -1]
+    return (
+      <p className="ut-p" key={i}>
+        {lone?.k === 'quote'
+          ? quoted(lone.text)
+          : splitAtTokens(run).map((part, j) => (
               <Fragment key={j}>
-                {typeof part === 'number' ? (
-                  <FoldedToken token={tokens[part] as UserToken} />
-                ) : raw ? (
-                  part
-                ) : (
-                  renderUserText(part, resolved, peers, terminals)
-                )}
+                {typeof part === 'number' ? <FoldedToken token={tokens[part] as UserToken} /> : part}
               </Fragment>
             ))}
-          </p>
-        )
-      })}
-    </>
-  )
+      </p>
+    )
+  })
 }

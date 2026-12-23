@@ -8,6 +8,7 @@ export type AsideForkParams = Pick<
   | 'sessionName'
   | 'cwd'
   | 'model'
+  | 'provider'
   | 'thinking'
   | 'resumeAt'
   | 'disallowedMcpTools'

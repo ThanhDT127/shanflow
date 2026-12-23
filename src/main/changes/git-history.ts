@@ -10,6 +10,7 @@ const EMPTY_TREE: Record<string, string> = {
 }
 const FS = '\x1f'
 const RS = '\x1e'
+const FORMAT = `--format=${RS}%H${FS}%P${FS}%an${FS}%at${FS}%s${FS}%b${FS}`
 const QP = ['-c', 'core.quotePath=false', '--literal-pathspecs']
 
 function changeTypeOf(letter: string): ChangeType {
@@ -44,11 +45,10 @@ function parseCommit(record: string, withFile: boolean): GitCommit | null {
 
 export async function gitLog(cwd: string, opts: { path?: string | undefined; skip: number }): Promise<GitLogPage> {
   if (!(await isGitRepo(cwd))) return { commits: [], more: false }
-  const format = `--format=${RS}%H${FS}%P${FS}%an${FS}%at${FS}%s${FS}%b${FS}`
   const page = opts.path
     ? ['--follow', '--name-status', '-M', '-n', String(opts.skip + LOG_PAGE + 1)]
     : [`--skip=${opts.skip}`, '-n', String(LOG_PAGE + 1)]
-  const args = [...QP, 'log', format, ...page, 'HEAD']
+  const args = [...QP, 'log', FORMAT, ...page, 'HEAD']
   let out = ''
   try {
     out = await git(cwd, opts.path ? [...args, '--', opts.path] : args)
@@ -62,6 +62,19 @@ export async function gitLog(cwd: string, opts: { path?: string | undefined; ski
     .filter((c): c is GitCommit => c != null)
   const commits = opts.path ? all.slice(opts.skip) : all
   return { commits: commits.slice(0, LOG_PAGE), more: commits.length > LOG_PAGE }
+}
+
+export async function commitsNamed(cwd: string, hashes: string[]): Promise<Map<string, GitCommit>> {
+  const asked = hashes.filter((hash) => /^[0-9a-f]{4,64}$/i.test(hash))
+  const args = ['log', '--no-walk=unsorted', '--ignore-missing', FORMAT, ...asked, '--']
+  const out = asked.length ? await git(cwd, args).catch(() => '') : ''
+  const commits = out.split(RS).flatMap((record) => parseCommit(record, false) ?? [])
+  return new Map(
+    asked.flatMap((hash) => {
+      const commit = commits.find((c) => c.hash.startsWith(hash.toLowerCase()))
+      return commit ? [[hash, commit] as const] : []
+    })
+  )
 }
 
 async function parentOf(cwd: string, hash: string): Promise<string> {

@@ -8,7 +8,6 @@ import { RailMenu } from '../sidebar/RailMenu'
 import { boardFilterCount } from './board-filter'
 import { BoardFilterMenu } from './BoardFilterMenu'
 import { BoardHeadGlyph } from './BoardGlyphs'
-import { BoardNewForm } from './BoardNewForm'
 import { useBoard, useBoardHost } from './board-host'
 
 const below = (e: React.MouseEvent<HTMLElement>): MenuPos => {
@@ -58,10 +57,7 @@ type HeadMenu = { kind: 'filter' | 'more'; pos: MenuPos }
 export function BoardActions({ board }: { board: Board }) {
   const t = useT()
   const [menu, setMenu] = useState<HeadMenu | null>(null)
-  const filters = useBoard((s) => boardFilterCount(s.boardFilter))
-  const newOpen = useBoard((s) => s.boardNewOpen)
-  const setBoardNewOpen = useBoard((s) => s.setBoardNewOpen)
-  const newRef = useRef<HTMLButtonElement>(null)
+  const filters = useBoard((s) => boardFilterCount(board, s.boardFilter))
   const filterRef = useRef<HTMLButtonElement>(null)
   const moreRef = useRef<HTMLButtonElement>(null)
   const open = (kind: HeadMenu['kind']) => (e: React.MouseEvent<HTMLButtonElement>) =>
@@ -73,15 +69,11 @@ export function BoardActions({ board }: { board: Board }) {
         <BoardHeadGlyph kind="filter" />
         {filters > 0 && <span className="n">{filters}</span>}
       </button>
-      <button ref={newRef} className="ico-btn bd-ib" aria-label={t('board.head.new')} data-tip={t('board.head.new')} aria-expanded={newOpen} onClick={() => setBoardNewOpen(!newOpen)}>
-        <BoardHeadGlyph kind="new" />
-      </button>
       <button ref={moreRef} className="ico-btn bd-ib" aria-label={t('board.head.more')} data-tip={t('board.head.more')} aria-haspopup="menu" aria-expanded={menu?.kind === 'more'} onClick={open('more')}>
         <BoardHeadGlyph kind="more" />
       </button>
       {menu?.kind === 'filter' && <BoardFilterMenu board={board} pos={menu.pos} inside={filterRef} onClose={() => setMenu(null)} />}
       {menu?.kind === 'more' && <MoreMenu pos={menu.pos} inside={moreRef} onClose={() => setMenu(null)} />}
-      {newOpen && <BoardNewForm board={board} anchor={newRef} />}
     </>
   )
 }

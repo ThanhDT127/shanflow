@@ -8,10 +8,11 @@ import { TEST_IDS } from '../../../testids'
 
 export type ExtStatus = 'ok' | 'bad' | 'wait' | 'off'
 
-export type ExtMenuEntry = { label: string; run: () => void; danger?: boolean } | '-'
+export type ExtMenuEntry = { label: string; run: () => void; danger?: boolean; blocked?: string | undefined } | '-'
 
 export interface ExtItemProps {
   name: string
+  naming?: ReactNode
   status?: ExtStatus | undefined
   inline?: string | undefined
   detail?: ReactNode
@@ -75,7 +76,10 @@ export function MoreMenu({ entries }: { entries: readonly ExtMenuEntry[] }) {
                 key={i}
                 type="button"
                 className={x.danger ? 'danger' : undefined}
+                aria-disabled={x.blocked ? true : undefined}
+                data-tip={x.blocked}
                 onClick={() => {
+                  if (x.blocked) return
                   close()
                   x.run()
                 }}
@@ -90,7 +94,7 @@ export function MoreMenu({ entries }: { entries: readonly ExtMenuEntry[] }) {
   )
 }
 
-export function ExtItem({ name, status, inline, detail, detailTone, state, stateBad, tip, find, menu, open, onOpen, children }: ExtItemProps) {
+export function ExtItem({ name, naming, status, inline, detail, detailTone, state, stateBad, tip, find, menu, open, onOpen, children }: ExtItemProps) {
   return (
     <div className={`sx-i${status ? '' : ' ns'}${onOpen ? ' op' : ''}`} data-testid={TEST_IDS.extItem} data-find={find ?? ''} data-tip={tip}>
       {status && <span className={`sx-s ${status}`} />}
@@ -103,7 +107,7 @@ export function ExtItem({ name, status, inline, detail, detailTone, state, state
               </svg>
             </button>
           )}
-          <b>{name}</b>
+          {naming ?? <b>{name}</b>}
           {inline && <span className="sx-in">{inline}</span>}
         </div>
         {detail && <div className={`sx-t2${detailTone ? ` ${detailTone}` : ''}`}>{detail}</div>}

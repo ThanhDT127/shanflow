@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { create } from 'zustand'
 import { asProjectId, type Board, type ProjectId, type ToolPush } from '@shared/protocol'
+import { openBoardTopicUnfiltered } from '../../components/board/board-act'
 import { boardWithChange, openItemAfterChange } from '../../components/board/board-change'
 import { NO_BOARD_FILTER } from '../../components/board/board-filter'
 import type { BoardHostState } from '../../components/board/board-host'
@@ -8,34 +9,33 @@ import type { BoardHostState } from '../../components/board/board-host'
 export interface BoardWindowState extends BoardHostState {
   projectId: ProjectId | null
   projectName: string
-  projectPath: string
   board: Board | null
 }
 
 export const useBoardWindow = create<BoardWindowState>((set, get) => ({
   projectId: null,
   projectName: '',
-  projectPath: '',
   board: null,
   sessions: [],
   boardItemOpen: null,
-  boardNewOpen: false,
   boardFilter: NO_BOARD_FILTER,
   boardView: 'board',
   boardForm: null,
   boardNotice: null,
-  openBoardItem: (boardItemOpen) => set({ boardItemOpen, ...(boardItemOpen === null ? {} : { boardView: 'board' as const }) }),
-  setBoardNewOpen: (boardNewOpen) => set({ boardNewOpen }),
+  openBoardItem: (boardItemOpen) => set({ boardItemOpen, boardNotice: null, ...(boardItemOpen === null ? {} : { boardView: 'board' as const }) }),
   setBoardFilter: (patch) => set({ boardFilter: { ...get().boardFilter, ...patch } }),
   setBoardView: (boardView) => set({ boardView }),
   setBoardForm: (boardForm) => set({ boardForm }),
   clearBoardNotice: () => set({ boardNotice: null }),
-  actOnBoard: async (command) => {
+  askBoard: async (command) => {
+    set({ boardNotice: null })
     const projectId = get().projectId
-    if (!projectId) return false
-    const result = await window.api.boardApply(projectId, command)
-    set({ boardNotice: result.ok ? null : result.refusal.message })
-    return result.ok
+    return projectId ? window.api.boardApply(projectId, command) : undefined
+  },
+  actOnBoard: async (command) => {
+    const result = await get().askBoard(command)
+    if (result && !result.ok) set({ boardNotice: result.refusal.message })
+    return !!result?.ok
   }
 }))
 
@@ -46,8 +46,7 @@ function hydrate(projectId: ProjectId): void {
   const still = (): boolean => get().projectId === projectId
   void window.api.boardGet(projectId).then((board) => still() && set({ board }))
   void window.api.listProjects().then((projects) => {
-    const project = projects.find((p) => p.id === projectId)
-    if (still()) set({ projectName: project?.name ?? '', projectPath: project?.path ?? '' })
+    if (still()) set({ projectName: projects.find((p) => p.id === projectId)?.name ?? '' })
   })
   readSessions(projectId)
 }
@@ -73,7 +72,7 @@ export function applyBoardPush(push: ToolPush): void {
     set({ ...useBoardWindow.getInitialState(), projectId })
     return hydrate(projectId)
   }
-  if (push.kind === 'open') return get().openBoardItem(push.itemNumber)
+  if (push.kind === 'open') return 'topicId' in push ? openBoardTopicUnfiltered(get(), push.topicId) : get().openBoardItem(push.itemNumber)
   const board = get().board
   if (board) set({ board: boardWithChange(board, push.change), boardItemOpen: openItemAfterChange(board, push.change, get().boardItemOpen) })
 }

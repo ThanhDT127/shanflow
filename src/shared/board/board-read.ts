@@ -1,7 +1,16 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { Board, BoardActor, BoardItem, BoardStage, BoardStageRecord, BoardType } from '@shared/protocol'
+import type { Board, BoardActor, BoardItem, BoardItemText, BoardStage, BoardStageRecord, BoardTopic, BoardType } from '@shared/protocol'
 
 const EMPTY_STAGE_RECORD: BoardStageRecord = { outputs: [], sentBack: [] }
+
+export type BoardEditKind = 'title' | 'description' | 'both' | 'added'
+
+export function boardEditKind({ title, description }: Partial<BoardItemText>): BoardEditKind {
+  if (title !== undefined) return description === undefined ? 'title' : 'both'
+  return description === '' ? 'added' : 'description'
+}
+
+export const sameName = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase()
 
 export const boardItemByNumber = (board: Board, itemNumber: number): BoardItem | undefined =>
   board.items.find((item) => item.number === itemNumber)
@@ -15,6 +24,38 @@ export const boardStageName = (board: Board, stageId: string): string => boardSt
 
 export const boardTypeOf = (board: Board, item: BoardItem): BoardType | undefined =>
   board.types.find((type) => type.id === item.typeId)
+
+export const boardTopicById = (board: Board, topicId: string | null | undefined): BoardTopic | undefined =>
+  board.topics.find((topic) => topic.id === topicId)
+
+export const boardTopicNamed = (board: Board, name: string): BoardTopic | undefined =>
+  board.topics.find((topic) => sameName(topic.name, name))
+
+export const boardTopicOf = (board: Board, item: BoardItem): BoardTopic | undefined => boardTopicById(board, item.topicId)
+
+export interface BoardTopicCount {
+  readonly done: number
+  readonly total: number
+}
+
+const NO_ITEMS: BoardTopicCount = { done: 0, total: 0 }
+const countsOf = new WeakMap<Board, Map<string, BoardTopicCount>>()
+
+function countTopics(board: Board): Map<string, BoardTopicCount> {
+  const counts = new Map<string, BoardTopicCount>()
+  for (const { topicId, closed } of board.items) {
+    if (!topicId || closed?.kind === 'cancelled') continue
+    const { done, total } = counts.get(topicId) ?? NO_ITEMS
+    counts.set(topicId, { done: done + (closed ? 1 : 0), total: total + 1 })
+  }
+  countsOf.set(board, counts)
+  return counts
+}
+
+export const boardTopicCount = (board: Board, topicId: string): BoardTopicCount =>
+  (countsOf.get(board) ?? countTopics(board)).get(topicId) ?? NO_ITEMS
+
+export const boardTopicIsOpen = ({ done, total }: BoardTopicCount): boolean => total === 0 || done < total
 
 export const boardStageRecord = (item: BoardItem, stageId: string): BoardStageRecord =>
   item.stages[stageId] ?? EMPTY_STAGE_RECORD

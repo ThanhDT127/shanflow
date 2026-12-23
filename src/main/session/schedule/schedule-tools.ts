@@ -166,6 +166,7 @@ class ScheduleTools {
       ...card,
       outcome: 'accepted',
       summary: view.frequency.summary,
+      when: view.when,
       firstAt: view.nextFireAt ?? undefined,
       taskId: view.id
     }

@@ -17,7 +17,7 @@ function BoardDoneLine({ item }: { item: ActionItem }) {
   const words = boardRowWords(t, facts)
   return (
     <>
-      <span className="act-target bdt-line">
+      <span className={words.wraps ? 'act-target bdt-line bdt-wraps' : 'act-target bdt-line'}>
         {words.sentence}
         {words.tail && (
           <>

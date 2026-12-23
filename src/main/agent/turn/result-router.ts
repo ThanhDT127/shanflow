@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { resolveModelAlias } from '../models'
-import { resultErrorText, resultIndicatesApiFailure, type SdkMessage, type SdkResultFrame } from '../messages'
+import { resultCodes, resultErrorText, resultIndicatesApiFailure, resultOnlyReadNotice, type SdkMessage, type SdkResultFrame } from '../messages'
 import type { AuthReason, ClaudeRefusal, FailureKind, ModelId } from '@shared/protocol'
 import type { StartTurnParams } from '../types'
-import { claudeFailure, totalTokensFromModelUsage, type ModelUsageEntry } from '../../transcript'
+import { claudeAuthReason, claudeFailure, claudeFailureWords, totalTokensFromModelUsage, type ModelUsageEntry } from '../../transcript'
 import type { TurnUsage } from './usage'
 import type { ContextMeter } from './context-meter'
 import type { GenerationEnd, GenerationTracker } from './generations'
@@ -32,7 +32,7 @@ function classifyFailure(
   const account = accountRefusal(msg)
   if (account) return { failure: 'auth', authReason: account }
   const failure = refused ? 'refusal' : claudeFailure(error)
-  return failure === 'auth' ? { failure, authReason: 'signed-out' } : { failure }
+  return failure === 'auth' ? { failure, authReason: claudeAuthReason(error) } : { failure }
 }
 
 export type ResultEnd = Exclude<GenerationEnd, 'undelivered'>
@@ -41,7 +41,7 @@ export function resultEnd(msg: SdkMessage, stopped: boolean, walled: boolean): {
   if (stopped) return { end: 'stopped' }
   const error = failureText(msg)
   if (error === undefined) return { end: 'normal' }
-  return { end: walled ? 'planLimit' : 'failed', error }
+  return { end: walled ? 'planLimit' : 'failed', error: claudeFailureWords(error) }
 }
 
 function failureText(msg: SdkMessage): string | undefined {
@@ -91,6 +91,7 @@ export class ResultRouter {
   }
 
   public onResult(msg: SdkMessage): void {
+    if (resultOnlyReadNotice(msg) && !this.deps.generations.headStopRequested()) return
     const mu = (msg as { modelUsage?: Record<string, ModelUsageEntry> }).modelUsage ?? {}
     const fill = this.deps.meter.resultContext(mu)
     const totalCostUsd = (msg as { total_cost_usd?: number }).total_cost_usd
@@ -127,6 +128,7 @@ export class ResultRouter {
         turnId: g.currentTurnId(),
         message: error,
         failure,
+        codes: resultCodes(msg),
         ...(authReason && { authReason }),
         ...anchor,
         ...wall

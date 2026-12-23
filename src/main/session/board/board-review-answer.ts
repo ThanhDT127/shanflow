@@ -9,17 +9,23 @@ export interface BoardReviewAnswerDeps {
   readonly ports: Pick<Ports, 'sessionStore'>
 }
 
+const IN_PROGRESS = "It's In progress again."
+
+const quote = (text: string): string => JSON.stringify(text)
+
 function reviewWords(ended: BoardReviewEnded): string {
-  const by = ended.by.kind === 'user' ? { who: 'The user', whose: 'Their' } : { who: ended.by.name, whose: `${ended.by.name}'s` }
+  const item = `#${ended.itemNumber} ${quote(ended.itemTitle)}`
+  if (ended.verdict === 'replied')
+    return `The user replied on ${item}, which you marked Blocked. Their reply: "${ended.comment}". ${IN_PROGRESS}`
+  const who = ended.by.kind === 'user' ? 'The user' : ended.by.name
   const verb = ended.verdict === 'approved' ? 'approved' : 'sent back'
-  const comment = ended.comment ? ` ${by.whose} comment: "${ended.comment}".` : ''
-  const after =
-    ended.verdict === 'sent_back'
-      ? "It's In progress again."
-      : ended.nextStageName
-        ? `It moved to ${ended.nextStageName}, To do.`
-        : "It's done."
-  return `${by.who} ${verb} ${ended.stageName} on #${ended.itemNumber} "${ended.itemTitle}".${comment} ${after}`
+  const next = ended.nextStageName ? `It moved to ${ended.nextStageName}, To do.` : "It's done."
+  return `${who} ${verb} ${ended.stageName} on ${item}.${commentWords(ended)} ${ended.verdict === 'sent_back' ? IN_PROGRESS : next}`
+}
+
+function commentWords({ by, comment }: BoardReviewEnded): string {
+  if (!comment) return ''
+  return by.kind === 'user' ? ` Their comment: "${comment}".` : ` ${by.name}'s comment: ${quote(comment)}.`
 }
 
 function reviewNote(ended: BoardReviewEnded): BoardReviewNote {
@@ -34,8 +40,8 @@ function reviewNote(ended: BoardReviewEnded): BoardReviewNote {
 }
 
 export function answerBoardReview(deps: BoardReviewAnswerDeps, ended: BoardReviewEnded): string | undefined {
-  const finisher = ended.finishedBy.kind === 'session' ? deps.ports.sessionStore.getSession(ended.finishedBy.sessionId) : undefined
-  if (!finisher) return undefined
-  deps.messages.deliverBoardReview(finisher.id, { words: reviewWords(ended), note: reviewNote(ended) })
-  return finisher.title
+  const told = ended.tell.kind === 'session' ? deps.ports.sessionStore.getSession(ended.tell.sessionId) : undefined
+  if (!told) return undefined
+  deps.messages.deliverBoardReview(told.id, { words: reviewWords(ended), note: reviewNote(ended) })
+  return told.title
 }

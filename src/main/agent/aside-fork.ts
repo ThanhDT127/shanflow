@@ -23,6 +23,7 @@ import { loginShellEnvReady } from './env'
 import { createMessageBus } from './message-bus'
 import { buildUserMessage } from './messages'
 import { STUCK_MCP_SERVERS, mcpGateNeeded, waitForMcpReady } from './mcp-ready'
+import { sdkErrorCode } from './sdk-error-code'
 import { createTerminalServer } from './terminal-tools'
 import { createComputerServer } from './computer-tools'
 import { createChromeExtServer } from './chrome-ext-tools'
@@ -130,7 +131,7 @@ export class SdkAsideFork implements AsideFork {
     this.policy = new AsideToolPolicy(folders, () => this.open?.stream)
     this.ready = this.start()
     this.ready.catch((e: unknown) => {
-      if (!this.shut) log.warn(`${this.tag} aside fork did not come up: ${errorText(e)}`, this.stderrTail.trim())
+      if (!this.shut) log.warn(`${this.tag} aside fork did not come up (${sdkErrorCode(e)})`, errorText(e), this.stderrTail.trim())
       this.close()
     })
   }
@@ -205,7 +206,7 @@ export class SdkAsideFork implements AsideFork {
     try {
       for await (const m of handle) this.route(m)
     } catch (e) {
-      if (!this.shut) log.warn(`${this.tag} aside fork ended: ${errorText(e)}`, this.stderrTail.trim())
+      if (!this.shut) log.warn(`${this.tag} aside fork ended (${sdkErrorCode(e)})`, errorText(e), this.stderrTail.trim())
     } finally {
       this.close()
     }

@@ -133,7 +133,7 @@ export type McpAuthOutcome =
   | { kind: 'signed-in'; newSessionsOnly?: true }
   | { kind: 'signed-out' }
   | { kind: 'use-terminal'; command: string; cwd: string }
-  | { kind: 'failed'; error?: string }
+  | { kind: 'failed'; error?: string; reason?: 'needs-https' }
 
 export interface McpCatalogEntry {
   id: string

@@ -4,14 +4,18 @@ import { mcpCliCommand } from '@shared/mcp'
 import type { ExternalUrlOpener, McpAuthStart } from '../ports'
 import { withTimeout } from '../platform/with-timeout'
 import { logger } from '../platform/logger'
+import { loopbackPortOpen } from '../platform/loopback-port'
 import type { McpProjectHandles, McpRuntime } from './mcp-project-handles'
 
 export interface SignInWait {
   totalMs: number
   pollMs: number
+  closedMs: number
+  refusedMs: number
+  portOpen(port: number): Promise<boolean>
 }
 
-const SIGN_IN_WAIT: SignInWait = { totalMs: 305_000, pollMs: 1_000 }
+const SIGN_IN_WAIT: SignInWait = { totalMs: 305_000, pollMs: 1_000, closedMs: 65_000, refusedMs: 5_000, portOpen: loopbackPortOpen }
 const RECONNECT_TIMEOUT_MS = 10_000
 const STATUS_TIMEOUT_MS = 3_000
 
@@ -32,9 +36,17 @@ function redirectPort(url: string): string {
   }
 }
 
+const HTTP_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+function engineRefusesHttp(url: string): boolean {
+  const { protocol, hostname } = new URL(url)
+  return protocol === 'http:' && !HTTP_HOSTS.has(hostname) && !hostname.endsWith('.localhost')
+}
+
 function outcomeText(out: McpAuthOutcome): string {
   if (out.kind === 'signed-in') return 'connected'
   if (out.kind === 'use-terminal') return 'handed to the terminal'
+  if (out.kind === 'failed' && out.reason) return 'failed: ' + out.reason
   if (out.kind === 'failed') return out.error ? 'failed: ' + noQuery(out.error) : 'timed out'
   return out.kind
 }
@@ -67,12 +79,16 @@ async function statusOf(h: McpRuntime, name: string): Promise<McpServerStatus | 
 }
 
 export class McpProjectAuth {
+  private readonly wait: SignInWait
+
   public constructor(
     private readonly handles: McpProjectHandles,
     private readonly allRuns: () => McpRuntime[],
     private readonly opener: ExternalUrlOpener | undefined,
-    private readonly wait: SignInWait = SIGN_IN_WAIT
-  ) {}
+    wait: Partial<SignInWait> = {}
+  ) {
+    this.wait = { ...SIGN_IN_WAIT, ...wait }
+  }
 
   public signIn(projectId: string, projectPath: string, name: string): Promise<McpAuthOutcome> {
     const opener = this.opener
@@ -87,7 +103,8 @@ export class McpProjectAuth {
         if (start.kind === 'callback') {
           step(name, 'callback on port ' + redirectPort(start.url))
           await openPage(opener, name, start.url)
-          if (!(await this.connected(first, name))) return { kind: 'failed' }
+          const out = await this.connected(first, name, start.url)
+          if (out.kind === 'failed') return out
         }
         await reconnectAll(this.othersThan(first), name)
         return { kind: 'signed-in' }
@@ -122,12 +139,21 @@ export class McpProjectAuth {
     return this.allRuns().filter((r) => r !== first)
   }
 
-  private async connected(h: McpRuntime, name: string): Promise<boolean> {
-    const deadline = Date.now() + this.wait.totalMs
-    while (Date.now() < deadline) {
-      if ((await statusOf(h, name).catch(() => undefined))?.status === 'connected') return true
+  private async connected(h: McpRuntime, name: string, url: string): Promise<McpAuthOutcome> {
+    const port = Number(redirectPort(url))
+    const refuses = engineRefusesHttp(url)
+    let deadline = Date.now() + this.wait.totalMs
+    let closed = false
+    for (;;) {
+      if ((await statusOf(h, name).catch(() => undefined))?.status === 'connected') return { kind: 'signed-in' }
+      if (Date.now() >= deadline) return closed && refuses ? { kind: 'failed', reason: 'needs-https' } : { kind: 'failed' }
+      if (port && !closed && !(await this.wait.portOpen(port))) {
+        closed = true
+        const left = refuses ? this.wait.refusedMs : this.wait.closedMs
+        deadline = Math.min(deadline, Date.now() + left)
+        step(name, 'callback port closed, waiting ' + left + ' ms more')
+      }
       await delay(this.wait.pollMs)
     }
-    return false
   }
 }

@@ -18,6 +18,7 @@ export {
   forgetClaudeAccount,
   isSupportedModel,
   keepClaudeProbeAt,
+  offersFastMode,
   probedSignIn,
   refreshClaudeCatalog,
   refreshStaleClaudeCatalog
@@ -35,7 +36,7 @@ export { draftCommitMessage } from './agent/helpers/draft-commit'
 export { draftPr } from './agent/helpers/draft-pr'
 export { generateGloss } from './agent/helpers/gloss'
 export { recapChanges } from './agent/helpers/recap'
-export { adoptLoginShellEnv } from './agent/env'
+export { adoptLoginShellEnv, watchEngineProcesses } from './agent/env'
 
 export {
   analyzeSmartRun,

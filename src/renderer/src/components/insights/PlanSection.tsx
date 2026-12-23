@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { ENGINE_NAME } from '@shared/codex'
 import type { AgentEngine, ExternalEngine, PlanUsageSample, UsageEngine } from '@shared/protocol'
 import { useStore } from '../../store'
+import { claudeKeySaved, claudePlanUsage } from '../../store/sign-in-state'
 import { ENGINE_MARK } from '../icons'
 import { useEngineLimits } from '../sidebar/useEngineLimits'
 import { usePlanHistory } from './usePlanHistory'
@@ -47,7 +48,8 @@ export function PlanSection({
   planCard: boolean
   onPick: (engine: AgentEngine) => void
 }): React.JSX.Element | null {
-  const plan = useStore((s) => s.planUsage)
+  const plan = useStore(claudePlanUsage)
+  const onKey = useStore(claudeKeySaved)
   const refreshPlanUsage = useStore((s) => s.refreshPlanUsage)
   const [read, setRead] = useState(false)
   useEffect(() => {
@@ -68,6 +70,6 @@ export function PlanSection({
   }
   if (engine === 'all' && mixed && all.length > 1)
     return <PlanCard reading={null} history={[]} ready lines={<PlanAllLines plans={all} onPick={onPick} />} />
-  if (!planCard) return null
+  if (!planCard || onKey) return null
   return <PlanCard reading={claude} history={history} ready={ready} mark={mixed && <PlanMark engine="claude" />} />
 }

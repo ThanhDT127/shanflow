@@ -537,7 +537,7 @@ html[data-theme='light'] .from-msg .user-bubble,
   min-width: calc(2 * 22px + 1px);
   margin-left: calc(-2 * 22px - 1px - 7px);
 }
-.proj-h:has(.proj-focus[aria-pressed='true']):not(:hover, :focus-visible, :has(:focus-visible), :has(.proj-link[aria-expanded='true']))
+.proj-h:has(.proj-focus[aria-pressed='true']):not(:hover, :focus-visible, :has(:focus-visible), :has(:is(.proj-link, .proj-rq)[aria-expanded='true']))
   .proj-actions
   > .proj-action-btn:not(.proj-focus) {
   display: none;
@@ -1279,16 +1279,16 @@ html[data-theme='light'] .from-msg .user-bubble,
   background: var(--warn);
 }
 
-.proj-h .proj-link[aria-expanded='true'] {
+.proj-h :is(.proj-link, .proj-rq)[aria-expanded='true'] {
   background: var(--border);
   color: var(--text);
 }
-.proj-h:has(.proj-link[aria-expanded='true']) .proj-actions {
+.proj-h:has(:is(.proj-link, .proj-rq)[aria-expanded='true']) .proj-actions {
   opacity: 1;
   width: auto;
 }
-.proj-h:has(.proj-link[aria-expanded='true']) .proj-badge,
-.proj-h:has(.proj-link[aria-expanded='true']) .inbox {
+.proj-h:has(:is(.proj-link, .proj-rq)[aria-expanded='true']) .proj-badge,
+.proj-h:has(:is(.proj-link, .proj-rq)[aria-expanded='true']) .inbox {
   display: none;
 }
 

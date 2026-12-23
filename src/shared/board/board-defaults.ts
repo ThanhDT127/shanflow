@@ -26,6 +26,7 @@ export function freshBoard(): Board {
     nextNumber: 1,
     stages: DEFAULT_BOARD_STAGES.map((s) => ({ ...s })),
     types: DEFAULT_BOARD_TYPES.map((t) => ({ ...t, stageIds: [...t.stageIds] })),
+    topics: [],
     items: []
   }
 }

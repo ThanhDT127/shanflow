@@ -80,6 +80,14 @@ export class ElectronGuestHandle implements GuestHandle {
     this.wc.print({ silent: false, printBackground: true }, () => {})
   }
 
+  public muteNativeDialogs(): () => void {
+    const native = this.wc.listeners('-run-dialog') as Array<() => void>
+    this.wc.removeAllListeners('-run-dialog')
+    return () => {
+      for (const listener of native) this.wc.on('-run-dialog' as 'destroyed', listener)
+    }
+  }
+
   public inWorld(code: string): Promise<unknown> {
     return this.wc.executeJavaScriptInIsolatedWorld(ANNOTATE_WORLD, [{ code }])
   }

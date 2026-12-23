@@ -1,12 +1,10 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { ASK_TEXT_MAX, type AgentEvent, type QuitAnswer, type StarAskStep } from '@shared/protocol'
+import { ASK_TEXT_MAX, type QuitAnswer } from '@shared/protocol'
 import type { UsageCounter } from '../ports'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
 export const ASK_POLICY = {
-  starTurns: 30,
-  starDays: 3,
   quitWindowMs: 7 * DAY_MS,
   quitTurns: 5
 } as const
@@ -14,9 +12,6 @@ export const ASK_POLICY = {
 export interface AskState {
   firstSeen: number
   turnsSent: number
-  goodTurns: number
-  goodDays: string[]
-  starAsked?: true
   quitAsked?: true
 }
 
@@ -33,11 +28,6 @@ export function feedbackBody(answer: QuitAnswer, meta: { appVersion: string; pla
 
 export type QuitAnswerSender = (answer: QuitAnswer) => Promise<void>
 
-const localDay = (ms: number): string => {
-  const d = new Date(ms)
-  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
-}
-
 export interface GrowthAskDeps {
   store: AskStore
   usage: UsageCounter
@@ -50,7 +40,6 @@ export interface GrowthAskDeps {
 export class GrowthAsks {
   private readonly state: AskState
   private readonly now: () => number
-  private readonly spoiled = new Set<string>()
   private sending: Promise<void> | undefined
 
   public constructor(private readonly deps: GrowthAskDeps) {
@@ -58,8 +47,6 @@ export class GrowthAsks {
     this.state = deps.store.load() ?? {
       firstSeen: this.now(),
       turnsSent: 0,
-      goodTurns: 0,
-      goodDays: [],
       ...(deps.existingInstall() ? { quitAsked: true as const } : {})
     }
   }
@@ -68,24 +55,6 @@ export class GrowthAsks {
     if (this.state.quitAsked || this.pastQuitWindow()) return
     this.state.turnsSent++
     this.save()
-  }
-
-  public tap(e: AgentEvent): string | undefined {
-    if (e.type === 'turn.started') this.spoiled.delete(e.sessionId)
-    if (e.type === 'turn.error' || e.type === 'turn.interrupted') this.spoiled.add(e.sessionId)
-    if (e.type !== 'turn.completed' || e.willContinue || this.spoiled.delete(e.sessionId)) return undefined
-    if (this.state.starAsked) return undefined
-    this.goodTurn()
-    return this.starDue() ? e.sessionId : undefined
-  }
-
-  public starAsk(step: StarAskStep): void {
-    if (step === 'shown') {
-      if (this.state.starAsked) return
-      this.state.starAsked = true
-      this.save()
-      this.deps.usage.count('starAsk.shown')
-    } else this.deps.usage.count('starAsk.answered', { button: step })
   }
 
   public quitAskDue(): boolean {
@@ -106,19 +75,6 @@ export class GrowthAsks {
 
   public pendingSend(): Promise<void> | undefined {
     return this.sending
-  }
-
-  private starDue(): boolean {
-    const { goodTurns, goodDays } = this.state
-    return this.deps.enabled && goodTurns >= ASK_POLICY.starTurns && goodDays.length >= ASK_POLICY.starDays
-  }
-
-  private goodTurn(): void {
-    const day = localDay(this.now())
-    const days = this.state.goodDays
-    if (days.length < ASK_POLICY.starDays && !days.includes(day)) days.push(day)
-    this.state.goodTurns++
-    this.save()
   }
 
   private pastQuitWindow(): boolean {

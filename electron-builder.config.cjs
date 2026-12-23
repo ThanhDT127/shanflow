@@ -55,7 +55,7 @@ module.exports = {
     hardenedRuntime: true,
     entitlements: 'build/entitlements.mac.plist',
     entitlementsInherit: 'build/entitlements.mac.inherit.plist',
-    signIgnore: ['claude-agent-sdk-darwin-[^/]+/claude$'],
+    signIgnore: ['claude-agent-sdk-darwin-[^/]+/claude$', '\\.pak$'],
     extraResources: codexResources('darwin'),
     files: [...APP_FILES, '!node_modules/node-pty/prebuilds/**'],
     extendInfo: {
