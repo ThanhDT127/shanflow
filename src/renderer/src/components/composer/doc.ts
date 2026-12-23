@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ComposerBlock, DocSeg } from '../../store/types'
+export { showLiveWords, type LiveWords } from './dictation/live-words'
 import { buildAgentChip, buildFileRef, buildHashChip, buildRef, buildTermRef, termTagOf } from './tokens'
 import { boardRefTagOf, buildBoardRef, keepBoardRef, type BoardRefResolver } from './board-ref'
 

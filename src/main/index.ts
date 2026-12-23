@@ -37,7 +37,7 @@ import {
   proposeStdinAnswers,
   steerSmartRun
 } from './agent-adapter'
-import { defaultPorts, toolWindowPorts, wirePhone, withPhase3 } from './wiring'
+import { defaultPorts, toolWindowPorts, wireDictation, wirePhone, withPhase3 } from './wiring'
 import { getContextStats } from './stats/context-stats'
 import { getUsageStats } from './stats/usage-stats'
 import { UsageStatsCache } from './stats/usage-stats-cache'
@@ -215,6 +215,7 @@ const ctx: HandlerContext = {
   computer: ports.computer,
   chromeExtension: ports.chromeExtension,
   toolWindows,
+  dictation: wireDictation(emit, (metric) => analytics.count(metric)),
   emit,
   getMainWindow,
   ...wireImages(ports),
@@ -248,10 +249,6 @@ for (const engine of externalEngines(ports)) {
 wireMcpRosterEvents(ports.mcpRosters, emit)
 const handlers = allHandlers(ctx)
 registerIpcChannels(handlers, (msg, senderId) => terminalWindow.input(msg, senderId), toolWindows)
-
-if (!app.isPackaged && process.env['CCUI_DEBUG_PORT']) {
-  app.commandLine.appendSwitch('remote-debugging-port', process.env['CCUI_DEBUG_PORT'])
-}
 
 const checkUpdates =
   appChannel() === 'dev'

@@ -54,6 +54,7 @@ import type { ToolWindowRegistry } from '../windows/tool-windows'
 import type { ProviderManager } from '../provider/manager'
 import type { LocaleService } from '../i18n/locale-service'
 import type { PhoneService } from '../phone-service'
+import type { Dictation } from '../dictation/wiring'
 
 export interface ScheduleIpc
   extends Pick<ScheduleService, 'list' | 'save' | 'delete' | 'setEnabled' | 'runNow' | 'removeForProjects'> {
@@ -99,6 +100,7 @@ export interface HandlerContext {
   computer?: ComputerDesktop | undefined
   chromeExtension?: ChromeExtension | undefined
   toolWindows: ToolWindowRegistry
+  dictation: Dictation
   providers: ProviderManager
   phone: Pick<PhoneService, 'status' | 'setEnabled' | 'startPairing' | 'cancelPairing' | 'approvePairing' | 'denyPairing' | 'removeDevice' | 'setDeviceAlerts' | 'setSharing' | 'observe'>
   locales: Pick<LocaleService, 'locale' | 'languageSaved'>

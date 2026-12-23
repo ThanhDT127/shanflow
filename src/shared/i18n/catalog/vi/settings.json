@@ -833,5 +833,14 @@
   "phone.projectsOf": "{n}/{m}",
   "phone.projectsNoMatch": "Không có dự án nào khớp.",
   "phone.projectsEmpty": "Chưa có dự án nào.",
-  "phone.closedOn": "Đã đóng trên {name}"
+  "phone.closedOn": "Đã đóng trên {name}",
+  "dictation.group": "Nhập bằng giọng nói",
+  "dictation.lang.label": "Ngôn ngữ bạn nói",
+  "dictation.lang.teach": "Theo ngôn ngữ của ứng dụng, trừ khi bạn chọn ngôn ngữ khác.",
+  "dictation.lang.follow": "Theo ứng dụng",
+  "dictation.model.label": "Mô hình giọng nói",
+  "dictation.model.ready": "Đã tải · {size} · chạy trên máy này",
+  "dictation.model.absent": "Chưa tải · {size}",
+  "dictation.model.unsupported": "Không chạy được trên máy này",
+  "dictation.model.remove": "Gỡ"
 }

@@ -33,6 +33,7 @@ import { phoneHandlers } from './phone'
 import { engineHandlers } from './engines'
 import { browserHandlers } from './browser'
 import { computerHandlers } from './computer'
+import { dictationHandlers } from './dictation'
 import { scheduleHandlers } from './schedules'
 import { menuHandlers } from './menu'
 import { toolWindowHandlers } from './tool-windows'
@@ -74,6 +75,7 @@ export {
   engineHandlers,
   browserHandlers,
   computerHandlers,
+  dictationHandlers,
   scheduleHandlers,
   menuHandlers,
   toolWindowHandlers,
@@ -116,6 +118,7 @@ export const HANDLER_FACTORIES: ((ctx: HandlerContext) => Partial<HandlerMap>)[]
   engineHandlers,
   browserHandlers,
   computerHandlers,
+  dictationHandlers,
   scheduleHandlers,
   menuHandlers,
   toolWindowHandlers,
@@ -159,6 +162,7 @@ export function allHandlers(ctx: HandlerContext): HandlerMap {
     ...engineHandlers(ctx),
     ...browserHandlers(ctx),
     ...computerHandlers(ctx),
+    ...dictationHandlers(ctx),
     ...scheduleHandlers(ctx),
     ...menuHandlers(),
     ...toolWindowHandlers(ctx),

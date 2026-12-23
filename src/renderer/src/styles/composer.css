@@ -183,6 +183,7 @@
   gap: var(--sp-3);
   padding: 7px 9px 7px;
   flex-wrap: wrap;
+  align-content: flex-end;
   container: cbar / inline-size;
 }
 @container cbar (max-width: 468px) {

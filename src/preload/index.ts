@@ -14,6 +14,7 @@ import { changesBridge } from './changes'
 import { claudeRuleCommands } from './claude-rules'
 import { command, listen } from './command'
 import { composerCommands } from './composer'
+import { dictationCommands } from './dictation'
 import { asideCommands } from './asides'
 import { engineCommands } from './engines'
 import { fileViewerBridge } from './file-viewer'
@@ -54,6 +55,7 @@ const api: { [K in CommandName]: BridgeFn<K> } & PreloadNonCommand = {
   ...organizationCommands,
   ...messagingCommands,
   ...composerCommands,
+  ...dictationCommands,
   ...asideCommands,
   ...sessionToolCommands,
   ...changesBridge,

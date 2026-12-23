@@ -2,7 +2,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { serialize, type RichValue } from './mention'
 import { buildAgentChip, buildFileRef, buildHashChip, buildRef, buildTermRef, hydrateRefs, paintRef, termTagOf } from './tokens'
-import { caretToEnd, fillDoc, insertLine, prependDoc, snapshotDoc, takeBackRestored, unwrapRestored } from './doc'
+import { caretToEnd, fillDoc, insertLine, prependDoc, showLiveWords, snapshotDoc, takeBackRestored, unwrapRestored, type LiveWords } from './doc'
 import { caretOnEdge, type Edge } from './caret-line'
 import { tokenKey } from './token-keys'
 import { caretText, deleteBeforeCaret, insertNodeAtCaret, insertPlainText } from './caret-edit'
@@ -46,6 +46,7 @@ export interface RichInputHandle {
   prepend(segs: DocSeg[], blocks: ComposerBlock[], takeFocus: boolean): HTMLElement | null
   unwrap(wrapper: HTMLElement): void
   takeBack(wrapper: HTMLElement, nodes: ChildNode[]): void
+  dictate(words: LiveWords): void
 }
 
 export interface RichInputProps {
@@ -186,7 +187,8 @@ export const RichInput = forwardRef<RichInputHandle, RichInputProps>(function Ri
       prepend: (segs, blocks, takeFocus) =>
         elRef.current ? prependDoc(elRef.current, segs, blocks, { takeFocus, resolveBoard: composerBoardResolver() }) : null,
       unwrap: unwrapRestored,
-      takeBack: takeBackRestored
+      takeBack: takeBackRestored,
+      dictate: (words) => void (elRef.current && showLiveWords(elRef.current, words))
     }),
     [props]
   )

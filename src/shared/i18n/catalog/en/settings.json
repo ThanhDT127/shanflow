@@ -833,5 +833,14 @@
   "phone.projectsOf": "{n} of {m}",
   "phone.projectsNoMatch": "No projects match.",
   "phone.projectsEmpty": "No projects yet.",
-  "phone.closedOn": "Closed on {name}"
+  "phone.closedOn": "Closed on {name}",
+  "dictation.group": "Dictation",
+  "dictation.lang.label": "Language you speak",
+  "dictation.lang.teach": "Follows the app's language unless you pick one.",
+  "dictation.lang.follow": "Follow app",
+  "dictation.model.label": "Speech model",
+  "dictation.model.ready": "Downloaded · {size} · runs on this computer",
+  "dictation.model.absent": "Not downloaded · {size}",
+  "dictation.model.unsupported": "Can't run on this computer",
+  "dictation.model.remove": "Remove"
 }

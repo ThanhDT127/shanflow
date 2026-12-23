@@ -56,3 +56,4 @@ else if (!app.requestSingleInstanceLock()) app.exit(0)
 
 const applied = loadDotenv(join(app.getPath('userData'), '.env'))
 if (applied.length) console.log(`[bootstrap] .env applied: ${applied.join(', ')}`)
+if (!app.isPackaged && process.env['CCUI_DEBUG_PORT']) app.commandLine.appendSwitch('remote-debugging-port', process.env['CCUI_DEBUG_PORT'])

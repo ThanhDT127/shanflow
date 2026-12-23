@@ -29,6 +29,7 @@ import { engineLimitsEvents } from './slices/engine-limits'
 import { mcpRosterEvents } from './slices/mcp-roster'
 import { browserEvents } from './slices/browser'
 import { computerUseEvents } from './slices/computer-use'
+import { dictationEvents } from './slices/dictation'
 import { browserPagesEvents } from '../components/browser/state/pages'
 import { browserMenuEvents } from '../components/browser/state/menu'
 import { browserAnnotateEvents } from '../components/browser/state/annotate'
@@ -74,6 +75,7 @@ export const eventMaps = [
   mcpRosterEvents,
   browserEvents,
   computerUseEvents,
+  dictationEvents,
   browserPagesEvents,
   browserMenuEvents,
   browserAnnotateEvents,

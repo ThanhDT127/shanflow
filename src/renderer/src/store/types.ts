@@ -51,6 +51,7 @@ import type { ElicitationSlice } from './slices/elicitation'
 import type { NestingSlice } from './slices/nesting'
 import type { BrowserSlice } from './slices/browser'
 import type { ComputerUseSlice } from './slices/computer-use'
+import type { DictationSlice } from './slices/dictation'
 import type { BrowserOwn } from '../components/browser/state/kit'
 import type { DetailsSlice } from './slices/details'
 import type { SchedulesSlice } from './slices/schedules'
@@ -142,6 +143,7 @@ export interface State
     NestingSlice,
     BrowserSlice,
     ComputerUseSlice,
+    DictationSlice,
     BrowserOwn,
     DetailsSlice,
     SchedulesSlice,

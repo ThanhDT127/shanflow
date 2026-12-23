@@ -100,6 +100,7 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
   { id: 'picker', label: 'Open a Picker', group: 'composer', mac: [], gesture: { mac: '/ @ # $', win: '/ @ # $' }, synonyms: ['slash', 'mention', 'command'] },
   { id: 'pickerInsert', label: 'Insert the Picked Item', group: 'composer', mac: [ENTER, { key: 'Tab' }] },
   { id: 'undoRestore', label: 'Take Back a Restored Draft', group: 'composer', mac: [{ ...A, key: 'z' }], synonyms: ['undo'] },
+  { id: 'dictate', label: 'Dictate', group: 'composer', mac: [{ ...AS, key: 'd' }], router: true, synonyms: ['voice', 'speech', 'microphone'] },
   { id: 'attach', label: 'Attach Files…', group: 'composer', mac: [{ ...A, key: 'u' }], router: true, menu: { name: 'file', accessKey: 'A' } },
   { id: 'mode', label: 'Permission Mode…', group: 'composer', mac: [{ ...AS, key: 'm' }], router: true, menu: { name: 'session', accessKey: 'M' }, synonyms: ['ask', 'accept edits', 'plan', 'bypass'] },
   { id: 'model', label: 'Model…', group: 'composer', mac: [{ ...AS, key: 'i' }], router: true, menu: { name: 'session', accessKey: 'O' } },

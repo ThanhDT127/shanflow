@@ -4,6 +4,7 @@ import type { PlanUsage } from './analytics'
 import type { BoardEvent } from './board'
 import type { BrowserEvent, ChromeExtensionStatus, ExtensionAskEvent } from './browser'
 import type { ComputerUseEvent } from './computer-use'
+import type { DictationEvent } from './dictation'
 import type { ChangesEvent } from './changes'
 import type { CommandsEvent } from './commands'
 import type { AsideEvent } from './asides'
@@ -151,3 +152,4 @@ export type AgentEvent =
   | ComputerUseEvent
   | ToolWindowsEvent
   | AsideEvent
+  | DictationEvent

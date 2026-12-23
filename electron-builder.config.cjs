@@ -1,10 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 const { ARCH_NAMES, beforePack: archGuard } = require('./scripts/bytecode-arch-guard.cjs')
 const { bundleCodex } = require('./scripts/codex-bundle.cjs')
+const { bundleVcRuntime } = require('./scripts/vc-runtime.cjs')
 
 async function beforePack(context) {
   await archGuard(context)
   await bundleCodex(context.electronPlatformName, ARCH_NAMES[context.arch])
+  bundleVcRuntime(context.electronPlatformName)
 }
 
 const codexResources = (platform) => [
@@ -39,7 +41,7 @@ module.exports = {
     { from: 'node_modules/electron/dist/LICENSES.chromium.html', to: 'LICENSES.chromium.html' },
     { from: 'chrome-extension', to: 'chrome-extension' }
   ],
-  asarUnpack: ['node_modules/@anthropic-ai/claude-agent-sdk-*/**', 'node_modules/node-pty/**'],
+  asarUnpack: ['node_modules/@anthropic-ai/claude-agent-sdk-*/**', 'node_modules/node-pty/**', 'node_modules/@transcribe-cpp/**', 'node_modules/@koromix/**'],
   electronFuses: {
     runAsNode: false,
     enableNodeCliInspectArguments: false,
@@ -60,7 +62,8 @@ module.exports = {
     files: [...APP_FILES, '!node_modules/node-pty/prebuilds/**'],
     extendInfo: {
       NSAppleEventsUsageDescription: 'Scripts run from your sessions may control other apps.',
-      NSLocalNetworkUsageDescription: 'Commands run from your sessions and the Terminal may connect to devices on your local network.'
+      NSLocalNetworkUsageDescription: 'Commands run from your sessions and the Terminal may connect to devices on your local network.',
+      NSMicrophoneUsageDescription: 'ShanFlow uses the microphone only while you dictate.'
     }
   },
   dmg: {
@@ -71,7 +74,10 @@ module.exports = {
   },
   win: {
     icon: 'build/icon.ico',
-    extraResources: codexResources('win32'),
+    extraResources: [
+      ...codexResources('win32'),
+      { from: '.cache/vc-runtime', to: 'app.asar.unpacked/node_modules/@transcribe-cpp/win32-x64-cpu-vulkan' }
+    ],
     target: ['nsis']
   },
   linux: {

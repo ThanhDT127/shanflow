@@ -113,7 +113,8 @@ export const USAGE_COUNTERS = {
   'smartRun.opened': [],
   'smartRun.created': [],
   'smartRun.ran': [],
-  'smartRun.ended': ['result']
+  'smartRun.ended': ['result'],
+  'dictation.used': []
 } as const satisfies Record<string, readonly UsageDimension[]>
 
 export type UsageCountMetric = keyof typeof USAGE_COUNTERS

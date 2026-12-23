@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { LanguagePref, UiLocale } from '../i18n/locales'
 import type { RecapMode } from './changes'
+import type { DictationLang } from './dictation'
 import type { AgentEngine } from './domain'
 import { type ModelId, type PermissionMode, type ThinkingMode } from './models'
 import type { OptionPatch, SessionSort, ThinkingDisplay } from './session-options'
@@ -99,6 +100,7 @@ export interface AppSettings extends EngineSettings, DisplaySettings {
   notifyOnNeedsYou: boolean
   notifyOnTurnEnd: boolean
   computerUse?: 'on' | 'off'
+  dictationLanguage?: DictationLang | null
   checkInAfter?: number
   browserKeepCookies?: boolean
   browserChrome?: boolean

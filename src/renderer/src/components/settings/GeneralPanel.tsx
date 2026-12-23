@@ -9,6 +9,7 @@ import { useT } from '../../i18n'
 import { trace } from '../lib/trace'
 import { THEMES } from './options'
 import { LanguageRow } from './LanguageRow'
+import { DictationRows } from './DictationRows'
 import { richT } from '../../i18n/rich'
 import { CascadeNote, ContrastSlider, PxField, SettingRow, TsizeSlider } from './controls'
 import { Segmented, Switch } from '../controls'
@@ -242,6 +243,8 @@ export function GeneralPanel() {
           onChange={(v) => write('updateAutomatically', v, setUpdateAutomatically)}
         />
       </SettingRow>
+
+      <DictationRows />
 
       <CascadeNote>
         {richT(t, 'settings.general.cascade.body', { head: <b>{t('settings.general.cascade.head')}</b> })}

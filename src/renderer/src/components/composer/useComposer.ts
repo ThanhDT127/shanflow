@@ -569,6 +569,7 @@ export function useComposer(newSession?: NewSessionCtx) {
       close: () => setTermPeek(null)
     },
     handleInput,
+    sync,
     onCaretClick: history.settle,
     onKey,
     onPaste,

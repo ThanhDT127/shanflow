@@ -103,7 +103,12 @@ function validateEngineKeys(merged: AppSettings): void {
   if (merged.outputStyle !== undefined && typeof merged.outputStyle !== 'string') delete merged.outputStyle
   if (merged.computerUse !== undefined && merged.computerUse !== 'on' && merged.computerUse !== 'off') delete merged.computerUse
   validateCheckIn(merged)
+  validateDictation(merged)
   if (merged.language !== undefined && !isLanguagePref(merged.language)) delete merged.language
+}
+
+function validateDictation(merged: AppSettings): void {
+  if (merged.dictationLanguage != null && merged.dictationLanguage !== 'en' && merged.dictationLanguage !== 'vi') delete merged.dictationLanguage
 }
 
 function validateCheckIn(merged: AppSettings): void {

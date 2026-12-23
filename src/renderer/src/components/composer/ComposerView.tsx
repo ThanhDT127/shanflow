@@ -21,6 +21,9 @@ import { openFileFromEvent } from '../lib/openFile'
 import { useT } from '../../i18n'
 import { TEST_IDS } from '../../testids'
 import { stopEndsBackground } from '../../tasks/stop-scope'
+import { useDictation, type DictationVM } from './dictation/useDictation'
+import { RecordingRow } from './dictation/RecordingRow'
+import { DictationSeat } from './dictation/DictationSeat'
 
 function Peeks({ refPeek, termPeek }: Pick<ComposerVM, 'refPeek' | 'termPeek'>) {
   if (termPeek.tag) return <TermPeek tag={termPeek.tag} onClose={termPeek.close} />
@@ -42,15 +45,28 @@ function TurnGlyph({ running }: { running: boolean }) {
   return armed ? <span className="esc">Esc</span> : <Stop />
 }
 
+function BarControls({ dict, pillMenu, setPillMenu }: { dict: DictationVM } & Pick<ComposerVM, 'pillMenu' | 'setPillMenu'>) {
+  if (dict.phase !== 'off') return <RecordingRow settling={dict.phase === 'settling'} onStop={dict.stop} />
+  return (
+    <>
+      <ControlPills pillMenu={pillMenu} setPillMenu={setPillMenu} />
+      <div className="spacer" />
+      <TrustPill pillMenu={pillMenu} setPillMenu={setPillMenu} />
+      <DictationSeat d={dict} />
+    </>
+  )
+}
+
 interface SendSeatProps {
   newSession: boolean
+  hint: boolean
   running: boolean
   empty: boolean
   onSend: () => void
   onStop: () => void
 }
 
-function SendSeat({ newSession, running, empty, onSend, onStop }: SendSeatProps) {
+function SendSeat({ newSession, hint, running, empty, onSend, onStop }: SendSeatProps) {
   const t = useT()
   const fix = useStore((s) => (newSession ? startFixKind(s) : null))
   const ends = useStore((s) => (running && s.activeId ? stopEndsBackground(s, s.activeId) : undefined))
@@ -59,7 +75,7 @@ function SendSeat({ newSession, running, empty, onSend, onStop }: SendSeatProps)
   const label = running ? (stopWith ?? t('common.stop')) : t(newSession ? 'composer.send.startSession' : 'common.send')
   return (
     <>
-      {newSession && <span className="start-hint">{t('composer.send.startHint', { chord: chordLabel('send') })}</span>}
+      {hint && <span className="start-hint">{t('composer.send.startHint', { chord: chordLabel('send') })}</span>}
       <button
         className={`action-btn${running ? ' stopping' : ''}`}
         data-testid={TEST_IDS.composerAction}
@@ -74,6 +90,11 @@ function SendSeat({ newSession, running, empty, onSend, onStop }: SendSeatProps)
       </button>
     </>
   )
+}
+
+function BarAction({ dict, newSession, running, ...seat }: { dict: DictationVM } & Omit<SendSeatProps, 'hint' | 'onSend'>) {
+  const recording = dict.phase !== 'off'
+  return <SendSeat {...seat} newSession={newSession} hint={newSession && !recording} running={running && !recording} onSend={dict.onSend} />
 }
 
 export function ComposerView({ cx }: { cx: ComposerVM }): React.JSX.Element {
@@ -95,15 +116,14 @@ export function ComposerView({ cx }: { cx: ComposerVM }): React.JSX.Element {
     termPeek,
     handleInput,
     onCaretClick,
-    onKey,
     onPaste,
     onBlur,
     onCompositionStart,
     onCompositionEnd,
-    onSend,
     onStop,
     onUndo
   } = cx
+  const dict = useDictation(cx)
   const marks = usePageNotes(newSession)
   const activeId = useStore((s) => s.activeId)
   const turns = useTurnList(activeId ?? '')
@@ -182,12 +202,12 @@ export function ComposerView({ cx }: { cx: ComposerVM }): React.JSX.Element {
             {marks > 0 && activeId && <PageNotesChip sessionId={activeId} />}
             <RichInput
               ref={rich}
-              placeholder={placeholder}
+              placeholder={dict.phase === 'listening' ? t('composer.dictation.listening') : placeholder}
               ariaExpanded={!!picker.menu}
               ariaControls={listed ? 'composer-menu' : undefined}
               ariaActiveDescendant={listed ? `mention-opt-${picker.hi}` : undefined}
               onInput={handleInput}
-              onKeyDown={onKey}
+              onKeyDown={dict.onKey}
               onPaste={onPaste}
               onRefClick={refPeek.open}
               onTermClick={termPeek.open}
@@ -215,10 +235,8 @@ export function ComposerView({ cx }: { cx: ComposerVM }): React.JSX.Element {
                 onChange={attach.onPickFiles}
               />
 
-              <ControlPills pillMenu={pillMenu} setPillMenu={setPillMenu} />
-              <div className="spacer" />
-              <TrustPill pillMenu={pillMenu} setPillMenu={setPillMenu} />
-              <SendSeat newSession={newSession} running={localRunning} empty={nothingToSend || attach.staging} onSend={onSend} onStop={onStop} />
+              <BarControls dict={dict} pillMenu={pillMenu} setPillMenu={setPillMenu} />
+              <BarAction dict={dict} newSession={newSession} running={localRunning} empty={nothingToSend || attach.staging} onStop={onStop} />
             </div>
           </div>
         </div>

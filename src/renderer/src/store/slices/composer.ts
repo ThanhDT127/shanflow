@@ -4,6 +4,7 @@ import type { ComposerBlock, ComposerDoc, DocSeg, Forecast, SkillInfo, State } f
 import { joinDocs, textDoc } from '../composer-doc'
 import { fromPalette } from '../skills'
 import type { EventHandlers, Slice } from './kit'
+import { createDictationSlice, type DictationSlice } from './dictation'
 
 const api = window.api
 
@@ -52,7 +53,8 @@ export interface ComposerSlice {
   openContextPanel(): void
 }
 
-export const createComposerSlice: Slice<ComposerSlice> = (set, get) => ({
+export const createComposerSlice: Slice<ComposerSlice & DictationSlice> = (set, get, store) => ({
+  ...createDictationSlice(set, get, store),
   drafts: {},
   imageDrafts: {},
   fileDrafts: {},

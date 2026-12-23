@@ -10,6 +10,7 @@ import type { BrowserAnnotateApi } from './browser-annotate'
 import type { BrowserMenuApi } from './browser-menu'
 import type { ChangesApi, ReviewApi, VcsApi } from './changes'
 import type { CommandsApi } from './commands'
+import type { DictationApi } from './dictation'
 import type { ComposerApi } from './composer'
 import type { NearLimitApi } from './cost'
 import type { EngineApi } from './engines'
@@ -107,6 +108,7 @@ export interface Api
     BrowserApi,
     ChromeExtensionApi,
     ComputerUseApi,
+    DictationApi,
     BrowserMenuApi,
     BrowserAnnotateApi,
     ToolWindowsApi,
