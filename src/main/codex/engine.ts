@@ -24,6 +24,7 @@ import { LoadedThreads, unloadedThreadOf } from './loaded-threads'
 import { ThreadAppTools } from './mcp/thread-app-tools'
 import { ThreadConfigLayers } from './mcp/thread-config-layers'
 import { CodexModelCatalog } from './models'
+import type { CodexRunDeps } from './run-deps'
 import { RunRegistry } from './run-registry'
 import { SavedCodexModels } from './saved-models'
 import type { ServerNotification } from './server/protocol/ServerNotification'
@@ -38,7 +39,7 @@ import { resumeThreadOf } from './thread-open'
 import { ThreadWarmer } from './thread-warm'
 import { ThreadRouter } from './thread-router'
 import { CodexSessionTitles } from './session-title'
-import { startCodexTurn, type CodexRunDeps } from './turn'
+import { startCodexTurn } from './turn'
 
 const log = logger('codex/engine')
 
@@ -137,8 +138,7 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
       turnWork: deps.turnWork,
       usageTotals: this.usageTotals,
       titles,
-      register: (threadId, run, sink) => this.registry.register(threadId, run, sink),
-      trackStop: (threadId, flow) => this.registry.trackStop(threadId, flow),
+      registry: this.registry,
       current: () => this.supervisor.current()
     }
     this.warmer = new ThreadWarmer(runDeps, (threadId) => this.markUnloaded(threadId))
@@ -207,13 +207,14 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
   public get mcp(): EngineFeeds['mcp'] { return this.feeds.mcp }
   public get remote(): CodexEnginePort['remote'] { return this.phone.remote }
   public onForeignTurn(listener: Parameters<CodexEnginePort['onForeignTurn']>[0]): () => void { return this.phone.onForeignTurn(listener) }
-  public stopBackgroundCommand(...stop: Parameters<BackgroundCommands['stop']>): ReturnType<BackgroundCommands['stop']> { return this.upkeep.background.stop(...stop) }
+  public stopBackgroundCommand(...stop: Parameters<BackgroundCommands['stop']>): ReturnType<BackgroundCommands['stop']> { return this.registry.agents.stop(stop[0], stop[1]) || this.upkeep.background.stop(...stop) }
+  public backgroundAgents(sessionId?: string): number { return this.registry.agents.count(sessionId) }
+  public endBackgroundAgents(sessionId: string): Promise<void> { return this.registry.agents.stopAll(sessionId) }
   public get signIn(): CodexEnginePort['signIn'] { return this.feeds.signIn }
 
-  public async rpc(): Promise<RpcConnection> {
-    return (await this.server()).rpc
-  }
+  public async rpc(): Promise<RpcConnection> { return (await this.server()).rpc }
 
+  public turnLive(threadId: string): boolean { return this.upkeep.activeTurns.of(threadId) !== undefined }
   public runningVersion(): string | undefined {
     return this.supervisor.current()?.version
   }

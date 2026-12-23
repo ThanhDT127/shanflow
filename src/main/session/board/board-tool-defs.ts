@@ -57,7 +57,8 @@ export const UPDATE_SHAPE = {
   output: z.number().int().optional().describe('Required for remove_output: its number in board_read'),
   stage: z.string().optional().describe('Stage name or id. Required for skip and move_back; for note, the current one when left out'),
   title: z.string().optional().describe('For edit: the new title, at most 200 characters'),
-  description: z.string().optional().describe('For edit: the whole new description, at most 4000 characters')
+  description: z.string().optional().describe('For edit: the whole new description, at most 4000 characters'),
+  type: z.string().optional().describe('For edit: the right item type, its name or id')
 }
 
 export const FINISH_SHAPE = { number: NUMBER, outputs: z.array(OUTPUT).describe('What the stage produced, at least one') }
@@ -108,14 +109,14 @@ export const BOARD_TOOLS: readonly AppToolDef[] = [
   {
     name: 'board_create',
     description:
-      "Add an item to the board. It starts in its type's first stage, To do. Before adding, look in board_topics for a topic whose description clearly fits, and name it. If none does, leave topic out. The user reads this too: write plain, short sentences. To say whose work it is, assign it with board_update.",
+      "Add an item to the board. Give its type: Bug for something that's broken, Feature for something new or a change. It starts in its type's first stage, To do. Before adding, look in board_topics for a topic whose description clearly fits, and name it. If none does, leave topic out. The user reads this too: write plain, short sentences. To say whose work it is, assign it with board_update.",
     shape: CREATE_SHAPE,
     annotations: { title: 'Add board item', openWorldHint: false }
   },
   {
     name: 'board_update',
     description:
-      "Change one item. op: take (you hold it), give_up, assign (to a session, when nobody or you hold it), status (blocked needs a reason), note (add outputs to the current stage or one the item finished), remove_output (one you added), skip (a stage, with a reason), move_back (to an earlier stage, with a reason, when nobody or you hold it), edit (the title or description, when nobody or you hold it), put_on_hold and take_off_hold (park it and resume it, only when the user asks, when nobody or you hold it). In a reason or a note, say what happened, what's needed and from whom. Skip a stage with a reason instead of noting it isn't needed. When a stage's work turns out not to be done, or is faulty, move the item back instead of only noting it. The description says what the item is and what done looks like; progress and who it waits for go in the status and notes, so it doesn't go stale. Correct it when it's wrong, and change the title only when it no longer names the work. Keep what the user wrote unless they ask for the change or it's no longer true.",
+      "Change one item. op: take (you hold it), give_up, assign (to a session, when nobody or you hold it), status (blocked needs a reason), note (add outputs to the current stage or one the item finished), remove_output (one you added), skip (a stage, with a reason), move_back (to an earlier stage, with a reason, when nobody or you hold it), edit (the title, description or type, when nobody or you hold it), put_on_hold and take_off_hold (park it and resume it, only when the user asks, when nobody or you hold it). In a reason or a note, say what happened, what's needed and from whom. Skip a stage with a reason instead of noting it isn't needed. When a stage's work turns out not to be done, or is faulty, move the item back instead of only noting it. The description says what the item is and what done looks like; progress and who it waits for go in the status and notes, so it doesn't go stale. Correct it when it's wrong, and change the title only when it no longer names the work. Keep what the user wrote unless they ask for the change or it's no longer true. Change the type only when it's wrong, such as a fault filed as a Feature, and leave one the user picked unless they ask: the item's stages follow it, so it can move to a later one.",
     shape: UPDATE_SHAPE,
     annotations: { title: 'Update board item', openWorldHint: false }
   },

@@ -71,8 +71,11 @@ function errorOutcome(error: string | undefined, tool: ToolRef, acp: AcpPayload)
   return output ? { status: 'error', output, replace: true, resultLabel } : { status: 'error', resultLabel }
 }
 
+const NO_OUTPUT: ReadonlySet<string> = new Set(['delete_file', 'move_file', AGY_FINISH_TOOL, 'invoke_subagent'])
+
 function doneOutcome(tool: ToolRef, acp: AcpPayload, cwd: string): ToolOutcome {
   if (tool.serverName) return mcpDone(acp)
+  if (NO_OUTPUT.has(tool.name)) return { status: 'done' }
   switch (tool.name) {
     case 'run_command':
       return commandOutcome(acp)
@@ -82,17 +85,12 @@ function doneOutcome(tool: ToolRef, acp: AcpPayload, cwd: string): ToolOutcome {
       return fileRead(tool, acp, cwd)
     case 'search_directory':
       return { status: 'done', resultLabel: resultLabel('search', resultText(acp)) }
-    case 'delete_file':
-    case 'move_file':
-      return { status: 'done' }
     case 'read_url_content':
     case 'search_web':
       return { status: 'done', resultLabel: firstLine(resultText(acp)) || undefined }
     case AGY_PLAN_HANDOFF_TOOL:
     case AGY_PLAN_HANDBACK_TOOL:
       return { status: 'done', output: handOffText(tool) || undefined }
-    case AGY_FINISH_TOOL:
-      return { status: 'done' }
     default:
       return generic(acp)
   }

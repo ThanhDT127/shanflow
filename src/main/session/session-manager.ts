@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type {
   AgentEngine, AgentEvent, MoveToWorktreeResult, OptionOverrides, PermissionMode, QuitFacts, RewindFilesPreview, RewindResult,
-  Session, SessionOptions, SessionSetup, SessionStatus, IsolationSetup, WorktreeCloseAction
+  Session, SessionOptions, SessionSetup, SessionStatus, IsolationSetup
 } from '@shared/protocol'
 import { GateRegistry } from './gates/gate-registry'
 import { PlanDecisionCoordinator } from './plan/plan-decision-coordinator'
@@ -27,6 +27,7 @@ import type { VcsFacade } from './vcs-facade'
 import type { PlanUsageReader } from './plan/plan-usage-reader'
 import type { SessionReads } from './session-reads'
 import type { SessionLifecycle } from './session-lifecycle'
+import { SessionRemoval } from './session-removal'
 import type { Lineage } from './lineage/lineage-wiring'
 import type { ComposerReads } from './composer-reads'
 import type { AppSkillReads } from './app-skill-reads'
@@ -68,6 +69,7 @@ export class SessionManager {
   public readonly vcs: VcsFacade
   public readonly projectAdmin: ProjectAdmin
   private readonly lifecycle: SessionLifecycle
+  private readonly removal: SessionRemoval
   private readonly lineage: Lineage
   public readonly composerReads: ComposerReads
   public readonly appSkills: AppSkillReads
@@ -116,6 +118,7 @@ export class SessionManager {
     this.vcs = c.vcs
     this.projectAdmin = c.projectAdmin
     this.lifecycle = c.lifecycle
+    this.removal = new SessionRemoval(ports, { ...c, emit })
     this.lineage = c.lineage
     this.composerReads = c.composerReads
     this.appSkills = c.appSkills
@@ -137,7 +140,7 @@ export class SessionManager {
 
   public quitFacts(): QuitFacts {
     return {
-      running: this.engine.runCount() + this.engine.crossAgents.running + this.engine.workflows.running,
+      running: this.engine.runCount() + this.engine.backgroundAgents() + this.engine.crossAgents.running + this.engine.workflows.running,
       queued: this.messages.pendingCount(),
       large: this.engine.largeParkedSessionCount()
     }
@@ -206,16 +209,9 @@ export class SessionManager {
   public archiveSession(sessionId: string): Promise<void> { return this.lifecycle.archiveSession(sessionId) }
   public unarchiveSession(sessionId: string): Promise<void> { return this.lifecycle.unarchiveSession(sessionId) }
   public listArchivedSessions(): Session[] { return this.lifecycle.listArchivedSessions() }
-  public deleteSession(sessionId: string, worktree?: WorktreeCloseAction): Promise<void> { return this.lifecycle.deleteSession(sessionId, worktree) }
-
-  public async removeWorktree(projectId: string, path: string): Promise<void> {
-    const inside = this.ports.sessionStore.listAllSessions().filter((s) => s.projectId === projectId && s.worktree?.path === path)
-    for (const s of inside) if (this.engine.isRunning(s.id)) await this.engine.interrupt(s.id)
-    const keepFiles = this.worktrees.isOutside(path)
-    for (const s of inside) await this.lifecycle.deleteSession(s.id, undefined, keepFiles)
-    await this.worktrees.removeListed(projectId, path)
-    this.emit({ type: 'sessions.refreshed' })
-  }
+  public deleteSessions(sessionIds: string[], withWorktrees = false): Promise<void> { return this.removal.delete(sessionIds, withWorktrees) }
+  public deletableWorktrees(sessionIds: string[]): string[] { return this.removal.deletableWorktrees(sessionIds) }
+  public removeWorktree(projectId: string, path: string): Promise<void> { return this.removal.removeWorktree(projectId, path) }
   public moveToWorktree(sessionId: string, name: string): Promise<MoveToWorktreeResult> {
     return new WorktreeMove(this.ports, { engine: this.engine, worktrees: this.worktrees }).move(sessionId, name)
   }

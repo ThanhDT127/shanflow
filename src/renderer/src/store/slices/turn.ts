@@ -28,7 +28,6 @@ export interface TurnSlice extends StopBeatState, SteerActions, GateAnswers {
       startedAt: number
       outChars: number
       tokens?: number | undefined
-      handedOff?: true | undefined
       heldThinking?: { itemId: string; tokens: number } | undefined
       idleCompact?: true | undefined
     }

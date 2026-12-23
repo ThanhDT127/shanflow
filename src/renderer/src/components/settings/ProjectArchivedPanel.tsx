@@ -7,7 +7,7 @@ import { relAgo } from '../../store/format'
 import { FilterField } from '../lib/FilterField'
 import { trace } from '../lib/trace'
 import { onFilterEscape } from '../lib/overlay/escape'
-import { DeleteSessionSheet } from '../sidebar/FamilySheets'
+import { DeleteSheet } from '../sidebar/DeleteSheet'
 
 const log = trace('settings')
 
@@ -79,7 +79,7 @@ export function ProjectArchivedPanel({ project }: { project: Project }) {
         </div>
       ))}
 
-      {deleting && <DeleteSessionSheet session={deleting} onClose={() => setDeleting(null)} />}
+      {deleting && <DeleteSheet sessions={[deleting]} onClose={() => setDeleting(null)} />}
 
       {filed.length === 0 ? (
         <div className="arch-empty">

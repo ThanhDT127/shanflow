@@ -69,7 +69,7 @@ export class AcpRun implements AgentRun {
   private ending = false
   private ended = false
   public readonly generateSessionTitle = (): Promise<string | null> => this.title.named
-  public readonly stopsTurn = (taskId: string): boolean => !!this.live && this.live.workflows.has(taskId)
+  public readonly stopsTurn = (taskId: string): boolean => !!this.live && (this.live.workflows.has(taskId) || this.live.subAgents.has(taskId))
 
   public constructor(
     private readonly deps: AcpRunDeps,

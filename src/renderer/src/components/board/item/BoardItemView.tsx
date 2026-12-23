@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useId, useState } from 'react'
 import type { Board, BoardItem, BoardTopic } from '@shared/protocol'
-import { boardItemByNumber, boardItemWaitsForUser, boardTopicOf, boardTypeOf } from '@shared/board/board-read'
+import { boardItemByNumber, boardItemWaitsForUser, boardTopicOf } from '@shared/board/board-read'
 import { cx } from '../../controls/Button'
 import { useWide } from '../../lib/placement/ListLayout'
 import { relTime } from '../../lib/rel-time'
@@ -17,6 +17,7 @@ import { BoardItemNow } from './BoardItemNow'
 import { BoardItemOtherSessions } from './BoardItemOtherSessions'
 import { BoardItemOutputs } from './BoardItemOutputs'
 import { BoardItemStages } from './BoardItemStages'
+import { BoardItemType } from './BoardItemType'
 
 const HALVES = 800
 
@@ -41,7 +42,8 @@ function Meta({ board, item, now }: { board: Board; item: BoardItem; now: number
   const topic = boardTopicOf(board, item)
   return (
     <div className="bdi-meta">
-      <span>{`${boardTypeOf(board, item)?.name ?? item.typeId} · `}</span>
+      <BoardItemType board={board} item={item} />
+      <span>{' · '}</span>
       {topic && <MetaTopic topic={topic} />}
       <span>{`${topic ? ' · ' : ''}${relTime(item.createdAt, now)}`}</span>
     </div>

@@ -42,7 +42,6 @@ import type { ChangesService } from '../ports/changes-service'
 import type { SmartRunManager } from '../smart-run/smart-run-manager'
 import type { AppUpdates } from '../boot/update-wiring'
 import type { AnalyticsService } from '../analytics/analytics-service'
-import type { GrowthAsks } from '../analytics/growth-asks'
 import type { ChangesWatchRegistry } from '../changes/changes-watch-registry'
 import type { TimelineConsumers } from '../platform/push-consumers'
 import type { LocalHistoryCapture } from '../history/local-history'
@@ -89,7 +88,6 @@ export interface HandlerContext {
   remoteSync: Pick<RemoteSyncRouter, 'start' | 'stop' | 'status'>
   updates: AppUpdates
   analytics: AnalyticsService
-  asks: GrowthAsks
   quit: QuitGate
   watches: ChangesWatchRegistry
   timelineConsumers: TimelineConsumers

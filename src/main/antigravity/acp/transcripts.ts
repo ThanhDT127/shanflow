@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { agyConversationId } from '@shared/antigravity'
-import type { HistoryItem, HistoryPage, UsageSnapshot } from '@shared/protocol'
+import type { HistoryItem, HistoryPage, SubAgentMeta, UsageSnapshot } from '@shared/protocol'
 import type { AnsweredQuestionEntry, ExternalSession, ExternalTranscripts, ForkFate, HistoryReadOpts, RewindFate } from '../../ports'
 import type { HistoryCache } from '../history-cache'
+import type { AgySubAgents } from '../local/sub-agents'
 import { mediaCopier } from '../images'
 import type { PromptLedgers } from '../ledger'
 import { historyFromSteps } from '../replay'
@@ -10,6 +11,7 @@ import type { TurnRecords } from '../turn-records'
 import { importedEntries, type AgyImports } from './agy-imports'
 import { deleteConversation, type AcpHandoffs } from './handoff'
 import type { AcpRecordStore } from './record'
+import { subAgentRuns } from './subagent-items'
 import type { StepFinal } from '../step-types'
 
 const MAX_HISTORY = 2000
@@ -24,6 +26,7 @@ export interface AcpTranscriptDeps {
   running(cid: string): boolean
   handoffs?: (() => AcpHandoffs) | undefined
   imports?: AgyImports | undefined
+  subAgents?: AgySubAgents | undefined
 }
 
 export class AcpTranscripts implements ExternalTranscripts {
@@ -86,6 +89,20 @@ export class AcpTranscripts implements ExternalTranscripts {
   public workflowAgentHistory(agentSessionId: string, agentId: string): HistoryItem[] {
     const steps = this.deps.imports?.agentSteps(agentId) ?? []
     return historyFromSteps(steps, { cwd: this.deps.ledgers.of(agyConversationId(agentSessionId)).cwd(), entries: importedEntries(steps), records: [] })
+  }
+
+  public async getSubAgentRuns(agentSessionId: string): Promise<Record<string, HistoryItem[]>> {
+    const { imports, ledgers, record, subAgents } = this.deps
+    if (!subAgents) return {}
+    const cid = agyConversationId(agentSessionId)
+    const pending = imports?.pending(cid)
+    const steps = pending ? (imports?.steps(cid, pending) ?? []) : this.steps(cid)
+    const entries = pending ? importedEntries(steps) : ledgers.of(cid).entries()
+    return subAgentRuns(subAgents, { steps, entries, parentAgyId: pending ?? record.load(cid).meta?.acpSessionId, cwd: ledgers.of(cid).cwd(), running: this.deps.running(cid) })
+  }
+
+  public async getSubAgentMeta(): Promise<Record<string, SubAgentMeta>> {
+    return {}
   }
 
   public async latestUsage(agentSessionId: string): Promise<UsageSnapshot | null> {

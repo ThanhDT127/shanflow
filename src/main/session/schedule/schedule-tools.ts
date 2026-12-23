@@ -22,7 +22,6 @@ export interface ScheduleToolDeps {
 const UNAVAILABLE = "Schedules aren't available right now."
 const NOT_FOUND = 'not found: no schedule with that id here (list_schedules shows them)'
 const IN_PLAN = 'refused: plan mode is on; schedules change only after the user approves a plan'
-const IN_BYPASS = 'refused: this session is in Bypass; only the user can set up a repeat here (/loop)'
 const DECLINED = 'declined by the user'
 const EDITING = 'the user is editing it in the schedule form; it is not saved yet'
 const SAVE_UNANSWERED = 'not saved: nobody answered'
@@ -128,18 +127,12 @@ class ScheduleTools {
     try {
       plan = core.plan(draft, 'agent')
     } catch (err) {
-      return this.refused(err, session.id, draft)
+      if (err instanceof ScheduleError) return `refused: ${err.message}`
+      throw err
     }
     const action = saveAction(draft)
     const verdict = await this.deps.gate.open(session.id, saveProposal(action, plan, draft.id, ctx), signal)
     return this.settleSave(caller, { action, draft, name: displayName(plan.task) }, verdict)
-  }
-
-  private refused(err: unknown, sessionId: string, draft: ScheduleDraft): string {
-    if (!(err instanceof ScheduleError)) throw err
-    if (err.code !== 'bypass-session') return `refused: ${err.message}`
-    this.deps.note(sessionId, { kind: 'repeat-refused', prompt: draft.prompt, when: draft.when })
-    return IN_BYPASS
   }
 
   private settleSave(

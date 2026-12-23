@@ -82,7 +82,7 @@ import { recordAnsweredQuestion, getAnsweredQuestions, deleteAnsweredQuestions, 
 import { getChanges, getBranchChanges } from './changes/changes-service'
 import { gitBranch, initRepo, listBranches } from './changes/git-exec'
 import { branchTipChanges, commitChanges, commitsNamed, fileLog, gitLog } from './changes/git-history'
-import { diffFileWithBranch, fileAtRef, listBranchesAt } from './changes/branch-compare'
+import { currentText, diffFileWithBranch, fileAtRef, listBranchesAt } from './changes/branch-compare'
 import { addWorktree, agentRepo, carryChanges, changedFileCount, listWorktrees, lockWorktree, removeWorktree, seedWorktree, unlockWorktree, worktreeFacts, worktreeFolders } from './vcs/worktree'
 import * as vcs from './vcs/vcs'
 import * as pr from './vcs/pr'
@@ -205,7 +205,7 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
     boards: new BoardJsonStore(join(app.getPath('userData'), 'boards'), (id) => stores.projects.getProject(id)?.path),
     interrupted: { record: recordInterruptedPartial, delete: deleteInterruptedPartials, copy: copyInterruptedPartials },
     answeredQuestions: { record: recordAnsweredQuestion, delete: deleteAnsweredQuestions, copy: copyAnsweredQuestions },
-    changes: { getChanges, gitBranch, listBranches, getBranchChanges, gitLog, commitsNamed, commitChanges, branchTipChanges, fileLog, listBranchesAt, diffFileWithBranch, fileAtRef },
+    changes: { getChanges, gitBranch, listBranches, getBranchChanges, gitLog, commitsNamed, commitChanges, branchTipChanges, fileLog, listBranchesAt, diffFileWithBranch, currentText, fileAtRef },
     worktreeGit: { agentRepo, list: listWorktrees, add: addWorktree, remove: removeWorktree, facts: worktreeFacts, seed: seedWorktree, folders: worktreeFolders, lock: lockWorktree, unlock: unlockWorktree, init: initRepo, changedFiles: changedFileCount, carry: carryChanges },
     vcs: {
       probe: vcs.probe,

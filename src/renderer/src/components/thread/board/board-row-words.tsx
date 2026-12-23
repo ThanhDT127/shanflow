@@ -26,9 +26,18 @@ function createWords(t: T, { item, title, topic }: Extract<BoardRowFacts, { act:
   return { sentence: richT(t, 'thread.board.createInTopic', { ...nodes, topic: <BoardTopicChip name={topic} /> }), wraps: true }
 }
 
-function itemWords(t: T, { did, item, to, edited }: Extract<BoardRowFacts, { act: 'item' }>): BoardRowWords {
-  const sentence = richT(t, `thread.board.${did}`, { item: chip(item) }, to)
-  return edited ? { sentence, tail: t(`thread.board.edited.${edited}`) } : { sentence }
+function itemWords(t: T, facts: Extract<BoardRowFacts, { act: 'item' }>): BoardRowWords {
+  if (facts.did === 'edit') return editWords(t, facts)
+  return { sentence: richT(t, `thread.board.${facts.did}`, { item: chip(facts.item) }, facts.to) }
+}
+
+function editWords(t: T, { item, text, type, movedTo }: Extract<BoardRowFacts, { did: 'edit' }>): BoardRowWords {
+  const tail = [
+    ...(text ? [t(`thread.board.edited.${text}`)] : []),
+    ...(type === undefined ? [] : [t('thread.board.edited.type', { type })]),
+    ...(movedTo === undefined ? [] : [t('thread.board.edited.moved', { stage: movedTo })])
+  ].join(' · ')
+  return { sentence: richT(t, 'thread.board.edit', { item: chip(item) }), tail }
 }
 
 function waitWords(t: T, waits: BoardReviewWait | undefined): Pick<BoardRowWords, 'tail' | 'need'> {

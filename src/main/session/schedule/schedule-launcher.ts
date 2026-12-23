@@ -18,6 +18,7 @@ import type {
 import { ownsWorktree } from '@shared/protocol'
 import { capsOf, isExternalEngine, modelEngine, planAllowed, sessionEngine } from '@shared/engines'
 import { engineDefaults } from '@shared/options'
+import { childrenOf } from '@shared/nesting'
 import { parseProviderModel } from '@shared/providers'
 import { externalEngine, externalEngines, type Ports, type ProjectDefaults, type RepeatSessionInfo, type RepeatSessionState, type RunSession, type ScheduleLauncher } from '../../ports'
 import { buildRepeatFrame, buildRunFrame, scheduledNest, sendsUnframed } from '../../transcript'
@@ -38,7 +39,7 @@ const ENGINE_MISSING: ReadonlySet<EngineState> = new Set(['missing', 'unsupporte
 export interface ScheduleLauncherDeps {
   ports: Pick<Ports, 'sessionStore' | 'projectStore' | 'settings' | 'codexEngine' | 'antigravityEngine' | 'usage'>
   lifecycle: Pick<SessionLifecycle, 'createSession' | 'deleteSession' | 'archiveSession'>
-  engine: Pick<TurnEngine, 'runTurn' | 'sendPrompt' | 'isRunning'>
+  engine: Pick<TurnEngine, 'runTurn' | 'sendPrompt' | 'isRunning' | 'parkedRun'>
   config: Pick<TurnConfigResolver, 'effectiveOptions'>
   worktrees: Pick<WorktreeCoordinator, 'setup' | 'factsFor'>
   unattended: Pick<UnattendedSessions, 'mark'>
@@ -138,8 +139,17 @@ export class SessionScheduleLauncher implements ScheduleLauncher {
     return this.deps.ports.sessionStore.listAllSessions().flatMap((s) => {
       const run = s.scheduledRun
       if (run?.taskId !== taskId) return []
-      return [{ id: s.id, runId: run.runId, createdAt: s.createdAt, archived: s.archived, continued: !!run.continued }]
+      return [{ id: s.id, runId: run.runId, createdAt: s.createdAt, archived: s.archived, continued: !!run.continued, nestedBusy: this.nestedOf(s.id).some((c) => this.atWork(c)) }]
     })
+  }
+
+  private nestedOf(sessionId: string): Session[] {
+    return childrenOf(this.deps.ports.sessionStore.listAllSessions(), sessionId)
+  }
+
+  private atWork(s: Session): boolean {
+    const background = this.deps.engine.parkedRun(s.id)?.backgroundTaskCount?.() ?? 0
+    return !s.archived && (s.status.startsWith('awaiting') || background > 0 || this.sessionBusy(s.id))
   }
 
   public note(sessionId: string, note: ScheduleNote): void {
@@ -206,7 +216,7 @@ export class SessionScheduleLauncher implements ScheduleLauncher {
   }
 
   private async cleanOwnWorktree(session: Session): Promise<boolean> {
-    if (!session.worktree || !ownsWorktree(session) || this.sharesWorktree(session)) return false
+    if (!session.worktree || !ownsWorktree(session) || this.sharesWorktree(session) || this.nestedOf(session.id).length) return false
     try {
       const f = await this.deps.worktrees.factsFor(session.worktree)
       return f.uncommittedFiles === 0 && f.untrackedFiles === 0 && f.branchOnlyCommits === 0

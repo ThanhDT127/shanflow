@@ -4,7 +4,7 @@ import type { HandlerContext, HandlersFor } from '../handler-context'
 
 export function worktreeHandlers(
   ctx: HandlerContext
-): HandlersFor<'getWorktreeSetup' | 'initGit' | 'listWorktrees' | 'createWorktree' | 'changedFileCount' | 'moveToWorktree' | 'getWorktreeFacts' | 'removeWorktree'> {
+): HandlersFor<'getWorktreeSetup' | 'initGit' | 'listWorktrees' | 'createWorktree' | 'changedFileCount' | 'moveToWorktree' | 'getWorktreeFacts' | 'removeWorktree' | 'deletableWorktrees'> {
   return {
     getWorktreeSetup: (projectId: string) => ctx.manager.worktrees.setupForProject(projectId),
     initGit: (projectId: string) => ctx.manager.worktrees.initGitForProject(projectId),
@@ -14,6 +14,7 @@ export function worktreeHandlers(
     changedFileCount: (projectId: string) => ctx.manager.worktrees.changedFilesForProject(projectId),
     moveToWorktree: (sessionId: string, name: string) => ctx.manager.moveToWorktree(sessionId, name),
     getWorktreeFacts: (_projectId: string, path: string) => ctx.manager.worktrees.factsForPath(path),
-    removeWorktree: (projectId: string, path: string) => ctx.manager.removeWorktree(projectId, path)
+    removeWorktree: (projectId: string, path: string) => ctx.manager.removeWorktree(projectId, path),
+    deletableWorktrees: (sessionIds: string[]) => ctx.manager.deletableWorktrees(sessionIds)
   }
 }

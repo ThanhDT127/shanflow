@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { Board, BoardActor, BoardItem, BoardStage, BoardStageRecord } from '@shared/protocol'
-import { boardReviewOn, boardStageIndex, boardStageRecord, boardStagesForItem } from '@shared/board/board-read'
+import { boardReviewOn, boardStageIndex, boardStageRecord, boardStagesForItem, boardStagesShown } from '@shared/board/board-read'
 
 export type BoardStageRowState = 'done' | 'current' | 'skipped' | 'later'
 
@@ -8,6 +8,7 @@ export interface BoardStageRow {
   stage: BoardStage
   state: BoardStageRowState
   record: BoardStageRecord
+  used: boolean
   review: boolean
 }
 
@@ -21,11 +22,13 @@ function stageState(board: Board, item: BoardItem, stage: BoardStage): BoardStag
 }
 
 export function boardStageRows(board: Board, item: BoardItem): BoardStageRow[] {
-  return boardStagesForItem(board, item).map((stage) => ({
+  const used = boardStagesForItem(board, item)
+  return boardStagesShown(board, item).map((stage) => ({
     stage,
     state: stageState(board, item, stage),
     record: boardStageRecord(item, stage.id),
-    review: boardReviewOn(board, item, stage.id)
+    used: used.includes(stage),
+    review: used.includes(stage) && boardReviewOn(board, item, stage.id)
   }))
 }
 

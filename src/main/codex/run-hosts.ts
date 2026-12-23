@@ -7,7 +7,7 @@ import type { RequestsHost, SteerHost, SubAgentsHost, SubAgentsPort } from './fe
 import type { LiveNormalizer } from './normalize'
 import type { CodexServerHandle } from './server/supervisor'
 import type { StopHost } from './stop'
-import type { CodexRunDeps } from './turn'
+import type { CodexRunDeps } from './run-deps'
 import type { TurnFrames } from './turn-frames'
 
 export const TERMINAL_WAIT_MS = 5_000
@@ -113,7 +113,7 @@ export function steerHost(core: RunCore): SteerHost {
   }
 }
 
-export function subAgentsHost(core: RunCore, stopSubtree: SubAgentsHost['stopSubtree']): SubAgentsHost {
+export function subAgentsHost(core: RunCore, run: Pick<SubAgentsHost, 'stopSubtree' | 'reported'>): SubAgentsHost {
   return {
     sessionId: core.sessionId,
     turnId: core.turnId,
@@ -125,7 +125,7 @@ export function subAgentsHost(core: RunCore, stopSubtree: SubAgentsHost['stopSub
     server: () => core.server(),
     latched: () => core.flags().latched,
     liveChildTurns: () => core.frames().childTurns(),
-    stopSubtree
+    ...run
   }
 }
 

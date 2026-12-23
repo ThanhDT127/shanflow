@@ -80,6 +80,7 @@ export function AsideConversation({ sessionId, aside }: { sessionId: string; asi
         <JumpLatest
           key={aside?.id}
           away={follow.away}
+          atEnd={follow.atEnd}
           send={aside && { n: aside.lastAskedAt, word: 'sent' }}
           following={follow.following}
           onJump={follow.toEnd}

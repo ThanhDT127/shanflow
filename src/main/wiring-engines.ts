@@ -110,7 +110,8 @@ export function wireEngines(deps: EngineWiringDeps): { turns: AgentTurns; ports:
     transcripts,
     subagents: new EngineSubAgents(
       { record: recordSubAgentMessage, getRuns: getSubAgentRuns, getMeta: getSubAgentMeta, delete: deleteSubAgentRuns },
-      codex.transcripts
+      codex.transcripts,
+      { antigravity: agy.transcripts }
     ),
     carry: new CarryRouter({
       history: transcripts,

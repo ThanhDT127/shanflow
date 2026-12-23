@@ -157,7 +157,7 @@ export function buildTurnOptions(params: StartTurnParams, deps: TurnOptionDeps):
     thinking: { type: 'adaptive', display: 'summarized' },
     effort: SDK_EFFORT[params.thinking],
     settings: flagSettings(params),
-    settingsDelivery: 'argv',
+    settingsDelivery: 'initialize',
     ...(params.enableFileCheckpointing !== false ? { enableFileCheckpointing: true } : {}),
     ...extraArgs(params),
     hooks: {

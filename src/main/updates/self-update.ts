@@ -87,10 +87,6 @@ export class SelfUpdate {
     quit();
   }
 
-  public get restarting(): boolean {
-    return this.restartAsked;
-  }
-
   public quitDismissed(): void {
     this.restartAsked = false;
   }

@@ -54,9 +54,14 @@ export interface BoardReply {
   at: number
 }
 
+export interface BoardTypeSkip {
+  change: 'to' | 'from'
+  type: string
+}
+
 export interface BoardStageRecord {
   outputs: BoardOutput[]
-  skipped?: { reason: string; by: BoardActor } | undefined
+  skipped?: { reason: string; by: BoardActor; byType?: BoardTypeSkip | undefined } | undefined
   review?: boolean | undefined
   finishedBy?: BoardActor | undefined
   finishedAt?: number | undefined
@@ -133,6 +138,7 @@ export interface BoardHistoryLine {
   action: string
   detail?: string | undefined
   was?: Partial<BoardItemText> | undefined
+  types?: { from: string; to: string } | undefined
 }
 
 export interface BoardStageDraft {
@@ -150,7 +156,7 @@ export interface BoardTypeDraft {
 
 export type BoardCommand =
   | { op: 'create'; title: string; typeId?: string | undefined; description?: string | undefined; topicId?: string | undefined }
-  | { op: 'edit'; itemNumber: number; title?: string | undefined; description?: string | undefined }
+  | { op: 'edit'; itemNumber: number; title?: string | undefined; description?: string | undefined; typeId?: string | undefined }
   | { op: 'reorder'; itemNumber: number; beforeNumber?: number | undefined }
   | { op: 'move'; itemNumber: number; toStageId: string; outputs?: BoardOutputDraft[] | undefined }
   | { op: 'move_back'; itemNumber: number; toStageId: string; reason: string }

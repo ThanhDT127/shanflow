@@ -10,7 +10,6 @@ import { chordLabel } from '../../components/lib/chords'
 import { runCommand } from '../../shortcuts/router'
 import type { EventHandlers, Slice, StoreGet, StoreSet } from './kit'
 import { openMcpSettings, type McpInitial } from './mcp-open'
-import { createGrowthAskSlice, type GrowthAskSlice } from './growth-asks'
 import { getT } from '../../i18n'
 
 const api = window.api
@@ -45,7 +44,7 @@ function writeDockPrefs(projectId: string | undefined, patch: ProjectDockPrefs):
   localStorage.setItem(`dockState.${projectId}`, JSON.stringify({ ...readDockPrefs(projectId), ...patch }))
 }
 
-export interface ShellSlice extends GrowthAskSlice {
+export interface ShellSlice {
   sidebarOpen: boolean
   panelFacet: PanelFacet
   dockCollapsed: boolean
@@ -116,8 +115,7 @@ function hintAndEscStop(set: StoreSet, get: StoreGet): Pick<ShellSlice, 'flashHi
   }
 }
 
-export const createShellSlice: Slice<ShellSlice> = (set, get, store) => ({
-  ...createGrowthAskSlice(set, get, store),
+export const createShellSlice: Slice<ShellSlice> = (set, get) => ({
   sidebarOpen: localStorage.getItem('sidebarOpen') !== 'false',
   panelFacet: 'changes',
   dockCollapsed: localStorage.getItem('dockCollapsed') !== 'false',

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { Board, BoardClosed, BoardHistoryLine, BoardItem, BoardOutput, BoardStage, BoardStageRecord } from '@shared/protocol'
-import { boardActorName, boardShownStatus, boardStageName, boardStagesForItem, boardTopicOf, boardTypeOf, type BoardShownStatus } from '@shared/board/board-read'
+import { boardActorName, boardShownStatus, boardStageName, boardStagesShown, boardTopicOf, boardTypeOf, type BoardShownStatus } from '@shared/board/board-read'
 import { DATA_NOTE } from '../../transcript/inject-frame'
 import { BOARD_TEXT_FIELDS, boardStamp, boardUserTextLines } from './board-user-text'
 
@@ -124,7 +124,7 @@ export function boardReadText(board: Board, item: BoardItem, history: readonly B
     ...(item.description ? [`Description: ${quote(item.description)}`] : []),
     ...boardUserTextLines(item, history),
     'Stages:',
-    ...boardStagesForItem(board, item).map((stage) => stageLine(item, stage)),
+    ...boardStagesShown(board, item).map((stage) => stageLine(item, stage)),
     ...(item.links.length ? [`Links: ${item.links.map((link) => `${link.kind} ${quote(link.ref)}`).join(' · ')}`] : []),
     `History, newest first (at most ${BOARD_HISTORY_MAX}):`,
     ...history.slice(0, BOARD_HISTORY_MAX).map(historyText)

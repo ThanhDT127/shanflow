@@ -56,19 +56,6 @@ function NoteLine({ note }: { note: BoardCardNote }) {
   }
 }
 
-function TypeTag({ board, item }: { board: Board; item: BoardItem }) {
-  const t = useT()
-  const tag = boardTypeTag(board, item)
-  if (tag.kind === 'default') return null
-  if (tag.kind === 'bug')
-    return (
-      <span className="bd-type" data-tip={t('board.card.bug')} aria-label={t('board.card.bug')}>
-        <BoardBugGlyph />
-      </span>
-    )
-  return <span className="bd-type">{tag.name}</span>
-}
-
 function TopicOnCard({ topic }: { topic: BoardTopic }) {
   const opened = useBoard((s) => s.boardView === 'board' && s.boardFilter.topicId === topic.id)
   const said = `${topic.name} · ${useBoardTopicDone(topic.id)}`
@@ -128,6 +115,7 @@ export const BoardCard = memo(function BoardCard({ board, item, selected, draggi
   const live = useLive(item.holder)
   const note = boardCardNote(board, item)
   const topic = boardTopicOf(board, item)
+  const tag = boardTypeTag(board, item)
   const stopped = stoppedWords(t, item)
   return (
     <div
@@ -144,10 +132,15 @@ export const BoardCard = memo(function BoardCard({ board, item, selected, draggi
         <BoardStatusMark {...boardCardMark(board, item, live === 'run')} tip={stopped} />
         {!item.closed && <span className="vh">{stopped ?? t(`board.status.${item.status}`)}</span>}
         <span className="bd-ct">{item.title}</span>
+        {tag?.kind === 'bug' && (
+          <span className="bd-kind" role="img" aria-label={tag.name} data-tip={tag.name}>
+            <BoardBugGlyph />
+          </span>
+        )}
       </div>
       <div className="bd-c2">
         <span className="num">#{item.number}</span>
-        <TypeTag board={board} item={item} />
+        {tag?.kind === 'named' && <span>{tag.name}</span>}
         {topic && !inRow && <TopicOnCard topic={topic} />}
         {item.holder && <Holder holder={item.holder} live={live} />}
         {item.closed && now !== undefined && <span className="bd-age">{relTime(item.closed.at, now)}</span>}

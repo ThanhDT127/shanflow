@@ -10,6 +10,7 @@ import { BlockView } from './BlockView'
 import { JumpLatest } from './JumpLatest'
 import { HistoryNotices } from './HistoryNotices'
 import { LiveCompactionDivider } from './turn/CompactionDivider'
+import { useCompactionLine } from './hooks/useCompactionLine'
 import { useThreadBlocks } from './hooks/useThreadBlocks'
 import { useThreadScroll } from './hooks/useThreadScroll'
 import { messageTarget, passageTarget } from './hooks/passage'
@@ -49,13 +50,13 @@ export function Thread({ sessionId }: { sessionId: string }) {
   const engine = useSessionEngine(sessionId)
   const scope = useMemo(() => ({ sessionId, engine, openSteps: new Map<string, boolean>() }), [sessionId, engine])
   const running = useStore((s) => turnUnderWay(s, sessionId))
-  const compacting = useStore((s) => !!s.runPhase[sessionId]?.compacting)
   const manualCompact = useStore((s) => !!s.runPhase[sessionId]?.awaitingCompact)
   const foldedRepeats = useMemo(() => foldedRepeatIds(items), [items])
   const send = useStore((s) => s.sends[sessionId])
   const openQuestions = useMemo(() => openAsyncQuestions(items), [items])
   const { draining, report } = useRevealDrain()
-  const view = useThreadBlocks(sessionId, items)
+  const line = useCompactionLine(sessionId, items)
+  const view = useThreadBlocks(sessionId, line.shown)
   const [scrollRef, colRef, scroll] = useThreadScroll(sessionId, items, running || draining, view)
   useThreadShown(sessionId)
 
@@ -137,7 +138,7 @@ export function Thread({ sessionId }: { sessionId: string }) {
                     )
                   })}
                   <WorkingIndicator sessionId={sessionId} draining={draining} />
-                  {(compacting || manualCompact) && <LiveCompactionDivider />}
+                  {line.below && <LiveCompactionDivider />}
                   <PlanCard sessionId={sessionId} draining={draining} />
                   <QuestionSeat open={openQuestions} />
                   <ExtensionAskCard sessionId={sessionId} />
@@ -148,6 +149,7 @@ export function Thread({ sessionId }: { sessionId: string }) {
               <JumpLatest
                 key={sessionId}
                 away={!scroll.atBottom}
+                atEnd={scroll.atEnd}
                 send={send}
                 following={scroll.following}
                 onJump={scroll.scrollToBottom}

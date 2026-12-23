@@ -108,7 +108,7 @@ export function CarriedLine({ item }: { item: CarriedItem }) {
   const from = firstShown(entries, chars)
   return (
     <>
-      <button type="button" className={`compact-mark${open ? ' is-open' : ''}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className={`compact-mark is-carried${open ? ' is-open' : ''}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span className="cm-t">
           <span className="cm-w">{t('thread.carried.title', { engine: ENGINE_NAME[item.from] })}</span>
           <span className="cm-sep" />

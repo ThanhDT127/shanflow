@@ -143,12 +143,6 @@ function noteLine(note: ScheduleNote, at: number, agent: string): NoteLine {
       return { body: richT(t, 'thread.scheduleNote.loopUsage', { example: <code>/loop 10m check CI</code> }) }
     case 'repeat-ended':
       return endedLine(note, at, agent)
-    case 'repeat-refused':
-      return {
-        body: t('thread.scheduleNote.notStartedBypass'),
-        tip: t('thread.scheduleNote.bypassTip'),
-        again: { label: t('thread.scheduleNote.setUp'), prompt: note.prompt, when: note.when }
-      }
     case 'expired':
       return { body: EXPIRED[note.card](note.label, at), tip: expiredTip(note.card, note.immediate) }
   }

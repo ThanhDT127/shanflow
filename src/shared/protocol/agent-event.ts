@@ -34,7 +34,6 @@ import type { WorktreeEvent } from './worktree-api'
 
 export type SessionEvent =
   | (BaseEvent & { type: 'turn.started'; turnId: string; wake?: WakeTask[]; steerTraits?: SteerTraits })
-  | (BaseEvent & { type: 'turn.handoff'; turnId: string })
   | (BaseEvent & { type: 'assistant.delta'; turnId: string; text: string; itemId?: string })
   | (BaseEvent & {
       type: 'thinking'
@@ -103,7 +102,6 @@ export type AppShellEvent =
   | { type: 'sessions.refreshed' }
   | { type: 'project.scanned'; projectId: string }
   | { type: 'quit.sheet'; facts: QuitFacts }
-  | { type: 'quit.ask' }
   | { type: 'settings.open'; tab: 'general' }
   | {
       type: 'rate.limit'

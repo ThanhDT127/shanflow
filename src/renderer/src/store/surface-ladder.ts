@@ -5,7 +5,6 @@ import { filesFileDocked, tasksOnScreen } from './dock-visibility'
 import { lastTouched } from './last-touched'
 
 export type SurfaceId =
-  | 'quitAsk'
   | 'quitSheet'
   | 'scheduleForm'
   | 'worktreeForm'
@@ -42,7 +41,6 @@ const onSide =
     !s.sideHidden && open(s)
 
 export const SURFACE_LADDER: readonly SurfaceRung[] = [
-  { id: 'quitAsk', isOpen: (s) => s.quitAsk, overlay: true },
   { id: 'quitSheet', isOpen: (s) => s.quitSheet != null, overlay: true },
   { id: 'scheduleForm', isOpen: (s) => s.scheduleForm != null, overlay: true, close: (s) => s.closeScheduleForm() },
   { id: 'worktreeForm', isOpen: (s) => s.wtNaming != null, overlay: true, close: (s) => s.endWorktreeName() },

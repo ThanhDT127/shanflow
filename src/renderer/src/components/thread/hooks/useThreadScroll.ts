@@ -15,7 +15,7 @@ export function useThreadScroll(sessionId: string, items: ThreadItem[], live: bo
   const scrollRef = useRef<HTMLDivElement>(null)
   const colRef = useRef<HTMLDivElement>(null)
 
-  const { follow, atBottom, onScrollUpdate } = useFollow(scrollRef, colRef, sessionId, live)
+  const { follow, atBottom, atEnd, onScrollUpdate } = useFollow(scrollRef, colRef, sessionId, live)
   const { loadEarlier, revealItem, scrolledTo, showWhole } = useThreadWindow(scrollRef, follow, view)
   const sticky = useStickyTurn(sessionId, items, follow)
   const onKeyDown = useThreadNav(follow)
@@ -45,6 +45,7 @@ export function useThreadScroll(sessionId: string, items: ThreadItem[], live: bo
       onScroll,
       onKeyDown,
       atBottom,
+      atEnd,
       following: follow.following,
       scrollToBottom: () => follow.engage('latest'),
       revealElement: follow.revealElement,

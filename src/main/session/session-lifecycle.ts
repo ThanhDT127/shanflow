@@ -57,6 +57,7 @@ export interface SessionLifecycleHost {
   sweepSessionState: (sessionId: string) => void
   engine: {
     evictParked: (sessionId: string) => void
+    endBackgroundAgents: (sessionId: string) => Promise<void>
     settleRevive: (sessionId: string) => Promise<void>
     detachForMove: (sessionId: string) => void
     takeWarmNewId: (projectId: string) => string | undefined

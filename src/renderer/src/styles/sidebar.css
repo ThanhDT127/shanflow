@@ -976,23 +976,48 @@ html[data-theme='light'] .from-msg .user-bubble,
   cursor: default;
   background: transparent;
 }
-.del-rows .ms-names {
+.del-names {
   margin: 0;
   padding: 0;
   list-style: none;
   color: var(--text);
 }
-.del-rows .ms-names li {
+.del-names li {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.del-names .n {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 420px;
 }
-.del-rows .ms-names li.more {
+.del-names .w {
+  margin-left: auto;
+  flex: none;
+  color: var(--text-3);
+}
+.del-names .more {
   color: var(--text-2);
 }
-.del-rows .ms-fact {
+.del-names + .del-facts {
   margin-top: 8px;
+}
+label.wt-also {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+label.wt-also,
+label.wt-also:hover {
+  color: var(--text);
+}
+label.wt-also .box {
+  margin-top: 4px;
+}
+label.wt-also:hover .box {
+  border-color: var(--text-2);
 }
 
 .limits {

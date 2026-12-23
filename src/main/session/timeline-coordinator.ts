@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { randomUUID } from 'crypto'
 import { basename, dirname, isAbsolute } from 'path'
-import type { FileChange, Session, TimelineGloss, TimelinePoint, TimelinePointDiff } from '@shared/protocol'
+import type { FileChange, Session, TimelineFileText, TimelineGloss, TimelinePoint, TimelinePointDiff } from '@shared/protocol'
 import type { TurnChangeFile, TurnChangePoint } from '../ports'
 import { outsideFolder } from '../platform/project-path'
 import type { TimelinePointRecord } from '../store/timeline-store'
 import type { Ports } from '../ports'
+import { fileAtPoint } from './timeline-file-text'
 import type { TurnConfigResolver } from './turn/turn-config'
 import { logger } from '../platform/logger'
 
@@ -19,7 +20,7 @@ export type TimelinePushBody =
 
 type TimelineCoordinatorPorts = Pick<
   Ports,
-  'sessionStore' | 'projectStore' | 'timeline' | 'agent'
+  'sessionStore' | 'projectStore' | 'timeline' | 'agent' | 'changes'
 >
 
 export class TimelineCoordinator {
@@ -84,6 +85,10 @@ export class TimelineCoordinator {
     const session = this.ports.sessionStore.getSession(sessionId)
     const record = session && this.ports.timeline.find(session.projectId, pointId)
     return { pointId, files: record ? record.files : [] }
+  }
+
+  public fileAt(sessionId: string, pointId: string, path: string): Promise<TimelineFileText | null> {
+    return fileAtPoint(this.ports, sessionId, pointId, path)
   }
 
   public requestGloss(sessionId: string, pointId: string): { accepted: boolean } {

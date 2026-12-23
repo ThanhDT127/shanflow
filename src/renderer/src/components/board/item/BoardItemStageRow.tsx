@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { Board, BoardItem, BoardStageRecord } from '@shared/protocol'
+import { boardTypeArticle } from '@shared/board/board-retype'
 import { useT } from '../../../i18n'
 import { relTime } from '../../lib/rel-time'
 import { useLive } from '../BoardCard'
@@ -32,6 +33,13 @@ function Story({ itemNumber, record, stageName, now }: BoardItemNotesProps & { n
   )
 }
 
+function Skipped({ skipped: { reason, byType } }: { skipped: NonNullable<BoardStageRecord['skipped']> }) {
+  const t = useT()
+  if (!byType) return <span className="bdi-m"> · {reason}</span>
+  const key = byType.change === 'to' ? 'changedTo' : boardTypeArticle(byType.type) === 'an' ? 'wasAn' : 'wasA'
+  return <span className="bdi-m"> · {t(`board-item.stage.${key}`, { type: byType.type })}</span>
+}
+
 function Approved({ by }: { by: NonNullable<BoardStageRecord['approvedBy']> }) {
   const t = useT()
   return <span className="bdi-m">{by.kind === 'user' ? t('board-item.stage.approvedByYou') : t('board-item.stage.approved', { name: by.name })}</span>
@@ -48,6 +56,9 @@ function Age({ record, now }: { record: BoardStageRecord; now: number }) {
   )
 }
 
+const stageHasMenu = (item: BoardItem, { used, state }: BoardStageRow): boolean =>
+  used && !item.closed && (state === 'current' || !item.hold)
+
 export function BoardItemStageRow({ board, item, row, now }: { board: Board; item: BoardItem; row: BoardStageRow; now: number }) {
   const t = useT()
   const nameOf = useActorName()
@@ -62,7 +73,7 @@ export function BoardItemStageRow({ board, item, row, now }: { board: Board; ite
         <span className="bdi-stnm">
           <span>
             <b>{stage.name}</b>
-            {record.skipped && <span className="bdi-m"> · {record.skipped.reason}</span>}
+            {record.skipped && <Skipped skipped={record.skipped} />}
           </span>
           {row.review && (
             <span className="bd-eyes" data-tip={t('board.stage.review', { who: nameOf(stage.reviewer) })}>
@@ -72,7 +83,7 @@ export function BoardItemStageRow({ board, item, row, now }: { board: Board; ite
           {state === 'done' && record.approvedBy && <Approved by={record.approvedBy} />}
         </span>
         <span className="bdi-end">
-          {!item.closed && (current || !item.hold) && <BoardItemStageMenu item={item} row={row} />}
+          {stageHasMenu(item, row) && <BoardItemStageMenu item={item} row={row} />}
           {state === 'done' && <Age record={record} now={now} />}
         </span>
       </div>

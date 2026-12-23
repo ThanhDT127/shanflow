@@ -61,7 +61,7 @@ async function diffAgainstBranch(root: string, rel: string, path: string, branch
   }
 }
 
-async function currentText(path: string): Promise<string | null> {
+export async function currentText(path: string): Promise<string | null> {
   try {
     if ((await stat(path)).size > MAX_TEXT_BYTES) return null
     const text = await readFile(path, 'utf8')

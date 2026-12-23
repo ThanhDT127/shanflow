@@ -1,6 +1,7 @@
 {
   "more": "Item menu",
   "close": "Close the item",
+  "type.change": "Change the type",
   "who.openSession": "Open {name}",
   "desc.more": "More",
   "desc.less": "Less",
@@ -46,6 +47,9 @@
   "stage.finished": "{name} · finished",
   "stage.approved": "Approved · {name}",
   "stage.approvedByYou": "Approved · you",
+  "stage.changedTo": "changed to {type}",
+  "stage.wasA": "it was a {type}",
+  "stage.wasAn": "it was an {type}",
   "note.sentBack": "{name} · sent back · {time}",
   "note.replied": "{name} · replied · {time}",
   "note.remove": "Remove note",
@@ -62,5 +66,6 @@
   "history.before.title": "Title before",
   "history.before.description": "Description before",
   "history.hold.put": "Put it on hold",
-  "history.hold.taken": "Took it off hold"
+  "history.hold.taken": "Took it off hold",
+  "history.type": "Changed the type from {from} to {to}"
 }

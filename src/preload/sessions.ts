@@ -29,7 +29,7 @@ export const sessionCommands: { [K in keyof (SessionApi & ImageApi & SearchApi)]
   archiveSession: command('archiveSession'),
   unarchiveSession: command('unarchiveSession'),
   listArchivedSessions: command('listArchivedSessions'),
-  deleteSession: command('deleteSession'),
+  deleteSessions: command('deleteSessions'),
   moveSession: command('moveSession'),
   searchSessions: command('searchSessions'),
   warmSearch: command('warmSearch')

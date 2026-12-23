@@ -57,7 +57,6 @@ export interface AppLifecycleDeps {
   reconcileLocalHistory(): void
   importSessions(): void
   quitting(via: 'user' | 'shutdown', busy: boolean): Promise<void> | undefined
-  asksOnQuit(): boolean
   installUpdate(): boolean
   shutdown: ShutdownTargets
 }
@@ -94,7 +93,7 @@ export function registerAppLifecycle(deps: AppLifecycleDeps): AppLifecycle {
     const facts = ending ? { ...asked, scheduled: undefined, scheduledNext: undefined } : asked
     const decision = decideQuit(facts, hasLiveWindow)
     log.info(`[${process.pid}] quit asked: ${decision}`, facts)
-    if (decision === 'proceed') return !ending && hasLiveWindow && deps.asksOnQuit()
+    if (decision === 'proceed') return false
     if (decision === 'reopen') reopenMainWindow('quit with a schedule on')
     deps.emit({ type: 'quit.sheet', facts })
     return true

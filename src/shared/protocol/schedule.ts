@@ -58,6 +58,7 @@ export interface ScheduledTask {
   permissionMode?: PermissionMode | undefined
   enabled: boolean
   lastEditedBy: 'user' | 'agent'
+  bypassApproved?: boolean | undefined
   createdAt: number
   enabledAt: number
   lastScheduledFor?: number | undefined
@@ -138,7 +139,6 @@ export type ScheduleNote =
   | { kind: 'repeating'; taskId: ScheduleId; summary: string; when?: ScheduleWhen | undefined; prompt: string; roundedFrom?: number | undefined }
   | { kind: 'loop-usage' }
   | { kind: 'repeat-ended'; why: 'expired' | 'archived' | 'bypass' | 'agent'; prompt: string; when: ScheduleWhen }
-  | { kind: 'repeat-refused'; prompt: string; when: ScheduleWhen }
   | { kind: 'expired'; card: ExpiredCard; label: string; immediate?: boolean | undefined }
 
 export interface ScheduledRunLink {

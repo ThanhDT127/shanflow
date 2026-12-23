@@ -568,6 +568,9 @@
   height: 12px;
   flex: none;
 }
+.reader .r.fold.fixed svg {
+  visibility: hidden;
+}
 .reader .r.fold .fold-scope {
   font-family: var(--font-mono);
   font-size: var(--fs-code-meta);

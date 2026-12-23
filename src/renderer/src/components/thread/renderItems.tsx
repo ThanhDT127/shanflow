@@ -31,6 +31,7 @@ import { isRunCard } from '../../tasks/task-transcript'
 import { isTaskLive } from '../../tasks/task-status'
 import { findTask, planFor } from '../../tasks/task-fold'
 import { assertNever } from '../lib/assertNever'
+import { COMPACTING } from './hooks/useCompactionLine'
 import { useCoveredBySwap } from './hooks/useThinkingDeparture'
 import { BgTaskCard } from './actions/BgTaskCard'
 import { WakeRows } from './actions/WakeRow'
@@ -41,7 +42,7 @@ import { type ActionItem, type StretchEnd, type Tucked, coalesceThinking, toUnit
 import { seamForAction } from './actions/seam'
 import { MarkdownText } from './MarkdownText'
 import { NoticeRow } from './NoticeRow'
-import { CompactionDivider } from './turn/CompactionDivider'
+import { CompactionDivider, LiveCompactionDivider } from './turn/CompactionDivider'
 import { useThreadSession } from './thread-engine'
 import { CodeReviewUpdate } from './review/CodeReviewUpdate'
 import { isReviewUpdate } from './review/code-reviews'
@@ -59,6 +60,11 @@ function actionRow(item: ActionItem): ReactElement {
   return isSessionSend(item.card.tool) ? <SendReceipt item={item} /> : <ActionRow item={item} />
 }
 
+function CompactionLine({ item, forkBefore }: { item: Extract<ThreadItem, { role: 'assistant' }>; forkBefore: string | null | undefined }) {
+  if (item === COMPACTING) return <LiveCompactionDivider />
+  return <CompactionDivider compact={item.compact} text={item.text} forkBefore={forkBefore} />
+}
+
 const AssistItem = memo(function AssistItem({
   item,
   streaming,
@@ -73,7 +79,7 @@ const AssistItem = memo(function AssistItem({
   switch (item.role) {
     case 'assistant':
       return item.compact ? (
-        <CompactionDivider compact={item.compact} text={item.text} forkBefore={forkBefore} />
+        <CompactionLine item={item} forkBefore={forkBefore} />
       ) : (
         <MarkdownText text={item.text} streaming={streaming} hold={covered} revealKey={item.id} />
       )

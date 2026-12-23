@@ -59,7 +59,8 @@ export function agyStepEnd(status: number): TaskEndStatus | undefined {
 
 function statusOf(status: number): AcpStep['status'] {
   if (status === DONE) return 'DONE'
-  return FAILED.has(status) ? 'ERROR' : 'CANCELED'
+  if (FAILED.has(status)) return 'ERROR'
+  return status === CANCELED ? 'CANCELED' : 'ACTIVE'
 }
 
 export function toolStep(payload: Uint8Array, status: number, errorDetails: Uint8Array | null): StepShape | undefined {

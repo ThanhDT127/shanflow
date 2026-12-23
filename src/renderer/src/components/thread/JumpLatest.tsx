@@ -9,13 +9,14 @@ const WORDS = { sent: 'thread.jumpLatest.sent', queued: 'thread.jumpLatest.queue
 
 interface JumpLatestProps {
   away: boolean
+  atEnd: boolean
   send: { n: number; word?: keyof typeof WORDS | undefined } | undefined
   following: () => boolean
   onJump: () => void
   endKey?: boolean
 }
 
-export function JumpLatest({ away, send, following, onJump, endKey }: JumpLatestProps) {
+export function JumpLatest({ away, atEnd, send, following, onJump, endKey }: JumpLatestProps) {
   const t = useT()
   const [word, setWord] = useState<keyof typeof WORDS>('sent')
   const [saying, setSaying] = useState(false)
@@ -33,8 +34,8 @@ export function JumpLatest({ away, send, following, onJump, endKey }: JumpLatest
   }, [send?.n])
 
   useEffect(() => {
-    if (!away && following()) setSaying(false)
-  }, [away])
+    if (atEnd) setSaying(false)
+  }, [atEnd])
 
   const jump = (): void => {
     setSaying(false)

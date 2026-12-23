@@ -750,6 +750,7 @@
 
 .dc.next {
   max-width: 560px;
+  gap: 8px;
   margin: var(--sp-2) 0 0;
   transition: opacity 0.25s var(--ease);
 }
@@ -775,10 +776,11 @@
   opacity: 0.88;
 }
 .nx-ctl {
-  margin-left: auto;
-  margin-right: -4px;
-  flex: none;
+  float: right;
+  height: 1lh;
+  margin: 0 -4px 0 10px;
   display: flex;
+  align-items: center;
   gap: 2px;
 }
 .nx-ctl button {
@@ -831,6 +833,7 @@
   text-decoration: underline;
 }
 .dc.next .nx-body {
+  margin-bottom: 4px;
   font-size: var(--fs-read);
   line-height: var(--lh-read);
   color: var(--text-2);

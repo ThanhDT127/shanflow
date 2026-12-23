@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { clipboard, nativeImage } from 'electron'
-import type { AgentEngine, ContextFilters, IsolationSetup, OptionOverrides, SessionSetup, UsageFilters, WorktreeCloseAction } from '@shared/protocol'
+import type { AgentEngine, ContextFilters, IsolationSetup, OptionOverrides, SessionSetup, UsageFilters } from '@shared/protocol'
 import type { HandlerContext, HandlersFor } from '../handler-context'
 import { nearLimitRoster } from '../../session/plan/near-limit-roster'
 
@@ -42,7 +42,7 @@ export function sessionHandlers(
   | 'archiveSession'
   | 'unarchiveSession'
   | 'listArchivedSessions'
-  | 'deleteSession'
+  | 'deleteSessions'
   | 'moveSession'
 > {
   return {
@@ -100,7 +100,7 @@ export function sessionHandlers(
     archiveSession: (sessionId: string) => ctx.manager.archiveSession(sessionId),
     unarchiveSession: (sessionId: string) => ctx.manager.unarchiveSession(sessionId),
     listArchivedSessions: () => ctx.manager.listArchivedSessions(),
-    deleteSession: (sessionId: string, worktree?: WorktreeCloseAction) => ctx.manager.deleteSession(sessionId, worktree),
+    deleteSessions: (sessionIds: string[], withWorktrees: boolean) => ctx.manager.deleteSessions(sessionIds, withWorktrees),
     moveSession: (sessionId: string, targetProjectId: string) => ctx.manager.moveSession(sessionId, targetProjectId)
   }
 }

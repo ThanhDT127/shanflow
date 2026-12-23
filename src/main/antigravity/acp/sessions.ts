@@ -236,7 +236,7 @@ export class AcpSessions {
       const opened = await openAcpSession(proc.conn, profile, conv.meta, req)
       req.mark?.('session open')
       if (opened.tier) this.deps.tier?.(opened.tier)
-      return this.register(sessionId, { cid, process: proc, profile, fingerprint, steps: conv.steps, record: this.deps.record, ...opened, meta: metaOf(conv, opened.acpSessionId, req) })
+      return this.register(sessionId, { cid, process: proc, profile, fingerprint, steps: conv.steps, record: this.deps.record, ...opened, meta: metaOf(conv, opened.acpSessionId, req), mcpSettled: this.deps.mcpSettled?.(proc, sessionId) })
     } catch (err) {
       void this.closeLater(proc.stop())
       throw err

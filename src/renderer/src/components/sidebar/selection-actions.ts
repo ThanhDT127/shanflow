@@ -37,9 +37,3 @@ export async function archiveSelected(): Promise<void> {
   for (const x of rows) await useStore.getState().archiveSession(x.id)
   useStore.getState().flashHint(getT()('chrome.rowSel.archived', { count: rows.length }), 5000)
 }
-
-export async function deleteSessions(sessions: readonly Session[]): Promise<void> {
-  useStore.getState().setRowSel(null)
-  log('rail-menu', { action: 'deleteMany', count: sessions.length })
-  for (const x of sessions) await useStore.getState().deleteSession(x.id)
-}

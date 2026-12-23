@@ -27,6 +27,7 @@ export interface SessionForkRewindHost {
   engine: CrossEngineForkHost & {
     isRunning: (sessionId: string) => boolean
     evictParked: (sessionId: string) => void
+    endBackgroundAgents: (sessionId: string) => Promise<void>
     settleRevive: (sessionId: string) => Promise<void>
   }
   rewindFilesCoordinator: {
@@ -113,6 +114,7 @@ export class SessionForkRewind {
     await this.host.engine.settleRevive(sessionId)
     if (this.host.engine.isRunning(sessionId)) throw new Error(`A turn started while the session rewound: ${sessionId}`)
     this.host.engine.evictParked(sessionId)
+    await this.host.engine.endBackgroundAgents(sessionId)
     const rewoundAgentId = plan && this.rewindTranscriptInPlace(session, promptCheckpointUuid)
     if (rewoundAgentId) session.agentSessionId = asAgentSessionId(rewoundAgentId)
     else {

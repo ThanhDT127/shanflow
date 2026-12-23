@@ -18,9 +18,11 @@ import { PhaseClock } from './phase-clock'
 import type { AcpRunDeps, Live } from './run-deps'
 import { AcpCommands } from './run-commands'
 import { AcpPipeline } from './run-pipeline'
+import { AcpSubAgents } from './run-subagents'
 import { AcpWorkflows, WORKFLOW_POLL_MS } from './run-workflows'
 import { AGY_COMPACT_ENV, agyStartLimit } from './compact'
 import type { AcpSession, OpenRequest } from './sessions'
+import { settled } from './sessions-support'
 import { AcpStop } from './stop'
 import type { SideUpdate } from './updates'
 
@@ -28,7 +30,12 @@ export const turnClock = (log: Logger): PhaseClock => new PhaseClock('turn', log
 
 export async function openSession(deps: AcpRunDeps, params: StartTurnParams, run: { cid: string; mode: PermissionMode; signal: AbortSignal; clock: PhaseClock; window: number }): Promise<AcpSession> {
   await deps.remoteReady?.(params.sessionId)
-  return deps.sessions.open(params.sessionId, run.cid, await openRequestOf(deps, params, run.mode, { signal: run.signal, window: run.window, mark: (p) => run.clock.mark(p) }))
+  const session = await deps.sessions.open(params.sessionId, run.cid, await openRequestOf(deps, params, run.mode, { signal: run.signal, window: run.window, mark: (p) => run.clock.mark(p) }))
+  if (session.mcpSettled) {
+    await settled(session.mcpSettled, run.signal)
+    run.clock.mark('MCP servers settled')
+  }
+  return session
 }
 
 export const runCid = (deps: Pick<AcpRunDeps, 'sessions'>, params: StartTurnParams): string =>
@@ -59,6 +66,8 @@ function browserGuidance(specs: McpServerSpec[], ownBrowser: boolean): string[] 
 export interface LiveHost {
   readonly deps: AcpRunDeps
   readonly sessionId: string
+  readonly turnId: string
+  readonly cwd: string
   readonly ended: Promise<void>
   mode(): PermissionMode
   readonly normalizer: AcpNormalizer
@@ -73,8 +82,11 @@ export interface LiveHost {
 
 export function newLive(host: LiveHost, session: AcpSession): Live {
   const { deps, normalizer } = host
-  const workflows = new AcpWorkflows({ sessionId: host.sessionId, agents: deps.workflowAgents, pollMs: deps.workflowPollMs ?? WORKFLOW_POLL_MS, agyId: () => session.acpSessionId, emit: (e) => host.emit(e) })
-  const pipeline = new AcpPipeline({
+  const { sessionId: appId, turnId, cwd } = host
+  const polled = { sessionId: appId, pollMs: deps.workflowPollMs ?? WORKFLOW_POLL_MS, agyId: () => session.acpSessionId, emit: (e: AgentEvent) => host.emit(e) }
+  const workflows = new AcpWorkflows({ ...polled, agents: deps.workflowAgents })
+  const subAgents = new AcpSubAgents({ ...polled, turnId, cwd, agents: deps.subAgents, linked: (callId, answer) => pipeline.answered(callId, answer) })
+  const pipeline: AcpPipeline = new AcpPipeline({
     cid: () => host.cid(),
     nextIndex: session.meta.nextIndex,
     toolNames: session.profile.toolNames,
@@ -92,7 +104,8 @@ export function newLive(host: LiveHost, session: AcpSession): Live {
     },
     side: (u) => host.side(u),
     commands: new AcpCommands({ sessionId: host.sessionId, emit: (e) => host.emit(e), mode: () => host.mode(), background: session.background }),
-    workflows
+    workflows,
+    subAgents
   })
   const steps = session.takeSteps()
   if (steps && !deps.cache.get(host.cid())) deps.cache.seed(host.cid(), steps)
@@ -109,7 +122,7 @@ export function newLive(host: LiveHost, session: AcpSession): Live {
     timings: deps.timings,
     kill: deps.kill
   })
-  return { session, pipeline, stopper, workflows }
+  return { session, pipeline, stopper, workflows, subAgents }
 }
 
 export interface NormalizerHost {

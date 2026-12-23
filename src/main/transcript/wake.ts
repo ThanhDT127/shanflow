@@ -71,22 +71,22 @@ export const isTaskNotification = (text: string): boolean => text.trimStart().st
 
 const ENDED: Record<TaskEndStatus, string> = { completed: 'completed', failed: 'failed', stopped: 'was stopped' }
 
-export interface CrossAgentEnd {
+export interface AgentEnd {
   taskId: string
   title: string
-  engine: AgentEngine
+  engine?: AgentEngine | undefined
   status: TaskEndStatus
   result: string
   durationMs: number
 }
 
-export function buildTaskNotification(end: CrossAgentEnd): string {
+export function buildTaskNotification(end: AgentEnd): string {
   return [
     NOTIFICATION_OPEN,
     `<task-id>${end.taskId}</task-id>`,
     `<status>${end.status}</status>`,
     `<duration_ms>${end.durationMs}</duration_ms>`,
-    `<summary>Agent "${end.title}" on ${ENGINE_NAME[end.engine]} ${ENDED[end.status]}</summary>`,
+    `<summary>Agent "${end.title}"${end.engine ? ` on ${ENGINE_NAME[end.engine]}` : ''} ${ENDED[end.status]}</summary>`,
     `<result>${end.result}</result>`,
     '</task-notification>'
   ].join('\n')

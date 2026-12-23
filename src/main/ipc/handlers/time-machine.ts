@@ -8,6 +8,7 @@ export function timeMachineHandlers(
   | 'enterTimeMachine'
   | 'leaveTimeMachine'
   | 'readTimelinePointDiff'
+  | 'readTimelineFile'
   | 'requestPointGloss'
 > {
   return {
@@ -28,6 +29,7 @@ export function timeMachineHandlers(
       if (sender) ctx.timelineConsumers.unregister(sender)
     },
     readTimelinePointDiff: (sessionId: string, pointId: string) => ctx.manager.timeline.pointDiff(sessionId, pointId),
+    readTimelineFile: (sessionId: string, pointId: string, path: string) => ctx.manager.timeline.fileAt(sessionId, pointId, path),
     requestPointGloss: (sessionId: string, pointId: string) => ctx.manager.timeline.requestGloss(sessionId, pointId)
   }
 }

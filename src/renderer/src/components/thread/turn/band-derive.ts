@@ -87,7 +87,6 @@ export function printingResult(items: readonly ThreadItem[] | undefined): boolea
 export interface BandInputs {
   startedAt: number | undefined
   tokens: number
-  handedOff: boolean
   hidden: boolean
   compacting: boolean
   retrying: { attempt: number; max: number; resetsAt?: number } | undefined
@@ -114,7 +113,6 @@ export function selectBandInputs(s: State, sid: string): BandInputs {
   return {
     startedAt: meta?.startedAt,
     tokens: meta?.tokens && meta.tokens > 0 ? meta.tokens : Math.round((meta?.outChars ?? 0) / 4),
-    handedOff: !!meta?.handedOff,
     hidden: commandRun(s, sid),
     compacting: !!phase?.compacting,
     retrying: phase?.retrying,
@@ -174,7 +172,7 @@ function liveState(i: BandInputs, bgWait: boolean): BandState {
 function liveBand(i: BandInputs, startedAt: number, now: number): BandView {
   const stalledFor = apiStallFor(i.apiWait, now, !!i.retrying, i.compacting)
   const blocked = i.compacting || isAwaiting(i) || !!i.retrying || !!stalledFor
-  const bgWait = !blocked && ((i.openingBeat && i.ownedCount > 0) || i.handedOff)
+  const bgWait = !blocked && i.openingBeat && i.ownedCount > 0
   const elapsed = fmtDuration(Math.max(0, Math.floor((now - startedAt) / 1000)))
   return {
     state: liveState(i, bgWait),

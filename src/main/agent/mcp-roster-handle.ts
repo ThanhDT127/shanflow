@@ -30,7 +30,7 @@ export function openMcpRosterHandle({ cwd, disabledMcpjson, connectorsOff, env }
       cwd,
       settingSources: ['user', 'project', 'local'],
       settings: { disabledMcpjsonServers: disabledMcpjson, ...(connectorsOff ? { disableClaudeAiConnectors: true } : {}) },
-      settingsDelivery: 'argv',
+      settingsDelivery: 'initialize',
       persistSession: false,
       canUseTool: deny,
       abortController: abort,

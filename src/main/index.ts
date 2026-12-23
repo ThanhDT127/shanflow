@@ -4,6 +4,7 @@ import { app } from 'electron'
 import { join } from 'path'
 import { homedir } from 'os'
 import { SessionManager } from './session/session-manager'
+import { showLostWorktrees } from './session/session-removal'
 import { wireTerminals } from './boot/terminal-wiring'
 import { SmartRunManager } from './smart-run/smart-run-manager'
 import { wireUpdates } from './boot/update-wiring'
@@ -69,7 +70,8 @@ const locales = wireLocales(ports, refreshAppMenu)
 ports.turnNotices = electronTurnNotices(showSession)
 ports.planUsage.recall(ports.planUsageCache?.get()?.usage.modelScoped ?? [])
 const nearLimit = wireNearLimit(ports, emit, ports.planUsage)
-const { analytics, growth } = wireAnalytics(ports, emit)
+const analytics = wireAnalytics(ports.analytics)
+ports.usage = analytics
 const updates = wireUpdates(ports.machine, emit, analytics, {
   automatic: () => ports.settings.getSettings().updateAutomatically !== false,
   onManifest: (manifest) => ports.codexEngine?.releaseManifest?.(manifest)
@@ -90,6 +92,7 @@ const timelineConsumers = new TimelineConsumers({
 const requests = wireRequests(ports, emit)
 const sessionEvents = fanOutSessionEvents({ emit, watchRegistry, nearLimit, toolWindows, requests, usage: new UsageEventTap(analytics, ports.sessionStore, signedIn) })
 const agyQuota = limitFeed(ports, 'antigravity')
+if (app.isPackaged) showLostWorktrees(ports)
 const manager: SessionManager = new SessionManager(
   (e) => {
     sessionEvents(e)
@@ -201,7 +204,6 @@ const ctx: HandlerContext = {
   remoteSync: manager.remote,
   updates,
   analytics,
-  asks: growth.asks,
   quit: quitGate,
   watches: watchRegistry,
   timelineConsumers,
@@ -272,7 +274,7 @@ const lifecycle = registerAppLifecycle({
   ensureProxy: () => ports.providers.ensureProxy(),
   reconcileLocalHistory,
   importSessions: () => manager.projectAdmin.importAllSessions(),
-  ...growth.quitHooks({ relaunches: () => quitGate.reopens || updates.restarting(), raiseWindow: () => reopenMainWindow('quit question') }),
+  quitting: (via, busy) => analytics.quit(via, busy),
   installUpdate: () => updates.installOnQuit(),
   shutdown: {
     disposeManager: () => {

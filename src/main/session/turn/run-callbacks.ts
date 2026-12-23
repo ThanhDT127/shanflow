@@ -2,11 +2,12 @@
 import { randomUUID } from 'crypto'
 import { asAgentSessionId, sessionRoot, type AgentEngine, type AgentEvent } from '@shared/protocol'
 import { sessionEngine } from '@shared/engines'
-import type { AppToolServer, ModeInEffect, Ports, RunCallbacks, TurnCompleteInfo } from '../../ports'
+import type { AgentReport, AppToolServer, ModeInEffect, Ports, RunCallbacks, SubAgentCallbacks, TurnCompleteInfo } from '../../ports'
+import { buildTaskNotification } from '../../transcript'
 import type { CompactionWindowResolver } from '../compact/compaction-window'
 import type { RunRegistry } from '../run-registry'
 import type { EngineWorkflows } from '../workflows/engine-workflows'
-import type { CrossAgents } from '../cross-agent/cross-agents'
+import type { CrossAgentHost, CrossAgents } from '../cross-agent/cross-agents'
 import type { IdleParkController } from '../warm/idle-park'
 import type { WarmParkManager } from '../warm/warm-park'
 import { appToolServers } from './app-tool-servers'
@@ -42,6 +43,7 @@ export interface RunCallbackParts {
   unsend: Pick<StopUnsend, 'settle'>
   workflows?: Pick<EngineWorkflows, 'start' | 'noteCard'> | undefined
   crossAgents?: Pick<CrossAgents, 'start' | 'noteCard'> | undefined
+  wake?: CrossAgentHost['wake'] | undefined
 }
 
 export class RunCallbackFactory {
@@ -102,6 +104,11 @@ export class RunCallbackFactory {
     }
   }
 
+  private agentReported(sessionId: string, report: AgentReport): void {
+    const { taskId, title, status, durationMs } = report
+    this.parts.wake?.(sessionId, buildTaskNotification(report), { taskId, toolUseId: taskId, kind: 'agent', title, status, durationMs })
+  }
+
   private modeInEffect(sessionId: string, { mode, asked, refused }: ModeInEffect): void {
     this.ports.settings.saveSessionOptions(sessionId, { permissionMode: mode })
     this.emit({ type: 'sessions.refreshed' })
@@ -151,9 +158,10 @@ export class RunCallbackFactory {
     unsend.settle(sessionId, info)
   }
 
-  private subAgentCallbacks(sessionId: string): Pick<RunCallbacks, 'onSubAgentMessage' | 'subAgentDroppedTokens'> {
+  private subAgentCallbacks(sessionId: string): SubAgentCallbacks {
     const { sessionStore, subagents, transcripts } = this.ports
     return {
+      backgroundAgents: { report: (r) => this.agentReported(sessionId, r), ended: () => this.seams.events.publish('backgroundAgentsEnded', sessionId) },
       onSubAgentMessage: (raw) => {
         const s = sessionStore.getSession(sessionId)
         if (s?.agentSessionId) subagents.record(s.agentSessionId, raw)

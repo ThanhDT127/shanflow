@@ -1,18 +1,19 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ModelReroute } from '@shared/protocol'
 import { useStore } from '../../../store'
+import { absoluteTime, relShort } from '../../../store/helpers'
 import { modelShortLabel } from '../../lib/model-label'
-import { fmtDuration, fmtTokens } from '../../lib/format'
-import { FactDot } from '../../lib/FactDot'
-import { getT, useT } from '../../../i18n'
+import { fmtDuration } from '../../lib/format'
+import { FactDot, Facts } from '../../lib/FactDot'
+import { useNow } from '../../lib/useNow'
+import { useT } from '../../../i18n'
 
 export const turnElapsed = (ms: number): string => fmtDuration(Math.round(ms / 1000))
 
-const rerouteTitle = (to: string, from: string, reason: ModelReroute['reason']): string =>
-  getT()(reason === 'safety' ? 'thread.stat.reroutedSafety' : 'thread.stat.rerouted', { to, from })
+const joined = (parts: string[], by: string): string => parts.filter(Boolean).join(by)
 
-export function TurnStat({ anchorId }: { anchorId: string }) {
+export function TurnStat({ anchorId, turnAt }: { anchorId: string; turnAt?: number | undefined }) {
   const t = useT()
+  const now = useNow(!!turnAt)
   const work = useStore((s) => s.turnWork[anchorId])
   const model = useStore((s) => {
     const m = s.turnWork[anchorId]?.model
@@ -22,38 +23,32 @@ export function TurnStat({ anchorId }: { anchorId: string }) {
     const r = s.turnWork[anchorId]?.rerouted
     return r ? modelShortLabel(r.from, s.supportedModels) : ''
   })
-  if (!work) return null
-  const dur = turnElapsed(work.durationMs)
-  const tok = fmtTokens(work.tokens)
-  const fallback = !!work.fallback
-  const title = work.rerouted
-    ? rerouteTitle(model, from, work.rerouted.reason)
-    : fallback
-      ? t('thread.stat.fallbackTip')
-      : undefined
+  let mark = ''
+  let why = ''
+  if (work?.rerouted) {
+    mark = t('thread.stat.reroutedWord')
+    why = t(work.rerouted.reason === 'safety' ? 'thread.stat.reroutedSafety' : 'thread.stat.rerouted', { to: model, from })
+  } else if (work?.fallback) {
+    mark = t('thread.stat.fallback')
+    why = t('thread.stat.fallbackTip')
+  }
+  const ran = joined([model, mark], ' · ')
+  const ago = turnAt ? t('thread.turn.ago', { time: relShort(turnAt, now) }) : ''
+  if (!ran && !ago) return null
+  const tip = joined([joined([ran, ago], ' · '), why, turnAt ? absoluteTime(turnAt) : ''], '\n')
   return (
-    <span className="turn-stat num" data-tip={title}>
-      {model && (
-        <>
-          {model}
-          <FactDot />
-        </>
+    <span className="turn-stat num" data-tip={tip}>
+      {ran && (
+        <span className="ts-ran">
+          <Facts text={ran} />
+        </span>
       )}
-      {fallback && (
-        <>
-          <span className="ts-fallback">{t('thread.stat.fallback')}</span>
-          <FactDot />
-        </>
+      {ago && (
+        <span className="ts-ago">
+          {ran && <FactDot />}
+          {ago}
+        </span>
       )}
-      {work.rerouted && (
-        <>
-          <span className="ts-rerouted">{t('thread.stat.reroutedWord')}</span>
-          <FactDot />
-        </>
-      )}
-      {t('thread.stat.worked', { dur })}
-      <FactDot />
-      {t('thread.thinking.tokens', { count: work.tokens, tokens: tok })}
     </span>
   )
 }

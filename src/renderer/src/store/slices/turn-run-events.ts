@@ -13,7 +13,7 @@ import { keyFoldedSteer } from '../steer-state'
 const evlog = trace('event')
 
 export const runEvents: EventHandlers<
-  'status' | 'turn.started' | 'turn.handoff' | 'api.retry' | 'api.requesting' | 'steer.folded' | 'steer.returned'
+  'status' | 'turn.started' | 'api.retry' | 'api.requesting' | 'steer.folded' | 'steer.returned'
 > = {
   'status': (set, get, e) => {
     const sid = e.sessionId
@@ -53,15 +53,6 @@ export const runEvents: EventHandlers<
           }
     })
     set((s) => patchPhase(s, sid, { turnDone: undefined }))
-  },
-
-  'turn.handoff': (set, _get, e) => {
-    const sid = e.sessionId
-    evlog('turn.handoff', { sid })
-    set((s) => {
-      const meta = s.runMeta[sid]
-      return meta ? { runMeta: { ...s.runMeta, [sid]: { ...meta, handedOff: true } } } : s
-    })
   },
 
   'api.retry': (set, _get, e) => {

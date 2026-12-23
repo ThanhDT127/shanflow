@@ -33,6 +33,7 @@ export interface AcpSessionInit {
   kill?: KillPid | undefined
   termGraceMs?: number | undefined
   drained?: () => void
+  mcpSettled?: Promise<void> | undefined
 }
 
 export class AcpSession {
@@ -51,6 +52,7 @@ export class AcpSession {
   public holds = 0
   public readonly background: AgyBackgroundCommands
   public stray: StrayTurn | undefined
+  public mcpSettled: Promise<void> | undefined
   private listener: AcpListener | undefined
   private readonly forks = new Map<string, AcpListener>()
   private steps: AcpStep[] | undefined
@@ -67,6 +69,7 @@ export class AcpSession {
     this.skippedHttp = init.skippedHttp
     this.steps = init.steps
     this.saved = init.meta
+    this.mcpSettled = init.mcpSettled?.then(() => void (this.mcpSettled = undefined))
     this.background = new AgyBackgroundCommands({ tree: init.process.tree, kill: init.kill, termGraceMs: init.termGraceMs, onDrained: init.drained })
   }
 

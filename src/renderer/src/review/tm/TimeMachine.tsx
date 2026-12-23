@@ -151,6 +151,7 @@ export function TimeMachine({
       <section className="review-diff tm-reader">
         {selected && (
           <TmPointDiff
+            sessionId={sessionId}
             point={selected}
             prev={filtered[state.sel - 1]}
             turn={scope.kind === 'session' ? state.sel + 1 : null}

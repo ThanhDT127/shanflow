@@ -46,6 +46,7 @@ export const changesBridge: ChangesApi & VcsApi & ReviewApi & TimeMachineApi = {
   enterTimeMachine: command('enterTimeMachine'),
   leaveTimeMachine: command('leaveTimeMachine'),
   readTimelinePointDiff: command('readTimelinePointDiff'),
+  readTimelineFile: command('readTimelineFile'),
   requestPointGloss: command('requestPointGloss'),
   onTimeline: listen<TimelinePush>(CHANNELS.timeline)
 }

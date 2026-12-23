@@ -27,7 +27,6 @@ import { searchHandlers } from './search'
 import { quitHandlers } from './quit'
 import { updateHandlers } from './updates'
 import { usageAnalyticsHandlers } from './usage-analytics'
-import { growthAskHandlers } from './growth-asks'
 import { smartRunHandlers } from './smart-run'
 import { remoteSyncHandlers } from './remote-sync'
 import { phoneHandlers } from './phone'
@@ -69,7 +68,6 @@ export {
   quitHandlers,
   updateHandlers,
   usageAnalyticsHandlers,
-  growthAskHandlers,
   smartRunHandlers,
   remoteSyncHandlers,
   phoneHandlers,
@@ -112,7 +110,6 @@ export const HANDLER_FACTORIES: ((ctx: HandlerContext) => Partial<HandlerMap>)[]
   quitHandlers,
   updateHandlers,
   usageAnalyticsHandlers,
-  growthAskHandlers,
   smartRunHandlers,
   remoteSyncHandlers,
   phoneHandlers,
@@ -156,7 +153,6 @@ export function allHandlers(ctx: HandlerContext): HandlerMap {
     ...quitHandlers(ctx),
     ...updateHandlers(ctx),
     ...usageAnalyticsHandlers(ctx),
-    ...growthAskHandlers(ctx),
     ...smartRunHandlers(ctx),
     ...remoteSyncHandlers(ctx),
     ...phoneHandlers(ctx),

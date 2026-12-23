@@ -72,7 +72,17 @@ export const boardActorName = (actor: BoardActor): string => (actor.kind === 'us
 
 export function boardStagesForItem(board: Board, item: BoardItem): BoardStage[] {
   const used = boardTypeOf(board, item)?.stageIds
-  return used ? board.stages.filter((stage) => used.includes(stage.id)) : board.stages
+  return used ? board.stages.filter(({ id }) => id === item.stageId || used.includes(id)) : board.stages
+}
+
+export function boardStageHasWork(item: BoardItem, stageId: string): boolean {
+  const { finishedBy, outputs, sentBack, replies = [] } = boardStageRecord(item, stageId)
+  return !!finishedBy || outputs.length + sentBack.length + replies.length > 0
+}
+
+export function boardStagesShown(board: Board, item: BoardItem): BoardStage[] {
+  const used = boardStagesForItem(board, item)
+  return board.stages.filter((stage) => used.includes(stage) || !!item.stages[stage.id]?.skipped || boardStageHasWork(item, stage.id))
 }
 
 export function boardStageIsUsable(board: Board, item: BoardItem, stageId: string): boolean {

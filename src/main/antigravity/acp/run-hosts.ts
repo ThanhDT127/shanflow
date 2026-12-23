@@ -47,7 +47,7 @@ export function compactHost(r: RunParts): AcpCompactHost {
 
 export function liveHost(r: RunParts): LiveHost {
   const { deps, ended, normalizer, clock } = r
-  return { deps, sessionId: r.params.sessionId, ended, normalizer, clock, mode: () => r.mode(), cid: () => r.cid(), emit: (e) => r.emit(e), heard: () => r.prompts.heard(), side: (u) => r.side(u), running: () => r.running(), forceEnd: () => r.end({ end: 'interrupted' }) }
+  return { deps, sessionId: r.params.sessionId, turnId: r.turnId, cwd: r.params.cwd, ended, normalizer, clock, mode: () => r.mode(), cid: () => r.cid(), emit: (e) => r.emit(e), heard: () => r.prompts.heard(), side: (u) => r.side(u), running: () => r.running(), forceEnd: () => r.end({ end: 'interrupted' }) }
 }
 
 export function listenerHost(r: RunParts): ListenerHost {

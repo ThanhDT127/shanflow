@@ -41,7 +41,8 @@ export function takeBoardItemOffHold(step: BoardStep, command: Command<'take_off
 }
 
 export function boardHoldRefusal(board: Board, command: BoardCommand): BoardRuling | undefined {
-  if (!('itemNumber' in command) || WORKS_ON_HOLD.has(command.op)) return undefined
+  const retypes = command.op === 'edit' && command.typeId !== undefined
+  if (!('itemNumber' in command) || (WORKS_ON_HOLD.has(command.op) && !retypes)) return undefined
   const item = boardItemByNumber(board, command.itemNumber)
   return item?.hold && !item.closed ? refuseBoard('on_hold') : undefined
 }

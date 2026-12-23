@@ -1,21 +1,17 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { app } from 'electron'
 import { homedir, userInfo } from 'os'
-import type { AgentEvent, ClaudeAccount, ClaudeLogin } from '@shared/protocol'
+import type { ClaudeAccount, ClaudeLogin } from '@shared/protocol'
 import { AnalyticsService, type AnalyticsPorts } from '../analytics/analytics-service'
 import { usagePlan } from '../analytics/usage-dims'
-import type { SessionStore, UsageCounter } from '../ports'
-import { wireGrowthAsks, type GrowthAskWiring } from './growth-ask-wiring'
+import type { UsageCounter } from '../ports'
 import type { SignedIn } from '../analytics/signed-in'
 import { isCrashReason } from '../analytics/usage-policy'
 import { appChannel } from './app-channel'
 import log from '../platform/logger'
 import { reportText } from '../analytics/error-scrub'
 
-export function wireAnalytics(
-  ports: { analytics: AnalyticsPorts; sessionStore: Pick<SessionStore, 'listSessions'>; usage?: UsageCounter },
-  emit: (event: AgentEvent) => void
-): { analytics: AnalyticsService; growth: GrowthAskWiring } {
+export function wireAnalytics(ports: AnalyticsPorts): AnalyticsService {
   const config = {
     channel: appChannel(),
     appVersion: app.getVersion(),
@@ -24,7 +20,7 @@ export function wireAnalytics(
     arch: process.arch,
     who: { home: homedir(), user: userInfo().username }
   }
-  const service = new AnalyticsService(config, ports.analytics)
+  const service = new AnalyticsService(config, ports)
   watchCrashes(service)
   reportLogLines(service)
   app.on('browser-window-created', () => service.count('window.opened'))
@@ -32,9 +28,7 @@ export function wireAnalytics(
     window.once('ready-to-show', () => service.sample('app.open', process.uptime() * 1000))
   )
   void app.whenReady().then(() => service.start())
-  const growth = wireGrowthAsks(service, ports.sessionStore, emit)
-  ports.usage = growth.usage
-  return { analytics: service, growth }
+  return service
 }
 
 function watchCrashes(service: AnalyticsService): void {

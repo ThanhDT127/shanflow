@@ -7,7 +7,7 @@ import { FactDot } from '../lib/FactDot'
 import { useT } from '../../i18n'
 import { Button, type ButtonVariant } from '../controls'
 
-export type Fact = readonly [count: number, what: string] | string
+export type Fact = readonly [count: number, what: React.ReactNode] | string
 
 export const factsLine = (facts: readonly Fact[]): React.ReactNode =>
   facts.map((f, i) => (

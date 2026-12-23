@@ -375,18 +375,15 @@ button.compact-mark:is(:hover, .is-open) .cm-chev {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.turn + .compact-mark.is-live {
-  margin-top: -4px;
-}
-.workband + .compact-mark.is-live {
-  margin-top: -2px;
-}
 .cm-row {
   display: flex;
   align-items: center;
   gap: 12px;
   margin: 4px 0 14px;
   color: var(--text-3);
+}
+.turn-foot ~ :is(.cm-row, .compact-mark:not(.is-carried)) {
+  margin-top: 12px;
 }
 .cm-row::before,
 .cm-row::after {
@@ -852,7 +849,7 @@ button.compact-mark:is(:hover, .is-open) .cm-chev {
   overflow-clip-margin: var(--sp-3);
   scroll-margin-top: 52px;
 }
-.turn:not(:has(~ .turn ~ .turn ~ .turn)) {
+.turn:not(:has(~ .turn ~ .turn ~ .turn ~ .turn)) {
   content-visibility: visible;
 }
 .turn ~ .turn.woken {

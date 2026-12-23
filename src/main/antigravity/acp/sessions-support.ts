@@ -5,7 +5,7 @@ import type { HistoryCache } from '../history-cache'
 import type { Meta } from './acp-session'
 import type { AgyProfile } from './agy-profile'
 import { AGY_COMPACT_ENV } from './compact'
-import { acpEnv, type LadderTimings, type SpawnAgy } from './process'
+import { acpEnv, type AcpProcess, type LadderTimings, type SpawnAgy } from './process'
 import type { AcpConversation, AcpMeta, AcpRecordStore } from './record'
 import type { OpenRequest } from './session-open'
 import type { KillPid, StopTimings } from './stop'
@@ -29,6 +29,7 @@ export interface AcpSessionsDeps {
   adopt?: ((cid: string) => void) | undefined
   tier?: ((plan: string) => void) | undefined
   mcpConfigStamp?: (() => string) | undefined
+  mcpSettled?: ((agy: AcpProcess, sessionId: string) => Promise<void>) | undefined
 }
 
 export const fingerprintOf = (req: Pick<OpenRequest, 'cwd' | 'dirs' | 'specs' | 'compactAt' | 'compactDefault' | 'guidance'>, mcpConfig = ''): string =>

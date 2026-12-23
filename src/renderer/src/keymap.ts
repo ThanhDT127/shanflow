@@ -44,7 +44,6 @@ function closed(e: KeyboardEvent, action: string, close: () => void): true {
 }
 
 export const escLadder: Array<(s: AppState, e: KeyboardEvent) => boolean> = [
-  (s, e) => s.quitAsk && closed(e, 'skipQuitAsk', () => s.answerQuitAsk(null)),
   (s, e) => !!s.quitSheet && closed(e, 'dismissQuitSheet', s.dismissQuitSheet),
   (s, e) => !!s.glance && !s.commandPalette && closed(e, 'closeGlance', s.closeGlance),
   (s, e) => s.commandPalette && closed(e, 'closeCommandPalette', s.closeCommandPalette),

@@ -144,7 +144,7 @@ export async function runClaudeCrossAgent(spec: CrossAgentSpec, sink: CrossAgent
         hooks: { PreToolUse: [{ hooks: [spec.writes ? insideFolder(spec.cwd) : onlyReads] }] },
         ...(spec.writes && { sandbox: { enabled: true, excludedCommands: [], failIfUnavailable: true, allowUnsandboxedCommands: false, autoAllowBashIfSandboxed: true, filesystem: { allowWrite: spec.gitRoots ?? [] } } }),
         settings: proxyFlagEnv(spec.spawnEnv, env),
-        settingsDelivery: 'argv',
+        settingsDelivery: 'initialize',
         thinking: { type: 'adaptive', display: 'summarized' },
         effort: SDK_EFFORT[spec.effort],
         abortController: abort,

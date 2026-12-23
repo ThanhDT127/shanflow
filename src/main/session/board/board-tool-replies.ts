@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { z } from 'zod'
-import type { Board, BoardCommand } from '@shared/protocol'
-import { boardActorName, boardItemByNumber, boardItemReviewer, boardStageName, sameName } from '@shared/board/board-read'
-import { applyBoardTool, boardStageIdOf, type BoardCaller } from './board-tool-call'
+import type { Board, BoardCommand, BoardItem } from '@shared/protocol'
+import { boardActorName, boardItemByNumber, boardItemReviewer, boardStageName, boardTypeOf, sameName } from '@shared/board/board-read'
+import { applyBoardTool, boardStageIdOf, boardTypeIdOf, type BoardCaller } from './board-tool-call'
 import type { FINISH_SHAPE, REVIEW_SHAPE, UPDATE_SHAPE } from './board-tool-defs'
 import { BOARD_STATUS_WORDS, boardStatusUnderHold } from './board-tool-text'
 import { BOARD_TEXT_FIELDS, boardUserTextReplaced } from './board-user-text'
@@ -58,17 +58,27 @@ function moveBackReply(caller: BoardCaller, { number, stage = '', reason = '' }:
   )
 }
 
-function editReply(caller: BoardCaller, { number, title, description }: UpdateArgs): string {
-  if (title === undefined && description === undefined) return 'Error: op edit needs a title or a description.'
+function retypedLines(board: Board, before: BoardItem, after: BoardItem): string[] {
+  if (before.typeId === after.typeId) return []
+  const stage = boardStageName(board, after.stageId)
+  return [before.stageId === after.stageId ? `It stays in ${stage}.` : `It moved to ${stage}: To do, and nobody holds it.`]
+}
+
+function editReply(caller: BoardCaller, { number, title, description, type }: UpdateArgs): string {
+  if (title === undefined && description === undefined && type === undefined) return 'Error: op edit needs a title, a description or a type.'
   const { core, projectId } = caller
-  const before = boardItemByNumber(core.get(projectId), number)
+  const was = core.get(projectId)
+  const before = boardItemByNumber(was, number)
   const history = before ? core.history(projectId, before.id) : []
-  return applyBoardTool(caller, { op: 'edit', itemNumber: number, title, description }, (board) => {
+  const typeId = type === undefined ? undefined : boardTypeIdOf(was, type)
+  return applyBoardTool(caller, { op: 'edit', itemNumber: number, title, description, typeId }, (board) => {
     const after = boardItemByNumber(board, number)
     if (!before || !after) return ''
     const changed = BOARD_TEXT_FIELDS.filter((field) => before[field] !== after[field])
-    if (changed.length === 0) return `#${number} already says that, so nothing changed.`
-    return [`Edited #${number}: ${changed.join(' and ')}.`, ...boardUserTextReplaced(before, history, changed)].join('\n')
+    const moved = retypedLines(board, before, after)
+    const what = [...(changed.length ? [changed.join(' and ')] : []), ...(moved.length ? [`type, now ${quote(boardTypeOf(board, after)!.name)}`] : [])]
+    if (what.length === 0) return `#${number} already says that, so nothing changed.`
+    return [`Edited #${number}: ${what.join('; ')}.`, ...moved, ...boardUserTextReplaced(before, history, changed)].join('\n')
   })
 }
 

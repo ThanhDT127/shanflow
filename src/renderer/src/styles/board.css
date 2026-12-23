@@ -278,14 +278,20 @@
 .bd-age {
   margin-left: auto;
 }
-.bd-type {
-  display: inline-flex;
-  align-items: center;
-}
 .bd-bug {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   flex: none;
+  display: block;
+  color: var(--text-2);
+}
+.bd-kind {
+  flex: none;
+  margin: 2px 0 0 auto;
+}
+.bd-tslot {
+  flex: none;
+  width: 14px;
 }
 .bd-who {
   margin-left: auto;

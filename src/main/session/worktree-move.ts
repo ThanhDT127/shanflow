@@ -12,6 +12,7 @@ export interface WorktreeMoveHost {
     isRunning: (sessionId: string) => boolean
     parkedRun: (sessionId: string) => AgentRun | undefined
     evictParked: (sessionId: string) => void
+    backgroundAgents: (sessionId: string) => number
   }
   worktrees: Pick<WorktreeCoordinator, 'createForProject'> & { locks: Pick<WorktreeCoordinator['locks'], 'sync'> }
 }
@@ -57,6 +58,6 @@ export class WorktreeMove {
   }
 
   private busy(sessionId: string): boolean {
-    return this.host.engine.isRunning(sessionId) || atWork(this.host.engine.parkedRun(sessionId))
+    return this.host.engine.isRunning(sessionId) || atWork(this.host.engine.parkedRun(sessionId)) || this.host.engine.backgroundAgents(sessionId) > 0
   }
 }

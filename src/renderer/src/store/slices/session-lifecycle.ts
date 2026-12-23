@@ -199,7 +199,9 @@ export async function refreshSessionsImpl(set: StoreSet, get: StoreGet): Promise
   const before = get().sessions.map((x) => x.id)
   const fresh = await api.listSessions()
   const listed = new Set(fresh.map((x) => x.id))
-  forgetSessions(set, get, new Set(before.filter((id) => !listed.has(id))))
+  const gone = new Set(before.filter((id) => !listed.has(id)))
+  forgetSessions(set, get, gone)
+  if (gone.size) set({ archivedSessions: await api.listArchivedSessions() })
   set((s) => {
     const sessions = keptSessions(s.sessions, fresh)
     const sendTrust = seedSendTrust(s.sendTrust, fresh)

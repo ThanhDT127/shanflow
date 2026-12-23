@@ -18,6 +18,12 @@ export interface PersistedWorktree {
 
 export const listedWorktree = (meta: PersistedWorktree): boolean => !meta.agentEntered && !meta.dismissed && !meta.nested
 
+export function relisted(meta: PersistedWorktree): PersistedWorktree {
+  if (!meta.nested) return meta
+  const { nested: _made, agentEntered: _entered, ...kept } = meta
+  return kept
+}
+
 export class WorktreesMetaStore {
   public constructor(private readonly persist: Persistence) {}
 

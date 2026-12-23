@@ -18,7 +18,6 @@ import { composerEvents } from './slices/composer'
 import { smartrunEvents } from './slices/smartrun'
 import { smartrunAgentEvents } from './slices/smartrun-agent'
 import { shellEvents } from './slices/shell'
-import { growthAskEvents } from './slices/growth-asks'
 import { worktreeEvents } from './slices/worktree'
 import { remoteSyncEvents } from './slices/remote-sync'
 import { promptEchoEvents } from './slices/prompt-echo'
@@ -64,7 +63,6 @@ export const eventMaps = [
   smartrunEvents,
   smartrunAgentEvents,
   shellEvents,
-  growthAskEvents,
   worktreeEvents,
   remoteSyncEvents,
   promptEchoEvents,

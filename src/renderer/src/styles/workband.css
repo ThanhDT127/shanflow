@@ -5,7 +5,10 @@
   gap: 0;
   padding: 0 2px;
   font-size: var(--fs-ui);
-  min-height: 59px;
+  min-height: 40px;
+}
+.workband + :is(.plan-card, .q-seat) {
+  margin-top: 19px;
 }
 
 .turn.assist + .workband {
@@ -21,6 +24,7 @@
 }
 
 .wb-status {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -193,7 +197,7 @@ html[data-theme='light'] .workband {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.wb-status.tight .plan-fact {
+.wb-status.tight .bg-seg {
   display: none;
 }
 .wb-meta {
@@ -248,11 +252,53 @@ html[data-theme='light'] .workband {
 .workband .bg-live .crest {
   color: var(--text-2);
 }
+.bg-seg,
+.bg-stopfoot {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.bg-stop {
+  width: 20px;
+  height: 20px;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-1);
+  background: none;
+  color: var(--text-2);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease),
+    background var(--t-fast) var(--ease);
+}
+.bg-stop::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.bg-seg:is(:hover, :has(:focus-visible)) .bg-stop,
+.bg-stop[aria-expanded='true'] {
+  opacity: 1;
+}
+.bg-stop:is(:hover, :focus-visible, [aria-expanded='true']) {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+.workband .stop-pop {
+  max-width: calc(100% - 2 * var(--sp-3));
+}
 @container wb-status (max-width: 484px) {
   .workband .wb-status .wb-sep {
     display: none;
   }
-  .workband .wb-status > :is(.wb-meta, .wb-held, .plan-fact, .wb-escstop) {
+  .workband .wb-status > :is(.wb-meta, .wb-held, .bg-seg, .wb-escstop) {
     margin-right: 5px;
   }
 }

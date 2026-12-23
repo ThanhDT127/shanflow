@@ -128,7 +128,26 @@ export interface ModeInEffect {
   refused: boolean
 }
 
-export interface RunCallbacks {
+export interface AgentReport {
+  taskId: string
+  title: string
+  status: Exclude<TaskEndStatus, 'stopped'>
+  result: string
+  durationMs: number
+}
+
+export interface BackgroundAgentSink {
+  report(report: AgentReport): void
+  ended(): void
+}
+
+export interface SubAgentCallbacks {
+  onSubAgentMessage?: ((raw: unknown) => void) | undefined
+  subAgentDroppedTokens?: ((agentId: string) => number) | undefined
+  backgroundAgents?: BackgroundAgentSink | undefined
+}
+
+export interface RunCallbacks extends SubAgentCallbacks {
   emit: (event: AgentEvent) => void
   status: TurnStatusReporter
   requestPermission: (req: ToolPermissionRequest) => Promise<PermissionOutcome>
@@ -146,8 +165,6 @@ export interface RunCallbacks {
   appTools: readonly AppToolServer[]
   onAgentSessionId: (agentSessionId: string) => void
   onStartFailed?: (() => void) | undefined
-  onSubAgentMessage?: ((raw: unknown) => void) | undefined
-  subAgentDroppedTokens?: ((agentId: string) => number) | undefined
   onRawSdkMessage?: (raw: unknown) => void
   onInterruptedPartial?: ((id: string, text: string) => void) | undefined
   onTurnComplete?: ((info: TurnCompleteInfo) => void) | undefined

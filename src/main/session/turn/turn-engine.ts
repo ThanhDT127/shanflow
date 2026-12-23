@@ -15,8 +15,7 @@ import type {
   UnstoppedTask
 } from '@shared/protocol'
 import { sessionEngine } from '@shared/codex'
-import type { AgentRun, AsideForkParams, CarrySeedParams, SteerControl } from '../../ports'
-import type { Ports } from '../../ports'
+import { externalEngines, type AgentRun, type AsideForkParams, type CarrySeedParams, type Ports, type SteerControl } from '../../ports'
 import type { WarmParkManager } from '../warm/warm-park'
 import type { WarmPoolSpawner } from '../warm/warm-pool-spawner'
 import type { RunRegistry } from '../run-registry'
@@ -66,6 +65,7 @@ export class TurnEngine {
     this.newThreads = parts.newThreads
   }
 
+  public backgroundAgents(sessionId?: string): number { return this.status.engineAgents(sessionId) }
   public isRunning(sessionId: string): boolean {
     return this.status.isRunning(sessionId)
   }
@@ -100,9 +100,7 @@ export class TurnEngine {
     return this.status.runningIds()
   }
 
-  public runCount(): number {
-    return this.status.runCount()
-  }
+  public runCount(): number { return this.status.runCount() }
 
   public parkedSessionIds(): string[] {
     return this.status.parkedSessionIds()
@@ -161,8 +159,13 @@ export class TurnEngine {
     this.runner.runTurn({ sessionId, prompt, perCall, images })
   }
 
-  public interrupt(sessionId: string, opts?: StopOptions): Promise<void> {
-    return this.stops.interrupt(sessionId, opts)
+  public async interrupt(sessionId: string, opts?: StopOptions): Promise<void> {
+    await this.stops.interrupt(sessionId, opts)
+    if (opts?.endAgents) await this.endBackgroundAgents(sessionId)
+  }
+
+  public async endBackgroundAgents(sessionId: string): Promise<void> {
+    await Promise.all(externalEngines(this.ports).map((e) => e.endBackgroundAgents?.(sessionId)))
   }
 
   public async stopTask(sessionId: string, taskId: string, endAll = false): Promise<UnstoppedTask | undefined> {

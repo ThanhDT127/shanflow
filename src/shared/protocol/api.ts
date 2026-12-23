@@ -39,7 +39,6 @@ import type { TasksWindowApi } from './tasks-window'
 import type { TimeMachineApi } from './time-machine'
 import type { ToolWindowsApi } from './tool-windows'
 import type { UsageAnalyticsApi } from './usage-metrics'
-import type { GrowthAskApi } from './growth-asks'
 import type { WorktreeApi } from './worktree-api'
 
 export type Platform = 'darwin' | 'win32' | 'linux'
@@ -66,7 +65,6 @@ export interface Api
   extends CoreApi,
     UpdateApi,
     UsageAnalyticsApi,
-    GrowthAskApi,
     ProjectApi,
     ProjectLinkApi,
     SessionApi,

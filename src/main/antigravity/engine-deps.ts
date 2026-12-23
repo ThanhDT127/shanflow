@@ -6,6 +6,7 @@ import type { LimitHistoryStore } from '../stats/weekly-limit-history'
 import type { AgyProfile } from './acp/agy-profile'
 import type { AcpAuthDeps } from './acp/auth'
 import type { FileExists } from './acp/locate'
+import type { McpWaitTimings } from './acp/mcp-wait'
 import type { SpawnAgy } from './acp/process'
 import type { AcpRemoteDeps } from './acp/remote'
 import type { AcpRunDeps } from './acp/run'
@@ -20,6 +21,7 @@ export interface AcpOverrides {
   auth?: Partial<AcpAuthDeps> | undefined
   remote?: Pick<AcpRemoteDeps, 'commandMs'> | undefined
   updateIdleMs?: number | undefined
+  mcpWait?: McpWaitTimings | undefined
 }
 
 export interface AntigravityEngineDeps {

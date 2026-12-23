@@ -73,7 +73,7 @@ export class RepeatFirer {
       case 'archived':
         return this.ended(task, 'archived')
       case 'bypass':
-        if (task.lastEditedBy === 'agent') return this.ended(task, 'bypass')
+        if (task.lastEditedBy === 'agent' && !task.bypassApproved) return this.ended(task, 'bypass')
         return this.ctx.launcher.sessionBusy(sessionId) ? 'busy' : 'idle'
       case 'busy':
         return 'busy'

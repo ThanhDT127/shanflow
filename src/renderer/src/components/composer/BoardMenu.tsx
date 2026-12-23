@@ -5,7 +5,7 @@ import {
   boardStageIndex,
   boardStageName,
   boardStageRecord,
-  boardStagesForItem,
+  boardStagesShown,
   boardTypeOf
 } from '@shared/board/board-read'
 import type { MessageKey } from '@shared/i18n'
@@ -93,7 +93,7 @@ function BoardItemDetail({ board, item }: { board: Board; item: BoardItem }) {
       <div className="ap-tag lbl">{t('board-picker.meta', { number: String(item.number), type, status })}</div>
       <BoardItemHolder item={item} />
       <div className="bdp-stages">
-        {boardStagesForItem(board, item).map((stage) => (
+        {boardStagesShown(board, item).map((stage) => (
           <span key={stage.id} className={stage.id === item.stageId ? 'cur' : undefined}>
             <BoardStatusMark mark={stageMark(board, item, stage.id)} live={stage.id === item.stageId && live} />
             {stage.name}

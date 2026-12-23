@@ -23,6 +23,7 @@ export interface CodexThreadsAccess {
   markUnloaded(threadId: string): void
   settle(threadId: string, timeoutMs: number): Promise<void>
   rootRead(turns: readonly Turn[]): void
+  turnLive(threadId: string): boolean
 }
 
 type RootTurns = Pick<Thread, 'cwd' | 'turns'>
@@ -53,7 +54,7 @@ const errorText = (err: unknown): string => (err instanceof Error ? err.message 
 export class CodexTranscripts {
   private readonly roots = new Map<string, RootChildren>()
   private readonly trees = new Map<string, Promise<SubAgentTree>>()
-  private readonly subAgents = new CodexSubAgentHistory()
+  private readonly subAgents = new CodexSubAgentHistory((id) => this.access.turnLive(id))
   private readonly rewinds: CodexThreadRewind
 
   public constructor(

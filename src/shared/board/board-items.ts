@@ -10,10 +10,12 @@ import {
   boardStageRecord,
   boardStagesForItem,
   boardTopicById,
+  boardTypeOf,
   sameBoardActor,
   type BoardEditKind
 } from './board-read'
 import { boardRefusal } from './board-refusals'
+import { retypedBoardItem } from './board-retype'
 import {
   BOARD_UNBLOCKED,
   addOutputsToStage,
@@ -21,6 +23,7 @@ import {
   itemApplied,
   itemAppliedUnlinked,
   refuseBoard,
+  thenApply,
   withAnyItem,
   withOpenItem,
   type BoardRuling,
@@ -92,7 +95,23 @@ export function editBoardItem(step: BoardStep, command: Command<'edit'>): BoardR
       ...(description === item.description ? {} : { description: item.description })
     }
     const lines = Object.keys(was).length > 0 ? [{ ...historyLine(step, item, EDIT_ACTIONS[boardEditKind(was)]), was }] : []
-    return itemAppliedUnlinked(step, { ...item, title, description }, lines)
+    const edited = itemAppliedUnlinked(step, { ...item, title, description }, lines)
+    const { typeId } = command
+    return typeId === undefined ? edited : thenApply(edited, (board) => changeBoardItemType({ ...step, board }, item.number, typeId))
+  })
+}
+
+function changeBoardItemType(step: BoardStep, itemNumber: number, typeId: string): BoardRuling {
+  return withOpenItem(step, itemNumber, (item) => {
+    const type = step.board.types.find(({ id }) => id === typeId)
+    if (!type) return refuseBoard('no_such_type')
+    if (typeId === item.typeId) return itemAppliedUnlinked(step, item, [])
+    const retyped = retypedBoardItem(step, item, type)
+    if (step.actor.kind === 'session' && item.status === 'in_review' && retyped.stageId !== item.stageId)
+      return refuseBoard('waiting_for_review', 'Changing its type would end the review.')
+    const types = { from: boardTypeOf(step.board, item)?.name ?? item.typeId, to: type.name }
+    const line = { ...historyLine(step, item, `Changed the type from ${types.from} to ${types.to}`), types }
+    return itemAppliedUnlinked(step, retyped, [line])
   })
 }
 

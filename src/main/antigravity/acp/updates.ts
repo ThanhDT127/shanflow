@@ -98,6 +98,15 @@ export class AcpAccumulator {
     return [...out, this.settle(step, 'ERROR', label)]
   }
 
+  public answered(toolCallId: string, text: string): AccumulatorOut[] {
+    const prev = this.calls.get(toolCallId)
+    if (!prev?.acp) return []
+    const step: AcpStep = { ...prev, acp: { ...prev.acp, content: [{ type: 'content', content: { type: 'text', text: clip(text) } }] } }
+    this.calls.set(toolCallId, step)
+    this.opts.persist(step)
+    return [{ k: 'step', update: step }]
+  }
+
   public finish(how: 'done' | 'stopped' | 'canceled'): AccumulatorOut[] {
     const out = this.closeSegment(how === 'done' ? 'DONE' : 'CANCELED', how === 'stopped')
     for (const step of this.calls.values()) if (isOpen(step)) out.push(this.settle(step, 'CANCELED'))

@@ -23,7 +23,7 @@ const ALLOWED_AT = 'The app at the point must be allowed in this conversation.'
 const ALLOWED_FRONT = 'The app in front must be allowed in this conversation.'
 
 export const DESCRIPTION: Record<ComputerToolName, string> = {
-  request_access: `Ask the user to allow apps for this conversation, by name or id, before you use them. ${WHEN} The user sees one card naming them and may decline; in Auto mode only apps that run commands, hold passwords, change system settings or manage files need the card, and in Bypass mode none do. Approval lasts while ShanFlow runs. ShanFlow itself can never be allowed. In any mode, ask the user before a step you can't undo, such as paying, sending, posting or deleting, unless they asked you for that step.`,
+  request_access: `Ask the user to allow apps for this conversation, by name or id, before you use them. ${WHEN} The user sees one card naming them and may decline; in Auto mode only browsers and apps that run commands, hold passwords, make sign-in codes, move money, change system settings or manage files need the card, and in Bypass mode none do. Approval lasts while ShanFlow runs. ShanFlow itself can never be allowed. In any mode, ask the user before a step you can't undo, such as paying, sending, posting or deleting, unless they asked you for that step.`,
   list_apps: 'List the running apps with a window: each one\'s name and id, and whether it is allowed in this conversation.',
   open_app: `Open an allowed app, or bring it to the front. ${RETURNS}`,
   screenshot: `See the main screen as it is now, with the app in front. ShanFlow's own windows are left out. ${POINTS}`,

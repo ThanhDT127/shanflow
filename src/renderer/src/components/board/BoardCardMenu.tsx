@@ -10,6 +10,7 @@ import { moveBoardCard, refocusCardAfter } from './board-act'
 import { useBoard, useBoardHost, useProjectSessions } from './board-host'
 import { BoardMenuInto, BoardMenuStep } from './BoardMenuStep'
 import { BoardTopicPicker } from './BoardTopicPicker'
+import { BoardTypeChoices } from './BoardTypeChoices'
 
 export interface BoardCardMenuProps {
   board: Board
@@ -149,6 +150,9 @@ function OpenItems({ board, item, pos, onClose, children }: BoardCardMenuProps &
       <button onClick={() => act(mine ? 'give_up' : 'take')}>{t(mine ? 'board.cardMenu.giveUp' : 'board.cardMenu.take')}</button>
       <AssignMenu item={item} onClose={onClose} />
       {children}
+      <RailSubMenu icon={null} label={t('board.cardMenu.type')}>
+        <BoardTypeChoices board={board} item={item} pos={pos} onClose={onClose} />
+      </RailSubMenu>
       <StatusMenu item={item} pos={pos} onClose={onClose} />
       <MoveMenu board={board} item={item} pos={pos} onClose={onClose} />
       <button disabled={!nextBoardStage(board, item)} onClick={() => form('skip')}>

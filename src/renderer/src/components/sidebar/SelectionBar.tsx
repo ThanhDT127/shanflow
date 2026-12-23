@@ -4,14 +4,13 @@ import { useShallow } from 'zustand/react/shallow'
 import type { Session } from '@shared/protocol'
 import { useStore, inListedWorktree } from '../../store'
 import { selectedRows } from '../../store/slices/row-select'
-import { userTurns } from '../../store/aside-model'
 import { Close } from '../icons'
 import { keyNameTip } from '../lib/chords'
 import { RailMenu, RailSubMenu } from './RailMenu'
 import { ArchiveGlyph, DeleteGlyph, TagGlyph } from './menu-glyphs'
 import { GroupChoices } from './GroupChoices'
-import { ConfirmSheet, factsLine, type Fact } from './FamilySheets'
-import { archiveSelected, deleteSessions } from './selection-actions'
+import { DeleteSheet } from './DeleteSheet'
+import { archiveSelected } from './selection-actions'
 import { useT } from '../../i18n'
 
 const useRows = (): Session[] => useStore(useShallow(selectedRows))
@@ -89,41 +88,9 @@ function VerbsMenu({ pos, rows, onClose }: { pos: { x: number; y: number }; rows
   )
 }
 
-function useTurnsOf(rows: readonly Session[]): number {
-  const threads = useStore((s) => s.threads)
-  const gaps = useStore((s) => s.historyGap)
-  if (rows.some((x) => !threads[x.id] || gaps[x.id])) return 0
-  return rows.reduce((n, x) => n + userTurns(threads[x.id]!), 0)
-}
-
-const SHOWN_NAMES = 5
-
 function DeleteRowsSheet({ onClose }: { onClose: () => void }) {
   const [rows] = useState(() => selectedRows(useStore.getState()))
-  const turns = useTurnsOf(rows)
-  const t = useT()
-  const cut = rows.length > SHOWN_NAMES ? SHOWN_NAMES - 1 : rows.length
-  const facts: Fact[] = turns > 0 ? [[turns, t('chrome.facts.turns', { count: turns })]] : []
-  return (
-    <ConfirmSheet
-      label={t('chrome.rowSel.deleteLabel')}
-      className="del-session del-rows"
-      head={t('chrome.rowSel.deleteHead', { count: rows.length })}
-      body={
-        <>
-          <ul className="ms-names">
-            {rows.slice(0, cut).map((x) => (
-              <li key={x.id}>{x.title}</li>
-            ))}
-            {cut < rows.length && <li className="more">{t('chrome.rowSel.andMore', { count: rows.length - cut })}</li>}
-          </ul>
-          <div className="ms-fact">{factsLine([...facts, t('chrome.facts.cantUndo')])}</div>
-        </>
-      }
-      danger={{ label: t('common.delete'), title: t('chrome.rowSel.deleteTip'), run: () => void deleteSessions(rows) }}
-      onClose={onClose}
-    />
-  )
+  return <DeleteSheet sessions={rows} onClose={onClose} />
 }
 
 export function SelectionLayer() {

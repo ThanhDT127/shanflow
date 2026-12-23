@@ -9,6 +9,7 @@ import type { AgyProfile } from './agy-profile'
 import type { AcpNormalizer } from './normalize'
 import type { AcpRecordStore } from './record'
 import type { AcpCommands } from './run-commands'
+import type { AcpSubAgents } from './run-subagents'
 import type { AcpWorkflows } from './run-workflows'
 import { AcpAccumulator, type AccumulatorOut, type SideUpdate } from './updates'
 import type { ContentBlock, SessionUpdate, ToolCallFields } from './wire/types'
@@ -29,6 +30,7 @@ export interface PipelineDeps {
   side(update: SideUpdate): void
   commands: AcpCommands
   workflows?: AcpWorkflows | undefined
+  subAgents?: AcpSubAgents | undefined
 }
 
 export class AcpPipeline {
@@ -54,7 +56,7 @@ export class AcpPipeline {
 
   public accept(update: SessionUpdate): void {
     const call = update.sessionUpdate === 'tool_call' || update.sessionUpdate === 'tool_call_update'
-    if (call && this.d.workflows?.agentCall(update.toolCallId)) return
+    if (call && this.agentCall(update.toolCallId)) return
     this.route(this.acc.accept(update))
   }
 
@@ -71,14 +73,19 @@ export class AcpPipeline {
   }
 
   public denied(call: Call): void {
-    if (this.d.workflows?.agentCall(call.toolCallId)) return
+    if (this.agentCall(call.toolCallId)) return
     this.route(this.acc.denied(call, 'Denied'))
   }
 
   public finish(how: 'done' | 'stopped' | 'canceled'): void {
     this.commands.close()
     this.d.workflows?.close(how)
+    this.d.subAgents?.close(how)
     this.route(this.acc.finish(how))
+  }
+
+  public answered(toolCallId: string, text: string): void {
+    this.route(this.acc.answered(toolCallId, text))
   }
 
   public get answerText(): string {
@@ -117,6 +124,11 @@ export class AcpPipeline {
     const id = this.d.normalizer.itemIdOfHook(update.acp.toolCallId)
     if (id && update.tool?.name === 'run_command' && !update.tool.serverName) this.commands.call(update.acp, id)
     this.d.workflows?.call(update.acp, id)
+    this.d.subAgents?.call(update.acp, id)
+  }
+
+  private agentCall(toolCallId: string): boolean {
+    return !!this.d.workflows?.agentCall(toolCallId) || !!this.d.subAgents?.agentCall(toolCallId)
   }
 
   private storeImage(block: Extract<ContentBlock, { type: 'image' }>, toolCallId: string): string | undefined {

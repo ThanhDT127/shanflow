@@ -3,45 +3,22 @@ import { randomUUID } from 'node:crypto'
 import type { AgentEvent } from '@shared/protocol'
 import { coalesceDeltas, DELTA_COALESCE_MS, OUTPUT_COALESCE_MS, type CoalescedEmit } from '../platform/delta-coalescer'
 import { logger } from '../platform/logger'
-import type { AgentRun, StartTurnParams, SteerControl, SteerStopVerdict, TurnEnd } from '../ports'
+import type { AgentReport, AgentRun, StartTurnParams, SteerControl, SteerStopVerdict, TurnEnd } from '../ports'
 import { steerTraits } from '../steer-traits'
-import type { CommandLedger } from './command-ledger'
-import type { CommandReaper } from './command-reaper'
 import { errorCode, failureNotice, startErrorCopy } from './errors'
-import type { RunFeatures } from './features'
-import type { ItemIndex } from './item-index'
-import type { LateSink } from './run-registry'
-import type { CodexSessionTitles } from './session-title'
-import type { KnownChildren } from './known-children'
-import type { TurnWorkStore } from './m3-seams'
 import { canonicalPaths } from './options'
 import { guarded, runResult, SERVER_LOST, type RunCore, type RunResult } from './run-hosts'
+import type { CodexRunDeps } from './run-deps'
 import { buildRunParts, type RunParts } from './run-parts'
+import type { ServerNotification } from './server/protocol/ServerNotification'
 import type { Turn } from './server/protocol/v2/Turn'
 import type { CodexServerHandle } from './server/supervisor'
 import { interruptOrphaned, type StopMode } from './stop'
-import type { OpenerDeps } from './thread-open'
-import type { ThreadListener, ThreadRouter } from './thread-router'
-import type { UsageTotals } from './codex-turn-usage'
+import type { ThreadListener } from './thread-router'
 import { AttachedPrompt } from './attached-prompt'
 import { resumeThreadOf } from './thread-open'
+import { TurnAgents } from './turn-agents'
 import { Deferred } from './waiters'
-
-export interface CodexRunDeps extends OpenerDeps {
-  disposing(): boolean
-  router: ThreadRouter
-  ledger: CommandLedger
-  reaper: CommandReaper
-  items: ItemIndex
-  children: KnownChildren
-  features: RunFeatures
-  turnWork?: TurnWorkStore | undefined
-  usageTotals?: UsageTotals | undefined
-  titles?: Pick<CodexSessionTitles, 'title' | 'name'> | undefined
-  register(threadId: string, run: CodexRun, sink: LateSink): () => void
-  trackStop(threadId: string, flow: Promise<void>): void
-  current?(): CodexServerHandle | undefined
-}
 
 const log = logger('codex/turn')
 
@@ -61,6 +38,12 @@ export class CodexRun implements AgentRun {
   private readonly emit: CoalescedEmit
   private readonly parts: RunParts
   private readonly bindings: Array<() => void> = []
+  private readonly agents: TurnAgents
+  private readonly listener: ThreadListener = {
+    onNotification: (n) => this.onFrame(n),
+    onServerRequest: (req) => this.parts.requests.handle(req),
+    onServerLost: () => this.serverLost()
+  }
   private detachBus = (): void => undefined
   private returned: SteerStopVerdict[] = []
   private stopFlow: Promise<void> | undefined
@@ -80,7 +63,9 @@ export class CodexRun implements AgentRun {
     const { sessionId, status } = params
     this.done = this.outcome.promise
     this.emit = coalesceDeltas((e) => this.emitUnlessSilent(e), DELTA_COALESCE_MS, OUTPUT_COALESCE_MS)
-    this.parts = buildRunParts(deps, params, this.core(), { onTurnEnd: (turn) => this.onTurnEnd(turn) })
+    const core = this.core()
+    this.agents = new TurnAgents(core, () => this.parts, { listener: this.listener, silence: () => (this.silent = true) })
+    this.parts = buildRunParts(deps, params, core, { onTurnEnd: (turn) => this.onTurnEnd(turn), agents: this.agents })
     const wake = params.wake
     this.emit({ type: 'turn.started', sessionId, turnId: this.turnId, steerTraits: steerTraits(this.steering), ...(wake ? { wake } : {}) })
     status.turnAnnounced(params.attach ? 'self-started' : 'app')
@@ -104,6 +89,8 @@ export class CodexRun implements AgentRun {
     return this.parts.steer.recoverOnStop()
   }
 
+  public agentReported(report: AgentReport): void { this.agents.landed(report) }
+
   public stopBackgroundTask(taskId: string): Promise<void> { return this.parts.subAgents.stop(taskId) }
 
   public kill(): void {
@@ -126,7 +113,7 @@ export class CodexRun implements AgentRun {
     const flow = this.parts.stopper.stop(mode)
     if (this.stopFlow === undefined) {
       this.stopFlow = flow
-      if (this.threadId !== undefined) this.deps.trackStop(this.threadId, flow)
+      if (this.threadId !== undefined) this.deps.registry.trackStop(this.threadId, flow)
       void flow.then(() => this.end())
     }
     return flow
@@ -165,18 +152,17 @@ export class CodexRun implements AgentRun {
     if (opened) this.deps.loaded.mark(threadId, handle.generation, this.parts.opener.shape(handle))
     this.parts.frames.bind(threadId)
     const { sessionId, cwd } = this.params
-    const listener: ThreadListener = {
-      onNotification: (n) => {
-        for (const e of this.attached?.rows(n) ?? []) this.emit(e)
-        if (!this.parts.requests.observe(n)) this.parts.frames.accept(n)
-      },
-      onServerRequest: (req) => this.parts.requests.handle(req),
-      onServerLost: () => this.serverLost()
-    }
     const sink = { sessionId, cwd, emit: (e: AgentEvent): void => this.emitUnlessSilent(e) }
     this.detachBus = this.deps.appTools.attach(threadId, this.turnId)
-    this.bindings.push(this.deps.router.attach(threadId, listener), this.deps.register(threadId, this, sink), this.detachBus)
+    this.bindings.push(this.deps.router.attach(threadId, this.listener), this.deps.registry.register(threadId, this, sink), this.detachBus)
     this.deps.router.markOwn(threadId)
+  }
+
+  private onFrame(n: ServerNotification): void {
+    for (const e of this.attached?.rows(n) ?? []) this.emit(e)
+    if (this.parts.requests.observe(n)) return
+    this.agents.observe(n)
+    this.parts.frames.accept(n)
   }
 
   private startFailed(err: unknown): void {
@@ -193,6 +179,7 @@ export class CodexRun implements AgentRun {
   private serverLost(): void {
     this.parts.frames.serverLost()
     this.parts.requests.cancelAll('lost')
+    this.agents.ended()
     if (this.ended || this.latched) return
     if (this.deps.disposing()) {
       this.silent = true
@@ -211,10 +198,12 @@ export class CodexRun implements AgentRun {
     if (this.latched) return
     this.parts.opener.turnEnded()
     this.returned = this.parts.steer.returnUnfolded()
-    this.parts.subAgents.settleStopped()
+    const completed = turn.status === 'completed'
+    this.agents.turnEnded(completed)
     this.reported = this.parts.outcomes.turnEnded(turn, work)
-    if (turn.status !== 'completed') this.stopFlow = this.parts.stopper.stopChildren()
+    if (!completed) this.stopFlow = this.parts.stopper.stopChildren()
     this.end()
+    if (completed) this.agents.tellUnread()
   }
 
   private keepPartial(): void {
@@ -237,14 +226,12 @@ export class CodexRun implements AgentRun {
     if (this.finished) return
     this.finished = true
     this.startedTurn.resolve(undefined)
-    this.parts.requests.cancelAll('finish')
-    this.parts.subAgents.dispose()
+    this.agents.close()
     const { turnId, returned } = this
     const { normalizer } = this.parts
     const end: TurnEnd = this.reported ?? { end: this.latched ? 'interrupted' : 'completed' }
     const extra = returned.length ? { returnedSteers: returned } : {}
-    const point = this.parts.changes.take(this.parts.outcomes.anchor)
-    if (point && !this.silent) guarded(this.params.sessionId, 'onChangePoint', () => this.params.onChangePoint?.(point))
+    this.parts.keepChanges()
     guarded(this.params.sessionId, 'onTurnComplete', () =>
       this.params.onTurnComplete?.({ turnId, ...end, needsContinue: false, compacted: normalizer.compacted, ...extra })
     )
@@ -276,7 +263,7 @@ export class CodexRun implements AgentRun {
       emit: (e) => this.emit(e),
       flushDeltas: () => this.emit.flush(),
       latchStop: () => this.latchStop(),
-      flags: () => ({ latched: this.latched, ended: this.ended, silent: this.silent }),
+      flags: () => ({ latched: this.latched, ended: this.ended && !this.agents.working, silent: this.silent }),
       threadId: () => this.threadId,
       server: () => this.handle,
       codexTurnId: () => this.startedTurn.promise,

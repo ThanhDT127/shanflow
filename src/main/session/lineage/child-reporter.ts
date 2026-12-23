@@ -32,7 +32,7 @@ interface Snapshot {
 
 export interface ChildReporterDeps {
   ports: Pick<Ports, 'sessionStore' | 'chatStore' | 'nestRecords' | 'worktreeGit'>
-  status: Pick<RunStatusReader, 'warmHandle'>
+  status: Pick<RunStatusReader, 'warmHandle' | 'backgroundCount'>
   tracker: Pick<TurnOutcomeTracker, 'outcome'>
   ends: Pick<TurnEnds, 'take'>
   history: (sessionId: string) => Promise<HistoryPage>
@@ -68,9 +68,13 @@ export class ChildReporter {
     else this.report(childId, snapshot)
   }
 
+  public onBackgroundEnded(childId: string): void {
+    if (this.held.has(childId)) queueMicrotask(() => this.recheck(childId))
+  }
+
   public onWarmth(): void {
     for (const [childId, snapshot] of this.held) {
-      if (this.deps.status.warmHandle(childId)) continue
+      if (this.deps.status.warmHandle(childId) || this.deps.status.backgroundCount(childId)) continue
       this.dropSession(childId)
       this.report(childId, snapshot)
     }
@@ -91,7 +95,7 @@ export class ChildReporter {
   }
 
   private waits(childId: string): boolean {
-    const count = this.deps.status.warmHandle(childId)?.backgroundTaskCount?.() ?? 0
+    const count = this.deps.status.backgroundCount(childId)
     if (count === 0) {
       this.lastWaits.delete(childId)
       return false

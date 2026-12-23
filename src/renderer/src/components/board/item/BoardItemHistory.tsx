@@ -33,6 +33,7 @@ function Said({ line }: { line: BoardHistoryLine }) {
   const t = useT()
   const who = useActorName()(line.actor)
   if (line.was) return <BoardItemEditLine who={who} was={line.was} />
+  if (line.types) return <span>{`${who} · ${t('board-item.history.type', line.types)}`}</span>
   const hold = boardHoldLine(line)
   const did = hold ? t(`board-item.history.hold.${hold}`) : line.action
   return <span>{`${who} · ${did}${hold && line.detail ? `: ${line.detail}` : ''}`}</span>

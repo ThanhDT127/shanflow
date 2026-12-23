@@ -351,23 +351,3 @@
   font-size: var(--fs-ui);
   line-height: 1.4;
 }
-
-.sheet.quit-ask {
-  width: 420px;
-}
-.sheet.quit-ask .qa-reasons {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  color: var(--text);
-}
-.sheet.quit-ask .qa-text {
-  margin-top: 4px;
-  width: 100%;
-  height: auto;
-  min-height: 64px;
-  padding: 8px 10px;
-  resize: vertical;
-  font: inherit;
-  line-height: var(--lh-ui);
-}

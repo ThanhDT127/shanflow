@@ -43,7 +43,6 @@ export const USAGE_DIMENSIONS = {
   runs: ['new-session', 'kept-session', 'same-session'],
   show: ['hover', 'always'],
   labels: ['names', 'icons'],
-  button: ['skip', 'send'],
   answer: ['chrome', 'edge', 'in_app'],
   input: ['click', 'key']
 } as const
@@ -114,9 +113,7 @@ export const USAGE_COUNTERS = {
   'smartRun.opened': [],
   'smartRun.created': [],
   'smartRun.ran': [],
-  'smartRun.ended': ['result'],
-  'quitAsk.shown': [],
-  'quitAsk.answered': ['button']
+  'smartRun.ended': ['result']
 } as const satisfies Record<string, readonly UsageDimension[]>
 
 export type UsageCountMetric = keyof typeof USAGE_COUNTERS

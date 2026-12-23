@@ -19,7 +19,8 @@ export type BoardRowFacts =
   | { act: 'read'; item: number; title: string }
   | { act: 'create'; item: number; title: string; topic?: string | undefined }
   | BoardTopicFacts
-  | { act: 'item'; did: 'take' | 'giveUp' | 'assign' | 'edit' | 'offHold'; item: number; to?: { name: string }; edited?: BoardEditedText }
+  | { act: 'item'; did: 'take' | 'giveUp' | 'assign' | 'offHold'; item: number; to?: { name: string } }
+  | { act: 'item'; did: 'edit'; item: number; text?: BoardEditedText | undefined; type?: string | undefined; movedTo?: string | undefined }
   | { act: 'status'; item: number; status: BoardShownStatus; reason?: string | undefined }
   | { act: 'note' | 'removeOutput' | 'approve' | 'sendBack'; item: number; stage: string }
   | { act: 'finish'; item: number; stage: string; waits?: BoardReviewWait | undefined }
@@ -129,8 +130,9 @@ function offHoldFacts(lines: readonly string[]): BoardRowFacts | undefined {
 const EDITED_BY_WORDS: Readonly<Record<string, BoardEditedText>> = { title: 'title', description: 'description', 'title and description': 'both' }
 
 function editFacts(lines: readonly string[]): BoardRowFacts | undefined {
-  const m = first(/^Edited #(\d+): (title|description|title and description)\.$/)(lines)
-  return m ? { act: 'item', did: 'edit', item: Number(m[1]), edited: EDITED_BY_WORDS[m[2]!]! } : undefined
+  const m = first(/^Edited #(\d+): (?:(title and description|title|description)(?:; )?)?(?:type, now (".*"))?\.$/)(lines)
+  const movedTo = /^It moved to (.+): To do, and nobody holds it\.$/.exec(lines[1] ?? '')?.[1]
+  return m ? { act: 'item', did: 'edit', item: Number(m[1]), text: EDITED_BY_WORDS[m[2] ?? ''], type: unquote(m[3]), movedTo } : undefined
 }
 
 const UPDATE_READERS: readonly Reader[] = [heldFacts, assignFacts, statusFacts, noteFacts, skipFacts, moveBackFacts, editFacts, offHoldFacts]

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { createHash } from 'node:crypto'
 import { closeSync, existsSync, openSync, readdirSync, readSync, statSync } from 'node:fs'
-import { readdir, readFile } from 'node:fs/promises'
+import { readdir, readFile, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
@@ -60,7 +61,7 @@ function agyMcpServer(name: string, entry: Record<string, unknown>): AgyMcpServe
   return { name, transport: 'http', ...(url ? { runs: { url } } : {}), disabled }
 }
 
-export async function agyMcpServers(dataDir: string): Promise<AgyMcpServer[] | undefined> {
+async function mcpEntries(dataDir: string): Promise<Array<[string, unknown]> | undefined> {
   const file = agyMcpConfigFile(dataDir)
   let text: string
   try {
@@ -80,11 +81,34 @@ export async function agyMcpServers(dataDir: string): Promise<AgyMcpServer[] | u
   }
   if (!isRecord(config)) return undefined
   const servers = config.mcpServers ?? {}
-  if (!isRecord(servers)) return undefined
-  return Object.entries(servers).flatMap(([name, entry]) => {
-    const server = isRecord(entry) ? agyMcpServer(name, entry) : undefined
-    return server ? [server] : []
-  })
+  return isRecord(servers) ? Object.entries(servers) : undefined
+}
+
+const serverOf = ([name, entry]: [string, unknown]): AgyMcpServer[] => {
+  const server = isRecord(entry) ? agyMcpServer(name, entry) : undefined
+  return server ? [server] : []
+}
+
+export async function agyMcpServers(dataDir: string): Promise<AgyMcpServer[] | undefined> {
+  return (await mcpEntries(dataDir))?.flatMap(serverOf)
+}
+
+export type AgyMcpEntry = { name: string; stamp: string }
+
+const mcpToolsDir = (dataDir: string): string => join(dataDir, 'mcp')
+const FOLDER_NAME = /^[^./\\][^/\\]*$/
+
+export async function agyMcpSwitchedOn(dataDir: string): Promise<AgyMcpEntry[]> {
+  if (!existsSync(mcpToolsDir(dataDir))) return []
+  const on = ((await mcpEntries(dataDir)) ?? []).filter((e) => FOLDER_NAME.test(e[0]) && serverOf(e).some((s) => !s.disabled))
+  return on.map(([name, entry]) => ({ name, stamp: createHash('sha256').update(JSON.stringify(entry)).digest('hex') }))
+}
+
+export async function agyMcpRefreshedAt(dataDir: string, server: string): Promise<number> {
+  const dir = join(mcpToolsDir(dataDir), server)
+  const files = await readdir(dir).catch(() => [])
+  const times = await Promise.all([dir, ...files.map((f) => join(dir, f))].map((f) => stat(f).then((s) => s.mtimeMs, () => 0)))
+  return Math.max(...times)
 }
 
 export interface AgyMarketPlugin {

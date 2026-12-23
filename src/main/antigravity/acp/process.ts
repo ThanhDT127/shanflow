@@ -132,6 +132,7 @@ export class AcpProcess {
   public readonly conn: AcpConnection
   public readonly tree: ProcessTree
   public readonly pid: number
+  public readonly startedAt = Date.now()
   private readonly stderr: string[] = []
   private logged = 0
   private stopping: Promise<void> | undefined

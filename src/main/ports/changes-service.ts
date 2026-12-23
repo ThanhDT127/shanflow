@@ -13,5 +13,6 @@ export interface ChangesService {
   fileLog(path: string, skip: number): Promise<GitLogPage>
   listBranchesAt(path: string): Promise<BranchInfo[]>
   diffFileWithBranch(path: string, branch: string): Promise<FileVsBranch>
+  currentText(path: string): Promise<string | null>
   fileAtRef(cwd: string, ref: string, rel: string): Promise<string | null>
 }

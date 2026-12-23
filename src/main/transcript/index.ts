@@ -64,7 +64,7 @@ export {
   type TaskMap
 } from './task-plan'
 export { applyPlanUpdate, planItems, shownPlans, stoppedSteps, stopPlanItem, MAX_PLAN_STEPS, type PlanUpdate } from './plan-update'
-export { buildTaskNotification, buildWorkflowNotification, isTaskNotification, wakeTask, wakeTasksFromText, type CrossAgentEnd, type WorkflowEnd } from './wake'
+export { buildTaskNotification, buildWorkflowNotification, isTaskNotification, wakeTask, wakeTasksFromText, type AgentEnd, type WorkflowEnd } from './wake'
 export { capScript, parseWorkflowMeta } from './workflow-meta'
 export { imageDataUrls } from './image-blocks'
 export { carryBudget, cutBeforePrompt, parseCarryFrame, renderCarry, type CarryFrame, type CarryText } from './carry-frame'

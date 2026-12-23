@@ -47,10 +47,14 @@ export function boardCardNote(board: Board, item: BoardItem): BoardCardNote | nu
   return sent ? { kind: 'sent_back', comment: sent.comment } : null
 }
 
-export type BoardTypeTag = { kind: 'default' } | { kind: 'bug' } | { kind: 'named'; name: string }
+export const BOARD_BUG_TYPE = 'bug'
 
-export function boardTypeTag(board: Board, item: BoardItem): BoardTypeTag {
-  if (item.typeId === board.types[0]?.id) return { kind: 'default' }
-  if (item.typeId === 'bug') return { kind: 'bug' }
-  return { kind: 'named', name: boardTypeOf(board, item)?.name ?? item.typeId }
+export interface BoardTypeTag {
+  readonly kind: 'bug' | 'named'
+  readonly name: string
+}
+
+export function boardTypeTag(board: Board, item: BoardItem): BoardTypeTag | null {
+  if (item.typeId === board.types[0]?.id) return null
+  return { kind: item.typeId === BOARD_BUG_TYPE ? 'bug' : 'named', name: boardTypeOf(board, item)?.name ?? item.typeId }
 }

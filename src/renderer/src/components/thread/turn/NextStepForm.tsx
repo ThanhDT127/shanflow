@@ -121,8 +121,7 @@ export function NextStepForm({
       role="group"
       aria-label={t('thread.next.label')}
     >
-      <div className="dc-head">
-        {step.ask}
+      <div className="nx-body">
         <span className="nx-ctl">
           {!done && (
             <button
@@ -138,8 +137,9 @@ export function NextStepForm({
             <Cross />
           </button>
         </span>
+        {step.recap}
       </div>
-      <div className="nx-body">{step.recap}</div>
+      <div className="dc-head">{step.ask}</div>
       {buttons.length > 0 && (
         <div className="dc-acts">
           {buttons.map((b, i) => (

@@ -10,10 +10,12 @@ export function useAsideFollow(scrollRef: RefObject<HTMLDivElement | null>, asid
   const pinned = useRef(true)
   const far = useRef(false)
   const [away, setAway] = useState(false)
+  const [atEnd, setAtEnd] = useState(true)
 
   const mark = (on: boolean): void => {
     far.current = on
     setAway(on)
+    setAtEnd(pinned.current)
   }
   const pin = (): void => {
     const el = scrollRef.current!
@@ -46,5 +48,5 @@ export function useAsideFollow(scrollRef: RefObject<HTMLDivElement | null>, asid
     mark(gap >= AWAY)
   }
 
-  return { onScroll, away, toEnd, following: () => pinned.current }
+  return { onScroll, away, atEnd, toEnd, following: () => pinned.current }
 }

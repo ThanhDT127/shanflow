@@ -1,6 +1,7 @@
 {
   "more": "Menu của mục",
   "close": "Đóng mục",
+  "type.change": "Đổi loại",
   "who.openSession": "Mở {name}",
   "desc.more": "Xem thêm",
   "desc.less": "Thu gọn",
@@ -46,6 +47,9 @@
   "stage.finished": "{name} · đã xong",
   "stage.approved": "Đã duyệt · {name}",
   "stage.approvedByYou": "Đã duyệt · bạn",
+  "stage.changedTo": "đã đổi sang {type}",
+  "stage.wasA": "trước đó là {type}",
+  "stage.wasAn": "trước đó là {type}",
   "note.sentBack": "{name} · đã trả lại · {time}",
   "note.replied": "{name} · đã trả lời · {time}",
   "note.remove": "Bỏ ghi chú",
@@ -62,5 +66,6 @@
   "history.before.title": "Tiêu đề trước đó",
   "history.before.description": "Mô tả trước đó",
   "history.hold.put": "Đã tạm gác",
-  "history.hold.taken": "Đã bỏ tạm gác"
+  "history.hold.taken": "Đã bỏ tạm gác",
+  "history.type": "Đã đổi loại từ {from} sang {to}"
 }

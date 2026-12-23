@@ -6,6 +6,7 @@ export type {
   TimelinePointFile,
   TimelineGloss,
   TimelinePointDiff,
+  TimelineFileText,
   TimelinePush
 } from '@shared/protocol'
 
@@ -14,6 +15,7 @@ export type TmApi = Pick<
   | 'enterTimeMachine'
   | 'leaveTimeMachine'
   | 'readTimelinePointDiff'
+  | 'readTimelineFile'
   | 'requestPointGloss'
   | 'onTimeline'
 >

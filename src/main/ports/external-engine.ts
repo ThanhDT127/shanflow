@@ -25,6 +25,8 @@ export interface ExternalEnginePort {
   preWarm?(facts: WarmFacts): void
   dropSession(sessionId: string): void
   dispose(): Promise<void> | undefined
+  backgroundAgents?(sessionId?: string): number
+  endBackgroundAgents?(sessionId: string): Promise<void>
   stopBackgroundCommand?(sessionId: string, taskId: string, endAll?: boolean): Promise<UnstoppedTask | undefined> | boolean
 }
 

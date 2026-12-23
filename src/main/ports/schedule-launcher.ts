@@ -19,6 +19,7 @@ export interface RunSession {
   createdAt: number
   archived: boolean
   continued: boolean
+  nestedBusy: boolean
 }
 
 export interface ProjectDefaults {

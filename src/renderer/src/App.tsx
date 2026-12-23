@@ -17,7 +17,6 @@ import { SelectionToolbar } from './components/SelectionToolbar'
 import { CommandPalette } from './components/CommandPalette'
 import { Glance } from './components/Glance'
 import { ExitSheet } from './components/ExitSheet'
-import { QuitAsk } from './components/growth/QuitAsk'
 import { UpdateSheet } from './components/titlebar/UpdateSheet'
 import { SignInSheet } from './components/signin/SignInSheet'
 import { KeySheet } from './components/signin/KeySheet'
@@ -144,7 +143,6 @@ export default function App() {
       </Suspense>
       <UpdateSheet />
       <ExitSheet />
-      <QuitAsk />
       <HintToast />
       <HouseTooltip />
     </div>

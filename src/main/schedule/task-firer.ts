@@ -32,7 +32,7 @@ export class TaskFirer {
       .runSessions(taskId)
       .sort((a, b) => b.createdAt - a.createdAt)
       .slice(1)
-    for (const s of older) if (!s.continued && !s.archived) this.ctx.launcher.archiveRun(s.id)
+    for (const s of older) if (!s.continued && !s.archived && !s.nestedBusy) this.ctx.launcher.archiveRun(s.id)
   }
 
   private previousRunGoing(task: ScheduledTask): boolean {
@@ -88,6 +88,7 @@ export class TaskFirer {
       .filter((s) => !s.continued && !s.archived)
       .sort((a, b) => b.createdAt - a.createdAt)
       .slice(RUNS_KEPT)
+      .filter((s) => !s.nestedBusy)
     const logged = new Set(this.ctx.book.get(taskId)?.runs.map((r) => r.id))
     try {
       for (const s of stale) await this.retire(taskId, s, logged.has(s.runId))

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ProjectId, SessionId } from './brand'
-import type { AgentEngine, IsolationSetup, Session, WorktreeCloseAction } from './domain'
+import type { AgentEngine, IsolationSetup, Session } from './domain'
 import type { HistoryItem, HistoryPage, SubAgentMeta } from './history'
 import type { UsageSnapshot } from './analytics'
 import type { SupportedModel } from './models'
@@ -66,7 +66,7 @@ export interface SessionApi {
   archiveSession(sessionId: string): Promise<void>
   unarchiveSession(sessionId: string): Promise<void>
   listArchivedSessions(): Promise<Session[]>
-  deleteSession(sessionId: string, worktree?: WorktreeCloseAction): Promise<void>
+  deleteSessions(sessionIds: string[], withWorktrees: boolean): Promise<void>
   moveSession(sessionId: SessionId, targetProjectId: ProjectId): Promise<void>
 }
 

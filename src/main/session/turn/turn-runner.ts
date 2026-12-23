@@ -7,6 +7,7 @@ import { turnConfigFingerprint } from '../../stats/turn-fingerprint'
 import type { AgentRun, Ports, PushPromptParams } from '../../ports'
 import type { TurnConfigResolver } from './turn-config'
 import type { RunRegistry, TurnCtx } from '../run-registry'
+import type { RunStatus } from '../run-status'
 import { decideSettlement } from './turn-settlement'
 import type { WarmParkManager } from '../warm/warm-park'
 import type { WarmPoolSpawner } from '../warm/warm-pool-spawner'
@@ -38,6 +39,7 @@ export interface TurnRequest {
 
 export interface TurnRunnerParts {
   registry: RunRegistry
+  status: Pick<RunStatus, 'engineAgents'>
   warmPark: WarmParkManager
   spawner: WarmPoolSpawner
   compaction: CompactionWindowResolver
@@ -164,7 +166,7 @@ export class TurnRunner {
         }
         this.registry.deleteRun(sessionId)
         this.registry.advance(sessionId, 'settle')
-        this.seams.gates.cancelGates(sessionId)
+        if (!this.parts.status.engineAgents(sessionId)) this.seams.gates.cancelGates(sessionId)
         const ctx = this.registry.ctx(sessionId)
         const settlement = decideSettlement(ctx, { needsContinue, deliberatelyEnded })
         if (settlement !== 'settle' && ctx) return this.redrive(sessionId, ctx, settlement, carry)

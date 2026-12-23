@@ -5,11 +5,13 @@ import type { AgyAppTools } from '../app-tools'
 import type { HistoryCache } from '../history-cache'
 import type { PromptLedgers } from '../ledger'
 import type { TurnRecords } from '../turn-records'
+import type { AgySubAgents } from '../local/sub-agents'
 import type { AgyWorkflowAgents } from '../local/workflow-agents'
 import type { AgyProfile } from './agy-profile'
 import type { AgyWindows } from './compact'
 import type { AcpRecordStore } from './record'
 import type { AcpPipeline } from './run-pipeline'
+import type { AcpSubAgents } from './run-subagents'
 import type { AcpWorkflows } from './run-workflows'
 import type { AcpSession, AcpSessions, OpenRequest, SessionSettings } from './sessions'
 import type { AcpStop, KillPid, StopTimings } from './stop'
@@ -40,6 +42,7 @@ export interface AcpRunDeps {
   live(run: AcpRun, on: boolean): void
   side?: AcpSideHandler | undefined
   workflowAgents?: AgyWorkflowAgents | undefined
+  subAgents?: AgySubAgents | undefined
   workflowPollMs?: number | undefined
   remoteReady?: ((sessionId: string) => Promise<void>) | undefined
   attachedQuietMs?: number | undefined
@@ -54,4 +57,5 @@ export interface Live {
   pipeline: AcpPipeline
   stopper: AcpStop
   workflows: AcpWorkflows
+  subAgents: AcpSubAgents
 }

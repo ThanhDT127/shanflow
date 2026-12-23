@@ -16,7 +16,7 @@ import type {
 } from '@shared/protocol'
 import { asProjectId, ownsWorktree } from '@shared/protocol'
 import type { Ports } from '../ports'
-import { listedWorktree, type PersistedWorktree } from '../store/worktrees-meta'
+import { listedWorktree, relisted, type PersistedWorktree } from '../store/worktrees-meta'
 import { worktreeBranch } from '@shared/worktree-names'
 import { requireProject } from './session-lookup'
 import { logger } from '../platform/logger'
@@ -254,7 +254,8 @@ export class WorktreeCoordinator {
   }
 
   private markKept(projectId: string, wt: SessionWorktree): void {
-    this.ports.worktreeMetaStore.upsertWorktreeMeta({ projectId, ...wt, keptAt: Date.now() })
+    const meta = this.ports.worktreeMetaStore.getWorktreeMeta(wt.path)
+    this.ports.worktreeMetaStore.upsertWorktreeMeta(relisted({ ...wt, ...meta, projectId, keptAt: Date.now() }))
   }
 
   private async entries(project: Project): Promise<WorktreeEntry[]> {
